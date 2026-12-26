@@ -4,6 +4,7 @@ export const KEY_PAGE_CADENCE = {
   pro: { label: "every day", minutes: 23 * 60 + 45 }
 };
 
+/** @param {string} [value] @returns {string} */
 const comparable = (value = "") => {
   try {
     const url = new URL(value);
@@ -14,8 +15,15 @@ const comparable = (value = "") => {
   }
 };
 
+/** @typedef {{ url?: string, isHtml?: boolean } | null | undefined} ReportPageLink */
+/** @typedef {{ title?: string, description?: string, h1s?: string[], canonical?: string, robots?: string, schemaTypes?: string[] }} KeyPageFacts */
+/** @typedef {{ url?: string, finalUrl?: string, status?: unknown, redirected?: unknown, isHtml?: boolean,
+ *   headers?: Record<string, string | undefined>, static?: KeyPageFacts,
+ *   indexability?: { reasons?: { code?: string, label?: string }[] } }} KeyPage */
+
+/** @param {string} [targetUrl] @param {ReportPageLink[]} [reportPages] @param {number} [limit] @returns {string[]} */
 export function keyPageUrls(targetUrl = "", reportPages = [], limit = KEY_PAGE_LIMIT) {
-  const hostOf = (value) => {
+  const hostOf = (/** @type {string} */ value) => {
     try {
       return new URL(value).host.replace(/^www\./, "");
     } catch {
@@ -27,7 +35,7 @@ export function keyPageUrls(targetUrl = "", reportPages = [], limit = KEY_PAGE_L
   const seen = new Set();
   const urls = [];
   for (const candidate of [targetUrl, ...reportPages.map((page) => (page?.isHtml === false ? "" : page?.url || ""))]) {
-    const key = comparable(candidate);
+    const key = comparable(candidate).replace(/^(https?:\/\/)www\./, "$1");
     if (!key || seen.has(key)) continue;
     if (hostOf(candidate) !== host) continue;
     seen.add(key);
@@ -37,7 +45,9 @@ export function keyPageUrls(targetUrl = "", reportPages = [], limit = KEY_PAGE_L
   return urls;
 }
 
+/** @param {KeyPage} [page] */
 export function keyPageSnapshot(page = {}) {
+  /** @type {KeyPageFacts} */
   const facts = page.static || {};
   return {
     url: page.url,
@@ -58,6 +68,8 @@ export function keyPageSnapshot(page = {}) {
   };
 }
 
+/** @param {{ status?: string, revoked_at?: string | null, offer_key?: string }[] | null} [entitlements]
+ * @returns {"agency" | "pro" | null} */
 export function keyPageWatchPlan(entitlements = []) {
   const active = new Set(
     (entitlements || []).filter((row) => row?.status === "active" && !row.revoked_at).map((row) => row.offer_key)
@@ -67,20 +79,27 @@ export function keyPageWatchPlan(entitlements = []) {
   return null;
 }
 
+/** @typedef {{ pages?: unknown[] } | null} KeyPageSnapshotSet */
+/** @typedef {{ critical?: { title?: string }[], criticalCount?: unknown } | null} KeyPageChange */
+
+/** @param {Record<string, unknown>} [schedule] the audit_schedules row; its key_pages_* text columns are read
+ * @param {(text: string) => unknown} [parse]
+ * @description The two JSON columns are only written by the key page check from its own snapshot and change
+ * objects, so the parsed values are cast to those shapes; every field is still read optionally. */
 export function keyPageWatchSummary(schedule = {}, parse = JSON.parse) {
-  const read = (value) => {
+  const read = (/** @type {unknown} */ value) => {
     try {
-      return value ? parse(value) : null;
+      return value ? parse(String(value)) : null;
     } catch {
       return null;
     }
   };
-  const snapshot = read(schedule.key_pages_json);
-  const change = read(schedule.key_pages_change_json);
+  const snapshot = /** @type {KeyPageSnapshotSet} */ (read(schedule.key_pages_json));
+  const change = /** @type {KeyPageChange} */ (read(schedule.key_pages_change_json));
   return {
     pages: snapshot?.pages?.length || 0,
-    checkedAt: schedule.key_pages_checked_at || "",
-    lastChangeAt: schedule.key_pages_change_at || "",
+    checkedAt: String(schedule.key_pages_checked_at || ""),
+    lastChangeAt: String(schedule.key_pages_change_at || ""),
     lastChange: change?.critical?.[0]?.title || "",
     lastChangeCount: Number(change?.criticalCount || 0)
   };

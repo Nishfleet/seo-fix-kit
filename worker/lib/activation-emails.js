@@ -45,7 +45,7 @@ function buildFirstAuditNudge({
           ["The 3 fixes to do first", "each with code you can copy and paste."],
           ["A weekly check", "that emails you what you fixed and what’s new."]
         ]
-  ).map(([title, detail]) => [t(title), t(detail)]);
+  ).map(([title, detail]) => /** @type {[string, string]} */ ([t(title), t(detail)]));
   const intro = t("You signed in but haven’t checked a site yet. Here’s what you get back:");
   const why = t("You get this once because you signed in to SEO Fix Kit but haven’t run an audit yet.");
   const cta = t("Run my first audit");
@@ -82,9 +82,13 @@ function buildFirstAuditNudge({
   };
 }
 
+/** @typedef {{ owner_email: string, first_seen: string }} NudgeRow A signed-in owner with no audit yet */
+
+/** @param {Env} env @param {{ now?: Date, limit?: number }} [options] @returns {Promise<NudgeRow[]>} */
 async function dueFirstAuditNudges(env, { now = new Date(), limit = 25 } = {}) {
   const latest = new Date(now.getTime() - NUDGE_AFTER_HOURS * 3_600_000).toISOString();
   const earliest = new Date(now.getTime() - NUDGE_WITHIN_DAYS * 86_400_000).toISOString();
+  /** @type {D1Result<NudgeRow>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT s.owner_email AS owner_email, MIN(s.created_at) AS first_seen FROM beta_sessions s WHERE NOT EXISTS (SELECT
       1 FROM audit_reports r WHERE r.owner_email = s.owner_email) AND NOT EXISTS (SELECT 1 FROM audit_jobs j WHERE
@@ -98,7 +102,9 @@ async function dueFirstAuditNudges(env, { now = new Date(), limit = 25 } = {}) {
   return results.filter((row) => isNudgeableEmail(row.owner_email));
 }
 
+/** @param {Env} env @param {{ now?: Date, appOrigin?: string }} [options] */
 async function sendFirstAuditNudges(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
+  /** @type {import("./email-language.js").DictionaryCache} */
   const dictionaries = new Map();
   if (!env.EMAIL || !emailSender(env)) return [];
   const report = deliveryReport("First-audit nudges");

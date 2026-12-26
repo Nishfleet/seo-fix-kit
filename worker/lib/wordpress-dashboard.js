@@ -11,8 +11,13 @@ import { hasAnyPaidPlan } from "./paid-features.js";
 
 const DAYS = 28;
 const LAG_DAYS = 2;
+/** @typedef {{ keys?: string[], clicks?: number, impressions?: number, ctr?: number, position?: number }} SearchRow A Search Analytics row (vendor JSON) */
+/** @typedef {{ accessTokenFor: typeof accessTokenFor, grantedScopes: typeof grantedScopes, loadGoogleConnection: typeof loadGoogleConnection, querySearchAnalytics: typeof querySearchAnalytics, siteLinkFor: typeof siteLinkFor, googleConfigured: typeof googleConfigured }} GoogleHooks */
+
+/** @param {number} offset @param {number} now */
 const day = (offset, now) => new Date(now - offset * 86_400_000).toISOString().slice(0, 10);
 
+/** @param {Env} env @param {string} connectionId @param {string} [key] */
 export async function dashboardToken(env, connectionId, key = "") {
   const secret = env.FIX_APPLY_ENCRYPTION_KEY;
   if (!secret || !connectionId) return "";
@@ -41,6 +46,7 @@ export function dashboardRanges(now = Date.now()) {
   };
 }
 
+/** @param {SearchRow[]} rows */
 const totals = (rows) => {
   const row = rows[0] || {};
   return {
@@ -50,6 +56,7 @@ const totals = (rows) => {
     position: Number(row.position || 0)
   };
 };
+/** @param {SearchRow[]} rows */
 const top = (rows) =>
   rows.slice(0, 5).map((row) => ({
     key: String(row.keys?.[0] || "").slice(0, 300),
@@ -58,12 +65,14 @@ const top = (rows) =>
   }));
 
 export class DashboardError extends Error {
+  /** @param {string} message @param {number} status */
   constructor(message, status) {
     super(message);
     this.status = status;
   }
 }
 
+/** @param {Env} env @param {{ connectionId: string, token: string, appOrigin: string }} request @param {{ now?: number, google?: GoogleHooks }} [options] */
 export async function wordpressDashboardData(
   env,
   { connectionId, token, appOrigin },
@@ -79,6 +88,7 @@ export async function wordpressDashboardData(
     }
   } = {}
 ) {
+  /** @type {{ id: string, owner_email: string, site_host: string, provider: string, dashboard_key: string | null } | null} */
   const row = connectionId
     ? await env.WAITLIST_DB.prepare(
         `SELECT id, owner_email, site_host, provider, json_extract(meta_json, '$.dashboardKey') AS dashboard_key
@@ -109,6 +119,7 @@ export async function wordpressDashboardData(
   if (!link.gscSiteUrl)
     throw new DashboardError(`No Search Console property for ${row.site_host} on the connected Google account.`, 409);
   const ranges = dashboardRanges(now);
+  /** @param {{ startDate: string, endDate: string }} range @param {string[]} [dimensions] @param {number} [rowLimit] */
   const query = (range, dimensions = [], rowLimit = 1) =>
     google.querySearchAnalytics(accessToken, link.gscSiteUrl, { ...range, dimensions, rowLimit, dataState: "final" });
   const [current, previous, queries, pages] = await Promise.all([

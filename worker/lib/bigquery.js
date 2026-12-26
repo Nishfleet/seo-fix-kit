@@ -20,11 +20,27 @@ import { parseJson } from "./text.js";
 import { safeFetch } from "../../shared/url-safety.js";
 import { founderOwnersSql } from "./founder-access.js";
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} BigQueryFetcher */
+/** @typedef {{ clientEmail: string, privateKey: string, privateKeyId: string, projectId: string }} ServiceAccountKey */
+/** @typedef {{ projectId: string, datasetId: string, location: string }} Destination */
+/** @typedef {{ status: number, payload: any }} BigQueryAnswer payload is BigQuery's JSON answer (vendor JSON) */
+/** @typedef {(method: string, path: string, body?: unknown) => Promise<BigQueryAnswer>} BigQueryCall */
+/** @typedef {{ name: string, type: string, mode: string }} TableField */
+/** @typedef {Record<string, unknown>} TableRow */
+/** @typedef {{ audits?: string, ranks?: string, ai_visibility?: string, local?: string, review_themes?: string, ai_traffic?: string, ai_traffic_at?: string, ai_traffic_pass?: string }} ExportCursors */
+/** @typedef {{ owner_email: string, access_mode?: string | null, target_host?: string | null, key_sealed: string, client_email?: string, project_id: string, dataset_id: string, location: string, cursors_json?: string | null, last_export_at?: string | null, last_rows?: number | null, last_error?: string | null, next_export_at?: string }} ExportRow A bigquery_exports row */
+/** @typedef {{ _rowid: number, id: string, target_host: string, score: unknown, summary_json: string | null, report_json: string | null, created_at: string }} AuditDbRow */
+/** @typedef {{ _rowid: number, site_domain: string, keyword: string, market: string, checked_at: string, position: unknown, url: string | null }} RankDbRow */
+/** @typedef {{ _rowid?: number, site_id?: string, target_host: string, brand_json?: string | null, prompts_json?: string | null, provider: string, model?: string | null, prompt: string, mentioned: unknown, cited: unknown, position: unknown, sentiment?: string | null, analysis_json?: string | null, market?: string | null, created_at: string }} AnswerDbRow */
+/** @typedef {{ _rowid: number, site: string, checked_at: string, profile_json?: string | null, grid_json?: string | null, result_json?: string | null }} LocalDbRow */
+/** @typedef {{ fetcher?: BigQueryFetcher, now?: number }} ExportOptions */
+
 export const BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery";
 export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://bigquery.googleapis.com/bigquery/v2";
 const OFFERS = ["proof_monitoring", "agency_workspace"];
 const OFFER_LIST = OFFERS.map((key) => `'${key}'`).join(", ");
+/** @param {string} founders */
 const PLAN_SQL = (
   founders
 ) => `((b.access_mode = 'founder-override' AND b.owner_email IN ${founders}) OR EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email =
@@ -41,7 +57,9 @@ const ROLE_HINT = " Give the service account the BigQuery Data Editor and BigQue
 
 export class BigQueryError extends Error {}
 
+/** @param {string} name @param {string} type @param {string} [mode] @returns {TableField} */
 const field = (name, type, mode = "NULLABLE") => ({ name, type, mode });
+/** @type {Record<string, { partitionBy: string, fields: TableField[] }>} */
 export const BIGQUERY_TABLES = {
   audits: {
     partitionBy: "audited_at",
@@ -164,10 +182,12 @@ export const BIGQUERY_TABLES = {
   }
 };
 
+/** @param {string} column */
 const newest = (column) =>
   `ARRAY_AGG(${column} IGNORE NULLS ORDER BY exported_at DESC LIMIT 1)[SAFE_OFFSET(0)] AS ${column}`;
 
 export const BIGQUERY_VIEWS = {
+  /** @param {{ projectId: string, datasetId: string }} destination */
   ai_traffic_latest: ({ projectId, datasetId }) =>
     `SELECT day, host, engine, ${["sessions", "crawls", "ai_impressions", "ai_clicks", "ai_estimated", "clarity_sessions"].map(newest).join(", ")},
       MAX(exported_at) AS exported_at FROM \`${projectId}.${datasetId}.ai_traffic\` GROUP BY day, host, engine`
@@ -179,16 +199,21 @@ export const AI_TRAFFIC_KEEP_DAYS = Object.freeze({
   clarity_sessions: CLARITY_KEEP_DAYS
 });
 
+/** @template {{ day: string }} T @param {T} row @param {number} now @returns {T} */
 export function keptTrafficRow(row, now) {
-  const kept = { ...row };
+  const kept = /** @type {Record<string, unknown>} */ ({ ...row });
   for (const [column, days] of Object.entries(AI_TRAFFIC_KEEP_DAYS))
     if (row.day < new Date(now - days * DAY_MS).toISOString().slice(0, 10)) kept[column] = null;
-  return kept;
+  return /** @type {T} */ (kept);
 }
 
+/** @param {string} ownerEmail */
 export const sealContext = (ownerEmail) => `bigquery:${ownerEmail}`;
 
+/** @param {unknown} input the pasted key file, as text or parsed JSON
+ * @returns {{ error: `${string}.`, key?: undefined } | { key: ServiceAccountKey, error?: undefined }} every error is a sentence, so a truthy error tells the two apart */
 export function parseServiceAccountKey(input) {
+  /** @type {any} */
   let key = input;
   if (typeof input === "string") {
     try {
@@ -213,6 +238,8 @@ export function parseServiceAccountKey(input) {
   };
 }
 
+/** @param {{ projectId?: unknown, datasetId?: unknown, location?: unknown }} [input] @param {string} [fallbackProject]
+ * @returns {{ error: `${string}.`, destination?: undefined } | { destination: Destination, error?: undefined }} */
 export function cleanDestination(input = {}, fallbackProject = "") {
   const projectId = cleanText(input.projectId || fallbackProject, 100).toLowerCase();
   const datasetId = cleanText(input.datasetId, 1024);
@@ -228,14 +255,17 @@ export function cleanDestination(input = {}, fallbackProject = "") {
 
 const encoder = new TextEncoder();
 
+/** @param {ArrayBuffer | Uint8Array} bytes */
 function base64Url(bytes) {
   let binary = "";
   for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/** @param {unknown} value */
 const jsonPart = (value) => base64Url(encoder.encode(JSON.stringify(value)));
 
+/** @param {unknown} pem */
 function pemToDer(pem) {
   const body = String(pem)
     .replace(/-----[A-Z ]+-----/g, "")
@@ -244,6 +274,7 @@ function pemToDer(pem) {
   return Uint8Array.from(atob(body), (character) => character.charCodeAt(0));
 }
 
+/** @param {ServiceAccountKey} key @param {number} [now] */
 export async function signServiceAccountJwt(key, now = Date.now()) {
   const iat = Math.floor(now / 1000);
   const header = { alg: "RS256", typ: "JWT", ...(key.privateKeyId ? { kid: key.privateKeyId } : {}) };
@@ -260,7 +291,9 @@ export async function signServiceAccountJwt(key, now = Date.now()) {
   return `${input}.${base64Url(signature)}`;
 }
 
+/** @param {ServiceAccountKey} key @param {BigQueryFetcher} [fetcher] @param {number} [now] @returns {Promise<string>} */
 export async function mintAccessToken(key, fetcher = safeFetch, now = Date.now()) {
+  /** @type {string} */
   let assertion;
   try {
     assertion = await signServiceAccountJwt(key, now);
@@ -273,7 +306,7 @@ export async function mintAccessToken(key, fetcher = safeFetch, now = Date.now()
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }).toString(),
     signal: AbortSignal.timeout(15_000)
   });
-  const payload = await response.json().catch(() => ({}));
+  const payload = /** @type {any} Google's token answer (vendor JSON) */ (await response.json().catch(() => ({})));
   if (!response.ok || !payload.access_token)
     throw new BigQueryError(
       cleanText(
@@ -283,6 +316,7 @@ export async function mintAccessToken(key, fetcher = safeFetch, now = Date.now()
   return payload.access_token;
 }
 
+/** @param {string} token @param {BigQueryFetcher} [fetcher] @returns {BigQueryCall} */
 export function bigQueryClient(token, fetcher = safeFetch) {
   return async (method, path, body) => {
     const response = await fetcher(`${API}${path}`, {
@@ -295,14 +329,17 @@ export function bigQueryClient(token, fetcher = safeFetch) {
   };
 }
 
+/** @param {string} action @param {BigQueryAnswer} answer */
 function googleError(action, { status, payload }) {
   const message = payload?.error?.message || `BigQuery answered ${status}`;
   return new BigQueryError(cleanText(`${action}: ${message}${status === 403 ? ROLE_HINT : ""}`, 400));
 }
 
+/** @param {{ projectId: string, datasetId: string }} destination */
 const datasetPath = ({ projectId, datasetId }) =>
   `/projects/${encodeURIComponent(projectId)}/datasets/${encodeURIComponent(datasetId)}`;
 
+/** @param {Destination} destination @param {string} tableId */
 export function tableResource(destination, tableId) {
   const spec = BIGQUERY_TABLES[tableId];
   return {
@@ -315,6 +352,7 @@ export function tableResource(destination, tableId) {
 
 const GROWN_TABLES = new Set(["ai_visibility", "ranks", "ai_traffic"]);
 
+/** @param {BigQueryCall} call @param {Destination} destination */
 export async function ensureSchema(call, destination) {
   const dataset = await call("GET", datasetPath(destination));
   if (dataset.status === 404) {
@@ -346,6 +384,7 @@ export async function ensureSchema(call, destination) {
   }
 }
 
+/** @template {{ _rowid?: unknown }} T @param {T[]} rows @param {keyof T & string} key @param {number} limit */
 export function nextBatch(rows, key, limit) {
   const last = rows.at(-1);
   return { rows, cursor: last ? `${last[key]}#${last._rowid}` : null, more: rows.length >= limit };
@@ -357,6 +396,7 @@ export function cursorParts(cursor) {
   return [at, at, id === undefined ? Number.MAX_SAFE_INTEGER : Number(id) || 0];
 }
 
+/** @param {unknown} host */
 export function hostVariants(host) {
   const bare = String(host || "")
     .toLowerCase()
@@ -365,8 +405,10 @@ export function hostVariants(host) {
   return [...new Set([bare, `www.${bare}`, registrableDomain(bare) || bare])];
 }
 
+/** @param {unknown} value */
 const toInt = (value) => (value === null || value === undefined || value === "" ? null : Math.round(Number(value)));
 
+/** @param {AuditDbRow} row */
 export function auditRow(row) {
   const summary = parseJson(row.summary_json, {});
   return {
@@ -381,6 +423,7 @@ export function auditRow(row) {
   };
 }
 
+/** @param {AuditDbRow} row @param {Parameters<typeof deriveRepairQueueItems>[0]} report */
 export function issueRows(row, report) {
   return deriveRepairQueueItems(report).map((item) => ({
     report_id: row.id,
@@ -394,6 +437,7 @@ export function issueRows(row, report) {
   }));
 }
 
+/** @param {RankDbRow} row @param {Map<unknown, string>} [placeNames] @param {import("./rank-tag-index.js").RankTagIndex} [tagIndex] */
 export function rankRow(row, placeNames = new Map(), tagIndex = new Map()) {
   const { market, device, engine, placeCode } = splitRankMarket(row.market);
   return {
@@ -412,14 +456,19 @@ export function rankRow(row, placeNames = new Map(), tagIndex = new Map()) {
   };
 }
 
+/** @param {AnswerDbRow} row @returns {(text: unknown) => { branded?: unknown, intent?: string }} */
 function siteTagger(row) {
   const brand = { ...parseJson(row.brand_json, {}), host: row.target_host };
   const tagged = new Map(
-    tagPrompts(parseJson(row.prompts_json, []), brand).map((prompt) => [promptKeyOf(prompt.text || ""), prompt])
+    tagPrompts(parseJson(row.prompts_json, []), brand).map((/** @type {any} */ prompt) => [
+      promptKeyOf(prompt.text || ""),
+      prompt
+    ])
   );
   return (text) => tagged.get(promptKeyOf(String(text || ""))) || tagPrompt(String(text || ""), brand);
 }
 
+/** @param {unknown} aspects @param {string} polarity */
 const ownAspects = (aspects, polarity) => [
   ...new Set(
     (Array.isArray(aspects) ? aspects : [])
@@ -428,6 +477,7 @@ const ownAspects = (aspects, polarity) => [
   )
 ];
 
+/** @param {LocalDbRow} row */
 export function localRows(row) {
   return localSnapshotRows({
     site: row.site,
@@ -437,6 +487,7 @@ export function localRows(row) {
   }).map(({ site, ...rest }) => ({ host: site, ...rest }));
 }
 
+/** @param {LocalDbRow} row */
 export function businessProfileRows(row) {
   const found = profilePerformanceRow({
     site: row.site,
@@ -448,6 +499,7 @@ export function businessProfileRows(row) {
   return [{ host: site, ...rest }];
 }
 
+/** @param {LocalDbRow} row */
 export function reviewThemeTableRows(row) {
   return reviewThemeRows({
     site: row.site,
@@ -456,6 +508,7 @@ export function reviewThemeTableRows(row) {
   }).map(({ site, ...rest }) => ({ host: site, ...rest }));
 }
 
+/** @param {AnswerDbRow} row @param {ReturnType<typeof siteTagger>} [tagger] */
 export function aiVisibilityRow(row, tagger = siteTagger(row)) {
   const tags = tagger(row.prompt);
   const analysis = parseJson(row.analysis_json, {});
@@ -477,35 +530,45 @@ export function aiVisibilityRow(row, tagger = siteTagger(row)) {
   };
 }
 
+/** @param {unknown[]} values */
 const inClause = (values) => values.map(() => "?").join(", ");
 
+/** @param {string | null | undefined} day */
 const dayAfter = (day) => (day ? new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10) : "");
 
+/** @param {D1Database} db @param {string} owner @param {string[]} hosts @param {ExportCursors} cursors @param {number} now @returns {Promise<string>} */
 async function aiTrafficFrom(db, owner, hosts, cursors, now) {
   const cursor = cursors.ai_traffic || "";
   if (!cursor || cursors.ai_traffic_pass) return dayAfter(cursor);
+  /** @param {string} table @param {string} column */
   const since = (table, column) =>
-    db
-      .prepare(
-        `SELECT MIN(day) AS day FROM ${table} WHERE owner_email = ? AND ${column} > ?${
-          hosts.length ? ` AND target_host IN (${inClause(hosts)})` : ""
-        }`
-      )
-      .bind(owner, cursors.ai_traffic_at || "", ...hosts)
-      .first();
+    /** @type {Promise<{ day?: string | null } | null>} */ (
+      db
+        .prepare(
+          `SELECT MIN(day) AS day FROM ${table} WHERE owner_email = ? AND ${column} > ?${
+            hosts.length ? ` AND target_host IN (${inClause(hosts)})` : ""
+          }`
+        )
+        .bind(owner, cursors.ai_traffic_at || "", ...hosts)
+        .first()
+    );
   const [imported, cleared] = await Promise.all([
     since("gsc_ai_history", "imported_at"),
     since("gsc_ai_cleared", "cleared_at").catch(() => null)
   ]);
   const changed = { day: [imported?.day, cleared?.day].filter(Boolean).sort()[0] };
   const refresh = new Date(now - AI_TRAFFIC_REFRESH_DAYS * DAY_MS).toISOString().slice(0, 10);
-  return [dayAfter(cursor), refresh, changed?.day].filter(Boolean).sort()[0];
+  return /** @type {string} refresh is always a day, so the earliest is one too */ (
+    [dayAfter(cursor), refresh, changed?.day].filter(Boolean).sort()[0]
+  );
 }
 
+/** @param {Env} env @param {{ owner_email: string, target_host?: string | null }} connection @param {ExportCursors} [cursors] @param {number} [now] */
 export async function collectRows(env, connection, cursors = {}, now = Date.now()) {
   const db = env.WAITLIST_DB;
   const owner = connection.owner_email;
   const hosts = hostVariants(connection.target_host);
+  /** @param {string} column */
   const hostSql = (column) => (hosts.length ? ` AND ${column} IN (${inClause(hosts)})` : "");
   const audits = await db
     .prepare(
@@ -539,9 +602,9 @@ export async function collectRows(env, connection, cursors = {}, now = Date.now(
     )
     .bind(owner, ...cursorParts(cursors.local), ...hosts, LOCAL_PER_RUN)
     .all();
-  const auditBatch = nextBatch(audits.results || [], "created_at", REPORTS_PER_RUN);
-  const rankBatch = nextBatch(ranks.results || [], "checked_at", ROWS_PER_RUN);
-  const aiBatch = nextBatch(answers.results || [], "created_at", ROWS_PER_RUN);
+  const auditBatch = nextBatch(/** @type {AuditDbRow[]} */ (audits.results || []), "created_at", REPORTS_PER_RUN);
+  const rankBatch = nextBatch(/** @type {RankDbRow[]} */ (ranks.results || []), "checked_at", ROWS_PER_RUN);
+  const aiBatch = nextBatch(/** @type {AnswerDbRow[]} */ (answers.results || []), "created_at", ROWS_PER_RUN);
   const themes = await db
     .prepare(
       `SELECT rowid AS _rowid, site, checked_at, result_json FROM review_themes WHERE owner_email = ?
@@ -556,16 +619,19 @@ export async function collectRows(env, connection, cursors = {}, now = Date.now(
     cleared: true,
     to: new Date(now - DAY_MS).toISOString().slice(0, 10)
   });
-  const localBatch = nextBatch(local.results || [], "checked_at", LOCAL_PER_RUN);
-  const themeBatch = nextBatch(themes.results || [], "checked_at", LOCAL_PER_RUN);
+  const localBatch = nextBatch(/** @type {LocalDbRow[]} */ (local.results || []), "checked_at", LOCAL_PER_RUN);
+  const themeBatch = nextBatch(/** @type {LocalDbRow[]} */ (themes.results || []), "checked_at", LOCAL_PER_RUN);
   const placeNames = await rankPlaceNames(env, owner, rankBatch.rows);
   const tagIndex = await rankTagIndex(
     env,
     owner,
     rankBatch.rows.map((row) => row.site_domain)
   );
+  /** @type {Map<string, any[]>} */
   const rulesByHost = new Map();
+  /** @type {Map<unknown, ReturnType<typeof siteTagger>>} */
   const taggers = new Map();
+  /** @type {ReturnType<typeof issueRows>} */
   const issues = [];
   for (const row of auditBatch.rows) {
     if (!rulesByHost.has(row.target_host))
@@ -613,7 +679,9 @@ const INSERT_KEYS = {
   ai_traffic: ["host", "day", "engine", "exported_at"]
 };
 
+/** @param {{ projectId: string, datasetId: string }} destination @param {string} tableId @param {TableRow[]} rows */
 export async function insertRequests(destination, tableId, rows) {
+  /** @type {{ path: string, body: { ignoreUnknownValues: boolean, rows: { insertId: string, json: TableRow }[] } }[]} */
   const requests = [];
   for (let start = 0; start < rows.length; start += INSERT_CHUNK) {
     const chunk = rows.slice(start, start + INSERT_CHUNK);
@@ -623,10 +691,11 @@ export async function insertRequests(destination, tableId, rows) {
         ignoreUnknownValues: true,
         rows: await Promise.all(
           chunk.map(async (json) => ({
-            insertId: (await sha256Hex(`${tableId}|${INSERT_KEYS[tableId].map((key) => json[key]).join("|")}`)).slice(
-              0,
-              40
-            ),
+            insertId: (
+              await sha256Hex(
+                `${tableId}|${/** @type {Record<string, string[]>} */ (INSERT_KEYS)[tableId].map((key) => json[key]).join("|")}`
+              )
+            ).slice(0, 40),
             json
           }))
         )
@@ -636,6 +705,7 @@ export async function insertRequests(destination, tableId, rows) {
   return requests;
 }
 
+/** @param {BigQueryCall} call @param {Destination} destination @param {string} tableId @param {TableRow[]} rows */
 async function sendRows(call, destination, tableId, rows) {
   for (const request of await insertRequests(destination, tableId, rows)) {
     const answer = await call("POST", request.path, request.body);
@@ -651,11 +721,14 @@ async function sendRows(call, destination, tableId, rows) {
   }
 }
 
+/** @param {ExportRow} row @returns {Destination} */
 export function destinationOf(row) {
   return { projectId: row.project_id, datasetId: row.dataset_id, location: row.location };
 }
 
+/** @param {Env} env @param {ExportRow} row @param {ExportOptions} [options] */
 export async function exportConnection(env, row, { fetcher = safeFetch, now = Date.now() } = {}) {
+  /** @type {ServiceAccountKey} */
   let key;
   try {
     key = await openJson(env, row.key_sealed, sealContext(row.owner_email));
@@ -667,7 +740,7 @@ export async function exportConnection(env, row, { fetcher = safeFetch, now = Da
   await ensureSchema(call, destination);
   const collected = await collectRows(env, row, parseJson(row.cursors_json, {}), now);
   let sent = 0;
-  for (const [tableId, rows] of Object.entries(collected.tables)) {
+  for (const [tableId, rows] of /** @type {[string, TableRow[]][]} */ (Object.entries(collected.tables))) {
     if (!rows.length) continue;
     await sendRows(call, destination, tableId, rows);
     sent += rows.length;
@@ -675,6 +748,7 @@ export async function exportConnection(env, row, { fetcher = safeFetch, now = Da
   return { rows: sent, cursors: collected.cursors, more: collected.more };
 }
 
+/** @param {Env} env @param {ExportRow} row @param {ExportOptions} [options] */
 export async function runExport(env, row, options = {}) {
   const now = options.now || Date.now();
   const at = new Date(now).toISOString();
@@ -697,7 +771,8 @@ export async function runExport(env, row, options = {}) {
   } catch (error) {
     const message =
       error instanceof BigQueryError ? error.message : "BigQuery didn't answer. We'll try again in a few hours.";
-    if (!(error instanceof BigQueryError)) console.error("BigQuery export failed", error?.name || "error");
+    if (!(error instanceof BigQueryError))
+      console.error("BigQuery export failed", /** @type {{ name?: string } | null} */ (error)?.name || "error");
     await env.WAITLIST_DB.prepare(
       `UPDATE bigquery_exports SET last_error = ?, next_export_at = ?, updated_at = ? WHERE owner_email = ?`
     )
@@ -707,6 +782,7 @@ export async function runExport(env, row, options = {}) {
   }
 }
 
+/** @param {Env} env @param {{ accessMode?: string | null, ownerEmail?: string | null }} access */
 export async function bigQueryIncluded(env, access) {
   if (access.accessMode === "founder-override") return true;
   if (!access.ownerEmail) return false;
@@ -719,6 +795,7 @@ export async function bigQueryIncluded(env, access) {
   return Boolean(row);
 }
 
+/** @param {Env} env @param {ExportOptions} [options] */
 export async function runBigQueryExports(env, options = {}) {
   if (!secretBoxConfigured(env)) return { exported: 0 };
   const now = options.now || Date.now();
@@ -730,7 +807,7 @@ export async function runBigQueryExports(env, options = {}) {
     .bind(new Date(now).toISOString(), EXPORTS_PER_TICK)
     .all();
   let exported = 0;
-  for (const row of due.results || []) {
+  for (const row of /** @type {ExportRow[]} */ (due.results || [])) {
     if ((await runExport(env, row, { ...options, now })).ok) exported += 1;
   }
   return { exported };

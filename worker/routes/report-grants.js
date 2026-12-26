@@ -12,9 +12,13 @@ import {
 import { cleanText, isSafeReportId, isoDaysFromNow, normalizeEmail } from "../lib/text.js";
 import { bareHost } from "../../shared/url.js";
 
+/** @typedef {{ id: string, owner_email: string, report_id: string, target_host: string, note: string, granted_by: string, granted_at: string, revoked_by: string | null, revoked_at: string | null, email_sent_at: string | null, email_error: string | null, previous_expires_at: string | null }} ReportGrantRow A report_grants row */
+/** @typedef {{ id: string, target_host: string, expires_at: string | null }} GrantedReport */
+
 const LIST_LIMIT = 100;
 const NOTE_MAX = 300;
 
+/** @param {Env} env @param {string} reportId */
 async function stillProtected(env, reportId) {
   const otherGrant = await env.WAITLIST_DB.prepare(
     `SELECT 1 AS kept FROM report_grants WHERE report_id = ? AND revoked_at IS NULL LIMIT 1`
@@ -28,10 +32,12 @@ async function stillProtected(env, reportId) {
 
 const DAY_MS = 86_400_000;
 
+/** @param {Env} env @param {ReportGrantRow} grant @param {string} now */
 async function relockReruns(env, grant, now) {
   const host = siteHost(grant.target_host);
   if (!host) return;
   const windowEnd = new Date(Date.parse(grant.granted_at) + REPORT_GRANT_RERUN_DAYS * DAY_MS).toISOString();
+  /** @type {D1Result<{ id: string, created_at: string }>} */
   const reruns = await env.WAITLIST_DB.prepare(
     `SELECT id, created_at FROM audit_reports WHERE owner_email = ? AND id != ? AND expires_at IS NULL
       AND ${bareHostSql("target_host")} = ? AND created_at >= ? AND created_at <= ?`
@@ -53,6 +59,7 @@ async function relockReruns(env, grant, now) {
   }
 }
 
+/** @param {ReportGrantRow} row */
 function grantView(row) {
   return {
     id: row.id,
@@ -69,6 +76,7 @@ function grantView(row) {
   };
 }
 
+/** @param {unknown} value */
 function siteHost(value) {
   const text = String(value || "")
     .trim()
@@ -77,6 +85,8 @@ function siteHost(value) {
   return bareHost(/^https?:\/\//.test(text) ? text : `https://${text}`);
 }
 
+/** @param {D1Database} db @param {string} ownerEmail @param {{ reportId: string, host: string }} target
+ * @returns {Promise<GrantedReport | null>} */
 async function reportToGrant(db, ownerEmail, { reportId, host }) {
   if (reportId) {
     if (!isSafeReportId(reportId)) return null;
@@ -94,6 +104,7 @@ async function reportToGrant(db, ownerEmail, { reportId, host }) {
     .first();
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string, ownerEmail: string, report: GrantedReport }} grant */
 async function emailTheUnlock(request, env, { id, ownerEmail, report }) {
   const origin = new URL(request.url).origin;
   const outcome = await sendReportUnlockedEmail(env, {
@@ -108,18 +119,22 @@ async function emailTheUnlock(request, env, { id, ownerEmail, report }) {
     .run();
 }
 
+/** @param {Request} request @param {Env} env */
 export async function listReportGrants(request, env) {
   const admin = await adminAccessStatus(request, env, "list-report-grants");
   if (!admin.ok) return adminDeniedJson(admin);
+  /** @type {D1Result<ReportGrantRow>} */
   const rows = await env.WAITLIST_DB.prepare(`SELECT * FROM report_grants ORDER BY granted_at DESC LIMIT ?`)
     .bind(LIST_LIMIT)
     .all();
-  return jsonNoStore({ ok: true, grants: (rows.results || []).map(grantView) });
+  return jsonNoStore({ ok: true, grants: (rows.results || []).map((row) => grantView(row)) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function createReportGrant(request, env) {
   const admin = await adminAccessStatus(request, env, "grant-report");
   if (!admin.ok) return adminDeniedJson(admin);
+  /** @type {{ email?: unknown, reportId?: unknown, site?: unknown, note?: unknown } | null} */
   const body = await request.json().catch(() => ({}));
   const ownerEmail = normalizeEmail(body?.email || "");
   if (!ownerEmail) return jsonNoStore({ error: "Enter the account's email." }, 400);
@@ -158,15 +173,18 @@ export async function createReportGrant(request, env) {
   await preserveReportIds(env, [report.id]);
   await logAdminAction(request, env, "grant-report", true, admin.actorEmail, `${ownerEmail} ${report.id}`);
   await emailTheUnlock(request, env, { id, ownerEmail, report });
+  /** @type {ReportGrantRow | null} */
   const row = await db.prepare(`SELECT * FROM report_grants WHERE id = ?`).bind(id).first();
-  return jsonNoStore({ ok: true, grant: grantView(row) });
+  return jsonNoStore({ ok: true, grant: grantView(/** @type {ReportGrantRow} inserted just above */ (row)) });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id?: string } | undefined} params */
 export async function revokeReportGrant(request, env, params) {
   const admin = await adminAccessStatus(request, env, "revoke-report-grant");
   if (!admin.ok) return adminDeniedJson(admin);
   const db = env.WAITLIST_DB;
   const now = new Date().toISOString();
+  /** @type {ReportGrantRow | null} */
   const grant = await db
     .prepare(`UPDATE report_grants SET revoked_at = ?, revoked_by = ? WHERE id = ? AND revoked_at IS NULL RETURNING *`)
     .bind(now, admin.actorEmail, String(params?.id || ""))

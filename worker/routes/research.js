@@ -398,7 +398,15 @@ async function runBacklinks(env, who, report, input, options) {
     if (kind === "broken") {
       const links = await backlinkReport(env, who, { report: kind, target }, options);
       if (own && target !== own)
-        await saveBrokenProspects(env, who.ownerEmail, own, target, links).catch((error) =>
+        await saveBrokenProspects(
+          env,
+          who.ownerEmail,
+          own,
+          target,
+          /** @type {Parameters<typeof saveBrokenProspects>[4]} kind is "broken", so these are broken-link rows */ (
+            links
+          )
+        ).catch((error) =>
           console.error(
             "Saving broken link prospects failed",
             /** @type {Error | undefined} */ (error)?.message || error

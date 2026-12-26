@@ -114,7 +114,8 @@ const RESEAL = [
     table: "tracker_connections",
     column: "config_sealed",
     box: json,
-    context: (row, email) => trackerSealContext(email, row.provider)
+    context: (row, email) =>
+      trackerSealContext(email, /** @type {string} tracker_connections.provider is NOT NULL */ (row.provider))
   },
   {
     table: "vendor_connections",
@@ -133,7 +134,8 @@ const RESEAL = [
     table: "ghl_connections",
     column: "token_sealed",
     box: json,
-    context: (row, email) => ghlSealContext(email, row.location_id)
+    context: (row, email) =>
+      ghlSealContext(email, /** @type {string} ghl_connections.location_id is NOT NULL */ (row.location_id))
   },
   {
     table: "fix_connections",

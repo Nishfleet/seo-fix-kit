@@ -1,5 +1,4 @@
 TS2322: Type '{ connected: boolean; daily: never[]; analytics: never[]; history: never[]; } | { connected: boolean; searchConsole: boolean; analytics: any; hasA
-TS2353: Object literal may only specify known properties, and 'startDate' does not exist in type '{ pages?: never[] | undefined; }'.
 TS7006: Parameter 'applications' implicitly has an 'any' type.
 TS7006: Parameter 'baseline' implicitly has an 'any' type.
 TS7006: Parameter 'change' implicitly has an 'any' type.

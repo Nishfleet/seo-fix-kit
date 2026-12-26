@@ -1,5 +1,3 @@
-TS2339: Property 'action' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
-TS2339: Property 'events' does not exist on type '{ ok: boolean; action: any; events: string[]; } | { ok: boolean; error: any; status: number; }'.
 TS7006: Parameter '_params' implicitly has an 'any' type.
 TS7006: Parameter 'ctx' implicitly has an 'any' type.
 TS7006: Parameter 'ctx' implicitly has an 'any' type.

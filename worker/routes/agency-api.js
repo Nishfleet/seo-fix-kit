@@ -9,10 +9,17 @@ import { updateScheduleClients } from "./audits.js";
 import { resolveApiAuditReport, teaserLock } from "./developer-api.js";
 import { createReportShare, listReportShares } from "./shares.js";
 
+/** @typedef {import("../lib/auth.js").ApiAccess} ApiAccess */
+/** @template P @typedef {(request: Request, env: Env, params: P, origin: string, ctx: ExecutionContext) => Promise<Response> | Response} RouteHandler */
+/** @typedef {(request: Request, env: Env, params: Record<string, string>, origin: string, ctx: ExecutionContext) => Promise<Response>} ApiRoute */
+/** @typedef {{ host: string, name: string, archived: boolean, lastScore: number | null, lastNotScored?: boolean, lastReportId: string, lastAuditAt: string, reports: number, portalUsers: unknown[], implementation: unknown, language: string, timeZone: string }} AgencyClientJson A client as /api/agency/clients lists it */
+
 const COMPARE_LIMIT = 10;
 const enc = encodeURIComponent;
-const camel = (key) => key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+/** @param {string} key */
+const camel = (key) => key.replace(/_([a-z])/g, (_, /** @type {string} */ letter) => letter.toUpperCase());
 
+/** @param {Request} request @param {Env} env */
 async function gate(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return { response: apiAccessResponse(access) };
@@ -20,13 +27,16 @@ async function gate(request, env) {
   return { access };
 }
 
+/** @param {Request} request @returns {Promise<Record<string, unknown> | undefined>} the JSON body with camelCase keys; undefined for a GET or DELETE */
 async function readBody(request) {
   if (!["POST", "PUT", "PATCH"].includes(request.method)) return undefined;
+  /** @type {unknown} */
   const input = await request.json().catch(() => null);
   if (!input || typeof input !== "object" || Array.isArray(input)) return {};
   return Object.fromEntries(Object.entries(input).map(([key, value]) => [camel(key), value]));
 }
 
+/** @param {Request} request @param {ApiAccess} access @param {string} path @param {string} [method] @param {unknown} [body] */
 function inner(request, access, path, method = request.method, body = undefined) {
   return grantAccess(
     new Request(new URL(path, request.url), {
@@ -38,6 +48,7 @@ function inner(request, access, path, method = request.method, body = undefined)
   );
 }
 
+/** @param {Request} request @param {Env} env @param {ApiAccess} access @param {unknown} id */
 async function auditReport(request, env, access, id) {
   const resolved = await resolveApiAuditReport(env, access, String(id || ""));
   if (resolved.ok) return { reportId: resolved.report.id };
@@ -49,6 +60,7 @@ async function auditReport(request, env, access, id) {
   };
 }
 
+/** @param {AgencyClientJson} client @param {number | null | undefined} previous */
 const clientView = (client, previous) => ({
   host: client.host,
   name: client.name,
@@ -66,8 +78,10 @@ const clientView = (client, previous) => ({
   timeZone: client.timeZone
 });
 
+/** @param {Env} env @param {string} owner @param {string[]} hosts @returns {Promise<Map<string, number | null>>} */
 async function previousScores(env, owner, hosts) {
   if (!hosts.length) return new Map();
+  /** @type {D1Result<{ target_host: string, score: number | null }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT target_host, score FROM (SELECT target_host, score, ROW_NUMBER() OVER (PARTITION BY target_host ORDER BY
       created_at DESC) AS position FROM audit_reports WHERE owner_email = ? AND served_error IS NULL AND target_host IN
@@ -78,15 +92,12 @@ async function previousScores(env, owner, hosts) {
   return new Map(rows.results.map((row) => [row.target_host, row.score]));
 }
 
-export async function apiListClients(request, env, _params, origin) {
+/** @param {Request} request @param {Env} env */
+export async function apiListClients(request, env) {
   const allowed = await gate(request, env);
   if (allowed.response) return allowed.response;
-  const response = await agency.listAgencyClients(
-    inner(request, allowed.access, "/api/agency/clients"),
-    env,
-    {},
-    origin
-  );
+  const response = await agency.listAgencyClients(inner(request, allowed.access, "/api/agency/clients"), env);
+  /** @type {{ clients: AgencyClientJson[], portalUrl: string }} the /api/agency/clients answer, or its error body when not ok */
   const data = await response.json();
   if (!response.ok) return jsonNoStore(data, response.status);
   const wanted = (new URL(request.url).searchParams.get("hosts") || "")
@@ -111,6 +122,7 @@ export async function apiListClients(request, env, _params, origin) {
   });
 }
 
+/** @param {RouteHandler<{ host: string }>} handler @param {(host: string) => string} path @returns {ApiRoute} */
 const hostRoute = (handler, path) => async (request, env, params, origin, ctx) => {
   const allowed = await gate(request, env);
   if (allowed.response) return allowed.response;
@@ -124,12 +136,14 @@ export const apiUpdateClient = hostRoute(agency.updateAgencyClient, (host) => `/
 export const apiGetClientLog = hostRoute(agency.getAgencyWorkLog, (host) => `/api/agency/clients/${enc(host)}/log`);
 export const apiAddClientLog = hostRoute(agency.addAgencyWorkNote, (host) => `/api/agency/clients/${enc(host)}/log`);
 
+/** @param {Request} request @param {Env} env @param {{ host?: string }} params */
 export async function apiSetClientReport(request, env, params) {
   const allowed = await gate(request, env);
   if (allowed.response) return allowed.response;
   const host = agency.hostParam(params.host);
   if (!host) return jsonNoStore({ error: "Use a client domain, like example.com." }, 400);
   const bare = host.replace(/^www\./, "");
+  /** @type {({ id: string } & Record<string, unknown>) | null} */
   const schedule = await env.WAITLIST_DB.prepare(
     `SELECT * FROM audit_schedules WHERE owner_email = ? AND target_host IN (?, ?) AND status = 'active'
       ORDER BY updated_at DESC LIMIT 1`
@@ -153,6 +167,7 @@ export async function apiSetClientReport(request, env, params) {
     inner(request, allowed.access, `/api/audit/schedules/${enc(schedule.id)}/clients`, "PUT", forwarded),
     env
   );
+  /** @type {{ schedule?: Record<string, unknown> }} the /api/audit/schedules/:id/clients answer, or its error body when not ok */
   const data = await response.json();
   if (!response.ok) return jsonNoStore(data, response.status);
   const saved = data.schedule || {};
@@ -171,6 +186,7 @@ export async function apiSetClientReport(request, env, params) {
   });
 }
 
+/** @param {RouteHandler<{}>} handler @param {string} path @returns {ApiRoute} */
 const plainRoute = (handler, path) => async (request, env, _params, origin, ctx) => {
   const allowed = await gate(request, env);
   if (allowed.response) return allowed.response;
@@ -184,6 +200,7 @@ export const apiStartProspects = plainRoute(agency.startProspects, "/api/agency/
 export const apiFindLeads = plainRoute(findLeads, "/api/agency/leads");
 export const apiListProposals = plainRoute(agency.listProposals, "/api/agency/proposals");
 
+/** @param {RouteHandler<{ id: string }>} handler @param {string} suffix @returns {ApiRoute} */
 const auditRoute = (handler, suffix) => async (request, env, params, origin, ctx) => {
   const allowed = await gate(request, env);
   if (allowed.response) return allowed.response;
@@ -208,6 +225,7 @@ export const apiDraftClientSummary = auditRoute(agency.runClientSummary, "client
 export const apiEditClientSummary = auditRoute(agency.updateClientSummary, "client-summary");
 export const apiSendToClients = auditRoute(agency.sendReportToClientsNow, "send-to-clients");
 
+/** @param {string} error */
 const notFound = (error) => jsonNoStore({ error }, 404);
 
 export const apiAddPortalUser = hostRoute(
@@ -215,11 +233,13 @@ export const apiAddPortalUser = hostRoute(
   (host) => `/api/agency/clients/${enc(host)}/portal-users`
 );
 
+/** @param {Request} request @param {Env} env @param {{ host?: string }} params */
 export async function apiListPortalUsers(request, env, params) {
   const allowed = await gate(request, env);
   if (allowed.response) return allowed.response;
   const host = agency.hostParam(params.host);
   if (!host) return jsonNoStore({ error: "Use a client domain, like example.com." }, 400);
+  /** @type {D1Result<{ email: string, created_at: string, last_login_at: string | null }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT email, created_at, last_login_at FROM client_portal_users WHERE owner_email = ? AND host = ?
       AND revoked_at IS NULL ORDER BY created_at`
@@ -233,6 +253,7 @@ export async function apiListPortalUsers(request, env, params) {
   });
 }
 
+/** @param {Request} request @param {Env} env @param {{ host?: string }} params */
 export async function apiRemovePortalUser(request, env, params) {
   const allowed = await gate(request, env);
   if (allowed.response) return allowed.response;
@@ -255,6 +276,7 @@ export async function apiRemovePortalUser(request, env, params) {
 
 export const apiCreateIntakeLink = plainRoute(createIntakeLink, "/api/agency/intake-links");
 
+/** @param {Request} request @param {Env} env @param {{ id?: string }} params */
 export async function apiRevokeIntakeLink(request, env, params) {
   const allowed = await gate(request, env);
   if (allowed.response) return allowed.response;
@@ -262,6 +284,7 @@ export async function apiRevokeIntakeLink(request, env, params) {
   return revokeIntakeLink(inner(request, allowed.access, `/api/agency/intake-links/${enc(id)}`, "DELETE"), env, { id });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id?: string, share_id?: string }} params */
 export async function apiRevokeShare(request, env, params) {
   const allowed = await gate(request, env);
   if (allowed.response) return allowed.response;
@@ -278,6 +301,7 @@ export async function apiRevokeShare(request, env, params) {
   return jsonNoStore({ ok: true, id: params.share_id, status: "revoked" });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id?: string }} params */
 export async function apiRevokeProposal(request, env, params) {
   const allowed = await gate(request, env);
   if (allowed.response) return allowed.response;

@@ -108,3 +108,12 @@ test("the alert email names the broken page and how often we check", () => {
   assert.equal(message.subject, "a.example: /pricing now says noindex");
   assert.match(message.text, /every hour/);
 });
+
+test("the same page with and without www is watched once", () => {
+  const pages = [
+    { url: "https://www.a.example/" },
+    { url: "https://www.a.example/pricing" },
+    { url: "https://a.example/pricing" }
+  ];
+  assert.deepEqual(keyPageUrls("https://a.example/", pages), ["https://a.example/", "https://www.a.example/pricing"]);
+});

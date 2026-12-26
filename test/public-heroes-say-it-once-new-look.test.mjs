@@ -34,7 +34,7 @@ test("a comparison page gives its which-to-pick advice once, in the picture, and
     for (const sentence of comparison.bestFor.match(/[^.!?]+[.!?]+/g).map((part) => part.trim()))
       assert.equal(count(main, `${plain(sentence)}</p>`), 1, `${comparison.slug}: ${sentence}`);
     assert.match(main, /<h2>Check the facts<\/h2>/, comparison.slug);
-    assert.match(main, /Other comparisons: /, comparison.slug);
+    assert.match(main, /Other comparisons:<\/span> /, comparison.slug);
   }
 });
 

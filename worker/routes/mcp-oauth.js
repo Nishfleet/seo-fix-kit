@@ -10,6 +10,11 @@ import { betaLogout } from "./access.js";
 import { insertApiToken, randomApiTokenSecret } from "./developer-api.js";
 import { CMS_READ_SCOPE, CMS_WRITE_SCOPE } from "../../shared/cms-scopes.js";
 
+/** @typedef {{ id: string, name: string, redirectUris: string[] }} OAuthClient */
+/** @typedef {Record<string, string>} AuthorizeParams The authorize request's fields, each a string ("" when missing) */
+/** @typedef {{ page: Response, redirect?: undefined, client?: undefined, redirectUri?: undefined } | { redirect: Response, page?: undefined, client?: undefined, redirectUri?: undefined } | { client: OAuthClient, redirectUri: string, page?: undefined, redirect?: undefined }} AuthorizeCheck */
+/** @typedef {{ code_hash: string, client_id: string, owner_email: string, redirect_uri: string, code_challenge: string, expires_at: string, scope: string | null, via_sso: number | null }} OAuthCodeRow An oauth_codes row */
+
 export const OAUTH_SCOPE = "seofixkit";
 export const MCP_OAUTH_SCOPE = "mcp:oauth";
 export const EXTENSION_SCOPE = "extension";
@@ -23,12 +28,13 @@ const REFRESH_TOKEN_DAYS = 90;
 const EXTENSION_TOKEN_DAYS = 90;
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-const escapeHtml = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]
-  );
+/** @type {Record<string, string>} */
+const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
+/** @param {unknown} value */
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+
+/** @param {Response} response */
 const cors = (response) => {
   response.headers.set("access-control-allow-origin", "*");
   response.headers.set("access-control-allow-methods", "GET, POST, OPTIONS");
@@ -37,16 +43,20 @@ const cors = (response) => {
   return response;
 };
 
+/** @param {unknown} value @param {number} [status] */
 const oauthJson = (value, status = 200) => {
   const response = cors(json(value, status));
   response.headers.set("cache-control", "no-store");
   return response;
 };
 
+/** @param {string} error @param {string} description @param {number} [status] */
 const oauthError = (error, description, status = 400) => oauthJson({ error, error_description: description }, status);
 
+/** @param {string} origin */
 export const resourceMetadataUrl = (origin) => `${origin}/.well-known/oauth-protected-resource`;
 
+/** @param {Request} request @param {string} [error] */
 export function mcpUnauthorized(request, error = "") {
   const origin = new URL(request.url).origin;
   const response = oauthJson(
@@ -65,6 +75,7 @@ export function mcpUnauthorized(request, error = "") {
   return response;
 }
 
+/** @param {Request} request @param {Env} env */
 export function openAiAppsChallenge(request, env) {
   const token = String(env.OPENAI_APPS_CHALLENGE || "").trim();
   if (!/^[\w.-]{8,200}$/.test(token)) return new Response("Not found", { status: 404, headers: secureHeaders() });
@@ -75,6 +86,7 @@ export function openAiAppsChallenge(request, env) {
 
 export const oauthPreflight = () => cors(new Response(null, { status: 204, headers: secureHeaders() }));
 
+/** @param {Request} request */
 export function protectedResourceMetadata(request) {
   const origin = new URL(request.url).origin;
   const response = oauthJson({
@@ -91,6 +103,7 @@ export function protectedResourceMetadata(request) {
   return response;
 }
 
+/** @param {Request} request */
 export function authorizationServerMetadata(request) {
   const origin = new URL(request.url).origin;
   const response = oauthJson({
@@ -114,6 +127,7 @@ export function authorizationServerMetadata(request) {
 }
 
 // upstream: RFC 8252 7.3 - loopback redirects may use any port; RFC 8252 7.1 - private-use URI schemes.
+/** @param {unknown} value */
 export function allowedRedirectUri(value) {
   const raw = String(value || "");
   if (!raw || raw.length > 500 || /[\s<>"]/.test(raw)) return false;
@@ -132,6 +146,7 @@ export function allowedRedirectUri(value) {
   );
 }
 
+/** @param {string} registered @param {string} requested */
 export function redirectMatches(registered, requested) {
   if (registered === requested) return true;
   try {
@@ -150,6 +165,7 @@ export function redirectMatches(registered, requested) {
   }
 }
 
+/** @param {string} verifier */
 export async function pkceS256(verifier) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   return btoa(String.fromCharCode(...digest))
@@ -158,6 +174,7 @@ export async function pkceS256(verifier) {
     .replace(/=+$/, "");
 }
 
+/** @param {Request} request @returns {Promise<Record<string, unknown>>} the JSON or form body's fields */
 async function readForm(request) {
   const type = (request.headers.get("content-type") || "").toLowerCase();
   if (type.includes("application/json")) {
@@ -168,7 +185,9 @@ async function readForm(request) {
   return Object.fromEntries(new URLSearchParams(text));
 }
 
+/** @param {Request} request @param {Env} env */
 export async function registerClient(request, env) {
+  /** @type {{ redirect_uris?: unknown, client_name?: unknown } | null} */
   const data = await request.json().catch(() => null);
   if (!data || typeof data !== "object") return oauthError("invalid_client_metadata", "Send client metadata as JSON.");
   const uris = Array.isArray(data.redirect_uris) ? data.redirect_uris.map(String) : [];
@@ -217,8 +236,10 @@ export async function registerClient(request, env) {
   );
 }
 
+/** @param {Env} env @param {unknown} clientId @returns {Promise<OAuthClient | null>} */
 async function loadClient(env, clientId) {
   if (!/^mcp_[a-f0-9]{32}$/.test(String(clientId || ""))) return null;
+  /** @type {{ id: string, client_name: string, redirect_uris_json: string } | null} */
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM oauth_clients WHERE id = ? LIMIT 1`).bind(clientId).first();
   if (!row) return null;
   let redirectUris;
@@ -230,6 +251,7 @@ async function loadClient(env, clientId) {
   return { id: row.id, name: row.client_name, redirectUris: Array.isArray(redirectUris) ? redirectUris : [] };
 }
 
+/** @param {{ scope?: unknown }} params */
 const isExtension = (params) =>
   String(params.scope || "")
     .split(" ")
@@ -246,6 +268,7 @@ const AUTHORIZE_KEYS = [
   "resource"
 ];
 
+/** @param {string} title @param {string} bodyHtml @param {{ status?: number, formTarget?: string }} [options] */
 function htmlPage(title, bodyHtml, { status = 200, formTarget = "" } = {}) {
   const headers = secureHeaders({
     "content-type": "text/html; charset=utf-8",
@@ -263,6 +286,7 @@ function htmlPage(title, bodyHtml, { status = 200, formTarget = "" } = {}) {
   return new Response(page, { status, headers });
 }
 
+/** @param {string} message @param {number} [status] @param {{ scope?: unknown }} [params] */
 const errorPage = (message, status = 400, params = {}) =>
   htmlPage(
     "Sign-in problem",
@@ -270,6 +294,7 @@ const errorPage = (message, status = 400, params = {}) =>
     { status }
   );
 
+/** @param {string} target @param {Record<string, string>} params */
 function redirectWithParams(target, params) {
   const url = new URL(target);
   for (const [key, value] of Object.entries(params)) if (value) url.searchParams.set(key, value);
@@ -279,6 +304,7 @@ function redirectWithParams(target, params) {
   });
 }
 
+/** @param {Env} env @param {AuthorizeParams} params @param {string} origin @returns {Promise<AuthorizeCheck>} */
 async function validateAuthorize(env, params, origin) {
   const client = await loadClient(env, params.client_id);
   if (!client) {
@@ -291,6 +317,7 @@ async function validateAuthorize(env, params, origin) {
   if (!client.redirectUris.some((registered) => redirectMatches(registered, redirectUri))) {
     return { page: errorPage("The app's return address doesn't match the one it registered.", 400, params) };
   }
+  /** @param {string} error @param {string} description */
   const fail = (error, description) => ({
     redirect: redirectWithParams(redirectUri, {
       error,
@@ -307,9 +334,14 @@ async function validateAuthorize(env, params, origin) {
   return { client, redirectUri };
 }
 
+/** @param {URLSearchParams | Record<string, unknown>} source @returns {AuthorizeParams} */
 function authorizeParams(source) {
+  const fields =
+    /** @type {Record<string, unknown> & { get?: (key: string) => string | null }} a URLSearchParams answers get, a parsed form answers by key */ (
+      source
+    );
   return Object.fromEntries(
-    AUTHORIZE_KEYS.map((key) => [key, String((typeof source.get === "function" ? source.get(key) : source[key]) ?? "")])
+    AUTHORIZE_KEYS.map((key) => [key, String((typeof fields.get === "function" ? fields.get(key) : fields[key]) ?? "")])
   );
 }
 
@@ -328,7 +360,7 @@ export function connectingAppName(value) {
 }
 
 /** @param {Request} request
- * @param {Record<string, any>} env
+ * @param {Env} env
  */
 export async function pendingAuthorize(request, env) {
   const saved = cookieValue(request, PENDING_COOKIE);
@@ -343,6 +375,7 @@ export async function pendingAuthorize(request, env) {
   });
 }
 
+/** @param {Request} request @param {AuthorizeParams} params @param {URL} url */
 function signInHandoff(request, params, url) {
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
   if (!url.searchParams.has("hop")) {
@@ -371,6 +404,7 @@ function signInHandoff(request, params, url) {
 const TEAMMATE_MESSAGE =
   "Only the workspace owner can connect apps to this workspace. Ask the owner to connect it, or switch to your own workspace and try again.";
 
+/** @param {Request} request @param {Env} env */
 export async function authorizePage(request, env) {
   const url = new URL(request.url);
   const params = authorizeParams(url.searchParams);
@@ -445,6 +479,7 @@ export function sentFromOwnPage(request, url) {
   return request.headers.get("sec-fetch-site") === "same-origin";
 }
 
+/** @param {Request} request @param {Env} env */
 export async function switchAuthorizeAccount(request, env) {
   const url = new URL(request.url);
   if (!sentFromOwnPage(request, url)) return errorPage("This form must be sent from SEO Fix Kit.", 403);
@@ -471,12 +506,14 @@ export async function switchAuthorizeAccount(request, env) {
   return new Response(null, { status: 303, headers });
 }
 
+/** @param {Request} request */
 export function resumeAuthorize(request) {
   const saved = cookieValue(request, PENDING_COOKIE);
   const target = saved && /^[\w%.~=&+*-]+$/.test(saved) ? `/oauth/authorize?${saved}&hop=1` : "/beta";
   return new Response(null, { status: 303, headers: secureHeaders({ location: target, "cache-control": "no-store" }) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function approveAuthorize(request, env) {
   const url = new URL(request.url);
   if (!sentFromOwnPage(request, url)) return errorPage("This form must be sent from SEO Fix Kit.", 403);
@@ -513,6 +550,7 @@ const refreshExpiry = () => new Date(Date.now() + REFRESH_TOKEN_DAYS * 86_400_00
 const accessExpiry = () => new Date(Date.now() + ACCESS_TOKEN_SECONDS * 1000).toISOString();
 const newRefreshToken = () => `sfk_refresh_${randomHex(32)}`;
 
+/** @param {Request} request @param {Env} env */
 export async function exchangeToken(request, env) {
   const form = await readForm(request);
   if (form.grant_type === "refresh_token") return refreshAccessToken(env, form);
@@ -533,6 +571,7 @@ export async function exchangeToken(request, env) {
     .run();
   if (Number(spent?.meta?.changes || 0) !== 1)
     return oauthError("invalid_grant", "This code expired or was already used.");
+  /** @type {OAuthCodeRow | null} */
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM oauth_codes WHERE code_hash = ? LIMIT 1`)
     .bind(codeHash)
     .first();
@@ -586,8 +625,8 @@ export async function exchangeToken(request, env) {
   });
 }
 
-/** @param {any} env worker env
- * @param {Record<string, any>} form the token request: refresh_token, and client_id when the client sends it
+/** @param {Env} env worker env
+ * @param {Record<string, unknown>} form the token request: refresh_token, and client_id when the client sends it
  * @returns {Promise<Response>} a new access token and a new refresh token; the one sent is spent, and sending a spent one again revokes the connection */
 async function refreshAccessToken(env, form) {
   const presented = String(form.refresh_token || "");
@@ -595,6 +634,7 @@ async function refreshAccessToken(env, form) {
     return oauthError("invalid_grant", "The refresh_token is missing or malformed.");
   const presentedHash = await sha256Hex(presented);
   const now = new Date().toISOString();
+  /** @type {{ id: string, oauth_client_id: string | null, refresh_expires_at: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, oauth_client_id, refresh_expires_at FROM api_tokens WHERE refresh_hash = ? AND status = 'active'
       AND revoked_at IS NULL LIMIT 1`

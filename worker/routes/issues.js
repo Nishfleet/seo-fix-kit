@@ -31,7 +31,10 @@ const card = (entry, origin) => `
             <span>${escapeHtml(cardLine(entry.why))}.</span>
           </li>`;
 
-export const issuesIndexHtml = (origin) =>
+const fullList = (origin = "") =>
+  `Looking for the full list? <a href="${origin}/checks">See all ${CHECK_CATALOGUE.length} checks, counted by area and severity</a>.`;
+
+export const issuesIndexHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,
     path: "/issues",
@@ -41,20 +44,25 @@ export const issuesIndexHtml = (origin) =>
     heading: "Every problem we check, explained",
     lead: "What each check looks for, why it matters for search and AI answers, and how to fix it. Your report links each problem here.",
     extraStyle: STYLE,
-    body: `
+    heroEnd: newLook ? `<p class="lead-more">${fullList(origin)}</p>` : "",
+    body: `${
+      newLook
+        ? ""
+        : `
       <section class="band">
-        <p>Looking for the full list? <a href="${origin}/checks">See all ${CHECK_CATALOGUE.length} checks, counted by area and severity</a>.</p>
-      </section>${ISSUE_AREAS.map((area) => {
-        const entries = ISSUE_LIBRARY.filter((entry) => entry.area === area.id);
-        return entries.length
-          ? `
+        <p>${fullList(origin)}</p>
+      </section>`
+    }${ISSUE_AREAS.map((area) => {
+      const entries = ISSUE_LIBRARY.filter((entry) => entry.area === area.id);
+      return entries.length
+        ? `
       <section class="band" id="${area.id}">
         <h2>${escapeHtml(area.title)}</h2>
         <ul class="issue-cards">${entries.map((entry) => card(entry, origin)).join("")}
         </ul>
       </section>`
-          : "";
-      }).join("")}`,
+        : "";
+    }).join("")}`,
     structuredData: [
       {
         "@context": "https://schema.org",

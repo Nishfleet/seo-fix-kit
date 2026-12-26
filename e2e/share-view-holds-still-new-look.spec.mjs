@@ -108,3 +108,37 @@ test("in the new look the Share view keeps one loading shape from the report req
   await expect(fresh.getByRole("button", { name: "Create link" })).toBeVisible();
   await context.close();
 });
+
+test("on a 390px phone the Share view's loading shape wraps its lede like the view, so More ways to share starts where it will draw", async ({
+  page,
+  request,
+  browser,
+  isMobile
+}, testInfo) => {
+  test.skip(!isMobile, "the width is set here, so the phone project is enough");
+  const { context, fresh, path } = await coldShareView(testInfo, request, page, browser, "share-shape-phone");
+  await fresh.setViewportSize({ width: 390, height: 844 });
+  const release = await holdRequests(fresh, /\/assets\/ReportView-[\w-]+\.js$/);
+  await fresh.goto(path);
+  const loading = fresh.getByRole("status", { name: "Loading Share and white-label" });
+  await expect(loading.locator(".nl-skel-share")).toBeVisible();
+  await settle(fresh);
+  const shape = {
+    field: await top(loading.locator(".nl-skel-share-field")),
+    more: await top(loading.locator(".nl-skel-share-more"))
+  };
+  release();
+  await expect(fresh.getByRole("button", { name: "Create link" })).toBeVisible();
+  await expect(loading).toHaveCount(0);
+  await settle(fresh);
+  const view = {
+    field: await top(fresh.locator(".share-nl-send-form")),
+    more: await top(fresh.locator(".share-nl-more"))
+  };
+  for (const key of /** @type {const} */ (["field", "more"]))
+    expect(
+      Math.abs(view[key] - shape[key]),
+      `${key}: loading at ${shape[key]}, drawn at ${view[key]}`
+    ).toBeLessThanOrEqual(2);
+  await context.close();
+});

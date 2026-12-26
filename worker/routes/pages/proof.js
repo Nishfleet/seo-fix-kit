@@ -1,7 +1,16 @@
 import { escapeHtml } from "../../../shared/html.js";
 import { RUM_WINDOW_DAYS } from "../../../shared/real-visitors.js";
 import { formatSpeedValue } from "../../lib/performance.js";
-import { heroActions, ldBlock, pageSocialHead, serviceLd, siteCtaBand, siteFooter, siteHeader } from "./layout.js";
+import {
+  heroActions,
+  ldBlock,
+  longDate,
+  pageSocialHead,
+  serviceLd,
+  siteCtaBand,
+  siteFooter,
+  siteHeader
+} from "./layout.js";
 
 /** @typedef {import("../../lib/performance.js").OwnSiteSpeed} OwnSiteSpeed */
 /** @typedef {import("../../lib/performance.js").SpeedReading} SpeedReading */
@@ -114,11 +123,12 @@ ${Object.entries(SPEED_LABELS)
 const problemsText = (count) => `${count} ${count === 1 ? "problem" : "problems"}`;
 /** @param {OwnHistoryDay} row */
 const historyFact = (row) => `${row.score}/100, ${problemsText(row.findings)} (${row.day})`;
-/** @param {string} day */
-const historyDay = (day) =>
-  `<time datetime="${day}">${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))}</time>`;
-/** @param {OwnHistoryDay} row */
-const historyFactHtml = (row) => `${row.score}/100, ${problemsText(row.findings)}, ${historyDay(row.day)}`;
+/** @param {string} day @param {boolean} newLook */
+const historyDay = (day, newLook) =>
+  `<time datetime="${day}">${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: newLook ? "long" : "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`))}</time>`;
+/** @param {OwnHistoryDay} row @param {boolean} newLook */
+const historyFactHtml = (row, newLook) =>
+  `${row.score}/100, ${problemsText(row.findings)}, ${historyDay(row.day, newLook)}`;
 
 /** @param {OwnHistory | null} history from ownScoreHistory: first, latest, lowest and weekly rows of our own daily audits
  * @param {string} origin site origin
@@ -131,7 +141,7 @@ const ownHistorySection = (history, origin, newLook) => {
             <caption>The last audit recorded in each week. Weeks start on Monday.</caption>
             <thead><tr><th scope="col">Week of</th><th scope="col">Score</th><th scope="col">Problems</th></tr></thead>
             <tbody>
-${history.weeks.map((row) => `              <tr><th scope="row">${historyDay(row.week)}</th><td>${row.score}/100</td><td>${row.findings}</td></tr>`).join("\n")}
+${history.weeks.map((row) => `              <tr><th scope="row">${historyDay(row.week, newLook)}</th><td>${row.score}/100</td><td>${row.findings}</td></tr>`).join("\n")}
             </tbody>
           </table>`;
   return `
@@ -139,9 +149,9 @@ ${history.weeks.map((row) => `              <tr><th scope="row">${historyDay(row
         <h2${newLook ? ` id="own-history-title"` : ""}>Our own site, audited every day</h2>
         <p>Every day SEO Fix Kit runs its own automated audit of <code>https://${host}/</code>, the same audit customers run, from our own account. These are the scores it recorded over the last ${history.windowDays} days, one per day (the last audit of each day). They are audit scores only: no traffic or ranking claim is made. Read <a href="${origin}/methodology">how the audit works</a>.</p>
         <dl>
-          <dt>First recorded</dt><dd>${historyFactHtml(history.first)}</dd>
-          <dt>Latest</dt><dd>${historyFactHtml(history.latest)}</dd>
-          <dt>Lowest</dt><dd>${historyFactHtml(history.lowest)}</dd>
+          <dt>First recorded</dt><dd>${historyFactHtml(history.first, newLook)}</dd>
+          <dt>Latest</dt><dd>${historyFactHtml(history.latest, newLook)}</dd>
+          <dt>Lowest</dt><dd>${historyFactHtml(history.lowest, newLook)}</dd>
           <dt>Days recorded</dt><dd>${history.count}</dd>
         </dl>
         ${newLook ? `<details class="fold"><summary>Score by week</summary>${table}</details>` : table}
@@ -178,12 +188,13 @@ const PROOF_STEP_CHANGES = [
 /** @param {boolean} newLook @param {number} index */
 const stepChange = (newLook, index) => (newLook ? `<p class="step-change">${PROOF_STEP_CHANGES[index]}</p>` : "");
 
-const proofReceipt = () => `      <section class="receipt" aria-label="Case details">
+/** @param {boolean} newLook */
+const proofReceipt = (newLook) => `      <section class="receipt" aria-label="Case details">
         <h2>Details</h2>
         <dl>
           <dt>Site</dt><dd>${escapeHtml(PROOF_CASE.siteLabel)} (${escapeHtml(PROOF_CASE.site)})</dd>
           <dt>Owner</dt><dd>${escapeHtml(PROOF_CASE.owner)}</dd>
-          <dt>Case date</dt><dd>${PROOF_CASE.caseDate}</dd>
+          <dt>Case date</dt><dd>${newLook ? longDate(PROOF_CASE.caseDate) : PROOF_CASE.caseDate}</dd>
           <dt>Audit</dt><dd>SEO Fix Kit production audit of <code>https://${PROOF_CASE.site}/</code></dd>
           <dt>Reruns</dt><dd>After fix 1: ${PROOF_CASE.intermediate.score}/100, ${PROOF_CASE.intermediate.findings} problems. After fix 2: ${PROOF_CASE.after.score}/100, ${PROOF_CASE.after.findings} problems.</dd>
           <dt>Approval</dt><dd>Owner-approved implementation pack; merged PRs ${PROOF_CASE.changes.map((change) => change.label).join(" and ")}</dd>
@@ -217,8 +228,8 @@ const proofBoundary = (hidden) => `      <section class="boundary">
 /** @param {boolean} newLook */
 const proofDetails = (newLook) =>
   newLook
-    ? `<details class="fold"><summary>What each fix changed, in technical terms</summary>${proofChanges(true).trim()}</details><details class="fold"><summary>Case details</summary>${proofReceipt().trim()}</details><details class="fold"><summary>What this case study does not claim</summary>${proofBoundary(true).trim()}</details>`
-    : `${proofReceipt()}${proofChanges(false)}${proofBoundary(false)}`;
+    ? `<details class="fold"><summary>What each fix changed, in technical terms</summary>${proofChanges(true).trim()}</details><details class="fold"><summary>Case details</summary>${proofReceipt(newLook).trim()}</details><details class="fold"><summary>What this case study does not claim</summary>${proofBoundary(true).trim()}</details>`
+    : `${proofReceipt(newLook)}${proofChanges(false)}${proofBoundary(false)}`;
 
 /** @param {string} origin @param {OwnSiteSpeed | null} [speed] @param {CustomerQuote[]} [quotes] @param {{ newLook?: boolean }} [options] @param {OwnHistory | null} [history] */
 export function proofCaseHtml(origin, speed = null, quotes = [], { newLook = false } = {}, history = null) {

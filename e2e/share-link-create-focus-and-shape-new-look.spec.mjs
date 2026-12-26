@@ -16,6 +16,7 @@ test("each Create link moves focus to the new link's Copy, and the panel's lates
   await expect(rows).toHaveCount(1);
   await expect(rows.first().getByRole("button", { name: "Copy link" })).toBeFocused();
 
+  await page.getByRole("textbox", { name: "Client name" }).first().fill("A second client");
   await create.click();
   await expect(rows).toHaveCount(2);
   await expect(rows.first().getByRole("button", { name: "Copy link" }), "the second new link's Copy").toBeFocused();

@@ -15,6 +15,8 @@ import { ownedLocalReport } from "./local-report.js";
 
 const LOCKED = "Sending review requests comes with the Pro and Agency Workspace plans.";
 
+/** @param {Request} request @param {Env} env
+ * @returns {Promise<{ response: Response } | { response?: undefined, access: unknown, ownerEmail: string, kit: import("../lib/review-request-send.js").ReportKit, site: string, allowed: boolean }>} */
 async function loadSite(request, env) {
   const loaded = await ownedLocalReport(request, env);
   if (loaded.response) return loaded;
@@ -27,6 +29,7 @@ async function loadSite(request, env) {
   };
 }
 
+/** @param {() => Promise<object>} work */
 async function guarded(work) {
   try {
     return jsonNoStore({ ok: true, ...(await work()) });
@@ -36,6 +39,7 @@ async function guarded(work) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getReportReviewRequests(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
@@ -43,17 +47,21 @@ export async function getReportReviewRequests(request, env) {
   return jsonNoStore({ ok: true, ...(await reviewRequestState(env, loaded.ownerEmail, loaded.site, loaded.kit)) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function sendReportReviewRequests(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
   if (!loaded.allowed) return jsonNoStore({ error: LOCKED, code: "PAID_FEATURE_LOCKED" }, 402);
-  const body = await request.json().catch(() => ({}));
+  const body = /** @type {Record<string, unknown>} client JSON; queueReviewRequests reads every field with ?. */ (
+    await request.json().catch(() => ({}))
+  );
   return guarded(async () => ({
     queued: await queueReviewRequests(env, loaded.ownerEmail, loaded.site, loaded.kit, body),
     ...(await reviewRequestState(env, loaded.ownerEmail, loaded.site, loaded.kit))
   }));
 }
 
+/** @param {Request} request @param {Env} env */
 export async function cancelReportReviewRequests(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
@@ -66,6 +74,7 @@ export async function cancelReportReviewRequests(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function accountAccess(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -74,13 +83,15 @@ async function accountAccess(request, env) {
   return { access };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function saveSmsSender(request, env) {
   const loaded = await accountAccess(request, env);
   if (loaded.response) return loaded.response;
-  const body = await request.json().catch(() => ({}));
+  const body = /** @type {Record<string, unknown> | null} client JSON */ (await request.json().catch(() => ({})));
   return guarded(async () => ({ sms: await saveSmsConnection(env, loaded.access.ownerEmail, body) }));
 }
 
+/** @param {Request} request @param {Env} env */
 export async function removeSmsSender(request, env) {
   const loaded = await accountAccess(request, env);
   if (loaded.response) return loaded.response;
@@ -88,6 +99,7 @@ export async function removeSmsSender(request, env) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function followReviewLink(request, env) {
   const token = new URL(request.url).pathname.split("/").pop();
   const target = reviewTarget(await recordReviewClick(env, token));

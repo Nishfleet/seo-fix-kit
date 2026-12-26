@@ -23,9 +23,25 @@ import { parseJson } from "./text.js";
 import { safeFetch } from "../../shared/url-safety.js";
 import { trustedAccessMode } from "./founder-access.js";
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} RankFetcher */
+/** @typedef {{ take(cost: number, vendor?: string): Promise<boolean>, refund(cost: number, vendor?: string): void, calls: number, used: number }} RankAllowance The part of a spend-budget allowance rank checks use */
+/** @typedef {{ code: number, name: string }} RankPlace */
+/** @typedef {{ position: number, url: string, domain: string }} QueuedHit */
+/** @typedef {{ keyword: string, checkedAt: string, position: number, url: string, organic: QueuedHit[], depth: number }} QueuedSnapshot */
+/** @typedef {{ task_id: string, owner_email: string, site_domain: string, market: string, keyword: string, depth: number | null, kind: string, posted_at: string }} RankTaskRow */
+/** @typedef {{ ownerEmail: string, domain: string, market: string, daily: boolean, snapshots: QueuedSnapshot[] }} CollectGroup */
+/** @typedef {{ ownerEmail: string, domain: string, market: string, keywords: unknown[] | null | undefined, depth: number, kind: string, allowance: RankAllowance | null | undefined, device?: string, engine?: string, place?: RankPlace | null, mobileShare?: boolean }} QueueRequest */
+/** @typedef {{ fetcher?: RankFetcher, now?: number }} RankRunOptions */
+
+/** @typedef {Record<string, (typeof KEYWORD_MARKETS)["US"] | undefined>} MarketTable */
+const MARKETS = /** @type {MarketTable} */ (KEYWORD_MARKETS);
+const ENGINE_NAMES = /** @type {Record<string, string | undefined>} */ (ENGINE_LABELS);
+
 const SERP_API = "https://api.dataforseo.com/v3/serp";
 const DAILY_MOBILE_KIND = "daily-mobile";
+/** @param {string} engine */
 const apiFor = (engine) => `${SERP_API}/${EXTRA_ENGINES.includes(engine) ? engine : "google"}/organic`;
+/** @param {string} engine @param {number} depth */
 export const engineCost = (engine, depth) => Number((enginePages(engine, depth) * QUEUED_PAGE_COST_USD).toFixed(6));
 const POST_BATCH = 100;
 const COLLECT_LIMIT = 300;
@@ -37,27 +53,32 @@ const DAILY_SITES_PER_RUN = 40;
 const TIMEOUT_MS = 30_000;
 const PENDING_CODES = new Set([40601, 40602]);
 
+/** @param {Partial<Env> | null | undefined} env */
 export const rankQueueOn = (env) => dataForSeoOn(env) && String(env?.RANK_QUEUE ?? "").trim() !== "false";
 
+/** @param {number} now */
 const day = (now) => new Date(now).toISOString().slice(0, 10);
 
+/** @param {Env} env */
 function authHeader(env) {
   return `Basic ${btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`)}`;
 }
 
+/** @param {any} payload DataForSEO task_get JSON (vendor JSON) @param {number} [depth] @returns {QueuedHit[]} */
 export function parseQueuedOrganic(payload, depth = 100) {
   const items = payload?.tasks?.[0]?.result?.[0]?.items;
   return (Array.isArray(items) ? items : [])
-    .filter((row) => row?.type === "organic")
-    .map((row, index) => ({
+    .filter((/** @type {any} */ row) => row?.type === "organic")
+    .map((/** @type {any} */ row, /** @type {number} */ index) => ({
       position: Number(row.rank_group) || index + 1,
       url: String(row.url || ""),
       domain: registrableDomain(row.url)
     }))
-    .filter((row) => row.domain && row.position <= depth)
-    .sort((a, b) => a.position - b.position);
+    .filter((/** @type {QueuedHit} */ row) => row.domain && row.position <= depth)
+    .sort((/** @type {QueuedHit} */ a, /** @type {QueuedHit} */ b) => a.position - b.position);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} domain @param {string} kind @param {number} now */
 async function recentlyQueued(env, ownerEmail, domain, kind, now) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT keyword FROM rank_tasks WHERE owner_email = ? AND site_domain = ? AND kind = ? AND posted_at >= ? LIMIT 5000`
@@ -68,6 +89,7 @@ async function recentlyQueued(env, ownerEmail, domain, kind, now) {
   return new Set((rows.results || []).map((row) => String(row.keyword).toLowerCase()));
 }
 
+/** @param {Env} env @param {QueueRequest} request @param {RankRunOptions} [options] @returns {Promise<{ queued: number, budgetSpent?: boolean }>} */
 export async function queueRankChecks(
   env,
   {
@@ -87,6 +109,7 @@ export async function queueRankChecks(
 ) {
   if (!rankQueueOn(env) || !env.WAITLIST_DB || !ownerEmail || !domain || !allowance) return { queued: 0 };
   const skip = await recentlyQueued(env, ownerEmail, domain, kind, now);
+  /** @type {string[]} */
   const wanted = [];
   for (const keyword of keywords || []) {
     const clean = cleanText(keyword, 200);
@@ -103,6 +126,7 @@ export async function queueRankChecks(
     : google && mobileShare
       ? mobileMarket(market)
       : engineMarket(market, google ? "google" : engine);
+  /** @type {string[]} */
   const affordable = [];
   let budgetSpent = false;
   for (const keyword of wanted) {
@@ -112,8 +136,8 @@ export async function queueRankChecks(
     }
     affordable.push(keyword);
   }
-  const location = near || KEYWORD_MARKETS[market]?.googleGeo || 2840;
-  const language = languageCode(KEYWORD_MARKETS[market]?.language);
+  const location = near || MARKETS[market]?.googleGeo || 2840;
+  const language = languageCode(MARKETS[market]?.language);
   const postedAt = new Date(now).toISOString();
   let queued = 0;
   for (let start = 0; start < affordable.length; start += POST_BATCH) {
@@ -137,8 +161,9 @@ export async function queueRankChecks(
     }).catch(() => null);
     const payload = response?.ok ? await response.json().catch(() => null) : null;
     const tasks = Array.isArray(payload?.tasks) ? payload.tasks : [];
+    /** @type {D1PreparedStatement[]} */
     const inserts = [];
-    tasks.forEach((task, index) => {
+    tasks.forEach((/** @type {any} */ task, /** @type {number} */ index) => {
       if (Number(task?.status_code) !== 20100 || !task.id || !batch[index]) return;
       inserts.push(
         env.WAITLIST_DB.prepare(
@@ -154,6 +179,7 @@ export async function queueRankChecks(
   return { queued, budgetSpent };
 }
 
+/** @param {Env} env @param {RankTaskRow} row @param {RankFetcher} fetcher @param {number} now @returns {Promise<{ status: string, snapshot?: QueuedSnapshot }>} */
 async function collectOne(env, row, fetcher, now) {
   const response = await fetcher(
     `${apiFor(engineOfMarket(row.market))}/task_get/advanced/${encodeURIComponent(row.task_id)}`,
@@ -184,6 +210,7 @@ async function collectOne(env, row, fetcher, now) {
   return { status: "failed" };
 }
 
+/** @param {Env} env @param {CollectGroup} group @param {QueuedSnapshot[]} fresh @param {number} now */
 async function alertDailyDrops(env, group, fresh, now) {
   try {
     const [history, rules] = await Promise.all([
@@ -204,7 +231,7 @@ async function alertDailyDrops(env, group, fresh, now) {
       mobile || (google && (await rankDevicesFor(env, group.ownerEmail, group.domain)) === "mobile")
         ? "mobile"
         : "desktop";
-    const engineLabel = ENGINE_LABELS[engineOfMarket(group.market)];
+    const engineLabel = ENGINE_NAMES[engineOfMarket(group.market)];
     const label = place?.code === near ? placeLabel(place.name) : mobile ? `${engineLabel} (mobile)` : engineLabel;
     await deliverRankAlerts(env, group.ownerEmail, {
       drops,
@@ -229,8 +256,10 @@ async function alertDailyDrops(env, group, fresh, now) {
   }
 }
 
+/** @param {Env} env @param {string} market @param {unknown} query @param {{ fetcher?: RankFetcher }} [options]
+ * @returns {Promise<{ place: { code: number, name: string } | null, suggestions: unknown[], unavailable?: boolean }>} */
 export async function findPlace(env, market, query, { fetcher = safeFetch } = {}) {
-  if (!dataForSeoOn(env) || !KEYWORD_MARKETS[market]) return { place: null, suggestions: [], unavailable: true };
+  if (!dataForSeoOn(env) || !MARKETS[market]) return { place: null, suggestions: [], unavailable: true };
   const response = await fetcher(`${SERP_API}/google/locations/${market.toLowerCase()}`, {
     headers: { authorization: authHeader(env) },
     signal: AbortSignal.timeout(TIMEOUT_MS)
@@ -241,9 +270,10 @@ export async function findPlace(env, market, query, { fetcher = safeFetch } = {}
   return matchPlace(rows, query);
 }
 
+/** @param {Env} env @param {RankRunOptions} [options] */
 export async function collectRankTasks(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!rankQueueOn(env) || !env.WAITLIST_DB) return { collected: 0 };
-  const rows =
+  const rows = /** @type {RankTaskRow[]} */ (
     (
       await env.WAITLIST_DB.prepare(
         `SELECT task_id, owner_email, site_domain, market, keyword, depth, kind, posted_at FROM rank_tasks
@@ -251,14 +281,17 @@ export async function collectRankTasks(env, { fetcher = safeFetch, now = Date.no
       )
         .bind(new Date(now - MIN_WAIT_MS).toISOString())
         .all()
-    ).results || [];
+    ).results || []
+  );
   if (!rows.length) return { collected: 0 };
   const outcomes = await runBounded(rows, COLLECT_CONCURRENCY, (row) =>
     collectOne(env, row, fetcher, now).catch(
       () => /** @type {{ status: string, snapshot?: undefined }} */ ({ status: "posted" })
     )
   );
+  /** @type {Map<string, CollectGroup>} */
   const groups = new Map();
+  /** @type {D1PreparedStatement[]} */
   const updates = [];
   rows.forEach((row, index) => {
     const outcome = outcomes[index];
@@ -296,18 +329,21 @@ export async function collectRankTasks(env, { fetcher = safeFetch, now = Date.no
   return { collected: updates.length };
 }
 
+/** @param {Env} env @param {RankRunOptions} [options] */
 export async function queueDailyRankChecks(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!rankQueueOn(env) || !env.WAITLIST_DB) return { sites: 0 };
   const today = day(now);
   const sites =
-    (
-      await env.WAITLIST_DB.prepare(
-        `SELECT owner_email, site_domain, market, access_mode, keywords_json FROM rank_daily_sites
+    /** @type {{ owner_email: string, site_domain: string, market: string | null, access_mode: string | null, keywords_json: string | null }[]} */ (
+      (
+        await env.WAITLIST_DB.prepare(
+          `SELECT owner_email, site_domain, market, access_mode, keywords_json FROM rank_daily_sites
           WHERE enabled = 1 AND (last_queued_day IS NULL OR last_queued_day < ?) LIMIT ${DAILY_SITES_PER_RUN}`
-      )
-        .bind(today)
-        .all()
-    ).results || [];
+        )
+          .bind(today)
+          .all()
+      ).results || []
+    );
   let queued = 0;
   for (const site of sites) {
     const claimed = await env.WAITLIST_DB.prepare(
@@ -322,7 +358,7 @@ export async function queueDailyRankChecks(env, { fetcher = safeFetch, now = Dat
     const limit = (await rankPlanFor(env, site.owner_email, plan, now)).daily;
     if (!limit) continue;
     const allowance = await monthlyAllowance(env, site.owner_email, plan, now);
-    const all = parseJson(site.keywords_json, []);
+    const all = /** @type {unknown[]} */ (parseJson(site.keywords_json, []));
     const devices = devicePlan(await rankDevicesFor(env, site.owner_email, site.site_domain), limit);
     const device = devices.primary;
     const market = await siteMarket(env, site.owner_email, site.site_domain);
@@ -375,6 +411,7 @@ export async function queueDailyRankChecks(env, { fetcher = safeFetch, now = Dat
   return { sites: sites.length, queued };
 }
 
+/** @param {Partial<Env>} env @param {string} ownerEmail @param {string} domain @returns {Promise<{ enabled: boolean, keywords: unknown[], lastQueuedDay: string | null }>} */
 export async function dailyRankSettings(env, ownerEmail, domain) {
   const row = await env.WAITLIST_DB?.prepare(
     `SELECT enabled, keywords_json, last_queued_day FROM rank_daily_sites WHERE owner_email = ? AND site_domain = ?`
@@ -385,10 +422,11 @@ export async function dailyRankSettings(env, ownerEmail, domain) {
   return {
     enabled: Boolean(row?.enabled),
     keywords: parseJson(row?.keywords_json, []),
-    lastQueuedDay: row?.last_queued_day || null
+    lastQueuedDay: /** @type {string | null} */ (row?.last_queued_day || null)
   };
 }
 
+/** @param {Env} env @param {{ ownerEmail: string, accessMode?: string, domain: string, market: string, enabled: unknown, keywords?: unknown[] | null }} settings @param {number} [now] */
 export async function saveDailyRankSettings(
   env,
   { ownerEmail, accessMode, domain, market, enabled, keywords },
@@ -421,6 +459,7 @@ export async function saveDailyRankSettings(
     .run();
 }
 
+/** @param {Partial<Env> | null | undefined} env @param {string} ownerEmail @param {string} domain @param {string} market */
 export async function saveDailyMarket(env, ownerEmail, domain, market) {
   if (!env?.WAITLIST_DB || !market) return;
   await env.WAITLIST_DB.prepare(`UPDATE rank_daily_sites SET market = ? WHERE owner_email = ? AND site_domain = ?`)
@@ -429,6 +468,7 @@ export async function saveDailyMarket(env, ownerEmail, domain, market) {
     .catch(() => null);
 }
 
+/** @param {Partial<Env> | null | undefined} env @param {string} ownerEmail @param {string} domain @param {string[] | null | undefined} keywords @param {string | null | undefined} market */
 export async function refreshDailyKeywords(env, ownerEmail, domain, keywords, market) {
   if (!env?.WAITLIST_DB || !keywords?.length) return;
   await env.WAITLIST_DB.prepare(

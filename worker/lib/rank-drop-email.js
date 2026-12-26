@@ -5,19 +5,28 @@ import { escapeHtml } from "../../shared/html.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 
+/** @typedef {import("../../shared/serp-insights.js").RankDrop} RankDrop */
+/** @typedef {Partial<ReturnType<typeof import("../../shared/serp-insights.js").rankMoves>>} RankMoves */
+/** @typedef {ReturnType<typeof import("../../shared/google-updates.js").updateSummary>} UpdateSummary */
+/** @typedef {{ down: string[], up: string[], pages: string[] }} MoveLines */
+/** @typedef {{ site?: string, drops?: RankDrop[], moves?: RankMoves | null, threshold?: number, reportUrl?: string, engine?: string, googleUpdates?: UpdateSummary[] }} RankAlert */
+
 const INK = "#0b0f0d";
 const MUTED = "#6b6f6c";
 const BAD = "#b42318";
 const SHOWN = 10;
 
+/** @param {number} value */
 const position = (value) => (value > 0 ? `#${value}` : "out of the top results");
 
+/** @param {{ keyword: string, from: number, to: number, url?: string }} drop */
 export function rankDropLine(drop) {
   return `"${drop.keyword}": ${position(drop.from)} to ${position(drop.to)}${drop.url ? ` (${drop.url})` : ""}`;
 }
 
 const GOOD = "#067647";
 
+/** @param {RankDrop[]} drops @param {RankMoves | null | undefined} moves @returns {MoveLines} */
 export function rankMoveLines(drops, moves) {
   const dropped = new Set(drops.map((row) => row.keyword));
   const left = (moves?.left || [])
@@ -39,6 +48,7 @@ export function rankMoveLines(drops, moves) {
   return { down: [...drops.map(rankDropLine), ...left], up, pages };
 }
 
+/** @param {{ drops: RankDrop[], lines: MoveLines, engine: string, site?: string, moves: RankMoves | null | undefined }} input */
 function subjectFor({ drops, lines, engine, site, moves }) {
   const total = lines.down.length + lines.up.length + lines.pages.length;
   if (drops.length && total === drops.length) {
@@ -53,12 +63,13 @@ function subjectFor({ drops, lines, engine, site, moves }) {
       return `"${moves.left[0].keyword}" left the top ${moves.left[0].band} on ${engine} for ${site}`;
     if (lines.up.length) return `${lines.up[0]} on ${engine} for ${site}`;
     if (lines.pages.length)
-      return `"${moves.pageChanged[0].keyword}" now ranks a different page on ${engine} for ${site}`;
+      return `"${/** @type {Required<RankMoves>} lines.pages has a line, so moves.pageChanged has a row */ (moves).pageChanged[0].keyword}" now ranks a different page on ${engine} for ${site}`;
   }
   if (!lines.down.length && !lines.pages.length) return `${lines.up.length} keywords moved up on ${engine} for ${site}`;
   return `${total} keyword changes on ${engine} for ${site}`;
 }
 
+/** @param {RankAlert} alert @param {{ unsubscribeUrl: string }} links */
 export function buildRankDropEmail(
   { site, drops = [], moves = null, threshold, reportUrl, engine = "Google", googleUpdates = [] },
   { unsubscribeUrl }
@@ -70,6 +81,7 @@ export function buildRankDropEmail(
   const summary = onlyDrops
     ? `Your latest rank check found ${count === 1 ? "a keyword" : `${count} keywords`} down ${threshold} or more places, or out of the results it checked, since the check before.`
     : "Your latest rank check found these changes since the check before.";
+  /** @param {string} title @param {string[]} list */
   const section = (title, list) => {
     if (!list.length) return { html: "", text: [] };
     const shown = list.slice(0, SHOWN);
@@ -100,7 +112,10 @@ export function buildRankDropEmail(
         ? ["Rank win", GOOD]
         : ["Rank changes", INK];
   const updateLines = (lines.down.length ? googleUpdates : [])
-    .filter((entry) => entry?.name)
+    .filter(
+      /** @param {UpdateSummary} entry @returns {entry is NonNullable<UpdateSummary>} */
+      (entry) => Boolean(entry?.name)
+    )
     .map((entry) =>
       entry.end
         ? `Google's ${entry.name} ran from ${entry.start} to ${entry.end}. Drops during an update often settle a week or two after it ends.`
@@ -117,7 +132,7 @@ export function buildRankDropEmail(
     ...updateLines.map(
       (line) => `<p style="color:${MUTED};font-size:14px;line-height:21px;margin:12px 0 0">${escapeHtml(line)}</p>`
     ),
-    emailButton(reportUrl, "See what changed"),
+    emailButton(reportUrl || "", "See what changed"),
     `<p style="color:${MUTED};font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)}` +
       ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop audit emails</a>.` +
       "</p>"
@@ -137,6 +152,7 @@ export function buildRankDropEmail(
   return { subject, html, text, preheader: summary, tag: onlyDrops ? "rank-drop" : "rank-alert" };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {RankAlert} alert */
 export async function sendRankDropEmail(env, ownerEmail, alert) {
   if (!(alert?.drops?.length || hasRankMoves(alert?.moves)) || !env.EMAIL || !emailSender(env)) return "skipped";
   try {

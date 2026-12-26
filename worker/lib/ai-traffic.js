@@ -7,11 +7,14 @@ export const AI_TRAFFIC_ROWS = 5000;
 export const AI_ANSWER_ENGINES = Object.freeze({ google: "Google AI Overviews", bing: "Copilot" });
 
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+/** @param {unknown} host */
 const bare = (host) =>
   String(host || "")
     .toLowerCase()
     .replace(/^www\./, "");
+/** @param {unknown[]} list */
 const marks = (list) => list.map(() => "?").join(", ");
+/** @param {unknown} value */
 const int = (value) => Math.round(Number(value) || 0);
 
 export async function crawlToVisitFor(env, owner, hosts, since, now = Date.now()) {
@@ -104,17 +107,22 @@ export async function aiTrafficForReport(env, owner, host, report = {}, now = Da
   }
 }
 
+/** @typedef {{ day: string, target_host: string, engine: string, crawls?: unknown, sessions?: unknown, impressions?: unknown, clicks?: unknown, citations?: unknown, estimated?: unknown }} TrafficDbRow */
+/** @typedef {{ day: string, host: string, engine: string, sessions: number, crawls: number, ai_impressions: number, ai_clicks: number, ai_estimated: boolean, clarity_sessions: number }} AiTrafficRow */
+
+/** @param {Env} env @param {string} owner @param {{ hosts?: string[], from?: string, to?: string, limit?: number, cleared?: boolean }} [options] */
 export async function aiTrafficRows(
   env,
   owner,
   { hosts = [], from = "", to = "", limit = AI_TRAFFIC_ROWS, cleared = false } = {}
 ) {
   const where = `owner_email = ?${hosts.length ? ` AND target_host IN (${marks(hosts)})` : ""} AND day >= ? AND day <= ?`;
+  /** @param {string} sql @returns {Promise<TrafficDbRow[]>} */
   const read = (sql) =>
     env.WAITLIST_DB.prepare(sql)
       .bind(owner, ...hosts, from || "0000", to || "9999", limit + 1)
       .all()
-      .then((found) => found.results || []);
+      .then((found) => /** @type {TrafficDbRow[]} */ (found.results || []));
   const sources = await Promise.all([
     read(
       `SELECT day, target_host, crawler AS engine, SUM(hits) AS crawls FROM crawler_hits WHERE ${where} GROUP BY day,
@@ -133,16 +141,18 @@ export async function aiTrafficRows(
           `SELECT day, target_host, source AS engine FROM gsc_ai_cleared c WHERE ${where} AND NOT EXISTS (SELECT 1 FROM
             gsc_ai_history h WHERE h.owner_email = c.owner_email AND h.target_host = c.target_host AND h.source =
             c.source AND h.day = c.day) ORDER BY day LIMIT ?`
-        ).catch(() => [])
-      : [],
+        ).catch(() => /** @type {TrafficDbRow[]} */ ([]))
+      : /** @type {TrafficDbRow[]} */ ([]),
     read(
       `SELECT day, target_host, engine, SUM(sessions) AS sessions FROM clarity_channels WHERE ${where} AND engine != ''
         GROUP BY day, target_host, engine ORDER BY day LIMIT ?`
-    ).catch(() => [])
+    ).catch(() => /** @type {TrafficDbRow[]} */ ([]))
   ]);
   const cut = sources.filter((rows) => rows.length > limit).map((rows) => rows[limit - 1].day);
   const before = cut.length ? cut.sort()[0] : "";
+  /** @type {Map<string, AiTrafficRow>} */
   const merged = new Map();
+  /** @param {TrafficDbRow} row @param {string | undefined} engine @param {Record<string, unknown>} values */
   const add = (row, engine, values) => {
     if (!engine) return;
     const host = bare(row.target_host);
@@ -158,20 +168,26 @@ export async function aiTrafficRows(
       ai_estimated: false,
       clarity_sessions: 0
     };
-    for (const [name, value] of Object.entries(values)) entry[name] += int(value);
+    for (const [name, value] of Object.entries(values))
+      /** @type {Record<string, number>} */ (/** @type {unknown} */ (entry))[name] += int(value);
     merged.set(key, entry);
     return entry;
   };
-  for (const row of sources[0]) add(row, CRAWLER_ENGINES[row.engine], { crawls: row.crawls });
+  for (const row of sources[0])
+    add(row, /** @type {Record<string, string | undefined>} */ (CRAWLER_ENGINES)[row.engine], { crawls: row.crawls });
   for (const row of sources[1]) add(row, row.engine, { sessions: row.sessions });
   for (const row of sources[2]) {
-    const entry = add(row, AI_ANSWER_ENGINES[row.engine], {
+    const entry = add(row, /** @type {Record<string, string | undefined>} */ (AI_ANSWER_ENGINES)[row.engine], {
       ai_impressions: row.engine === "bing" ? row.citations : row.impressions,
       ai_clicks: row.clicks
     });
     if (entry && Number(row.estimated) === 1) entry.ai_estimated = true;
   }
-  for (const row of sources[3]) add(row, AI_ANSWER_ENGINES[row.engine], { ai_impressions: 0, ai_clicks: 0 });
+  for (const row of sources[3])
+    add(row, /** @type {Record<string, string | undefined>} */ (AI_ANSWER_ENGINES)[row.engine], {
+      ai_impressions: 0,
+      ai_clicks: 0
+    });
   for (const row of sources[4]) add(row, row.engine, { clarity_sessions: row.sessions });
   const all = [...merged.values()].sort(
     (a, b) => a.day.localeCompare(b.day) || a.host.localeCompare(b.host) || a.engine.localeCompare(b.engine)

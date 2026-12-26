@@ -38,6 +38,22 @@ import { cleanText } from "./text.js";
 import { accessTokenFor, loadGoogleConnection } from "./google-connection.js";
 import { GoogleApiError, googleApi, googleError, googleFetch } from "./google-http.js";
 import { grantedScopes } from "./google-oauth.js";
+
+/** @typedef {import("../../shared/search-data.js").SearchConsoleRow} SearchConsoleRow */
+/** @typedef {import("../../shared/search-data.js").AnalyticsProperty} AnalyticsProperty */
+/** @typedef {import("../../shared/search-data.js").DateRange} DateRange */
+/** @typedef {{ dimensionValues?: ({ value?: string } | null)[], metricValues?: ({ value?: string } | null)[] } | null} AnalyticsRow A GA4 Data API report row (vendor JSON) */
+/** @typedef {{ property: string, displayName: string, account: string, hosts: string[] }} ListedProperty */
+/** @typedef {{ path: string, sessions: number, keyEvents: number, revenue: number }} LandingPage */
+/** @typedef {{ source: string, sessions: number, keyEvents: number }} AiSourceCount */
+/** @typedef {{ sessions: number, keyEvents: number, sources?: AiSourceCount[], pages?: { path: string, sessions: number }[] }} AiReferralSummary */
+/** @typedef {{ searchConsole?: boolean, analytics?: boolean }} GoogleScopes */
+/** @typedef {{ gscSiteUrl: string, ga4PropertyId: string, ga4PropertyName: string, host?: string, auto?: boolean, listFailed?: boolean }} SiteLink */
+/** @typedef {{ host: string, gscSiteUrl?: string, ga4PropertyId?: string, ga4PropertyName?: string, auto?: boolean }} SiteLinkInput */
+/** @typedef {{ owner_email?: string | null, target_url?: string | null, access_mode?: string, gsc_site_url?: string | null }} SearchDataJob The audit job fields the Google data step reads */
+/** @typedef {ReturnType<typeof buildSearchPerformance> & { aiReferrals?: unknown, brandSplit?: unknown, aiPages?: unknown, pulse?: unknown, ranges?: unknown, updateClicks?: unknown, trafficAlert?: unknown }} AuditSearchPerformance */
+/** @typedef {{ provider: string, label: string, traffic: { daily?: unknown[], pages?: { path: string, sessions: number }[], aiReferrals?: { sessions?: number } | null } }} PrivacySource */
+
 const SEARCH_CONSOLE_API = "https://searchconsole.googleapis.com/webmasters/v3";
 const ANALYTICS_ADMIN_API = "https://analyticsadmin.googleapis.com/v1beta";
 const ANALYTICS_DATA_API = "https://analyticsdata.googleapis.com/v1beta";
@@ -47,16 +63,24 @@ const ANALYTICS_STREAM_CONCURRENCY = 5;
 const URL_INSPECTION_API = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
 const LONG_WINDOW_DAYS = 90;
 
+/** @param {string | undefined} accessToken @returns {Promise<{ siteUrl: string, permissionLevel: string }[]>} */
 export async function listSearchConsoleSites(accessToken) {
   const payload = await googleApi(accessToken, `${SEARCH_CONSOLE_API}/sites`);
   return (Array.isArray(payload?.siteEntry) ? payload.siteEntry : [])
-    .filter((site) => site?.siteUrl && site.permissionLevel !== "siteUnverifiedUser")
-    .map((site) => ({ siteUrl: String(site.siteUrl), permissionLevel: String(site.permissionLevel || "") }));
+    .filter((/** @type {any} */ site) => site?.siteUrl && site.permissionLevel !== "siteUnverifiedUser")
+    .map((/** @type {any} */ site) => ({
+      siteUrl: String(site.siteUrl),
+      permissionLevel: String(site.permissionLevel || "")
+    }));
 }
 
+/** @param {string | undefined} accessToken @returns {Promise<ListedProperty[]>} */
 export async function listAnalyticsProperties(accessToken) {
+  /** @type {ListedProperty[]} */
   const properties = [];
+  /** @type {Set<string>} */
   const seen = new Set();
+  /** @type {Set<string>} */
   const tokens = new Set();
   let pageToken = "";
   for (let page = 0; page < MAX_ACCOUNT_SUMMARY_PAGES; page += 1) {
@@ -82,11 +106,12 @@ export async function listAnalyticsProperties(accessToken) {
   return properties;
 }
 
+/** @param {string | undefined} accessToken @param {string} propertyId @returns {Promise<string[]>} */
 async function analyticsPropertyHosts(accessToken, propertyId) {
   try {
     const streams = await googleApi(accessToken, `${ANALYTICS_ADMIN_API}/${propertyId}/dataStreams`);
     return (streams?.dataStreams || [])
-      .map((stream) => {
+      .map((/** @type {any} */ stream) => {
         try {
           return hostKey(new URL(stream?.webStreamData?.defaultUri || "").hostname);
         } catch {
@@ -99,10 +124,12 @@ async function analyticsPropertyHosts(accessToken, propertyId) {
   }
 }
 
+/** @param {string | undefined} accessToken @param {ListedProperty[]} properties @param {string} host */
 export async function findAnalyticsProperty(accessToken, properties, host) {
   const wanted = hostKey(host);
   if (!wanted || !properties.length) return null;
   const brand = brandToken(wanted);
+  /** @param {ListedProperty} property */
   const named = (property) => {
     const text = `${property.displayName} ${property.account}`.toLowerCase().replace(/[^a-z0-9.]/g, "");
     return text.includes(wanted) || (brand && text.includes(brand));
@@ -116,9 +143,10 @@ export async function findAnalyticsProperty(accessToken, properties, host) {
     if (pickAnalyticsProperty([property], wanted)) found = true;
     return property;
   });
-  return pickAnalyticsProperty(looked.filter(Boolean), wanted);
+  return pickAnalyticsProperty(/** @type {ListedProperty[]} */ (looked.filter(Boolean)), wanted);
 }
 
+/** @param {string | undefined} accessToken @param {unknown} propertyId */
 export async function readAnalyticsProperty(accessToken, propertyId) {
   if (!/^properties\/\d+$/.test(String(propertyId || ""))) return null;
   try {
@@ -131,6 +159,7 @@ export async function readAnalyticsProperty(accessToken, propertyId) {
   }
 }
 
+/** @param {string | undefined} accessToken @param {string} siteUrl @param {DateRange} range @param {string[]} dimensions */
 function searchAnalytics(accessToken, siteUrl, range, dimensions) {
   return querySearchAnalytics(accessToken, siteUrl, {
     ...range,
@@ -141,6 +170,7 @@ function searchAnalytics(accessToken, siteUrl, range, dimensions) {
   });
 }
 
+/** @param {string | undefined} accessToken @param {string} siteUrl @param {DateRange} range @param {string[]} dimensions @param {string} dataState */
 function freshSearchAnalytics(accessToken, siteUrl, range, dimensions, dataState) {
   return querySearchAnalytics(accessToken, siteUrl, {
     ...range,
@@ -153,6 +183,7 @@ function freshSearchAnalytics(accessToken, siteUrl, range, dimensions, dataState
 
 const AI_PAGE_ROWS = 1000;
 
+/** @param {string | undefined} accessToken @param {string} siteUrl @param {DateRange} range */
 function generativeAiPageRows(accessToken, siteUrl, range) {
   const covered = generativeAiRange(range);
   if (!covered) return Promise.resolve(null);
@@ -168,6 +199,7 @@ function generativeAiPageRows(accessToken, siteUrl, range) {
 
 const DISCOVER_NEWS_ROWS = 250;
 
+/** @param {string | undefined} accessToken @param {string} siteUrl @param {DateRange} range @param {string} type */
 function surfaceRows(accessToken, siteUrl, range, type) {
   return querySearchAnalytics(accessToken, siteUrl, {
     ...range,
@@ -177,7 +209,7 @@ function surfaceRows(accessToken, siteUrl, range, type) {
     dataState: "all"
   })
     .then((rows) =>
-      rows.map((row) => ({
+      rows.map((/** @type {SearchConsoleRow | null} */ row) => ({
         keys: [String(row?.keys?.[0] || "")],
         clicks: Number(row?.clicks || 0),
         impressions: Number(row?.impressions || 0)
@@ -186,6 +218,7 @@ function surfaceRows(accessToken, siteUrl, range, type) {
     .catch(() => []);
 }
 
+/** @param {string | undefined} accessToken @param {string} siteUrl @param {{ current: DateRange, previous: DateRange }} ranges */
 export async function discoverNewsRows(accessToken, siteUrl, ranges) {
   const [discover, discoverBefore, googleNews, googleNewsBefore] = await Promise.all([
     surfaceRows(accessToken, siteUrl, ranges.current, "discover"),
@@ -201,6 +234,7 @@ export async function discoverNewsRows(accessToken, siteUrl, ranges) {
   };
 }
 
+/** @param {string | undefined} accessToken @param {string} siteUrl @param {{ current: DateRange, previous: DateRange }} ranges */
 export async function visualSearchRows(accessToken, siteUrl, ranges) {
   const [current, previous] = await Promise.all([
     surfaceRows(accessToken, siteUrl, ranges.current, "webMultimodal"),
@@ -209,10 +243,12 @@ export async function visualSearchRows(accessToken, siteUrl, ranges) {
   return { range: ranges.current, current, previous };
 }
 
+/** @param {string | undefined} accessToken @param {unknown} url the page to notify about, sent as is in the JSON body @param {string} [type] @returns {Promise<any>} Google's answer (vendor JSON) */
 export async function publishUrlNotification(accessToken, url, type = "URL_UPDATED") {
   return googleApi(accessToken, "https://indexing.googleapis.com/v3/urlNotifications:publish", { url, type });
 }
 
+/** @param {string | undefined} accessToken @param {string} siteUrl @param {Record<string, unknown>} request @returns {Promise<any[]>} Search Console rows (vendor JSON) */
 export async function querySearchAnalytics(accessToken, siteUrl, request) {
   const payload = await googleApi(
     accessToken,
@@ -222,16 +258,19 @@ export async function querySearchAnalytics(accessToken, siteUrl, request) {
   return Array.isArray(payload?.rows) ? payload.rows : [];
 }
 
+/** @param {string | undefined} accessToken @param {string} siteUrl @param {string} url @returns {Promise<any>} the URL Inspection result (vendor JSON), or null */
 export async function inspectUrl(accessToken, siteUrl, url) {
   const payload = await googleApi(accessToken, URL_INSPECTION_API, { inspectionUrl: url, siteUrl });
   return payload?.inspectionResult || null;
 }
 
+/** @param {string | undefined} accessToken @param {string} siteUrl @returns {Promise<any[]>} Search Console sitemap entries (vendor JSON) */
 export async function listSitemaps(accessToken, siteUrl) {
   const payload = await googleApi(accessToken, `${SEARCH_CONSOLE_API}/sites/${encodeURIComponent(siteUrl)}/sitemaps`);
   return Array.isArray(payload?.sitemap) ? payload.sitemap : [];
 }
 
+/** @param {string | undefined} accessToken @param {string} siteUrl @param {string} feedpath */
 export async function submitSitemap(accessToken, siteUrl, feedpath) {
   const response = await googleFetch(
     `${SEARCH_CONSOLE_API}/sites/${encodeURIComponent(siteUrl)}/sitemaps/${encodeURIComponent(feedpath)}`,
@@ -240,6 +279,7 @@ export async function submitSitemap(accessToken, siteUrl, feedpath) {
   if (!response.ok) throw await googleError(response);
 }
 
+/** @param {string | undefined} accessToken @param {string} siteUrl @param {string[]} urls */
 async function inspectUrls(accessToken, siteUrl, urls) {
   const results = await runBounded(urls, 5, async (url) => {
     try {
@@ -253,6 +293,7 @@ async function inspectUrls(accessToken, siteUrl, urls) {
   return done.length ? done : null;
 }
 
+/** @param {string | undefined} accessToken @param {string} property @param {DateRange} range @param {string} host */
 async function analyticsLandingPages(accessToken, property, range, host) {
   const payload = await googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
     dateRanges: [range],
@@ -265,8 +306,9 @@ async function analyticsLandingPages(accessToken, property, range, host) {
     limit: 1000
   });
   const wanted = hostKey(host);
+  /** @type {LandingPage[]} */
   const pages = [];
-  for (const row of payload?.rows || []) {
+  for (const row of /** @type {AnalyticsRow[]} */ (payload?.rows || [])) {
     const [hostName, landingPage] = (row?.dimensionValues || []).map((value) => String(value?.value || ""));
     if (hostKey(hostName) !== wanted || !landingPage.startsWith("/")) continue;
     const [sessions, keyEvents, revenue] = (row?.metricValues || []).map((value) => Number(value?.value || 0));
@@ -275,6 +317,7 @@ async function analyticsLandingPages(accessToken, property, range, host) {
   return { pages, currencyCode: String(payload?.metadata?.currencyCode || "") };
 }
 
+/** @param {AnalyticsRow[]} [rows] @param {string} [host] */
 export function organicGoogleSessions(rows = [], host = "") {
   const wanted = hostKey(host);
   let sessions = 0;
@@ -286,6 +329,7 @@ export function organicGoogleSessions(rows = [], host = "") {
   return sessions;
 }
 
+/** @param {string | undefined} accessToken @param {string} property @param {DateRange} range @param {string} host */
 async function analyticsConsentGap(accessToken, property, range, host) {
   const [organic, daily] = await Promise.all([
     googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
@@ -316,7 +360,7 @@ async function analyticsConsentGap(accessToken, property, range, host) {
   ]);
   return {
     organicGoogleSessions: organicGoogleSessions(organic?.rows || [], host),
-    daily: (daily?.rows || []).map((row) => ({
+    daily: (daily?.rows || []).map((/** @type {AnalyticsRow} */ row) => ({
       date: String(row?.dimensionValues?.[0]?.value || ""),
       activeUsers: Number(row?.metricValues?.[0]?.value || 0) || 0,
       eventCount: Number(row?.metricValues?.[1]?.value || 0) || 0
@@ -352,9 +396,12 @@ const GA4_AI_DIMENSIONS = [
   { name: "sessionDefaultChannelGroup" }
 ];
 
+/** @param {AnalyticsRow[]} [rows] @param {string} [host] */
 export function aiReferralSummary(rows = [], host = "") {
   const wanted = hostKey(host);
+  /** @type {Map<string, AiSourceCount>} */
   const bySource = new Map();
+  /** @type {Map<string, number>} */
   const byPage = new Map();
   let sessions = 0;
   let keyEvents = 0;
@@ -388,6 +435,7 @@ export function aiReferralSummary(rows = [], host = "") {
   };
 }
 
+/** @param {string | undefined} accessToken @param {string} property @param {DateRange} range @param {string} host */
 async function analyticsAiReferrals(accessToken, property, range, host) {
   const payload = await googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
     dateRanges: [range],
@@ -400,8 +448,10 @@ async function analyticsAiReferrals(accessToken, property, range, host) {
   return aiReferralSummary(payload?.rows || [], host);
 }
 
+/** @param {number} events @param {number} sessions */
 const perSession = (events, sessions) => (sessions > 0 ? Math.round((events / sessions) * 1000) / 1000 : null);
 
+/** @param {{ pages: { path: string, sessions: number, keyEvents: number }[] }} [organic] @param {AiReferralSummary} [ai] @param {string[]} [aiPaths] */
 export function aiReferralReport(organic = { pages: [] }, ai = { sessions: 0, keyEvents: 0, pages: [] }, aiPaths = []) {
   const organicSessions = organic.pages.reduce((sum, page) => sum + page.sessions, 0);
   const organicEvents = organic.pages.reduce((sum, page) => sum + page.keyEvents, 0);
@@ -426,6 +476,7 @@ export function aiReferralReport(organic = { pages: [] }, ai = { sessions: 0, ke
   };
 }
 
+/** @param {string | undefined} accessToken @param {string} property @param {DateRange} range @param {string} host */
 export async function ga4AiReferralReport(accessToken, property, range, host) {
   const [organic, aiRows] = await Promise.all([
     analyticsLandingPages(accessToken, property, range, host),
@@ -438,6 +489,7 @@ export async function ga4AiReferralReport(accessToken, property, range, host) {
       limit: 1000
     })
   ]);
+  /** @type {AnalyticsRow[]} */
   const rows = aiRows?.rows || [];
   const wanted = hostKey(host);
   const aiPaths = rows
@@ -449,6 +501,7 @@ export async function ga4AiReferralReport(accessToken, property, range, host) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 export async function siteLinksFor(env, ownerEmail) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT target_host, gsc_site_url, ga4_property_id, ga4_property_name, auto, updated_at FROM google_site_links
@@ -459,6 +512,7 @@ export async function siteLinksFor(env, ownerEmail) {
   return rows.results;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {SiteLinkInput} link */
 export async function saveSiteLink(env, ownerEmail, link) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO google_site_links (owner_email, target_host, gsc_site_url, ga4_property_id, ga4_property_name, auto,
@@ -478,6 +532,7 @@ export async function saveSiteLink(env, ownerEmail, link) {
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host @param {string | undefined} accessToken @param {GoogleScopes} scopes @returns {Promise<SiteLink>} */
 export async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
   const saved = await env.WAITLIST_DB.prepare(
     `SELECT * FROM google_site_links WHERE owner_email = ? AND target_host = ? LIMIT 1`
@@ -492,6 +547,7 @@ export async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
     };
   }
   let listFailed = false;
+  /** @returns {never[]} */
   const failedList = () => {
     listFailed = true;
     return [];
@@ -513,7 +569,9 @@ export async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
   return link;
 }
 
+/** @param {unknown} current @param {unknown} previous */
 export function brandSplitFromSearchConsole(current, previous) {
+  /** @param {unknown} rows */
   const sum = (rows) => {
     const split = { branded: { clicks: 0, impressions: 0 }, nonBranded: { clicks: 0, impressions: 0 } };
     for (const row of Array.isArray(rows) ? rows : []) {
@@ -535,9 +593,11 @@ export function brandSplitFromSearchConsole(current, previous) {
   };
 }
 
+/** @param {unknown} current @param {unknown} previous @param {string} host */
 export function brandSplitFromQueries(current, previous, host) {
   const brand = brandToken(host);
   if (!brand) return null;
+  /** @param {unknown} rows */
   const sum = (rows) => {
     const split = { branded: { clicks: 0, impressions: 0 }, nonBranded: { clicks: 0, impressions: 0 } };
     for (const row of Array.isArray(rows) ? rows : []) {
@@ -558,12 +618,15 @@ export function brandSplitFromQueries(current, previous, host) {
 }
 
 const YEAR_MS = 364 * 24 * 60 * 60 * 1000;
+/** @param {string} day */
 const shiftDay = (day) => new Date(Date.parse(`${day}T00:00:00Z`) - YEAR_MS).toISOString().slice(0, 10);
 
+/** @param {DateRange} range */
 export function yearAgoRange(range) {
   return { startDate: shiftDay(range.startDate), endDate: shiftDay(range.endDate) };
 }
 
+/** @param {{ provider: string, label: string }} source */
 const privacyAnalyticsSource = (source) => ({
   property: source.provider,
   displayName: source.label,
@@ -574,6 +637,7 @@ const privacyAnalyticsSource = (source) => ({
 const COMPARISON_MISSING_WARNING =
   "Search Console didn't return the previous 28 days, so this report shows no change figures. The next audit tries again.";
 
+/** @param {Env} env @param {SearchDataJob} job */
 export async function searchDataForAudit(env, job) {
   const now = Date.now();
   const none = {
@@ -587,6 +651,7 @@ export async function searchDataForAudit(env, job) {
   };
   const ownerEmail = String(job.owner_email || "");
   if (!ownerEmail) return none;
+  /** @type {string} */
   let host;
   try {
     host = new URL(String(job.target_url)).hostname;
@@ -600,17 +665,20 @@ export async function searchDataForAudit(env, job) {
     accessMode: job.access_mode,
     range: ranges.current
   }).catch(() => null);
-  let privacy = chosen?.traffic ? chosen : null;
+  let privacy = /** @type {PrivacySource | null} */ (chosen?.traffic ? chosen : null);
+  /** @param {string[]} [warnings] */
   const privacyOnly = (warnings = []) => {
     const all = [...warnings, ...(chosen?.warning ? [chosen.warning] : [])];
     if (!privacy) return { ...none, warnings: all };
-    const searchPerformance = buildSearchPerformance({
-      host,
-      ranges,
-      analyticsProperty: privacyAnalyticsSource(privacy),
-      ga4Pages: analyticsPagesFromTraffic(privacy.traffic),
-      analyticsDaily: privacy.traffic.daily
-    });
+    const searchPerformance = /** @type {AuditSearchPerformance} */ (
+      buildSearchPerformance({
+        host,
+        ranges,
+        analyticsProperty: privacyAnalyticsSource(privacy),
+        ga4Pages: analyticsPagesFromTraffic(privacy.traffic),
+        analyticsDaily: privacy.traffic.daily
+      })
+    );
     if (privacy.traffic.aiReferrals?.sessions)
       searchPerformance.aiReferrals = { ...privacy.traffic.aiReferrals, keyEvents: 0, previousSessions: null };
     return {
@@ -660,12 +728,14 @@ export async function searchDataForAudit(env, job) {
       warnings.push(
         "Google didn't list all your properties just now, so some Google data may be missing. The next audit tries again."
       );
+    /** @template T @param {Promise<T>} promise @param {string} label */
     const settle = (promise, label) =>
-      promise.catch((error) => {
+      promise.catch((/** @type {{ message?: string } | null} */ error) => {
         warnings.push(`${label} data could not be read: ${cleanText(error?.message || "Google error.", 200)}`);
         return null;
       });
     let comparisonMissing = false;
+    /** @template T @param {Promise<T>} promise */
     const comparison = (promise) =>
       promise.catch(() => {
         comparisonMissing = true;
@@ -682,6 +752,7 @@ export async function searchDataForAudit(env, job) {
     const visualSearchPending = gsc
       ? visualSearchRows(accessToken, link.gscSiteUrl, ranges).catch(() => null)
       : Promise.resolve(null);
+    /** @param {DateRange} range */
     const pageRange = (range) =>
       gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, range, ["page"], "all") : null;
     const [
@@ -746,22 +817,27 @@ export async function searchDataForAudit(env, job) {
       gsc ? generativeAiPageRows(accessToken, link.gscSiteUrl, ranges.previous) : null
     ]);
     if (comparisonMissing) warnings.push(COMPARISON_MISSING_WARNING);
-    const searchPerformance = buildSearchPerformance({
-      host,
-      ranges,
-      comparison: !comparisonMissing,
-      searchConsoleSite: gscPages ? link.gscSiteUrl : "",
-      analyticsProperty: privacy
-        ? privacyAnalyticsSource(privacy)
-        : analytics
-          ? { property: link.ga4PropertyId, displayName: link.ga4PropertyName }
-          : null,
-      gscPages: gscPages || [],
-      gscPagesPrevious: gscPagesPrevious || [],
-      ga4Pages: privacy ? analyticsPagesFromTraffic(privacy.traffic) : analytics?.pages || [],
-      analyticsDaily: privacy?.traffic.daily,
-      currencyCode: analytics?.currencyCode || ""
-    });
+    const searchPerformance = /** @type {AuditSearchPerformance} */ (
+      buildSearchPerformance({
+        host,
+        ranges,
+        comparison: !comparisonMissing,
+        searchConsoleSite: gscPages ? link.gscSiteUrl : "",
+        analyticsProperty:
+          /** @type {AnalyticsProperty | undefined} null means none, and buildSearchPerformance reads it with ?. */ (
+            privacy
+              ? privacyAnalyticsSource(privacy)
+              : analytics
+                ? { property: link.ga4PropertyId, displayName: link.ga4PropertyName }
+                : null
+          ),
+        gscPages: gscPages || [],
+        gscPagesPrevious: gscPagesPrevious || [],
+        ga4Pages: privacy ? analyticsPagesFromTraffic(privacy.traffic) : analytics?.pages || [],
+        analyticsDaily: privacy?.traffic.daily,
+        currencyCode: analytics?.currencyCode || ""
+      })
+    );
     if (aiCurrent) searchPerformance.aiReferrals = { ...aiCurrent, previousSessions: aiPrevious?.sessions ?? null };
     else if (privacy?.traffic.aiReferrals?.sessions)
       searchPerformance.aiReferrals = { ...privacy.traffic.aiReferrals, keyEvents: 0, previousSessions: null };
@@ -774,7 +850,9 @@ export async function searchDataForAudit(env, job) {
           current: aiPages,
           previous: aiPagesBefore,
           allPages: gscPages,
-          range: generativeAiRange(ranges.current)
+          range: /** @type {DateRange} aiPages is only set when generativeAiPageRows found a covered range */ (
+            generativeAiRange(ranges.current)
+          )
         })
       : null;
     if (aiSearch) searchPerformance.aiPages = aiSearch;
@@ -807,7 +885,9 @@ export async function searchDataForAudit(env, job) {
     }
     const trafficAlert = gsc ? await latestTrafficAlert(env, ownerEmail, link.gscSiteUrl).catch(() => null) : null;
     if (trafficAlert) searchPerformance.trafficAlert = trafficAlert;
+    /** @type {ReturnType<typeof buildSearchOpportunities> | null} */
     let searchOpportunities = null;
+    /** @type {Set<string>} */
     const searchConsolePageKeys = new Set();
     if (queries && gscPages) {
       for (const row of gscPages) if (Number(row?.impressions) > 0) searchConsolePageKeys.add(pageKey(row?.keys?.[0]));
@@ -871,15 +951,20 @@ export async function searchDataForAudit(env, job) {
       warnings: [...new Set(warnings)]
     };
   } catch (error) {
-    return privacyOnly([cleanText(error?.message || "Google data could not be read.", 240)]);
+    return privacyOnly([
+      cleanText(/** @type {{ message?: string } | null} */ (error)?.message || "Google data could not be read.", 240)
+    ]);
   }
 }
 
 const PROOF_PAGE_LIMIT = 100;
 const PROOF_ROW_LIMIT = 25000;
+/** @param {unknown} value */
 const regexText = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** @param {string} value */
 const gaDay = (value) => `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`;
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host @param {{ pages?: string[], startDate?: string, endDate?: string }} [options] */
 export async function proofSearchData(env, ownerEmail, host, { pages = [], startDate, endDate } = {}) {
   const none = { connected: false, daily: [], analytics: [], history: [] };
   if (!googleConfigured(env) || !ownerEmail) return none;
@@ -955,6 +1040,7 @@ export async function proofSearchData(env, ownerEmail, host, { pages = [], start
       : null,
     gsc ? loadSearchHistory(env, ownerEmail, link.gscSiteUrl).catch(() => []) : []
   ]);
+  /** @type {Map<string, { day: string, page: string, clicks: number, impressions: number, keyEvents: number }>} */
   const rows = new Map();
   for (const row of daily || []) {
     const [date, page] = row.keys || [];
@@ -967,7 +1053,7 @@ export async function proofSearchData(env, ownerEmail, host, { pages = [], start
     });
   }
   const wanted = paths.length ? new Set(paths) : null;
-  for (const row of analyticsPages?.rows || []) {
+  for (const row of /** @type {NonNullable<AnalyticsRow>[]} */ (analyticsPages?.rows || [])) {
     const [date, landing] = (row.dimensionValues || []).map((value) => String(value?.value || ""));
     const path = landing.split("?")[0].replace(/\/+$/, "") || "/";
     if (!wanted?.has(path)) continue;
@@ -980,7 +1066,7 @@ export async function proofSearchData(env, ownerEmail, host, { pages = [], start
   return {
     connected: Boolean(gsc || ga4),
     searchConsole: Boolean(gsc),
-    analytics: (analyticsDays?.rows || []).map((row) => ({
+    analytics: (analyticsDays?.rows || []).map((/** @type {NonNullable<AnalyticsRow>} */ row) => ({
       day: gaDay(String(row.dimensionValues?.[0]?.value || "")),
       keyEvents: Number(row.metricValues?.[0]?.value || 0),
       revenue: Number(row.metricValues?.[1]?.value || 0)
@@ -991,9 +1077,13 @@ export async function proofSearchData(env, ownerEmail, host, { pages = [], start
   };
 }
 
+/** @param {number} ms */
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
+/** @template K
+ * @param {SearchConsoleRow[]} recent @param {SearchConsoleRow[]} before @param {K[]} keywords @param {number} threshold */
 export function searchConsoleMoves(recent, before, keywords, threshold) {
+  /** @param {SearchConsoleRow[]} rows */
   const position = (rows) =>
     new Map(rows.map((row) => [String(row?.keys?.[0] || "").toLowerCase(), Number(row?.position) || 0]));
   const now = position(recent);
@@ -1009,6 +1099,8 @@ export function searchConsoleMoves(recent, before, keywords, threshold) {
     .sort((a, b) => b.move - a.move);
 }
 
+/** @template K
+ * @param {Env} env @param {string} ownerEmail @param {string} host @param {K[]} keywords @param {{ threshold: number, now?: number }} options */
 export async function searchConsoleKeywordMoves(env, ownerEmail, host, keywords, { threshold, now = Date.now() }) {
   if (!keywords.length || !googleConfigured(env) || !ownerEmail) return [];
   const connection = await loadGoogleConnection(env, ownerEmail);
@@ -1019,6 +1111,7 @@ export async function searchConsoleKeywordMoves(env, ownerEmail, host, keywords,
   const link = await siteLinkFor(env, ownerEmail, host, accessToken, scopes);
   if (!link.gscSiteUrl) return [];
   const day = 86_400_000;
+  /** @param {string} startDate @param {string} endDate */
   const ask = (startDate, endDate) =>
     querySearchAnalytics(accessToken, link.gscSiteUrl, {
       startDate,

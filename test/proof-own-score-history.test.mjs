@@ -44,8 +44,8 @@ function seeded() {
 
 const env = (db, extra = {}) => ({ WAITLIST_DB: db, OWN_BRAND_OWNER_EMAIL: FOUNDER, ...extra });
 const day = (daysAgo) => dayIso(daysAgo).slice(0, 10);
-const shownDay = (iso) =>
-  `<time datetime="${iso}">${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`))}</time>`;
+const shownDay = (iso, newLook = false) =>
+  `<time datetime="${iso}">${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: newLook ? "long" : "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`))}</time>`;
 
 test("our own history reads the founder's last scored audit per day over the last 90 days", async () => {
   const history = await ownScoreHistory(env(seeded()), { now: NOW });
@@ -87,10 +87,10 @@ test("the proof page shows first, latest and lowest scores with dates in both lo
   for (const newLook of [false, true]) {
     const html = proofCaseHtml(ORIGIN, null, [], { newLook }, history);
     assert.match(html, /<h2( id="own-history-title")?>Our own site, audited every day<\/h2>/);
-    assert.ok(html.includes(`<dt>First recorded</dt><dd>81/100, 9 problems, ${shownDay(day(40))}</dd>`));
-    assert.ok(html.includes(`<dt>Latest</dt><dd>95/100, 2 problems, ${shownDay(day(1))}</dd>`));
-    assert.ok(html.includes(`<dt>Lowest</dt><dd>72/100, 14 problems, ${shownDay(day(10))}</dd>`));
-    assert.ok(html.includes(`<th scope="row">${shownDay(weekStart(day(1)))}</th><td>95/100</td><td>2</td>`));
+    assert.ok(html.includes(`<dt>First recorded</dt><dd>81/100, 9 problems, ${shownDay(day(40), newLook)}</dd>`));
+    assert.ok(html.includes(`<dt>Latest</dt><dd>95/100, 2 problems, ${shownDay(day(1), newLook)}</dd>`));
+    assert.ok(html.includes(`<dt>Lowest</dt><dd>72/100, 14 problems, ${shownDay(day(10), newLook)}</dd>`));
+    assert.ok(html.includes(`<th scope="row">${shownDay(weekStart(day(1)), newLook)}</th><td>95/100</td><td>2</td>`));
     assert.match(html, /href="https:\/\/seofixkit\.com\/methodology">how the audit works/);
     assert.match(html, /no traffic or ranking claim/);
     assert.equal(/<details class="fold"><summary>Score by week<\/summary>/.test(html), newLook);

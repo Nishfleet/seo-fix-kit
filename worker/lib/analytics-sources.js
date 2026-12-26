@@ -5,9 +5,6 @@ import { hostKey } from "../../shared/search-data.js";
 import { fetchPublicUrl, isPrivateHostname, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 
-/** @param {Parameters<typeof aiAssistantOf>[0]} value @returns {string} the assistant name, or "" */
-const assistantOf = (value) => String(aiAssistantOf(value) || "");
-
 /** @typedef {{ label: string, fields: string[], optional: string[], defaultBase?: string }} SourceSpec */
 /** @typedef {Record<string, string>} SourceConfig A source's saved settings, each a cleaned string */
 /** @typedef {{ startDate: string, endDate: string }} DateRange Days as YYYY-MM-DD, both included */
@@ -433,17 +430,17 @@ export function mapSourceResponses(provider, payloads = {}) {
       if (engine) {
         addTo(days, String(day || "").slice(0, 10), count(visitors), count(sessions));
         addTo(engines, engine, count(visitors), count(sessions));
-      } else addAi(assistantOf(ref), count(sessions));
+      } else addAi(aiAssistantOf(ref), count(sessions));
     }
     for (const [path, ref, visitors, sessions] of hogRows(payloads.pages)) {
       if (searchEngineOf(ref)) addTo(pages, pathOf(path), count(visitors), count(sessions));
-      else if (assistantOf(ref)) addTo(aiPages, pathOf(path), count(sessions), count(sessions));
+      else if (aiAssistantOf(ref)) addTo(aiPages, pathOf(path), count(sessions), count(sessions));
     }
   } else if (provider === "umami") {
     for (const row of umamiRows(payloads.referrers)) {
       const engine = searchEngineOf(row?.x);
       if (engine) addTo(engines, engine, count(row?.y), count(row?.y));
-      else addAi(assistantOf(row?.x), count(row?.y));
+      else addAi(aiAssistantOf(row?.x), count(row?.y));
     }
     for (const [key, payload] of Object.entries(payloads)) {
       if (key.startsWith("daily:")) {
@@ -459,7 +456,7 @@ export function mapSourceResponses(provider, payloads = {}) {
   } else if (provider === "plausible") {
     for (const row of Array.isArray(payloads.ai?.results) ? payloads.ai.results : []) {
       const [source, entry] = row?.dimensions || [];
-      addAi(assistantOf(source), count(row?.metrics?.[1]), pathOf(entry));
+      addAi(aiAssistantOf(source), count(row?.metrics?.[1]), pathOf(entry));
     }
     for (const row of plausibleRows(payloads.daily)) addTo(days, row.key.slice(0, 10), row.visitors, row.sessions);
     for (const row of plausibleRows(payloads.pages)) addTo(pages, pathOf(row.key), row.visitors, row.sessions);
@@ -479,12 +476,12 @@ export function mapSourceResponses(provider, payloads = {}) {
       const visits = count(row?.nb_visits);
       addTo(engines, String(row?.label || ""), count(row?.nb_uniq_visitors) || visits, visits);
     }
-    for (const row of matomoRows(payloads.ai)) addAi(assistantOf(row?.label), count(row?.nb_visits));
+    for (const row of matomoRows(payloads.ai)) addAi(aiAssistantOf(row?.label), count(row?.nb_visits));
   } else {
     for (const row of Array.isArray(payloads.daily) ? payloads.daily : [])
-      addAi(assistantOf(row?.referrer_hostname), count(row?.visits));
+      addAi(aiAssistantOf(row?.referrer_hostname), count(row?.visits));
     for (const row of Array.isArray(payloads.pages) ? payloads.pages : [])
-      if (assistantOf(row?.referrer_hostname))
+      if (aiAssistantOf(row?.referrer_hostname))
         addTo(aiPages, pathOf(row?.pathname), count(row?.visits), count(row?.visits));
     for (const row of fathomRows(payloads.daily)) {
       addTo(days, String(row?.date || "").slice(0, 10), count(row?.uniques), count(row?.visits));

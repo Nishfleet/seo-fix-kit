@@ -165,7 +165,7 @@ test("every limit the help center quotes matches the code that enforces it", asy
     ["add-sites-in-bulk", `Up to ${await number("worker/lib/site-claims.js", "BULK_SITE_MAX_ROWS")} rows per upload`],
     [
       "share-report",
-      `a password (${await number("worker/routes/shares.js", "REPORT_SHARE_PASSWORD_MIN_LENGTH")} characters or more)`
+      `a password (${await number("worker/routes/shares/bodies.js", "REPORT_SHARE_PASSWORD_MIN_LENGTH")} characters or more)`
     ],
     [
       "monitoring-and-alerts",

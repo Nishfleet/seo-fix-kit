@@ -15,7 +15,13 @@ const MAX_PAGES = 5;
 const PAGE_SIZE = 100;
 const MAX_PAUSES = 50;
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} OpenaiFetcher */
+/** @typedef {{ method?: string, params?: Record<string, unknown>, body?: unknown }} OpenaiCallOptions */
+/** @typedef {{ call: (path: string, options?: OpenaiCallOptions) => Promise<any> }} OpenaiAdsClient Calls the OpenAI Ads API; answers are its JSON as sent (vendor JSON) */
+/** @typedef {{ owner_email: string, api_key_enc: string, key_hint: string, account_id: string, account_name: string, status: string, last_error: string | null, created_at: string, updated_at: string, last_used_at: string | null }} OpenaiAdsConnectionRow An openai_ads_connections row */
+
 export class OpenaiAdsError extends Error {
+  /** @param {string} message @param {{ status?: number, invalidKey?: boolean }} [options] */
   constructor(message, { status = 0, invalidKey = false } = {}) {
     super(message);
     this.name = "OpenaiAdsError";
@@ -24,18 +30,23 @@ export class OpenaiAdsError extends Error {
   }
 }
 
+/** @param {Partial<Env>} env Only the OpenAI Ads switch and the sealing key are read */
 export function openaiAdsConfigured(env) {
   return env?.OPENAI_ADS_ENABLED === "true" && sealingConfigured(env);
 }
 
+/** @param {unknown} ownerEmail */
 export const keyContext = (ownerEmail) => `openai-ads-api-key:${String(ownerEmail).toLowerCase()}`;
 
+/** @param {unknown} value */
 export function normalizeOpenaiAdsKey(value) {
   const key = String(value || "").trim();
   return /^[A-Za-z0-9_.-]{20,300}$/.test(key) ? key : "";
 }
 
+/** @param {string} apiKey @param {OpenaiFetcher} [fetcher] @returns {OpenaiAdsClient} */
 export function openaiAdsClient(apiKey, fetcher = safeFetch) {
+  /** @param {string} path @param {OpenaiCallOptions} [options] @returns {Promise<any>} OpenAI Ads' JSON answer (vendor JSON) */
   const call = async (path, { method = "GET", params = {}, body } = {}) => {
     const url = new URL(`${API}/${path}`);
     for (const [name, value] of Object.entries(params))
@@ -69,6 +80,7 @@ export function openaiAdsClient(apiKey, fetcher = safeFetch) {
   return { call };
 }
 
+/** @param {OpenaiAdsClient} client @param {string} path @param {Record<string, unknown>} params */
 async function allPages(client, path, params) {
   const rows = [];
   let after = "";
@@ -82,6 +94,7 @@ async function allPages(client, path, params) {
   return { data: rows };
 }
 
+/** @param {OpenaiAdsClient} client */
 export async function fetchOpenaiAdAccount(client) {
   const payload = await client.call("ad_account");
   const account = payload?.ad_account || payload?.data || payload || {};
@@ -94,6 +107,7 @@ export async function fetchOpenaiAdAccount(client) {
   };
 }
 
+/** @param {string} timezone @param {number} [now] @param {number} [days] */
 export function dateRange(timezone, now = Date.now(), days = OPENAI_ADS_DAYS) {
   let today;
   try {
@@ -107,6 +121,7 @@ export function dateRange(timezone, now = Date.now(), days = OPENAI_ADS_DAYS) {
   return { type: "date_range", since: start.toISOString().slice(0, 10), until: today, timezone };
 }
 
+/** @param {OpenaiAdsClient} client @param {{ now?: number }} [options] */
 export async function fetchOpenaiAdsData(client, { now = Date.now() } = {}) {
   const account = await fetchOpenaiAdAccount(client);
   const [campaigns, insights] = await Promise.all([
@@ -122,12 +137,14 @@ export async function fetchOpenaiAdsData(client, { now = Date.now() } = {}) {
   return { account, campaigns: parseCampaignInsights(insights), statuses: parseCampaigns(campaigns) };
 }
 
+/** @param {Env} env @param {string} ownerEmail @returns {Promise<OpenaiAdsConnectionRow | null>} */
 export async function loadOpenaiAdsConnection(env, ownerEmail) {
   return env.WAITLIST_DB.prepare(`SELECT * FROM openai_ads_connections WHERE owner_email = ? LIMIT 1`)
     .bind(ownerEmail)
     .first();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} apiKey @param {{ id?: string, name?: string }} account */
 export async function saveOpenaiAdsConnection(env, ownerEmail, apiKey, account) {
   const now = new Date().toISOString();
   const sealed = await sealSecret(env, apiKey, keyContext(ownerEmail));
@@ -141,10 +158,12 @@ export async function saveOpenaiAdsConnection(env, ownerEmail, apiKey, account) 
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 export async function deleteOpenaiAdsConnection(env, ownerEmail) {
   await env.WAITLIST_DB.prepare(`DELETE FROM openai_ads_connections WHERE owner_email = ?`).bind(ownerEmail).run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} message */
 async function markNeedsNewKey(env, ownerEmail, message) {
   await env.WAITLIST_DB.prepare(
     `UPDATE openai_ads_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?
@@ -154,6 +173,7 @@ async function markNeedsNewKey(env, ownerEmail, message) {
     .run();
 }
 
+/** @param {Env} env @param {Pick<OpenaiAdsConnectionRow, "owner_email" | "api_key_enc">} connection @param {OpenaiFetcher} [fetcher] @returns {Promise<OpenaiAdsClient>} */
 export async function openaiAdsClientFor(env, connection, fetcher = safeFetch) {
   const apiKey = await openSecret(env, connection.api_key_enc, keyContext(connection.owner_email));
   if (!apiKey) {
@@ -166,7 +186,7 @@ export async function openaiAdsClientFor(env, connection, fetcher = safeFetch) {
   }
   const client = openaiAdsClient(apiKey, fetcher);
   return {
-    call: async (...args) => {
+    call: async (/** @type {Parameters<OpenaiAdsClient["call"]>} */ ...args) => {
       try {
         return await client.call(...args);
       } catch (error) {
@@ -178,6 +198,7 @@ export async function openaiAdsClientFor(env, connection, fetcher = safeFetch) {
   };
 }
 
+/** @param {Env} env @param {{ owner_email?: unknown, access_mode?: unknown }} job @param {{ fetcher?: OpenaiFetcher, now?: number }} [options] */
 export async function openaiAdsAccountForAudit(env, job, { fetcher = safeFetch, now = Date.now() } = {}) {
   const ownerEmail = String(job?.owner_email || "");
   if (!openaiAdsConfigured(env) || !ownerEmail) return null;
@@ -199,6 +220,7 @@ export async function openaiAdsAccountForAudit(env, job, { fetcher = safeFetch, 
   }
 }
 
+/** @param {OpenaiAdsClient} client @param {string[]} [campaignIds] */
 export async function pauseOpenaiCampaigns(client, campaignIds = []) {
   const outcomes = [];
   for (const id of campaignIds.slice(0, MAX_PAUSES)) {

@@ -4,6 +4,9 @@ import { emailSender, sendWorkerEmail } from "./email.js";
 import { hasSubscriptionPlan } from "./paid-features.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 
+/** @typedef {{ service: string, feeds: string, reconnect: string, lead?: string, impact?: string, path?: string, stopped?: boolean, products?: string, table?: string, label?: string | null }} BrokenService What an alert says about a connection that stopped working */
+/** @typedef {{ owner_email: string, site_host?: string | null, updated_at?: string | null, broken_at?: string | null }} BrokenRow */
+
 const PER_TICK = 25;
 
 export const BROKEN_CONNECTIONS = [
@@ -48,6 +51,7 @@ export const BROKEN_CONNECTIONS = [
   }
 ];
 
+/** @type {Record<string, BrokenService>} */
 export const BROKEN_SERVICES = {
   highlevel: {
     service: "HighLevel",
@@ -92,6 +96,8 @@ export const BROKEN_SERVICES = {
   }
 };
 
+/** @param {Partial<Env> | null | undefined} env @param {string | null | undefined} ownerEmail @param {string} service @param {unknown} ref
+ * @param {{ label?: unknown, reason?: unknown, site?: unknown }} [details] */
 export async function markConnectionBroken(env, ownerEmail, service, ref, { label = "", reason = "", site = "" } = {}) {
   if (!env?.WAITLIST_DB || !ownerEmail || !BROKEN_SERVICES[service]) return;
   await env.WAITLIST_DB.prepare(
@@ -112,6 +118,7 @@ export async function markConnectionBroken(env, ownerEmail, service, ref, { labe
     .catch((error) => console.error("Could not record a broken connection", error));
 }
 
+/** @param {Partial<Env> | null | undefined} env @param {string | null | undefined} ownerEmail @param {string} service @param {unknown} ref */
 export async function clearConnectionBroken(env, ownerEmail, service, ref) {
   if (!env?.WAITLIST_DB || !ownerEmail) return;
   await env.WAITLIST_DB.prepare(`DELETE FROM broken_connections WHERE owner_email = ? AND service = ? AND ref = ?`)
@@ -120,6 +127,7 @@ export async function clearConnectionBroken(env, ownerEmail, service, ref) {
     .catch((error) => console.error("Could not clear a broken connection", error));
 }
 
+/** @param {BrokenService} connection @param {string} reason @param {{ appOrigin: string, unsubscribeUrl?: string }} links */
 export function connectionBrokenMessage(connection, reason, { appOrigin, unsubscribeUrl = "" }) {
   const subject = connection.stopped
     ? `${connection.service} stopped${connection.label ? ` for ${connection.label}` : ""}`
@@ -155,6 +163,7 @@ export function connectionBrokenMessage(connection, reason, { appOrigin, unsubsc
   return { subject, html, text, preheader: lead, tag: "connection-broken" };
 }
 
+/** @param {Env} env @param {BrokenRow} row @param {BrokenService} connection @param {string} reason @param {string} appOrigin */
 async function alertOwner(env, row, connection, reason, appOrigin) {
   if (!(await hasSubscriptionPlan(env, row.owner_email).catch(() => false))) return "skipped";
   await sendBrokenEmail(env, row.owner_email, connection, reason, appOrigin).catch((error) =>
@@ -173,6 +182,7 @@ async function alertOwner(env, row, connection, reason, appOrigin) {
   return "alerted";
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {BrokenService} connection @param {string} reason @param {string} appOrigin */
 async function sendBrokenEmail(env, ownerEmail, connection, reason, appOrigin) {
   if (!env.EMAIL || !emailSender(env)) return;
   const preferences = await emailPreferencesFor(env, ownerEmail);
@@ -182,11 +192,14 @@ async function sendBrokenEmail(env, ownerEmail, connection, reason, appOrigin) {
   await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
 }
 
+/** @param {Env} env @param {number} [now] */
 export async function runConnectionAlerts(env, now = Date.now()) {
   const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
   const stamp = new Date(now).toISOString();
+  /** @type {{ service: string, outcome: string }[]} */
   const outcomes = [];
   for (const connection of BROKEN_CONNECTIONS) {
+    /** @type {D1Result<{ owner_email: string, last_error: string | null, updated_at: string | null }>} */
     const rows = await env.WAITLIST_DB.prepare(
       `SELECT owner_email, last_error, updated_at FROM ${connection.table} WHERE status = 'needs_reconnect' AND
         (broken_alerted_at IS NULL OR broken_alerted_at < updated_at) LIMIT ?`
@@ -201,13 +214,16 @@ export async function runConnectionAlerts(env, now = Date.now()) {
       outcomes.push({ service: connection.service, outcome });
     }
   }
-  const broken = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, service, ref, label, reason, site_host, broken_at FROM broken_connections WHERE alerted_at IS NULL
+  const broken =
+    /** @type {{ results: { owner_email: string, service: string, ref: string, label: string | null, reason: string, site_host: string | null, broken_at: string }[] }} */ (
+      await env.WAITLIST_DB.prepare(
+        `SELECT owner_email, service, ref, label, reason, site_host, broken_at FROM broken_connections WHERE alerted_at IS NULL
       ORDER BY broken_at LIMIT ?`
-  )
-    .bind(PER_TICK)
-    .all()
-    .catch(() => ({ results: [] }));
+      )
+        .bind(PER_TICK)
+        .all()
+        .catch(() => ({ results: [] }))
+    );
   for (const row of broken.results || []) {
     const connection = { ...BROKEN_SERVICES[row.service], label: row.label };
     const outcome = connection.service ? await alertOwner(env, row, connection, row.reason, appOrigin) : "skipped";

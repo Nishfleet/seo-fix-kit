@@ -10,6 +10,12 @@ import {
 } from "../../shared/email-layout.js";
 import { same } from "./email-language.js";
 
+/** @typedef {import("./email-language.js").Translator} Translator */
+/** @typedef {{ key?: unknown, pageUrl: string }} ChangedField A field Autopilot changed on a page */
+/** @typedef {{ kept?: ChangedField[], rolledBack?: ChangedField[], publishHeld?: boolean, error?: unknown }} AutopilotDetail */
+/** @typedef {{ site: string, applied?: number, kept?: number, rolledBack?: number, leftChanged?: number, unfinished?: boolean, staged?: number, detail: AutopilotDetail, paused?: string, reportUrl: string }} AutopilotRun */
+/** @typedef {{ unsubscribeUrl: string, t: Translator }} EmailLinks */
+
 export const AUTOPILOT_PAUSED =
   "More than half of last run's changes didn't show on the live site, so Autopilot paused. Check your cache or theme, then turn it on again.";
 
@@ -26,6 +32,7 @@ function keptLine(key, pageUrl, t) {
   return t(`title on ${pageUrl}`);
 }
 
+/** @param {AutopilotRun} run @param {{ unsubscribeUrl: string, t?: Translator }} links */
 export function buildAutopilotEmail(
   { site, applied, kept, rolledBack, leftChanged = 0, unfinished = false, staged = 0, detail, paused, reportUrl },
   { unsubscribeUrl, t = same }
@@ -100,6 +107,7 @@ export function buildAutopilotEmail(
   return { subject, html, text, preheader: reason || summary, tag: "autopilot" };
 }
 
+/** @param {Pick<AutopilotRun, "site" | "applied" | "leftChanged" | "detail" | "reportUrl">} run @param {EmailLinks} links */
 function unfinishedEmail({ site, applied, leftChanged, detail, reportUrl }, { unsubscribeUrl, t }) {
   const subject = t(`Autopilot couldn't finish on ${site}`);
   const summary =
@@ -136,6 +144,7 @@ function unfinishedEmail({ site, applied, leftChanged, detail, reportUrl }, { un
   return { subject, html, text, preheader: summary, tag: "autopilot" };
 }
 
+/** @param {{ site: string, staged: number, reportUrl: string }} run @param {EmailLinks} links */
 function stagedEmail({ site, staged, reportUrl }, { unsubscribeUrl, t }) {
   const subject =
     staged === 1 ? t(`1 fix is ready to approve on ${site}`) : t(`${staged} fixes are ready to approve on ${site}`);

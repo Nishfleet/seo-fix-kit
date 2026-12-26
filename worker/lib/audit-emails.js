@@ -30,14 +30,31 @@ import { siteKey } from "../../shared/chart-notes.js";
 import { whatMoved } from "../../shared/what-moved.js";
 import { siteNotes } from "./site-notes.js";
 
+/** @typedef {import("./email-language.js").Translator} Translator */
+/** @typedef {import("../../shared/report-teaser.js").TeaserReport} TeaserReport */
+/** @typedef {{ owner_email: string, audit_emails: string | null, marketing_emails: string | null, team_due_emails: string | null, lost_link_emails: string | null, new_link_emails: string | null, new_link_scope: string | null, unsubscribe_token: string }} EmailPreferenceRow An email_preferences row */
+/** @typedef {{ owner_email?: string | null, access_mode?: string | null, schedule_id?: string | null, max_pages?: unknown, target_url?: string | null, target_host?: string | null }} AuditEmailJob The audit_jobs columns the audit email reads */
+/** @typedef {{ severity?: string, title?: string, fix?: string, pageUrl?: string, platformLimit?: unknown, id?: string }} EmailFinding */
+/** @typedef {{ title?: string, after?: string }} CriticalChange */
+/** @typedef {{ status?: string, previous?: { id?: string } | null, summary?: { scoreDelta?: unknown, fixedIssuesCount?: unknown, newIssuesCount?: unknown, persistentIssuesCount?: unknown }, fixedIssues?: { title?: unknown }[], newIssues?: { title?: unknown }[], pageChanges?: { critical?: CriticalChange[], criticalCount?: unknown } }} EmailReportDelta */
+/** @typedef {Omit<TeaserReport, "findings"> & { findings?: EmailFinding[], reportPath?: string, reportDelta?: EmailReportDelta | null }} AuditEmailReport The saved report fields the audit email reads */
+/** @typedef {{ next_run_at?: string | null }} AutoSchedule The weekly check this audit just switched on */
+/** @typedef {{ title: string, pageCount: number, fix: string }} FixLine */
+/** @typedef {[label: string, value: string, color: string, note: string[] | ""]} StatCell */
+/** @typedef {[title: string, items: string[], tone: "accent" | "bad", mark: string]} TitledList */
+
+/** @type {Record<string, number>} */
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
 const { ink: INK, muted: MUTED, accent: GOOD, bad: BAD, line: LINE, tint: TINT } = EMAIL_COLORS;
 const NL = EMAIL_NEW_COLORS;
+/** @param {string} color */
 const toneClass = (color) => (color === GOOD ? "sfk-accent" : color === BAD ? "sfk-bad" : "sfk-ink");
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail */
 async function emailPreferencesFor(env, ownerEmail) {
   const email = normalizeEmail(ownerEmail);
   if (!email) return null;
+  /** @returns {Promise<EmailPreferenceRow | null>} */
   const select = () =>
     env.WAITLIST_DB.prepare(
       `SELECT owner_email, audit_emails, marketing_emails, team_due_emails, lost_link_emails, new_link_emails,
@@ -55,9 +72,10 @@ async function emailPreferencesFor(env, ownerEmail) {
   )
     .bind(email, randomHex(24), now, now)
     .run();
-  return preferenceResponse(await select());
+  return preferenceResponse(/** @type {EmailPreferenceRow} inserted above, or already there */ (await select()));
 }
 
+/** @param {EmailPreferenceRow} row */
 const preferenceResponse = (row) => ({
   ownerEmail: row.owner_email,
   auditEmails: row.audit_emails !== "off",
@@ -65,10 +83,11 @@ const preferenceResponse = (row) => ({
   teamDueEmails: row.team_due_emails !== "off",
   lostLinkEmails: row.lost_link_emails !== "off",
   newLinkEmails: row.new_link_emails !== "off",
-  newLinkScope: row.new_link_scope === "all" ? "all" : "strong",
+  newLinkScope: /** @type {"all" | "strong"} */ (row.new_link_scope === "all" ? "all" : "strong"),
   unsubscribeToken: row.unsubscribe_token
 });
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} enabled */
 async function setAuditEmails(env, ownerEmail, enabled) {
   const preferences = await emailPreferencesFor(env, ownerEmail);
   if (!preferences) return null;
@@ -79,9 +98,9 @@ async function setAuditEmails(env, ownerEmail, enabled) {
 }
 
 /** @description The switch for marketing email (checkout reminders, upsell, win-back, nudges, launch and roadmap news, weekly tasks, feedback asks). It never touches service alerts or audit results, which `setAuditEmails` keeps.
- * @param {any} env
+ * @param {Env} env
  * @param {string} ownerEmail
- * @param {boolean} enabled
+ * @param {unknown} enabled
  */
 async function setMarketingEmails(env, ownerEmail, enabled) {
   const preferences = await emailPreferencesFor(env, ownerEmail);
@@ -94,6 +113,7 @@ async function setMarketingEmails(env, ownerEmail, enabled) {
   return { ...preferences, marketingEmails: Boolean(enabled) };
 }
 
+/** @param {Env} env @param {string} email @param {unknown} enabled */
 async function setTeamDueEmails(env, email, enabled) {
   const preferences = await emailPreferencesFor(env, email);
   if (!preferences) return null;
@@ -105,6 +125,7 @@ async function setTeamDueEmails(env, email, enabled) {
   return { ...preferences, teamDueEmails: Boolean(enabled) };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} enabled */
 async function setLostLinkEmails(env, ownerEmail, enabled) {
   const preferences = await emailPreferencesFor(env, ownerEmail);
   if (!preferences) return null;
@@ -116,12 +137,15 @@ async function setLostLinkEmails(env, ownerEmail, enabled) {
   return { ...preferences, lostLinkEmails: Boolean(enabled) };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {{ enabled?: unknown, scope?: unknown }} change */
 async function setNewLinkEmails(env, ownerEmail, { enabled, scope }) {
   const preferences = await emailPreferencesFor(env, ownerEmail);
   if (!preferences) return null;
   const next = {
     newLinkEmails: enabled === undefined ? preferences.newLinkEmails : Boolean(enabled),
-    newLinkScope: scope === undefined ? preferences.newLinkScope : scope === "all" ? "all" : "strong"
+    newLinkScope: /** @type {"all" | "strong"} */ (
+      scope === undefined ? preferences.newLinkScope : scope === "all" ? "all" : "strong"
+    )
   };
   await env.WAITLIST_DB.prepare(
     `UPDATE email_preferences SET new_link_emails = ?, new_link_scope = ?, updated_at = ? WHERE owner_email = ?`
@@ -131,8 +155,10 @@ async function setNewLinkEmails(env, ownerEmail, { enabled, scope }) {
   return { ...preferences, ...next };
 }
 
+/** @param {Env} env @param {string} token */
 async function preferencesForToken(env, token) {
   if (!/^[a-f0-9]{48}$/.test(token)) return null;
+  /** @type {EmailPreferenceRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT owner_email, audit_emails, marketing_emails, team_due_emails, lost_link_emails, new_link_emails,
       new_link_scope, unsubscribe_token FROM email_preferences WHERE
@@ -143,6 +169,7 @@ async function preferencesForToken(env, token) {
   return row ? preferenceResponse(row) : null;
 }
 
+/** @param {AuditEmailJob} job @param {AuditEmailReport} report */
 function shouldEmailAudit(job, report) {
   if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(job.owner_email || ""))) return false;
   if (job.access_mode === "api") return false;
@@ -152,15 +179,18 @@ function shouldEmailAudit(job, report) {
   return report.reportDelta?.status !== "ready";
 }
 
+/** @param {AuditEmailReport} report @param {AuditEmailJob} job @returns {string} */
 function reportHost(report, job) {
   try {
-    return new URL(report.url || job.target_url).hostname.replace(/^www\./, "");
+    return new URL(report.url || job.target_url || "").hostname.replace(/^www\./, "");
   } catch {
     return job.target_host || "your site";
   }
 }
 
+/** @param {AuditEmailReport} report @returns {FixLine[]} */
 function topFixes(report) {
+  /** @type {Map<string, { title: string, key: string, severity: string, fix: string, pages: Set<string> }>} */
   const groups = new Map();
   for (const finding of report.findings || []) {
     if (!finding?.severity || finding.severity === "good" || finding.platformLimit) continue;
@@ -197,11 +227,14 @@ function lockedAreaLine({ area, critical, warning, notice }, t) {
   return critical ? t(`${area}: ${count} problems (${critical} critical)`) : t(`${area}: ${count} problems`);
 }
 
+/** @param {AuditEmailReport} report @param {Translator} t @returns {FixLine[]} */
 const lockedAreaLines = (report, t) =>
   teaserSummary(report).areas.map((row) => ({ title: lockedAreaLine(row, t), pageCount: 1, fix: "" }));
 
+/** @param {{ title?: unknown }[]} [issues] */
 function uniqueTitles(issues = []) {
   const seen = new Set();
+  /** @type {string[]} */
   const titles = [];
   for (const issue of issues) {
     const title = String(issue?.title || "").trim();
@@ -213,10 +246,12 @@ function uniqueTitles(issues = []) {
   return titles;
 }
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail @param {unknown} host @param {string} [today] */
 async function overdueFixCount(env, ownerEmail, host, today = zonedDay()) {
   const bare = String(host || "").replace(/^www\./, "");
   if (!ownerEmail || !bare) return 0;
   try {
+    /** @type {{ count: number } | null} */
     const row = await env.WAITLIST_DB.prepare(
       `SELECT COUNT(*) AS count FROM issue_collaboration c JOIN audit_reports r ON r.id = c.report_id WHERE
         c.owner_email = ? AND r.target_host IN (?, ?) AND c.assignee_email IS NOT NULL AND c.assignee_email <> '' AND
@@ -238,6 +273,7 @@ function formatNextCheck(value, { locale = "", timeZone = "" } = {}, t = same) {
   const zone = cleanTimeZone(timeZone) || "UTC";
   const tag = t.locale || (/^en(-|$)/.test(locale) ? locale : "en-GB");
   const date = new Date(value);
+  /** @param {string} lang */
   const format = (lang) => {
     const day = date.toLocaleDateString(lang, {
       weekday: "long",
@@ -274,7 +310,7 @@ function criticalLine({ title = "", after = "" }) {
   return `${title}${detail ? ` (${detail})` : ""}`;
 }
 
-/** @param {{ critical: number, host: string, title?: string, locked: boolean }} change
+/** @param {{ critical: number, host: string, title?: string, locked?: boolean }} change
  * @param {(text: string) => string} t
  */
 function criticalCopy({ critical, host, title = "", locked }, t) {
@@ -290,9 +326,10 @@ function criticalCopy({ critical, host, title = "", locked }, t) {
   return { subject, headline };
 }
 
+/** @param {string[] | ""} note */
 const noteText = (note) => (note[1] ? `${note[0]} (${note[1]})` : note[0] || "");
 
-/** @param {{ report: any, job: any, appOrigin: string, unsubscribeUrl: string, served: import("../../shared/served-error.js").ServedError, t?: (text: string) => string, look?: string }} input
+/** @param {{ report: AuditEmailReport, job: AuditEmailJob, appOrigin: string, unsubscribeUrl: string, served: import("../../shared/served-error.js").ServedError, t?: Translator, look?: string }} input
  */
 function buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, served, t = same, look = EMAIL_LOOK }) {
   const host = reportHost(report, job);
@@ -342,6 +379,7 @@ function buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, se
   };
 }
 
+/** @param {{ report: AuditEmailReport, job: AuditEmailJob, autoSchedule?: AutoSchedule | null, appOrigin: string, unsubscribeUrl: string, locked?: boolean, overdueCount?: number, regional?: { locale?: string, timeZone?: string }, moved?: string[], t?: Translator, look?: string }} input */
 function buildAuditEmail({
   report,
   job,
@@ -383,7 +421,9 @@ function buildAuditEmail({
   const milestone = delta && scoreDelta > 0 ? [100, 90].find((mark) => score >= mark && score - scoreDelta < mark) : 0;
   const change = signed(scoreDelta);
 
+  /** @type {string} */
   let subject;
+  /** @type {string} */
   let headline;
   if (criticalCount) {
     ({ subject, headline } = criticalCopy(
@@ -431,8 +471,9 @@ function buildAuditEmail({
   const kickerLine = scheduled ? t(`Scheduled check: ${host}`) : t(`Audit finished: ${host}`);
   const scoreLine = delta && scoreDelta ? t(`Score: ${score} (${change} since last check)`) : t(`Score: ${score}`);
   const changeRows = criticalCount || fixedCount || newCount;
+  /** @type {StatCell[]} */
   const stats = delta
-    ? [
+    ? /** @type {(StatCell | null)[]} */ ([
         [
           t("Score"),
           `${score}`,
@@ -443,7 +484,7 @@ function buildAuditEmail({
         fixedCount || !changeRows ? [t("Fixed"), String(fixedCount), fixedCount ? GOOD : INK, ""] : null,
         newCount || !changeRows ? [t("New"), String(newCount), newCount ? BAD : INK, ""] : null,
         criticalCount ? null : [t("Still open"), String(stillOpen), INK, ""]
-      ].filter((stat) => stat !== null)
+      ]).filter((stat) => stat !== null)
     : [
         [t("Score"), `${score}`, INK, [t("out of 100")]],
         [t("Problems"), String(openCount), openCount ? BAD : GOOD, ""],
@@ -469,6 +510,7 @@ function buildAuditEmail({
     )
     .join("");
 
+  /** @type {TitledList[]} */
   const lists = [
     [t("Critical changes since last check"), criticalLines, "bad", "!"],
     [t("Fixed since last check"), fixedTitles, "accent", "✓"],
@@ -596,6 +638,7 @@ function buildAuditEmail({
   };
 }
 
+/** @param {{ kicker: string, headline: string, stats: StatCell[], overdueNote: string, lists: TitledList[], fixHeading: string, fixes: FixLine[], reportUrl: string, autoNote: string, appOrigin: string, copy: { open: string, openText: string, change: string, stop: string }, why: string, unsubscribeUrl: string, t: Translator, changed: boolean }} input */
 function newLookAuditHtml({
   kicker,
   headline,
@@ -614,6 +657,7 @@ function newLookAuditHtml({
   changed
 }) {
   const look = "new";
+  /** @param {string} value @param {string} color @param {string[] | ""} note */
   const statValue = (value, color, note) =>
     (changed && color === BAD
       ? `<span class="sfk-bad" style="color:${NL.bad}">${escapeHtml(value)}</span>`
@@ -643,7 +687,10 @@ function newLookAuditHtml({
     emailEyebrow(kicker, "accent", { look }),
     emailHeading(headline, { look }),
     emailDetails(
-      stats.map(([label, value, color, note]) => [label, statValue(value, color, note), { html: true }]),
+      stats.map(
+        ([label, value, color, note]) =>
+          /** @type {[string, string, { html: boolean }]} */ ([label, statValue(value, color, note), { html: true }])
+      ),
       { look }
     ),
     overdueNote ? emailCallout(escapeHtml(overdueNote), { look }) : "",
@@ -665,9 +712,10 @@ const MOVED_HISTORY_DAYS = 21;
 
 /** @description Search Console clicks for the site from stored history, with fixes, notes and Google updates, turned
  * into a few "what moved and what probably caused it" lines. Empty when Search Console isn't connected or anything fails.
- * @param {any} env @param {string} ownerEmail @param {string} host */
+ * @param {Env} env @param {string | null | undefined} ownerEmail @param {string} host @returns {Promise<string[]>} */
 async function weeklyMoved(env, ownerEmail, host) {
   try {
+    /** @type {D1Result<{ site: string }>} */
     const sites = await env.WAITLIST_DB.prepare(
       `SELECT DISTINCT site FROM search_history WHERE owner_email = ? AND site LIKE ? LIMIT 20`
     )
@@ -675,6 +723,7 @@ async function weeklyMoved(env, ownerEmail, host) {
       .all();
     const site = (sites.results || []).map((row) => row.site).find((value) => siteKey(value) === siteKey(host));
     if (!site) return [];
+    /** @type {D1Result<{ day: string, clicks: number }>} */
     const rows = await env.WAITLIST_DB.prepare(
       `SELECT day, clicks FROM search_history WHERE owner_email = ? AND site = ? ORDER BY day DESC LIMIT ?`
     )
@@ -688,7 +737,7 @@ async function weeklyMoved(env, ownerEmail, host) {
   }
 }
 
-/** @param {any} delta */
+/** @param {EmailReportDelta | null | undefined} delta */
 function reportUnchanged(delta) {
   return (
     delta?.status === "ready" && !delta.summary?.scoreDelta && !delta.fixedIssues?.length && !delta.newIssues?.length
@@ -696,19 +745,20 @@ function reportUnchanged(delta) {
 }
 
 /** @param {Env} env
- * @param {{ access_mode?: string, schedule_id?: string }} job
- * @param {{ reportDelta?: any }} report
+ * @param {AuditEmailJob} job
+ * @param {AuditEmailReport} report
  */
 async function repeatsEarlierRerun(env, job, report) {
   if (job.access_mode !== "schedule" || job.schedule_id || !reportUnchanged(report.reportDelta)) return false;
   const earlier = await env.WAITLIST_DB.prepare(
     `SELECT 1 AS found FROM audit_jobs WHERE report_id = ? AND access_mode = 'schedule' AND schedule_id IS NULL LIMIT 1`
   )
-    .bind(report.reportDelta.previous?.id || "")
+    .bind(report.reportDelta?.previous?.id || "")
     .first();
   return Boolean(earlier);
 }
 
+/** @param {Env} env @param {{ job: AuditEmailJob, report: AuditEmailReport, autoSchedule?: AutoSchedule | null, appOrigin: string }} input */
 async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrigin }) {
   try {
     if (!env.EMAIL || !emailSender(env)) return { sent: false, reason: "email-not-configured" };

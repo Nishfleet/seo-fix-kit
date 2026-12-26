@@ -2701,6 +2701,7 @@
     .tool-code-bar > span:first-child,
     .serp figcaption,
     .tool-stats dt,
+    .tool-table thead th,
     .checklist-group legend span,
     .auto-tag,
     .plan-badge,
@@ -2771,10 +2772,55 @@
   border-color: transparent;
 }
 
-/* The smallest phones (320px) have room for the name and the menu only; the page itself leads with the check. */
+/* Nested list items read in the same ink as the items that hold them. */
+:root[data-look="new"] body[data-site-header] main li > :is(ul, ol) > li {
+  color: inherit;
+}
+
+/* On a white panel inside a tinted band, lists, folds and tables keep their text off the panel's edge. */
+:root[data-look="new"] body[data-site-header] main [data-band] :is(.row-list, .week-top, .fold) {
+  padding-inline: 20px;
+}
+
+:root[data-look="new"]
+  body[data-site-header]
+  main
+  [data-band]
+  :is(.tool-table-scroll .tool-table, .csv-table)
+  tr
+  > :first-child {
+  padding-left: 16px;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band] .csv-table tr > :last-child {
+  padding-right: 16px;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band] + section:not([class]) {
+  margin-top: 48px;
+}
+
+/* The 404 address card shows each address in full. */
+:root[data-look="new"] body.error-page .result-row code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The smallest phones (320px) keep the header's action beside the name and the menu by tightening its own padding and
+   the gap before the menu. */
 @media (max-width: 380px) {
   :root[data-look="new"] .site-header .header-cta {
-    display: none;
+    line-height: 1.15;
+    min-width: 0;
+    padding: 0 8px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  :root[data-look="new"] .site-header-actions {
+    flex: 0 1 auto;
+    gap: 6px;
+    min-width: 0;
   }
 }
 
@@ -2944,6 +2990,12 @@
   color: var(--ink-3);
   font-size: 13px;
   font-weight: var(--weight-medium);
+}
+
+@media (min-width: 381px) {
+  :root[data-look="new"] body[data-site-header] main .csv-table .csv-status {
+    white-space: nowrap;
+  }
 }
 
 :root[data-look="new"] body[data-site-header] main .brand-previews {
@@ -3864,6 +3916,11 @@
   }
 }
 
+/* A label that leads a "·" list ("Other comparisons:") takes its own line, so the links wrap from one edge. */
+:root[data-look="new"] body[data-site-header] main p.dot-links .dot-label {
+  flex-basis: 100%;
+}
+
 /* Round 6. */
 :root[data-look="new"] body[data-site-header] main :is(.tool-code-actions, .tool-panel-head) .btn {
   white-space: nowrap;
@@ -4446,15 +4503,13 @@
   }
 }
 
-@media (max-width: 400px) {
-  :root[data-look="new"] body[data-site-header] main .tool-code-bar {
-    flex-wrap: wrap;
-  }
+:root[data-look="new"] body[data-site-header] main .tool-code-bar {
+  flex-wrap: wrap;
+}
 
-  :root[data-look="new"] body[data-site-header] main .tool-code-bar > span:first-child {
-    flex: 1 1 auto;
-    min-width: max-content;
-  }
+:root[data-look="new"] body[data-site-header] main .tool-code-bar > span:first-child {
+  flex: 1 1 auto;
+  min-width: max-content;
 }
 
 :root[data-look="new"]
@@ -5885,36 +5940,36 @@
   margin: 0 0 12px;
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table {
   border-collapse: collapse;
   font-size: 15px;
   line-height: 1.5;
   width: 100%;
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table :is(th, td) {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table :is(th, td) {
   border-bottom: 1px solid var(--line);
   padding: 12px 20px 12px 0;
   text-align: left;
   vertical-align: top;
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table thead th {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table thead th {
   color: var(--ink-3);
   font-size: 13px;
   font-weight: var(--weight-regular);
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table tbody th {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody th {
   white-space: nowrap;
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table tbody th a {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody th a {
   color: var(--ink);
   font-weight: var(--weight-semibold);
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table td {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table td {
   color: var(--ink-2);
 }
 
@@ -6008,25 +6063,25 @@
     overscroll-behavior-x: contain;
   }
 
-  :root[data-look="new"] body[data-site-header] main .tool-table {
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table {
     width: max-content;
   }
 
-  :root[data-look="new"] body[data-site-header] main .tool-table :is(th, td) {
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table :is(th, td) {
     padding: 10px 24px 10px 0;
     white-space: nowrap;
   }
 
-  :root[data-look="new"] body[data-site-header] main .tool-table tbody :is(th, td) {
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody :is(th, td) {
     padding-block: 0;
     vertical-align: middle;
   }
 
-  :root[data-look="new"] body[data-site-header] main .tool-table tbody tr {
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody tr {
     height: 44px;
   }
 
-  :root[data-look="new"] body[data-site-header] main .tool-table tr > :first-child {
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tr > :first-child {
     background: var(--surface-card);
     left: 0;
     position: sticky;
@@ -7095,7 +7150,33 @@
 }
 
 :root[data-look="new"] body[data-site-header] main .nl-end .site-cta-actions {
-  margin-top: 0;
+  margin-top: 24px;
+}
+
+@media (min-width: 900px) {
+  :root[data-look="new"] body[data-site-header] main .nl-end .site-cta-actions {
+    margin-top: 0;
+  }
+}
+
+/* The other closing panels split the same way once there is room: copy on the left, buttons on the right. */
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main:not(.nl-article) .site-cta:not(.nl-end) {
+    column-gap: 48px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :root[data-look="new"] body[data-site-header] main:not(.nl-article) .site-cta:not(.nl-end) > :is(h2, p) {
+    grid-column: 1;
+  }
+
+  :root[data-look="new"] body[data-site-header] main:not(.nl-article) .site-cta:not(.nl-end) > .site-cta-actions {
+    align-self: center;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+  }
 }
 
 :root[data-look="new"] body[data-site-header] main .nl-end-check {
@@ -7544,11 +7625,71 @@
   }
 }
 
+/* While a hub is being searched, what sits between the field and the results steps aside, so the matches show under
+   the field: the check totals at every width, and the hero picture where it is stacked under the text. The count
+   shows under the field. */
+:root[data-look="new"] body[data-site-header] main.is-filtering .check-summary {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  :root[data-look="new"] body[data-site-header] main.is-filtering > :is(.hero, .enter) > .hero-art {
+    display: none;
+  }
+}
+
+:root[data-look="new"] body[data-site-header] main .list-filter [role="status"]:not(.sr-only) {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 8px 0 0;
+}
+
 /* Tool panels on phones: Example and Clear are bordered buttons, so they line up with the panel heading by their
    edge, and keep a full gap from it when they share its line. */
 @media (max-width: 640px) {
   :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions {
     margin-inline-start: 0;
+  }
+}
+
+/* The heading and its two buttons stay on one row on phones: the buttons tighten, and on the smallest phones so do
+   the two boxes around them. */
+@media (max-width: 640px) {
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head h2 {
+    min-width: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions {
+    flex: none;
+    gap: 6px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions .btn {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  :root[data-look="new"] body[data-site-header] main .tool-workspace {
+    padding: 8px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel {
+    padding: 14px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head h2 {
+    font-size: 15px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .tool-panel-head .actions .btn {
+    padding-inline: 6px;
   }
 }
 
@@ -7766,9 +7907,10 @@
   display: none;
 }
 
-/* Long reading pages (security, methodology): FAQ answers and panel prose read like the running text around them,
-   17px in the page's ink, since buyers read every word of these. */
-:root[data-look="new"] body[data-site-header] main.nl-long-read :is(.faq details > p, .panel > p) {
+/* FAQ answers on every page, and panel prose on the long reading pages (security, methodology), read like running
+   text, 17px in the page's ink, since buyers read every word of these. */
+:root[data-look="new"] body[data-site-header] main .faq details > p,
+:root[data-look="new"] body[data-site-header] main.nl-long-read article.panel > p {
   color: var(--ink);
   font-size: 17px;
   line-height: 1.65;
@@ -7842,4 +7984,83 @@
 :root[data-look="new"] body[data-site-header] main .swatch-list code {
   color: var(--ink-2);
   font-size: 13px;
+}
+
+/* A header name stays whole, so each tile is at least as wide as its name, and every header value, short or long, is
+   set in the code face. */
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats > div {
+  flex: 1 1 110px;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats > div.stat-text {
+  flex-basis: 100%;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats dt {
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats > div dd {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  line-height: 1.5;
+}
+
+/* An integration picture names each setup step beside its number. */
+:root[data-look="new"] main .art-facts .art-steps {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  grid-column: 2 / -1;
+}
+
+:root[data-look="new"] main .art-facts .art-steps > span {
+  align-items: center;
+  color: var(--ink);
+  display: flex;
+  font-weight: var(--weight-medium);
+  gap: 6px;
+}
+
+/* Security: the response headers card is as wide as the reading column under it, and the three facts are full rows of
+   that column, each title a step above its line. */
+:root[data-look="new"] body[data-site-header] main .hero-art.art-is-headers {
+  max-width: none;
+}
+
+:root[data-look="new"] body[data-site-header] main .grid.at-a-glance {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-look="new"] body[data-site-header] main .grid.at-a-glance > .panel > strong {
+  font-size: 18px;
+}
+
+/* An integration's "what it does" band: the heading on the left and its card filling the rest, as on the press page. */
+@media (min-width: 1000px) {
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head {
+    align-content: start;
+    column-gap: 64px;
+    display: grid;
+    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head > h2 {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    margin-top: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head > :not(h2) {
+    grid-column: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .growth-section.split-head[data-band] > .check-list {
+    width: auto;
+  }
 }

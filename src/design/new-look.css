@@ -77,6 +77,15 @@
   --app-sidebar-w: 240px;
 }
 
+/* The app keeps the scrollbar's lane whether the page scrolls or not, so a page that grows past the window as it
+   loads doesn't narrow the frame and move the top bar. Phones draw overlay scrollbars, which take no lane. A modal
+   (drawer, dialog, command menu) locks the page's scroll and reaches the window's edge, so the lane goes while one is
+   open or sliding away (new-look-feel.css), rather than leaving a strip beside the drawer that its scrim doesn't
+   cover. */
+:root[data-look="new"]:has(.app-shell):not(:has(dialog[open]:modal, dialog[open][data-closing])) {
+  scrollbar-gutter: stable;
+}
+
 :root[data-look="new"] .app-shell {
   color: var(--ink);
   font-size: 14px;
@@ -505,17 +514,21 @@
   z-index: var(--nl-z-topbar);
 }
 
+/* The bar spans the new look's 1280 page frame from its first frame, before the page's code has loaded, so it doesn't
+   widen under the person when the page arrives. Only a page still drawn in the old 960 column narrows it. */
 :root[data-look="new"] .nl-topbar-inner {
   align-items: center;
   display: flex;
   gap: 8px;
   margin: 0 auto;
-  max-width: 960px;
+  max-width: 1280px;
   width: 100%;
 }
 
-:root[data-look="new"] .app-main:has(.nl-page) .nl-topbar-inner {
-  max-width: 1280px;
+:root[data-look="new"]
+  .app-main:has(.app-page:not(.nl-page, .app-page-wide, [aria-busy])):not(:has(.nl-page))
+  .nl-topbar-inner {
+  max-width: 960px;
 }
 
 :root[data-look="new"] .app-main:has(.app-page-wide) .nl-topbar-inner {
@@ -886,13 +899,17 @@
 /* One control height, --control-h, for every field and every button that can sit beside one: 32 on desktop, 40 on
    phones, where fields take 16px text so taps land and iOS doesn't zoom. A screen that sizes its own fields or
    buttons uses the token rather than a number, so no row mixes a 32 button with a 40 field. */
+/* --list-search-w caps a list's search field, as wide as a host name needs, so a list on a wide window keeps its
+   search beside the content rather than stretched across the whole frame; phones give it the full row. */
 :root[data-look="new"] {
   --control-h: 32px;
+  --list-search-w: 320px;
 }
 
 @media (max-width: 860px) {
   :root[data-look="new"] {
     --control-h: 40px;
+    --list-search-w: none;
   }
 }
 
@@ -3511,6 +3528,19 @@
 :root[data-look="new"] .nl-skel-share-lede {
   margin: 8.5px 0 4.5px;
   width: min(340px, 80%);
+}
+
+/* The lede ("A link and PDF your client can open without an account.", 370px at 14px) wraps to a second 21px line in
+   a narrower column, as on most phones, so its loading shape draws that second line too. */
+:root[data-look="new"] .nl-skel-share-send {
+  container-type: inline-size;
+}
+
+@container (max-width: 369px) {
+  :root[data-look="new"] .nl-skel-share-lede {
+    box-shadow: 0 21px 0 var(--surface-strong);
+    margin-bottom: 25.5px;
+  }
 }
 
 :root[data-look="new"] .nl-skel-share-field {

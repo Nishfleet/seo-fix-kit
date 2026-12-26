@@ -24,7 +24,12 @@ import { checkQuotaSet } from "../lib/security.js";
 import { hourWindow } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 
+/** @typedef {import("../lib/bing-webmaster.js").BingSite} BingSite */
+/** @typedef {{ ownerEmail: string, accessMode?: string }} BingAccess The signed-in API caller */
+/** @typedef {{ access: BingAccess, apiKey: string, sites: BingSite[], siteUrl?: string, response?: undefined }} BingGateOpen */
+
 export const BING_API_LIMITS = { callsHour: 300, submitBatch: 100, rows: 1000 };
+/** @type {Record<string, number>} */
 export const BING_PERIODS = { "7d": 7, "28d": 28, "90d": 90, "6m": 182 };
 
 const SiteField = z.string().max(300).optional();
@@ -36,8 +41,10 @@ const SubmitBody = body({
 const SitemapBody = body({ site: SiteField, sitemap: z.string().min(8).max(2048) });
 const CitationsBody = body({ site: SiteField, csv: z.string().min(1).max(MAX_BING_EXPORT_BYTES) });
 
+/** @param {string} error @param {string} code @param {number} status @param {Record<string, unknown>} [extra] */
 const fail = (error, code, status, extra = {}) => jsonNoStore({ error, code, ...extra }, status);
 
+/** @param {unknown} value */
 function hostOf(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
@@ -48,12 +55,14 @@ function hostOf(value) {
   }
 }
 
+/** @param {unknown} url @param {unknown} siteUrl */
 const sameSite = (url, siteUrl) => {
   const root = hostOf(siteUrl).replace(/^www\./, "");
   const host = hostOf(url).replace(/^www\./, "");
   return Boolean(root) && /^https?:\/\//i.test(String(url)) && (host === root || host.endsWith(`.${root}`));
 };
 
+/** @param {BingSite[]} sites @param {string} site */
 export function resolveBingSite(sites, site) {
   if (!site) return sites.length === 1 ? sites[0].siteUrl : "";
   const exact = sites.find((entry) => entry.siteUrl === site);
@@ -62,6 +71,8 @@ export function resolveBingSite(sites, site) {
   return host ? pickBingSite(sites, host) : "";
 }
 
+/** @param {Request} request @param {Env} env @param {string | null} site null lists the sites without picking one @param {BingAccess} access
+ * @returns {Promise<{ response: Response } | BingGateOpen>} */
 async function bingGate(request, env, site, access) {
   const origin = new URL(request.url).origin;
   if (!(await paidDataCovers(env, access.ownerEmail, access, { host: hostOf(site || "") })))
@@ -94,6 +105,7 @@ async function bingGate(request, env, site, access) {
     }
   ]);
   if (!limited.ok) return { response: fail(limited.error, "RATE_LIMITED", 429, { reset_at: limited.resetAt }) };
+  /** @type {BingSite[]} */
   let sites;
   try {
     sites = await listBingSites(apiKey);
@@ -117,14 +129,20 @@ async function bingGate(request, env, site, access) {
   return { access, apiKey, sites, siteUrl };
 }
 
+/** @param {Env} env @param {BingAccess} access @param {unknown} error */
 async function bingFailure(env, access, error) {
   if (error instanceof BingApiError && error.invalidKey) {
     await markNeedsNewKey(env, access.ownerEmail, error.message).catch(() => {});
     return fail(error.message, "BING_RECONNECT", 409);
   }
-  return fail(error?.message || "Bing Webmaster Tools did not answer.", "BING_ERROR", 502);
+  return fail(
+    /** @type {{ message?: string } | null} */ (error)?.message || "Bing Webmaster Tools did not answer.",
+    "BING_ERROR",
+    502
+  );
 }
 
+/** @param {Env} env @param {BingGateOpen} gate @param {() => Promise<Record<string, unknown>>} work */
 async function run(env, gate, work) {
   try {
     return jsonNoStore({ ok: true, siteUrl: gate.siteUrl, ...(await work()) });
@@ -133,6 +151,7 @@ async function run(env, gate, work) {
   }
 }
 
+/** @param {URLSearchParams} params @returns {{ error: `period must be one of ${string}.`, days?: undefined, startDay?: undefined, endDay?: undefined } | { error?: undefined, days: number, startDay: string, endDay: string }} */
 function periodRange(params) {
   const days = BING_PERIODS[params.get("period") || "28d"];
   if (!days) return { error: `period must be one of ${Object.keys(BING_PERIODS).join(", ")}.` };
@@ -141,6 +160,7 @@ function periodRange(params) {
   return { days, startDay: start.toISOString().slice(0, 10), endDay: end.toISOString().slice(0, 10) };
 }
 
+/** @param {URLSearchParams} params */
 function rowLimit(params) {
   const limit = Number(params.get("limit") || 100);
   return Number.isInteger(limit) && limit > 0 ? Math.min(limit, BING_API_LIMITS.rows) : 100;
@@ -152,6 +172,7 @@ export const apiBingSites = withApiAccess(async function apiBingSites(request, e
   return jsonNoStore({ ok: true, sites: gate.sites });
 });
 
+/** @param {string} method @param {string} field */
 function keyedRows(method, field) {
   return withApiAccess(async (request, env, access) => {
     const params = new URL(request.url).searchParams;
@@ -206,6 +227,7 @@ export const apiBingCrawlIssues = withApiAccess(async function apiBingCrawlIssue
   });
 });
 
+/** @param {any} info Bing's GetUrlInfo answer (vendor JSON) */
 export function urlInfoResponse(info) {
   if (!info) return null;
   return {
@@ -258,7 +280,7 @@ export const apiBingSitemaps = withApiAccess(async function apiBingSitemaps(requ
   return run(env, gate, async () => {
     const feeds = await bingGet("GetFeeds", { siteUrl: gate.siteUrl }, gate.apiKey);
     return {
-      sitemaps: (Array.isArray(feeds) ? feeds : []).map((feed) => ({
+      sitemaps: (Array.isArray(feeds) ? feeds : []).map((/** @type {any} */ feed) => ({
         url: String(feed?.Url || ""),
         status: String(feed?.Status || ""),
         type: String(feed?.Type || ""),

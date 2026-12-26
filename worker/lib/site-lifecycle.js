@@ -1,5 +1,8 @@
 import { parseJson } from "./text.js";
 
+/** @typedef {{ schedules: string[], aiVisibility: string[], rankSites: string[], autopilot: string[], agentDesks: string[] }} StoppedWork What stopHostWork paused, so resumeHostWork can turn it back on */
+
+/** @param {unknown} host @returns {string[]} */
 const variants = (host) => {
   const bare = String(host || "")
     .trim()
@@ -8,8 +11,11 @@ const variants = (host) => {
   return bare ? [bare, `www.${bare}`] : [];
 };
 
+/** @param {D1Result<Record<string, unknown>> | undefined} rows @param {string} key @returns {string[]} */
 const ids = (rows, key) => (rows?.results || []).map((row) => String(row[key]));
 
+/** @param {Env} env @param {string | null | undefined} ownerEmail @param {unknown} host @param {{ now?: string, reason?: string }} [options]
+ * @returns {Promise<StoppedWork>} */
 export async function stopHostWork(
   env,
   ownerEmail,
@@ -83,8 +89,12 @@ export async function stopHostWork(
   return stopped;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string | Record<string, unknown> | null | undefined} stopped saved as JSON, or as stopHostWork returned it
+ * @param {{ now?: string }} [options] */
 export async function resumeHostWork(env, ownerEmail, stopped, { now = new Date().toISOString() } = {}) {
+  /** @type {Record<string, unknown>} */
   const list = typeof stopped === "string" ? parseJson(stopped, {}) : stopped || {};
+  /** @param {string} key @returns {string[]} */
   const pick = (key) => (Array.isArray(list[key]) ? list[key].map(String) : []);
   const db = env.WAITLIST_DB;
   const statements = [
@@ -125,14 +135,17 @@ export async function resumeHostWork(env, ownerEmail, stopped, { now = new Date(
   if (statements.length) await db.batch(statements);
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 export async function stoppedHosts(env, ownerEmail) {
-  const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT host FROM agency_clients WHERE owner_email = ? AND archived_at IS NOT NULL
+  const { results = [] } = /** @type {{ results?: { host: string }[] }} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT host FROM agency_clients WHERE owner_email = ? AND archived_at IS NOT NULL
       UNION SELECT r.host FROM site_claims r WHERE r.owner_email = ? AND r.revoked_at IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM site_claims a WHERE a.owner_email = r.owner_email AND a.host = r.host AND a.revoked_at IS NULL)`
-  )
-    .bind(ownerEmail, ownerEmail)
-    .all()
-    .catch(() => ({ results: [] }));
+    )
+      .bind(ownerEmail, ownerEmail)
+      .all()
+      .catch(() => ({ results: [] }))
+  );
   return new Set(results.flatMap((row) => variants(row.host)));
 }

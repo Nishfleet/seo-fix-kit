@@ -7,6 +7,12 @@ import { checkPromisedLinks } from "./link-outreach.js";
 import { SUBSCRIPTION_OWNERS_SQL } from "./paid-features.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 
+/** @typedef {{ prospect_domain: string, link_status: string | null, contact_email: string | null }} WonLinkRow An outreach_prospects row with a won link */
+/** @typedef {{ domain: string, linkUrl: string, status: string }} CheckedLink */
+/** @typedef {{ domain: string, page: string, reason: string, label: string, contact: string }} LostLink */
+/** @typedef {{ domain: string, page: string, regained?: boolean, nofollow?: boolean, anchor?: string, target?: string, pages: number }} GainedLink */
+/** @typedef {{ appOrigin: string, unsubscribeUrl: string }} EmailLinks */
+
 const WATCH_EVERY_MS = 7 * 86_400_000;
 const SITES_PER_RUN = 8;
 const LOST = new Set(["missing", "page-gone", "nofollow", "noindex"]);
@@ -15,6 +21,7 @@ const MUTED = "#6b6f6c";
 const BAD = "#b42318";
 const GOOD = "#0f7a56";
 
+/** @param {WonLinkRow[]} before @param {CheckedLink[]} after @returns {LostLink[]} */
 export function lostWonLinks(before, after) {
   const was = new Map(before.map((row) => [row.prospect_domain, row]));
   return after
@@ -23,11 +30,13 @@ export function lostWonLinks(before, after) {
       domain: row.domain,
       page: row.linkUrl,
       reason: row.status,
-      label: PROMISED_LINK_LABELS[row.status] || row.status,
+      label:
+        /** @type {Readonly<Record<string, string | undefined>>} */ (PROMISED_LINK_LABELS)[row.status] || row.status,
       contact: String(was.get(row.domain)?.contact_email || "")
     }));
 }
 
+/** @param {string} site @param {Pick<LostLink, "domain" | "page" | "label" | "contact">[]} lost @param {EmailLinks & { profile?: boolean }} links */
 export function buildLostLinkEmail(site, lost, { appOrigin, unsubscribeUrl, profile = false }) {
   const subject = profile
     ? lost.length === 1
@@ -72,6 +81,7 @@ export function buildLostLinkEmail(site, lost, { appOrigin, unsubscribeUrl, prof
   return { subject, html, text, preheader: lines[0] || subject, tag: "link-lost" };
 }
 
+/** @param {string} site @param {GainedLink[]} gained @param {EmailLinks & { all?: boolean }} links */
 export function buildNewLinkEmail(site, gained, { appOrigin, unsubscribeUrl, all = false }) {
   const subject =
     gained.length === 1
@@ -112,6 +122,7 @@ export function buildNewLinkEmail(site, gained, { appOrigin, unsubscribeUrl, all
   return { subject, html, text, preheader: lines[0] || subject, tag: "link-gained" };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {LostLink[]} lost */
 async function alertLost(env, ownerEmail, site, lost) {
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
   await deliverApiWebhooks(env, ownerEmail, "link.lost", {
@@ -131,8 +142,10 @@ async function alertLost(env, ownerEmail, site, lost) {
   }
 }
 
+/** @param {Env} env @param {{ now?: number, fetcher?: (input: string | URL | Request, init?: RequestInit) => Promise<Response>, privateAddressResolver?: (host: string) => boolean | Promise<boolean> }} [options] */
 export async function watchWonLinks(env, { now = Date.now(), fetcher, privateAddressResolver } = {}) {
   if (!env?.WAITLIST_DB) return { sites: 0, lost: 0 };
+  /** @type {D1Result<{ owner_email: string, site_domain: string }>} */
   const due = await env.WAITLIST_DB.prepare(
     `SELECT owner_email, site_domain FROM outreach_prospects WHERE link_url != '' AND status IN ('replied', 'won')
       AND owner_email IN (${SUBSCRIPTION_OWNERS_SQL}) GROUP BY owner_email, site_domain
@@ -143,6 +156,7 @@ export async function watchWonLinks(env, { now = Date.now(), fetcher, privateAdd
   let lostCount = 0;
   for (const { owner_email: ownerEmail, site_domain: site } of due.results || []) {
     try {
+      /** @type {D1Result<WonLinkRow>} */
       const before = await env.WAITLIST_DB.prepare(
         `SELECT prospect_domain, link_status, contact_email FROM outreach_prospects WHERE owner_email = ? AND
           site_domain = ? AND link_url != ''`
@@ -161,7 +175,11 @@ export async function watchWonLinks(env, { now = Date.now(), fetcher, privateAdd
       lostCount += lost.length;
       await alertLost(env, ownerEmail, site, lost);
     } catch (error) {
-      console.error("Won link watch failed", site, error?.message || error);
+      console.error(
+        "Won link watch failed",
+        site,
+        /** @type {{ message?: unknown } | null} */ (error)?.message || error
+      );
     }
   }
   return { sites: (due.results || []).length, lost: lostCount };
