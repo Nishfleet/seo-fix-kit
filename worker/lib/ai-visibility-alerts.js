@@ -14,10 +14,9 @@ import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../shared/ai-visibil
 import { rangeText } from "../../shared/rate-range.js";
 import { escapeHtml } from "../../shared/html.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
-import { emailPreferencesFor } from "./audit-emails.js";
 import { runBounded } from "./bounded.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { deliverApiWebhooks, webhookEventList } from "./webhooks.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {(input: string | URL, init?: RequestInit) => Promise<Response>} PageFetcher */
 /** @typedef {(host: string) => Promise<boolean>} PrivateResolver */
@@ -229,15 +228,11 @@ export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = 
     },
     webhookOptions
   ).catch((caught) => logServerError(env, `ai-visibility:webhook:ai_visibility.citation_lost:${run.id}`, caught));
-  if (!env.EMAIL || !emailSender(env)) return;
-  const preferences = await emailPreferencesFor(env, run.owner_email);
-  if (!preferences?.auditEmails) return;
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
-  const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-  await sendWorkerEmail(env, {
-    to: preferences.ownerEmail,
-    ...citationAlertEmail({ host, lost, count: Math.max(count, lost.length), appOrigin, unsubscribeUrl }),
-    unsubscribeUrl
+  await deliverAlertEmail(env, {
+    ownerEmail: run.owner_email,
+    build: (unsubscribeUrl) =>
+      citationAlertEmail({ host, lost, count: Math.max(count, lost.length), appOrigin, unsubscribeUrl })
   });
 }
 
@@ -272,15 +267,10 @@ export async function sendAreaAlerts(env, run, plan, areas, webhookOptions = {},
     { site: { host, id: run.site_id }, run_id: run.id, areas, ...(visibility ? { visibility } : {}) },
     webhookOptions
   ).catch((caught) => logServerError(env, `ai-visibility:webhook:ai_visibility.area_dropped:${run.id}`, caught));
-  if (!env.EMAIL || !emailSender(env)) return;
-  const preferences = await emailPreferencesFor(env, run.owner_email);
-  if (!preferences?.auditEmails) return;
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
-  const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-  await sendWorkerEmail(env, {
-    to: preferences.ownerEmail,
-    ...areaDropEmail({ host, areas, visibility, appOrigin, unsubscribeUrl }),
-    unsubscribeUrl
+  await deliverAlertEmail(env, {
+    ownerEmail: run.owner_email,
+    build: (unsubscribeUrl) => areaDropEmail({ host, areas, visibility, appOrigin, unsubscribeUrl })
   });
 }
 
@@ -324,15 +314,10 @@ export async function sendSentimentAlerts(env, run, plan, found, webhookOptions 
     { site: { host, id: run.site_id }, run_id: run.id, sentiment: drop },
     webhookOptions
   ).catch((caught) => logServerError(env, `ai-visibility:webhook:ai_visibility.sentiment_dropped:${run.id}`, caught));
-  if (!env.EMAIL || !emailSender(env)) return;
-  const preferences = await emailPreferencesFor(env, run.owner_email);
-  if (!preferences?.auditEmails) return;
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
-  const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-  await sendWorkerEmail(env, {
-    to: preferences.ownerEmail,
-    ...sentimentDropEmail({ host, drop, appOrigin, unsubscribeUrl }),
-    unsubscribeUrl
+  await deliverAlertEmail(env, {
+    ownerEmail: run.owner_email,
+    build: (unsubscribeUrl) => sentimentDropEmail({ host, drop, appOrigin, unsubscribeUrl })
   });
 }
 
@@ -389,14 +374,10 @@ export async function sendVisibilityAlerts(env, run, plan, drop, { coveredByArea
         }
       : webhookOptions
   ).catch((caught) => logServerError(env, `ai-visibility:webhook:ai_visibility.dropped:${run.id}`, caught));
-  if (coveredByAreas || !env.EMAIL || !emailSender(env)) return;
-  const preferences = await emailPreferencesFor(env, run.owner_email);
-  if (!preferences?.auditEmails) return;
+  if (coveredByAreas) return;
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
-  const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-  await sendWorkerEmail(env, {
-    to: preferences.ownerEmail,
-    ...visibilityDropEmail({ host, drop, appOrigin, unsubscribeUrl }),
-    unsubscribeUrl
+  await deliverAlertEmail(env, {
+    ownerEmail: run.owner_email,
+    build: (unsubscribeUrl) => visibilityDropEmail({ host, drop, appOrigin, unsubscribeUrl })
   });
 }

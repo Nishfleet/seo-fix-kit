@@ -1,5 +1,5 @@
 import { betaAccessResponse, betaAccessStatus } from "../../lib/auth.js";
-import { sendTeamEmail, teamAssignedMessage } from "../../lib/team-emails.js";
+import { teamAssignedMessage, sendTeamAlertEmail } from "../../lib/team-emails.js";
 import { workspaceToday } from "../../lib/workspace-settings.js";
 import { deliverPushToUser } from "../../lib/web-push.js";
 import { cleanDueOn } from "../../../shared/team-access.js";
@@ -264,7 +264,7 @@ export async function saveIssueCollaborations(env, access, reportId, report, ite
   }
   const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
   for (const [assignee, assigned] of newlyAssigned) {
-    await sendTeamEmail(
+    await sendTeamAlertEmail(
       env,
       assignee,
       (/** @type {(text: string) => string} */ t) =>

@@ -16,11 +16,10 @@ import { escapeHtml } from "../../shared/html.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { hostKey } from "../../shared/search-data.js";
 import { competitorsFromSerp, pageFacts } from "../routes/content-score.js";
-import { emailPreferencesFor } from "./audit-emails.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
 import { accessTokenFor, grantedScopes, googleConfigured, querySearchAnalytics } from "./google.js";
 import { paidPlanKey } from "./spend-budget.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { deliverAlertEmail } from "./alert-delivery.js";
 
 /** @typedef {{ url: string, query: string, previousScore: number, score: number }} GradeDrop */
 /** @typedef {typeof import("../../shared/url-safety.js").resolvesToPrivateAddress} resolvesToPrivateAddress */
@@ -264,15 +263,9 @@ async function sendGradeDropEmail(
   /** @type {string} */ ownerEmail,
   /** @type {Parameters<typeof buildGradeDropEmail>[0]} */ alert
 ) {
-  if (!env.EMAIL || !emailSender(env)) return;
-  const preferences = await emailPreferencesFor(env, ownerEmail);
-  if (!preferences?.auditEmails) return;
-  const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
-  const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-  await sendWorkerEmail(env, {
-    to: preferences.ownerEmail,
-    ...buildGradeDropEmail(alert, { unsubscribeUrl }),
-    unsubscribeUrl
+  await deliverAlertEmail(env, {
+    ownerEmail,
+    build: (unsubscribeUrl) => buildGradeDropEmail(alert, { unsubscribeUrl })
   });
 }
 
