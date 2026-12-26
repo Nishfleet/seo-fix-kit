@@ -29,7 +29,7 @@ test("a cold load of Insights asks for every panel's code together, not one pane
     if (name && PANELS.includes(name) && !asked.has(name)) asked.set(name, Date.now());
   });
   await page.goto(`/beta/reports/${id}?look=new#insights`);
-  await expect(page.locator("#report-panel-insights section").first()).toBeVisible();
+  await expect(page.locator("#report-panel-insights section:not([hidden])").first()).toBeVisible();
   expect([...asked.keys()].sort(), "every panel this report shows was fetched").toEqual([...PANELS].sort());
   const times = [...asked.values()];
   expect(

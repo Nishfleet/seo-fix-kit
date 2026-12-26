@@ -1540,7 +1540,7 @@ function ReportPage({
             {insightPanels.length > 0 && (
               <TabPanel name="insights" view={newLook}>
                 <Suspense fallback={newLook ? <InsightsViewShape /> : null}>
-                  <InsightsReady report={original}>
+                  <InsightsReady panels={insightPanels} report={original}>
                     {newLook ? <InsightsOverviewNew panels={insightPanels} report={original} /> : insightPanels}
                   </InsightsReady>
                 </Suspense>
@@ -1649,13 +1649,15 @@ function ReportOnly({ children }) {
   return views.includes(shown) ? null : children;
 }
 
-/** @param {{ report: Record<string, any>, children: import("react").ReactNode }} props
+/** @param {{ report: Record<string, any>, panels: import("react").ReactNode, children: import("react").ReactNode }} props
+ *   panels is the list of Insights panels whose code is asked for, whether children draws them as they are or inside
+ *   the new look's overview
  * @description The Insights panels, held back while open until every panel's own data and code are in, all asked for
  *   at once, so they reveal together (one Suspense boundary above) and as soon as the slowest request answers. Hidden,
  *   they draw at once and ask for their code; the idle warm-up fills their data before the view opens. */
-function InsightsReady({ report, children }) {
+function InsightsReady({ report, panels, children }) {
   const queryClient = useQueryClient();
-  const code = insightPanelCode(report, children);
+  const code = insightPanelCode(report, panels);
   if (useContext(OpenView) === "insights") use(insightsDrawn(queryClient, report, code));
   return children;
 }
