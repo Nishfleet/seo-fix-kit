@@ -723,8 +723,11 @@
 :root[data-look="new"] body[data-site-header] main details.fold > summary {
   color: var(--ink);
   cursor: pointer;
+  align-items: center;
+  display: flex;
   font-size: 16px;
   font-weight: var(--weight-semibold);
+  gap: 12px;
   list-style: none;
   padding: 18px 0;
 }
@@ -732,8 +735,8 @@
 :root[data-look="new"] body[data-site-header] main details.fold > summary::after {
   color: var(--ink-3);
   content: "+";
-  float: right;
   font-weight: var(--weight-regular);
+  margin-left: auto;
 }
 
 :root[data-look="new"] body[data-site-header] main details.fold[open] > summary::after {
@@ -1960,6 +1963,23 @@
 /* Changelog: the week's highlights, everything else folded. */
 :root[data-look="new"] body[data-site-header] main .week-top {
   margin: 0 0 8px;
+}
+
+/* On its tinted band the highlights and the folded rest are one white card with room above and below the text. */
+:root[data-look="new"] body[data-site-header] main .changelog-week[data-band] .week-top {
+  border-radius: 8px;
+  margin: 0;
+  padding-block: 12px;
+}
+
+:root[data-look="new"] body[data-site-header] main .changelog-week[data-band] .week-top:has(+ .fold) {
+  border-radius: 8px 8px 0 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .changelog-week[data-band] .week-top + .fold {
+  border-radius: 0 0 8px 8px;
+  border-top: 1px solid var(--line-2);
+  margin: 0;
 }
 
 :root[data-look="new"] body[data-site-header] main .week-top li {
@@ -5441,6 +5461,18 @@
   padding: 0;
 }
 
+/* A headline long enough to run to four or five lines at the usual size steps down to fit in three. */
+:root[data-look="new"] body[data-site-header] main h1.long-heading.long-heading {
+  font-size: clamp(27px, 1.6vw + 21px, 44px);
+}
+
+/* Beside a form, the wide column has room for a larger size, which also keeps the two columns ending close together. */
+@media (min-width: 1180px) {
+  :root[data-look="new"] body[data-site-header] main .hero-split h1.long-heading.long-heading {
+    font-size: 52px;
+  }
+}
+
 /* Narrow phones: a page heading drops to 36px so a two-word name like "Screaming Frog" keeps to one line. */
 @media (max-width: 359.98px) {
   :root[data-look="new"] body[data-site-header] main h1 {
@@ -6690,6 +6722,36 @@
   margin: 14px 0 4px;
 }
 
+:root[data-look="new"] main .art-is-connect .art-card {
+  container-type: inline-size;
+}
+
+:root[data-look="new"] main .art-connect .art-tile {
+  white-space: nowrap;
+}
+
+/* A card too narrow for the product and its sources side by side stacks them, so no name breaks. */
+@container (max-width: 369px) {
+  :root[data-look="new"] main .art-connect {
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  :root[data-look="new"] main .art-connect .art-tile {
+    padding-block: 4px;
+  }
+
+  :root[data-look="new"] main .art-connect .art-wire {
+    height: 8px;
+    width: 2px;
+  }
+
+  :root[data-look="new"] main .art-connect .art-tiles {
+    justify-self: stretch;
+  }
+}
+
 :root[data-look="new"] main .art-tiles {
   display: grid;
   gap: 6px;
@@ -7419,6 +7481,41 @@
   border-top: 0;
 }
 
+/* Narrow phones: the CSV preview shows each row as a short list, each value beside its column name. */
+@media (max-width: 399.98px) {
+  :root[data-look="new"] body[data-site-header] main .csv-table :is(tbody, tr, td) {
+    display: block;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table thead {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table tr {
+    border-bottom: 1px solid var(--line-2);
+    padding-block: 8px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table tbody td {
+    border: 0;
+    padding: 2px 16px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table td::before {
+    color: var(--ink-3);
+    content: attr(data-head) ": ";
+    font-size: 13px;
+  }
+}
+
 /* 404, 500 and maintenance: the drawn result card keeps to the 13px text floor. */
 :root[data-look="new"] .lost :is(.result-bar, .chip) {
   font-size: 13px;
@@ -7444,7 +7541,6 @@
   }
 
   :root[data-look="new"] body[data-site-header] main > .has-art[data-art-size="wide"] > .hero-art {
-    max-width: 640px;
     width: 100%;
   }
 }
