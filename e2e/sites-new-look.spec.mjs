@@ -152,6 +152,16 @@ test("an unverified site shows only the tabs it can use", async ({ page, request
   await page.goto("/beta/sites/newshop.example?look=new");
   await expect(page.getByRole("tab")).toHaveText(["Overview", "Settings"]);
   await expect(page.getByText("Reports, pages and connections open here once you verify the site.")).toBeVisible();
+  const art = page.locator(".nl-site-verify-art .app-empty-art");
+  await expect(page.getByRole("heading", { name: "Verify that you own it" })).toBeVisible();
+  await expect(art, "a drawing of a site row").toHaveAttribute("data-kind", "site");
+  if ((page.viewportSize()?.width || 0) > 720) {
+    const [drawing, records] = await Promise.all([
+      art.boundingBox(),
+      page.locator(".verification-records").boundingBox()
+    ]);
+    expect(drawing.x + drawing.width, "the drawing stays clear of the values to copy").toBeLessThanOrEqual(records.x);
+  } else await expect(art).toBeHidden();
 
   await page.goto("/beta/sites?look=new");
   const row = page.getByRole("row").filter({ hasText: "newshop.example" });
