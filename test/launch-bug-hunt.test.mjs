@@ -1041,6 +1041,15 @@ test("a customer whose score rose gets one feedback ask, and a quote is only usa
   assert.equal(form.status, 200);
   assert.match(await form.text(), /How likely are you to recommend/);
 
+  for (const blank of [{}, { score: "" }, { score: "  " }]) {
+    const unscored = await call(db, path, null, env, {
+      method: "POST",
+      body: new URLSearchParams(blank),
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: ORIGIN }
+    });
+    assert.match(await unscored.text(), /How likely are you to recommend/, "a post with no score asks again");
+  }
+
   const answer = await call(db, path, null, env, {
     method: "POST",
     body: new URLSearchParams({

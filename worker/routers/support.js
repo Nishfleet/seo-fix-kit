@@ -1,6 +1,7 @@
 import { lazy, paramRoute, route } from "../lib/route-kit.js";
 import * as support from "../routes/support.js";
 
+const load_client_errors = () => import("../routes/client-errors.js");
 const load_feedback = () => import("../routes/feedback.js");
 const load_roadmap = () => import("../routes/roadmap.js");
 
@@ -8,6 +9,7 @@ const ROUTES = [
   ["get", "/api/support/answers", route, support.getSupportAnswers],
   ["post", "/api/support/messages", route, support.postSupportMessage],
   ["post", "/api/support/answers/shown", route, support.postAnswersShown],
+  ["post", "/api/client-errors", route, lazy(load_client_errors, "recordClientError")],
   ["get", "/support/csat/:token", route, support.showSupportCsat],
   ["post", "/support/csat/:token", route, support.saveSupportCsat],
   ["get", "/feedback/:token", route, lazy(load_feedback, "showFeedback")],

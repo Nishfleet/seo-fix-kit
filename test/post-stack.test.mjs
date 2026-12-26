@@ -26,7 +26,7 @@ import {
 import { teaseReport } from "../shared/report-teaser.js";
 import { app } from "../worker/index.js";
 import { finishLinkedinConnect, linkedinConnectUrl, saveGistToken } from "../worker/lib/post-publish.js";
-import { checkPostedLinks, publishStackPost, recheckDuePostStacks } from "../worker/lib/post-stack.js";
+import { checkPostedLinks, publishStackPost, recheckDuePostStacks, recordPost } from "../worker/lib/post-stack.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -511,4 +511,20 @@ test("a paying owner connects a gist-only token and LinkedIn, then publishes dra
   assert.equal(liBody.author, "urn:li:person:abc123");
   assert.match(liBody.commentary, /A tip \\\(really\\\)/);
   assert.equal(liCall.init.headers["x-restli-protocol-version"], "2.0.0");
+});
+
+test("a link for a channel that has since been retired is turned away with a clear message", async () => {
+  const db = createTestD1();
+  seedStack(db, { channel: "retired-channel", postedDaysAgo: null });
+  await assert.rejects(
+    recordPost({ WAITLIST_DB: db }, OWNER, REPORT, "stack-1", {
+      channel: "retired-channel",
+      postUrl: "https://retired.example/post/1"
+    }),
+    (error) => {
+      assert.equal(error.code, "BAD_POST_URL");
+      assert.equal(error.message, "That link isn't a retired-channel address.");
+      return true;
+    }
+  );
 });

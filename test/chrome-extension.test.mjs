@@ -4,6 +4,7 @@ import test from "node:test";
 import { chromium } from "playwright";
 import { fullAuditUrl, pageChecks } from "../extension/checks.js";
 import { collectPageFacts } from "../extension/collect.js";
+import { pageFindings, pageKey } from "../worker/routes/extension.js";
 
 const PAGE = `<!doctype html><html><head><title>Shoes</title>
 <meta name="robots" content="noindex,follow">
@@ -68,5 +69,15 @@ test("the extension asks only for the active tab, sign-in, storage and its side 
   assert.equal(
     fullAuditUrl("https://shop.example.com/a?b=1"),
     "https://seofixkit.com/beta?url=https%3A%2F%2Fshop.example.com%2Fa%3Fb%3D1&utm_source=chrome-extension"
+  );
+});
+
+test("a report with an empty finding still lists the page's other problems", () => {
+  const report = {
+    findings: [null, { id: "a", title: "Missing title", severity: "warning", pageUrl: "https://a.com/" }]
+  };
+  assert.deepEqual(
+    pageFindings(report, pageKey("https://a.com/")).map((finding) => finding.id),
+    ["a"]
   );
 });

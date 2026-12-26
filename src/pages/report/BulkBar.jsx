@@ -260,6 +260,12 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
     }
   ];
 
+  const clearButton = (
+    <button className="text-button bulk-bar-clear" onClick={onClear} type="button">
+      Clear
+    </button>
+  );
+
   return (
     <div
       aria-label={`${plural(ids.length, "problem")} selected`}
@@ -283,6 +289,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
             {toolsOpen ? "Hide actions" : "Actions"}
           </button>
         )}
+        {phone && clearButton}
         <label className="bulk-bar-field">
           <span>Assign</span>
           <select
@@ -398,9 +405,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
           ) : (
             <MenuButton items={moreItems} label="More actions" />
           )}
-          <button className="text-button bulk-bar-clear" onClick={onClear} type="button">
-            Clear
-          </button>
+          {!phone && clearButton}
         </div>
       </div>
       {(dueError || reachNote || failure || (phone && noDates)) && (

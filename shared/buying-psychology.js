@@ -1,3 +1,4 @@
+import { isLocalBusinessType } from "./local-business-types.js";
 import { stripRawTextBlocks } from "./html.js";
 
 const PRICING_SEGMENT =
@@ -455,6 +456,16 @@ export function buildBuyingPsychology({ pages = [], skipTitles = [] } = {}) {
   });
   if (!unique.length) return { summary: null, findings: [] };
   const rendered = new Set(pages.filter((page) => page.rendered?.firstScreen).map((page) => page.buying?.url));
+  /** @type {Map<string, { local: boolean, facts: NonNullable<import("./audit/types").RenderedPageFacts["phoneFirstScreen"]> }>} */
+  const phoneScreens = new Map();
+  for (const page of pages) {
+    const facts = page.rendered?.phoneFirstScreen;
+    if (!facts || !page.buying?.url) continue;
+    const local =
+      Boolean(page.rendered?.phoneHrefs?.length) ||
+      (page.rendered?.schemaTypes || []).some((type) => isLocalBusinessType(String(type)));
+    phoneScreens.set(page.buying.url, { local, facts });
+  }
   /** @type {import("./audit/types").AuditFinding[]} */
   const findings = [];
   /** @param {BuyingFacts} item @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {string} acceptance @param {Record<string, unknown>} [extra] */
@@ -641,6 +652,44 @@ export function buildBuyingPsychology({ pages = [], skipTitles = [] } = {}) {
         `Cut the form to ${FORM_FIELDS} fields or fewer, usually name and email, and ask the rest after signup.`,
         `No signup form on the page asks for more than ${FORM_FIELDS} fields.`
       );
+    const phone = phoneScreens.get(item.url);
+    if (item.kind === "home" && phone && phone.local) {
+      const screen = phone.facts;
+      const at = `On a ${screen.width}×${screen.fold} phone screen, ${path}`;
+      if (!screen.call && !screen.book)
+        add(
+          item,
+          "warning",
+          "Phone visitors can't call or book from the first screen",
+          "Most local searches happen on a phone, and a visitor from an ad or the map pack decides in the first screen. If there is no number to tap and no booking or quote button before they scroll, many go back and tap the next business.",
+          `${at} shows no tap-to-call number and no booking or quote button before scrolling.`,
+          'Put a tap-to-call link (<a href="tel:…">) and one booking or quote button in the header or hero on small screens, for example a sticky bar with "Call" and "Book".',
+          "On a phone, a tap-to-call link and a booking or quote button show before scrolling.",
+          { workType: "design" }
+        );
+      else if (!screen.call)
+        add(
+          item,
+          "notice",
+          "No tap-to-call number on the phone first screen",
+          "Many local buyers would rather call than fill in a form. Your number is on the page, but phone visitors have to scroll to find it.",
+          `${at} shows ${quote(screen.book, 30)} but no tap-to-call number before scrolling.`,
+          'Show the number as a tap-to-call link (<a href="tel:…">) in the header on small screens.',
+          "On a phone, a tap-to-call link shows before scrolling.",
+          { workType: "design" }
+        );
+      if (!screen.proof)
+        add(
+          item,
+          "notice",
+          "No rating or reviews on the phone first screen",
+          "A star rating or review count is the quickest proof a local buyer looks for. On a phone, if it sits below the fold, most visitors never see it before choosing.",
+          `${at} shows no star rating, review count or rating badge before scrolling.`,
+          'Add one short proof line near the top on small screens, such as "4.9 ★ from 212 Google reviews", using a rating you can link to.',
+          "On a phone, a rating or review count shows before scrolling.",
+          { workType: "design" }
+        );
+    }
     for (const [kind, copy] of Object.entries(DARK)) {
       const hits = item.darkPatterns.filter((pattern) => pattern.kind === kind);
       if (hits.length)

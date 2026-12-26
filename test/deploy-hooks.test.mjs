@@ -238,3 +238,24 @@ test("the finished deploy audit posts the score change, new critical problems an
   });
   assert.equal(calm.blocks[0].text.text, "Checked after your Vercel deploy: shop.example.com");
 });
+
+test("a deploy for a site over the plan's weekly check limit is skipped, not reported as queued", async () => {
+  const { db, env } = world();
+  const response = await receiveDeployHook(
+    new Request(`https://seofixkit.com/api/hooks/deploy/${TOKEN}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(vercelEvent())
+    }),
+    env,
+    { token: TOKEN },
+    { now: Date.UTC(2026, 11, 5, 12), startAudit: async () => ({ skipped: "plan" }) }
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.queued, undefined);
+  assert.match(body.ignored, /plan's weekly check limit/);
+  const [hook] = db.rows("SELECT * FROM deploy_hooks");
+  assert.match(hook.last_deploy_result, /plan's weekly check limit/);
+  assert.equal(hook.last_job_id, null);
+});

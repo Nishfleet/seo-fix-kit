@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { fieldLabel } from "../../../shared/fix-apply/ops.js";
 import { decideAutopilotRun, loadAutopilot, saveAutopilot } from "../../lib/requests.js";
+import { Link } from "../../lib/router.jsx";
 
 const RUN_LABELS = {
   kept: "Every change checked live",
@@ -12,6 +13,7 @@ const RUN_LABELS = {
   left_changed: "Couldn’t finish, some pages changed",
   waiting: "Waiting for the next audit",
   publish_held: "Held back: your site has unpublished changes",
+  paused: "Paused: site changes are on hold, trying again next run",
   awaiting_approval: "Fixes ready for your approval",
   approved: "You approved these fixes",
   dismissed: "You dismissed these fixes",
@@ -73,7 +75,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
       <details className="cms-edge">
         <summary>Autopilot</summary>
         <p>
-          {data.planMessage} <a href="/beta/billing">See plans</a>
+          {data.planMessage} <Link to="/beta/billing">See plans</Link>
         </p>
       </details>
     );

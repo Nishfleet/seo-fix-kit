@@ -1,4 +1,6 @@
 import { clearConnectionBroken, markConnectionBroken } from "../lib/connection-alerts.js";
+import { fixApplyHold } from "../../shared/fix-apply/controls.js";
+import { loadFixApplyControls } from "../lib/fix-apply-controls.js";
 import { clampPageLimit } from "../../shared/audit-engine.js";
 import { applyFixes, previewFixes, rollbackFixes, signInRefused, verifyLive } from "../../shared/fix-apply/engine.js";
 import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
@@ -988,6 +990,7 @@ export async function applyCmsFixes(request, env, params) {
         error: result.error,
         code: result.code,
         ...(result.publishHeld && { publishHeld: true }),
+        ...(result.heldKinds && { heldKinds: result.heldKinds }),
         conflicts: result.conflicts,
         unsupported: result.unsupported,
         ...(result.unknownKeys ? { unknownKeys: result.unknownKeys } : {}),
@@ -1008,6 +1011,17 @@ export async function recordedApply(
   env,
   { ownerEmail, reportId, connection, adapter, ops, expectedBefore, publish = false, publishAll = false }
 ) {
+  const hold = fixApplyHold((await loadFixApplyControls(env)).controls, {
+    provider: connection.provider,
+    label: adapter.label,
+    siteHost: connection.siteHost,
+    keys: ops.map((/** @type {{ key: string }} */ op) => op.key)
+  });
+  if (hold) {
+    /** @type {import("../../shared/fix-apply/types").ApplyResult} */
+    const held = { ok: false, ...hold };
+    return { result: held, applicationId: null };
+  }
   const applicationId = crypto.randomUUID();
   const now = new Date().toISOString();
   let snapshotSaved = false;

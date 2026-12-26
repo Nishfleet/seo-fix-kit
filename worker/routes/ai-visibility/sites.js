@@ -220,7 +220,7 @@ export async function createAiVisibilitySite(request, env) {
     ? settings.prompts
     : settings.local
       ? []
-      : buildBuyerPrompts({ brand: settings.brand, competitors: settings.competitors, report });
+      : buildBuyerPrompts({ brand: settings.brand, competitors: settings.competitors, report, focus: input.focus });
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
   const recent = await env.WAITLIST_DB.prepare(

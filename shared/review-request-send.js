@@ -13,6 +13,12 @@ export const REMIND_DAY_CHOICES = Object.freeze([0, 3, 5, 7, 10]);
 export const REASK_DAYS = 90;
 const NAME_MAX = 80;
 const SMS_MAX = 320;
+/** @description Opt-out wording a text already carries, like "Reply STOP" or "STOP to opt out". A bare "stop", as in
+ * "stop by again", does not tell the customer how to opt out. */
+const OPT_OUT = /\b(?:reply|text|send|txt)\s+["']?stop\b|\bstop["']?\s+to\s+(?:opt|end|quit|cancel|unsubscribe)/i;
+/** @description The review link placeholder, matched like {first name}: any case, with a space or an underscore. */
+const REVIEW_LINK = /\{review[ _]link\}/i;
+const REVIEW_LINKS = /\{review[ _]link\}/gi;
 
 /** @param {unknown} value */
 export function normalizePhone(value) {
@@ -81,9 +87,9 @@ function fill(template, name) {
 
 /** @param {string} text @param {string | null | undefined} reviewLink @param {string} tracked */
 function withLink(text, reviewLink, tracked) {
-  if (reviewLink && text.includes(reviewLink)) return text.split(reviewLink).join(tracked);
-  if (text.includes("{review link}")) return text.replace(/\{review link\}/gi, tracked);
-  return `${text}\n\n${tracked}`;
+  const linked = Boolean(reviewLink && text.includes(reviewLink)) || REVIEW_LINK.test(text);
+  const out = (reviewLink ? text.split(reviewLink).join(tracked) : text).replace(REVIEW_LINKS, () => tracked);
+  return linked ? out : `${out}\n\n${tracked}`;
 }
 
 /** @param {{ subject: string, body: string, name: unknown, reviewLink?: string | null, tracked: string, unsubscribe: string, reminder?: boolean }} message */
@@ -103,7 +109,7 @@ export function reviewSms({ sms, name, reviewLink, tracked, reminder = false }) 
   const base = reminder
     ? `Reminder: if you have a minute, we'd value your honest review: ${tracked}`
     : withLink(fill(sms, name), reviewLink, tracked).replace(/\n+/g, " ");
-  return /\bstop\b/i.test(base) ? base : `${base} Reply STOP to opt out.`;
+  return OPT_OUT.test(base) ? base : `${base} Reply STOP to opt out.`;
 }
 
 /** @param {{ subject?: unknown, body?: unknown, sms?: unknown, remindDays?: unknown }} [input]

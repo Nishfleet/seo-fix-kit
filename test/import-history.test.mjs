@@ -3,6 +3,7 @@ import { test } from "node:test";
 import fc from "fast-check";
 import { compareBacklinkImports, compareKeywordImports } from "../shared/import-history.js";
 import { importHistoryForAudit } from "../worker/lib/import-history.js";
+import { persistBacklinkImportHistory } from "../worker/routes/audits/jobs.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 test("backlink imports compare linking sites with the previous export", () => {
@@ -17,6 +18,16 @@ test("backlink imports compare linking sites with the previous export", () => {
     [["d.com"], ["c.com"], 3, 3]
   );
   assert.equal(compareBacklinkImports([], [edge("https://a.com/")]), null);
+});
+
+test("backlink imports count a site once whether its stored host has www or not", () => {
+  const edge = (url) => ({ source_url: url, source_host: new URL(url).hostname.toLowerCase() });
+  const result = compareBacklinkImports(
+    [edge("https://www.b.com/y"), edge("https://A.com/x")],
+    [edge("https://b.com/y"), edge("https://www.b.com/z"), edge("https://a.com/x")],
+    "2026-11-01T00:00:00.000Z"
+  );
+  assert.deepEqual([result.newDomains, result.lostDomains, result.previousDomains, result.domains], [[], [], 2, 2]);
 });
 
 test("keyword imports show new, gone, risen and fallen queries and the click change", () => {
@@ -95,5 +106,22 @@ test("an audit with imported rows reads the batch before it for the same site an
   assert.equal(
     await importHistoryForAudit(env, { ...job, created_at: "2026-11-02T00:00:00.000Z" }, { backlinks: true }),
     null
+  );
+});
+
+test("a linking site in both imports is neither new nor lost, even when the link carries anchor text", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const access = { ownerEmail: "o@x.co" };
+  const rows = (hosts) =>
+    hosts.map((host) => ({ sourceUrl: `https://${host}/p`, targetUrl: "https://site.com/", anchorText: "seo audit" }));
+  await persistBacklinkImportHistory(env, access, "https://site.com/", rows(["kept.com", "also.com", "old.com"]));
+  await db.prepare("UPDATE backlink_import_batches SET imported_at = ?").bind("2026-11-01T00:00:00.000Z").run();
+  await persistBacklinkImportHistory(env, access, "https://site.com/", rows(["kept.com", "also.com", "fresh.com"]));
+  const job = { owner_email: "o@x.co", target_url: "https://site.com/", created_at: new Date().toISOString() };
+  const { backlinks } = await importHistoryForAudit(env, job, { backlinks: true });
+  assert.deepEqual(
+    [backlinks.newDomains, backlinks.lostDomains, backlinks.previousDomains, backlinks.domains],
+    [["fresh.com"], ["old.com"], 3, 3]
   );
 });

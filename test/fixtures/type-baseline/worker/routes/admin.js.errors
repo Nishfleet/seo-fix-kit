@@ -1,7 +1,0 @@
-TS18048: 'check.listed' is possibly 'undefined'.
-TS18048: 'check.scheduled' is possibly 'undefined'.
-TS2339: Property 'cache' does not exist on type '{ now?: Date | undefined; }'.
-TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; beforeAfterSummary?: undefined; } | { error?: undefined; ok: boolean; beforeAfter
-TS2339: Property 'fetchImpl' does not exist on type '{ now?: Date | undefined; }'.
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7006: Parameter 'env' implicitly has an 'any' type.

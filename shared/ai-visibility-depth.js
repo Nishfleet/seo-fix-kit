@@ -779,15 +779,35 @@ export function listPageMentions(html, brandNames, competitors = [], { currentPr
   };
 }
 
+/** @param {any[]} pages @returns {{ name: string, you: boolean, lists: number, of: number } | null} */
+function listFirstPick(pages) {
+  /** @type {Map<string, number>} */
+  const firsts = new Map();
+  let withFirst = 0;
+  for (const page of pages) {
+    const first = page.yourSpot === 1 ? "\u0000you" : page.rivalSpots?.[0]?.spot === 1 ? page.rivalSpots[0].name : "";
+    if (!first) continue;
+    withFirst += 1;
+    firsts.set(first, (firsts.get(first) || 0) + 1);
+  }
+  if (withFirst < 2) return null;
+  const [name, lists] = [...firsts].sort((a, b) => b[1] - a[1] || (a[0] === "\u0000you" ? 1 : -1))[0];
+  return { name: name === "\u0000you" ? "" : name, you: name === "\u0000you", lists, of: withFirst };
+}
+
 /** @description One line on how the site stands across the cited "best X" lists that could be read: how many list
  * it, its average spot where it has one, and a score that counts a first spot as 1, a second as 1/2, a third as 1/3.
  * @param {any[]} listPages summary.listPages after the pages were read
- * @returns {{ checked: number, onLists: number, ranked: number, averageSpot: number | null, score: number } | null} */
+ * AI answers tend to side with what most lists say, so when two or more lists name who is first, it also says which
+ * brand most of them put first (firstPick).
+ * @returns {{ checked: number, onLists: number, ranked: number, averageSpot: number | null, score: number, firstPick?: { name: string, you: boolean, lists: number, of: number } } | null} */
 export function listStanding(listPages = []) {
   const checked = listPages.filter((page) => typeof page.includesYou === "boolean");
   if (!checked.length) return null;
   const spots = checked.map((page) => page.yourSpot).filter((spot) => Number.isFinite(spot) && spot > 0);
+  const firstPick = listFirstPick(checked);
   return {
+    ...(firstPick ? { firstPick } : {}),
     checked: checked.length,
     onLists: checked.filter((page) => page.includesYou).length,
     ranked: spots.length,

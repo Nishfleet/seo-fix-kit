@@ -308,7 +308,9 @@ async function validateAuthorize(env, params, origin) {
 }
 
 function authorizeParams(source) {
-  return Object.fromEntries(AUTHORIZE_KEYS.map((key) => [key, String(source.get?.(key) ?? source[key] ?? "")]));
+  return Object.fromEntries(
+    AUTHORIZE_KEYS.map((key) => [key, String((typeof source.get === "function" ? source.get(key) : source[key]) ?? "")])
+  );
 }
 
 const APP_NAME_LIMIT = 40;
