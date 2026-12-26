@@ -4,11 +4,17 @@ import { readOverlay, readStatic } from "./ui-overlays.js";
 import { workspaceSettings } from "./workspace-settings.js";
 import { emailHelpLine } from "../../shared/email-layout-text.js";
 
+/** @typedef {((text: string) => string) & { locale?: string }} Translator An email's translator; it carries the recipient's locale */
+
+/** @typedef {Map<string, Promise<Record<string, string>>>} DictionaryCache Each language's dictionary, read once per batch */
+
+/** @type {Translator} */
 export const same = (text) => text;
 
-/** @param {string} locale */
+/** @param {string} locale @returns {Translator} */
 export function englishFor(locale = "") {
   const tag = cleanLocale(locale);
+  /** @type {Translator} */
   const t = (text) => text;
   if (/^en\b/i.test(tag)) t.locale = tag;
   return t;
@@ -29,6 +35,7 @@ export async function localizeEmail(build, dictionary, language = "en", locale =
   const english = () => build(englishFor(locale));
   if (language === "en" || !dictionary || !Object.keys(dictionary).length) return english();
   let missing = false;
+  /** @type {Translator} */
   const t = (text) => {
     const raw = String(text ?? "");
     const match = raw.match(/^(\s*)([\s\S]*?)(\s*)$/);
@@ -51,6 +58,11 @@ export async function localizeEmail(build, dictionary, language = "en", locale =
   return missing ? english() : { ...message, language, layoutText };
 }
 
+/** @param {Partial<Env>} env
+ * @param {string} language
+ * @param {DictionaryCache} [cache] one dictionary per language, shared across a batch
+ * @returns {Promise<Record<string, string> | null | undefined>}
+ */
 export async function dictionaryFor(env, language, cache = new Map()) {
   if (!language || language === "en") return null;
   if (!cache.has(language)) {

@@ -2,6 +2,7 @@ import { listPageOwner } from "../../shared/list-page-owner.js";
 import { logServerError } from "./server-errors.js";
 import robotsParser from "robots-parser";
 import { listPageMentions, pageText, priceAmounts } from "../../shared/ai-visibility-depth.js";
+/** @import { sentimentDrop, visibilityDrop } from "../../shared/ai-visibility-depth.js" */
 import { extractLinks, salePageLinks, sellsPostsSignals } from "../../shared/backlink-audit.js";
 import {
   CITED_SOURCE_LIMITS,
@@ -18,10 +19,24 @@ import { runBounded } from "./bounded.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { deliverApiWebhooks, webhookEventList } from "./webhooks.js";
 
+/** @typedef {(input: string | URL, init?: RequestInit) => Promise<Response>} PageFetcher */
+/** @typedef {(host: string) => Promise<boolean>} PrivateResolver */
+/** @typedef {Map<string, Promise<ReturnType<typeof robotsParser>>>} RobotsMemo Each origin's robots.txt, read once per run */
+/** @typedef {{ brand?: { name?: string, aliases?: string[], host?: string }, facts?: string, competitors?: Array<{ name: string, host?: string }> }} AlertPlan The run plan fields these alerts read */
+/** @typedef {{ id: string, owner_email: string, site_id: string }} AlertRun An ai_visibility_runs row */
+/** @typedef {{ domain: string, urls: string[], youMentioned?: boolean | null, [key: string]: unknown }} CitedDomain A cited domain from citedSourceDomains */
+/** @typedef {{ source: string, prompt: string, replacedBy?: string[], [key: string]: unknown }} LostCitation */
+/** @typedef {{ area: string, before: number, now: number }} AreaDrop */
+/** @typedef {NonNullable<ReturnType<typeof sentimentDrop>>} SentimentDrop */
+/** @typedef {NonNullable<ReturnType<typeof visibilityDrop>>} VisibilityDrop */
+/** @typedef {import("./webhooks.js").FanOutOptions} FanOutOptions */
+/** @typedef {{ appOrigin: string, unsubscribeUrl: string, host: string }} AlertLinks */
+
 const LIST_TIMEOUT_MS = 10_000;
 const LIST_BYTES = 600_000;
 const USER_AGENT = "SEOFixKitBot/1.0 (+https://seofixkit.com/bot)";
 
+/** @param {Response} response @param {number} limit @returns {Promise<string>} */
 async function readCapped(response, limit) {
   if (!response.body?.getReader) return (await response.text().catch(() => "")).slice(0, limit);
   const reader = response.body.getReader();
@@ -36,6 +51,7 @@ async function readCapped(response, limit) {
   return text.slice(0, limit);
 }
 
+/** @param {string} url @param {PageFetcher} fetcher @param {PrivateResolver} resolver */
 async function politeGet(url, fetcher, resolver) {
   const { response } = await fetchPublicUrl(
     fetcher,
@@ -50,6 +66,7 @@ async function politeGet(url, fetcher, resolver) {
   return response;
 }
 
+/** @param {string} url @param {PageFetcher} fetcher @param {PrivateResolver} resolver @param {RobotsMemo} memo */
 async function robotsAllow(url, fetcher, resolver, memo) {
   const origin = new URL(url).origin;
   if (!memo.has(origin)) {
@@ -61,18 +78,26 @@ async function robotsAllow(url, fetcher, resolver, memo) {
         .then((text) => robotsParser(`${origin}/robots.txt`, text))
     );
   }
-  const robots = await memo.get(origin);
+  const robots = await /** @type {Promise<ReturnType<typeof robotsParser>>} set just above */ (memo.get(origin));
   return robots.isAllowed(url, "SEOFixKitBot") !== false;
 }
 
+/** @template {{ url: string }} P
+ * @param {P[] | null | undefined} pages
+ * @param {AlertPlan} plan
+ * @param {{ fetcher?: PageFetcher, resolver?: PrivateResolver }} [options]
+ */
 export async function checkListPages(
   pages,
   plan,
   { fetcher, resolver = (host) => resolvesToPrivateAddress(host, fetcher) } = {}
 ) {
   if (!pages?.length || !fetcher) return pages || [];
-  const names = [plan.brand?.name, ...(plan.brand?.aliases || []), plan.brand?.host].filter(Boolean);
+  const names = /** @type {string[]} filter(Boolean) drops the missing names */ (
+    [plan.brand?.name, ...(plan.brand?.aliases || []), plan.brand?.host].filter(Boolean)
+  );
   const currentPrices = priceAmounts(plan.facts || "");
+  /** @type {RobotsMemo} */
   const memo = new Map();
   return runBounded(pages, 4, async (page) => {
     try {
@@ -94,6 +119,7 @@ export async function checkListPages(
   });
 }
 
+/** @param {string} url @param {PageFetcher} fetcher @param {PrivateResolver} resolver @param {RobotsMemo} memo */
 async function readPage(url, fetcher, resolver, memo) {
   if (!(await robotsAllow(url, fetcher, resolver, memo))) return null;
   const response = await politeGet(url, fetcher, resolver);
@@ -104,9 +130,9 @@ async function readPage(url, fetcher, resolver, memo) {
   return readCapped(response, LIST_BYTES);
 }
 
-/** @param {any[]} rows cited domains from citedSourceDomains
- * @param {any} plan the run plan, for the brand names
- * @param {{ fetcher?: typeof fetch, resolver?: (host: string) => Promise<boolean>, listPages?: any[] }} [options]
+/** @param {CitedDomain[]} rows cited domains from citedSourceDomains
+ * @param {AlertPlan} plan the run plan, for the brand names
+ * @param {{ fetcher?: PageFetcher, resolver?: PrivateResolver, listPages?: Array<{ url: string, includesYou?: unknown }> | null }} [options]
  * @returns {Promise<any[]>} ranked rows: the most cited page of the top domains is read once for sale-page links and
  *   the brand, and a sale page found is read once for a stated price */
 export async function checkCitedSources(
@@ -114,7 +140,10 @@ export async function checkCitedSources(
   plan,
   { fetcher, resolver = (host) => resolvesToPrivateAddress(host, fetcher), listPages = [] } = {}
 ) {
-  const names = [plan.brand?.name, ...(plan.brand?.aliases || []), plan.brand?.host].filter(Boolean);
+  const names = /** @type {string[]} filter(Boolean) drops the missing names */ (
+    [plan.brand?.name, ...(plan.brand?.aliases || []), plan.brand?.host].filter(Boolean)
+  );
+  /** @type {Map<string, boolean>} */
   const listed = new Map();
   for (const page of listPages || []) {
     if (typeof page.includesYou !== "boolean") continue;
@@ -128,6 +157,7 @@ export async function checkCitedSources(
     youMentioned: listed.get(row.domain) ?? null
   }));
   if (!fetcher) return rankCitedSources(base);
+  /** @type {RobotsMemo} */
   const memo = new Map();
   let priced = 0;
   const candidates = base
@@ -158,8 +188,10 @@ export async function checkCitedSources(
   return rankCitedSources(base.map((row) => byDomain.get(row.domain) || row));
 }
 
+/** @param {string} source */
 const sourceLabel = (source) => CITATION_SOURCE_LABELS[source] || PROVIDER_LABELS[source] || source;
 
+/** @param {AlertLinks & { lost: LostCitation[], count?: number }} input */
 export function citationAlertEmail({ host, lost, count = lost.length, appOrigin, unsubscribeUrl }) {
   const subject = `${host} lost ${count} AI citation${count === 1 ? "" : "s"}`;
   const link = `${appOrigin}/beta/ai-visibility`;
@@ -182,6 +214,7 @@ export function citationAlertEmail({ host, lost, count = lost.length, appOrigin,
   };
 }
 
+/** @param {Env} env @param {AlertRun} run @param {AlertPlan} plan @param {LostCitation[]} lost @param {FanOutOptions} [webhookOptions] @param {number} [count] */
 export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = {}, count = lost.length) {
   const host = plan.brand?.host || "";
   await deliverApiWebhooks(
@@ -208,6 +241,7 @@ export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = 
   });
 }
 
+/** @param {AlertLinks & { areas: AreaDrop[], visibility?: VisibilityDrop | null }} input */
 export function areaDropEmail({ host, areas, visibility = null, appOrigin, unsubscribeUrl }) {
   const subject = `AI answers name ${host} less in ${areas.length} area${areas.length === 1 ? "" : "s"}`;
   const link = `${appOrigin}/beta/ai-visibility`;
@@ -228,6 +262,7 @@ export function areaDropEmail({ host, areas, visibility = null, appOrigin, unsub
   };
 }
 
+/** @param {Env} env @param {AlertRun} run @param {AlertPlan} plan @param {AreaDrop[]} areas @param {FanOutOptions} [webhookOptions] @param {VisibilityDrop | null} [visibility] */
 export async function sendAreaAlerts(env, run, plan, areas, webhookOptions = {}, visibility = null) {
   const host = plan.brand?.host || "";
   await deliverApiWebhooks(
@@ -249,6 +284,7 @@ export async function sendAreaAlerts(env, run, plan, areas, webhookOptions = {},
   });
 }
 
+/** @param {AlertLinks & { drop: SentimentDrop }} input */
 export function sentimentDropEmail({ host, drop, appOrigin, unsubscribeUrl }) {
   const subject = `AI answers about ${host} turned more negative`;
   const link = `${appOrigin}/beta/ai-visibility`;
@@ -274,6 +310,7 @@ export function sentimentDropEmail({ host, drop, appOrigin, unsubscribeUrl }) {
   };
 }
 
+/** @param {Env} env @param {AlertRun} run @param {AlertPlan} plan @param {SentimentDrop} found @param {FanOutOptions} [webhookOptions] */
 export async function sendSentimentAlerts(env, run, plan, found, webhookOptions = {}) {
   const host = plan.brand?.host || "";
   const drop = {
@@ -299,6 +336,7 @@ export async function sendSentimentAlerts(env, run, plan, found, webhookOptions 
   });
 }
 
+/** @param {VisibilityDrop} drop */
 function visibilityLines(drop) {
   return [
     ...(drop.mentionDrop
@@ -309,12 +347,13 @@ function visibilityLines(drop) {
     ...drop.overtakenBy
       .slice(0, 3)
       .map(
-        (row) =>
+        (/** @type {VisibilityDrop["overtakenBy"][number]} */ row) =>
           `${row.name} now has ${row.now}% share of voice (was ${row.before}%), ahead of your ${drop.share?.now ?? 0}%.`
       )
   ];
 }
 
+/** @param {AlertLinks & { drop: VisibilityDrop }} input */
 export function visibilityDropEmail({ host, drop, appOrigin, unsubscribeUrl }) {
   const rival = drop.overtakenBy[0];
   const subject =
@@ -334,6 +373,7 @@ export function visibilityDropEmail({ host, drop, appOrigin, unsubscribeUrl }) {
   };
 }
 
+/** @param {Env} env @param {AlertRun} run @param {AlertPlan} plan @param {VisibilityDrop} drop @param {FanOutOptions & { coveredByAreas?: boolean }} [options] */
 export async function sendVisibilityAlerts(env, run, plan, drop, { coveredByAreas = false, ...webhookOptions } = {}) {
   const host = plan.brand?.host || "";
   await deliverApiWebhooks(

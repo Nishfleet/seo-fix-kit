@@ -229,7 +229,7 @@ const ALWAYS_ARRIVE = "Sign-in links, receipts and billing notices always arrive
 async function showUnsubscribe(request, env) {
   const url = new URL(request.url);
   const origin = url.origin;
-  const token = url.pathname.split("/").pop();
+  const token = url.pathname.split("/").pop() || "";
   const preferences = await preferencesForToken(env, token);
   if (!preferences) return notFoundPage(origin);
   const who = escapeHtml(maskEmail(preferences.ownerEmail));
@@ -255,7 +255,7 @@ async function showUnsubscribe(request, env) {
 async function confirmUnsubscribe(request, env) {
   const url = new URL(request.url);
   const origin = url.origin;
-  const token = url.pathname.split("/").pop();
+  const token = url.pathname.split("/").pop() || "";
   const preferences = await preferencesForToken(env, token);
   if (!preferences) return notFoundPage(origin);
   await setAuditEmails(env, preferences.ownerEmail, false);

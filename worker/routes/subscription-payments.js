@@ -5,13 +5,18 @@ import { intervalForProduct, planName } from "../lib/retention.js";
 import { dodoApiKey, dodoBaseUrl } from "../../shared/dodo.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {{ offer_key: string, product_id: string, subscription_id: string }} SubscriptionPlanRow An offer_entitlements row with a Dodo subscription */
+/** @typedef {any} DodoPayment A payment from Dodo's payments API (vendor JSON) */
+
 const DODO_TIMEOUT_MS = 6_000;
 const MAX_SUBSCRIPTIONS = 5;
 const PAGE_SIZE = 50;
 const SHOWN = new Set(["succeeded", "refunded", "partially_refunded"]);
 const PAYMENT_ID = /^[\w-]{3,80}$/;
 
+/** @param {Env} env @param {string} ownerEmail */
 async function ownerSubscriptions(env, ownerEmail) {
+  /** @type {D1Result<SubscriptionPlanRow>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT offer_key, product_id, subscription_id
      FROM offer_entitlements
@@ -24,6 +29,7 @@ async function ownerSubscriptions(env, ownerEmail) {
   return results;
 }
 
+/** @param {Env} env @param {string} path */
 function dodoGet(env, path) {
   return safeFetch(`${dodoBaseUrl(env)}${path}`, {
     headers: { authorization: `Bearer ${dodoApiKey(env)}` },
@@ -31,14 +37,17 @@ function dodoGet(env, path) {
   });
 }
 
+/** @param {Env} env @param {string} subscriptionId @returns {Promise<DodoPayment[]>} */
 async function paymentsFor(env, subscriptionId) {
   const query = new URLSearchParams({ subscription_id: subscriptionId, page_size: String(PAGE_SIZE) });
   const response = await dodoGet(env, `/payments?${query}`);
   if (!response.ok) throw new Error(`Dodo payments list failed (${response.status}).`);
+  /** @type {any} Dodo's payments list (vendor JSON) */
   const payload = await response.json();
   return Array.isArray(payload?.items) ? payload.items : [];
 }
 
+/** @param {DodoPayment} item */
 function refundState(item) {
   const status = String(item.status || "").toLowerCase();
   const refund = String(item.refund_status || "").toLowerCase();
@@ -47,6 +56,7 @@ function refundState(item) {
   return "";
 }
 
+/** @param {Env} env @param {SubscriptionPlanRow} plan @param {DodoPayment[]} [items] */
 function subscriptionPaymentRows(env, plan, items = []) {
   const interval = intervalForProduct(env, plan.offer_key, plan.product_id);
   const name = `${planName(plan.offer_key)}, ${interval === "year" ? "yearly" : "monthly"}`;
@@ -67,12 +77,14 @@ function subscriptionPaymentRows(env, plan, items = []) {
     });
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 async function listSubscriptionPayments(env, ownerEmail) {
   const plans = await ownerSubscriptions(env, ownerEmail);
   if (!plans.length) return { payments: [], unavailable: false };
   if (!dodoApiKey(env) || !dodoBaseUrl(env)) return { payments: [], unavailable: true };
   try {
     const lists = await Promise.all(plans.map((plan) => paymentsFor(env, plan.subscription_id)));
+    /** @type {Set<string>} */
     const seen = new Set();
     const payments = plans
       .flatMap((plan, index) => subscriptionPaymentRows(env, plan, lists[index]))
@@ -80,17 +92,22 @@ async function listSubscriptionPayments(env, ownerEmail) {
       .sort((a, b) => b.paidAt.localeCompare(a.paidAt));
     return { payments, unavailable: false };
   } catch (error) {
-    console.error("Subscription payments lookup failed", error?.message);
+    console.error(
+      "Subscription payments lookup failed",
+      /** @type {{ message?: string } | null | undefined} */ (error)?.message
+    );
     return { payments: [], unavailable: true };
   }
 }
 
+/** @param {Request} request @param {Env} env */
 async function subscriptionPayments(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   return jsonNoStore({ ok: true, ...(await listSubscriptionPayments(env, access.ownerEmail)) });
 }
 
+/** @param {Request} request @param {Env} env */
 async function subscriptionReceipt(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -106,6 +123,7 @@ async function subscriptionReceipt(request, env) {
   if (!owned.size) return notFound();
   try {
     const payment = await dodoGet(env, `/payments/${encodeURIComponent(paymentId)}`);
+    /** @type {any} Dodo's payment detail (vendor JSON) */
     const detail = payment.ok ? await payment.json() : null;
     const ids = [detail?.subscription_id, ...(detail?.subscription_ids || [])].filter(Boolean).map(String);
     if (!ids.some((id) => owned.has(id))) return notFound();
@@ -119,7 +137,10 @@ async function subscriptionReceipt(request, env) {
       }
     });
   } catch (error) {
-    console.error("Subscription receipt failed", error?.message);
+    console.error(
+      "Subscription receipt failed",
+      /** @type {{ message?: string } | null | undefined} */ (error)?.message
+    );
     return jsonNoStore({ ok: false, error: "The receipt didn’t load. Try again in a minute." }, 502);
   }
 }

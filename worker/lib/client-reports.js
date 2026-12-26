@@ -29,14 +29,26 @@ import { BROKEN_CONNECTIONS } from "./connection-alerts.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 import { EMAIL_LOOK } from "../../shared/new-look-switch.js";
 
+/** @typedef {{ email: string, token: string, unsubscribedAt?: string }} ClientRecipient A recipient saved in audit_schedules.client_emails_json */
+/** @typedef {{ client_emails_json?: unknown, client_name?: unknown, client_summary_mode?: unknown, client_summary_fallback?: unknown, pending_client_report_id?: unknown, pending_client_since?: unknown, [column: string]: unknown }} ClientColumns The audit_schedules columns the client email settings live in */
+/** @typedef {{ id: string, owner_email: string, target_host?: string | null, client_emails_json?: string | null, client_name?: string | null, client_summary_mode?: string | null, client_summary_fallback?: string | null, pending_client_report_id?: string | null, pending_client_since?: string | null, interval_days?: number | null, status?: string, [column: string]: unknown }} ClientSchedule An audit_schedules row that sends client reports */
+/** @typedef {{ id?: string, url?: string, score?: number | string | null, reportDelta?: { status?: string, summary?: { scoreDelta?: number, fixedIssuesCount?: number } } | null, findings?: ({ severity?: string } | null)[], localDepth?: { status?: string, voice?: { share?: number } | null, performance?: { metricsMissing?: boolean, current: { calls: number, websiteClicks: number, directions: number } } | null } | null }} ClientReport The saved audit report fields a client report email reads */
+/** @typedef {Awaited<ReturnType<typeof import("./report-branding.js").reportBrandingForOwner>>} ClientBranding */
+/** @typedef {import("../../shared/repair-types").ClientSummary} ClientSummary */
+/** @typedef {import("../../shared/client-locale.js").ClientTranslator} ClientTranslator */
+/** @typedef {{ email: string, status: import("./email-claims.js").DeliveryStatus, code?: string, error?: string }} ClientDelivery */
+/** @typedef {{ sent: number, reason?: string, failed?: string[], shareId?: string, deliveries?: ClientDelivery[] }} ClientSendOutcome */
+
 export const CLIENT_RECIPIENT_LIMIT = 5;
 const SHARE_DAYS = 30;
 export const SUMMARY_MODES = ["off", "review", "publish"];
 
+/** @param {unknown} input @returns {{ ok: false, error: string } | { ok: true, emails: string[] }} */
 export function parseClientEmails(input) {
   const list = (Array.isArray(input) ? input : String(input ?? "").split(/[\s,;]+/))
     .map((value) => String(value ?? "").trim())
     .filter(Boolean);
+  /** @type {string[]} */
   const emails = [];
   for (const value of list) {
     const email = normalizeEmail(value);
@@ -48,15 +60,18 @@ export function parseClientEmails(input) {
   return { ok: true, emails };
 }
 
+/** @param {ClientColumns} [row] @returns {ClientRecipient[]} */
 export function clientRecipients(row = {}) {
   const list = parseJson(row.client_emails_json, []);
   return Array.isArray(list) ? list.filter((item) => item?.email && item?.token) : [];
 }
 
+/** @param {ClientColumns} [row] */
 export function activeRecipients(row = {}) {
   return clientRecipients(row).filter((item) => !item.unsubscribedAt);
 }
 
+/** @param {ClientRecipient[]} [existing] @param {string[]} [emails] @param {Map<string, string>} [suppressed] @returns {ClientRecipient[]} */
 export function mergeRecipients(existing = [], emails = [], suppressed = new Map()) {
   const known = new Map(existing.map((item) => [item.email, item]));
   return emails.map((email) => {
@@ -66,22 +81,29 @@ export function mergeRecipients(existing = [], emails = [], suppressed = new Map
   });
 }
 
+/** @param {ClientColumns} [row] */
 export function scheduleClientResponse(row = {}) {
   const all = clientRecipients(row);
   return {
     clientEmails: all.filter((item) => !item.unsubscribedAt).map((item) => item.email),
     unsubscribedEmails: all.filter((item) => item.unsubscribedAt).map((item) => item.email),
-    clientName: row.client_name || "",
-    clientSummaryMode: SUMMARY_MODES.includes(row.client_summary_mode) ? row.client_summary_mode : "off",
+    clientName: /** @type {string} client_name is a TEXT column */ (row.client_name || ""),
+    clientSummaryMode: SUMMARY_MODES.includes(/** @type {string} */ (row.client_summary_mode))
+      ? /** @type {string} one of SUMMARY_MODES */ (row.client_summary_mode)
+      : "off",
     clientSummaryFallback: row.client_summary_fallback === "skip" ? "skip" : "send",
-    awaitingApprovalReportId: row.pending_client_report_id || "",
-    awaitingApprovalSince: row.pending_client_report_id ? row.pending_client_since || "" : ""
+    awaitingApprovalReportId: /** @type {string} a TEXT column */ (row.pending_client_report_id || ""),
+    awaitingApprovalSince: /** @type {string} a TEXT column */ (
+      row.pending_client_report_id ? row.pending_client_since || "" : ""
+    )
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown[]} [emails] @returns {Promise<Map<string, string>>} */
 export async function suppressedClientEmails(env, ownerEmail, emails = []) {
   const list = [...new Set(emails.map((email) => String(email || "").toLowerCase()).filter(Boolean))];
   if (!ownerEmail || !list.length) return new Map();
+  /** @type {D1Result<{ email: string, created_at: string }>} */
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT email, created_at FROM client_report_suppressions WHERE owner_email = ? AND email IN (${list.map(() => "?").join(", ")})`
   )
@@ -90,6 +112,7 @@ export async function suppressedClientEmails(env, ownerEmail, emails = []) {
   return new Map(results.map((row) => [String(row.email), String(row.created_at)]));
 }
 
+/** @param {{ report: ClientReport, branding: { agencyName?: string, brandColor?: string }, clientName: string, shareUrl: string, pdfUrl: string, unsubscribeUrl: string, missingData?: string[], language?: string, intervalDays?: number, aiVisibility?: { mentionRate: number, citationRate: number, share: number } | null, aiTraffic?: { referrals?: { sessions: number, keyEvents: number } | null } | null, reviewThemes?: Parameters<typeof reportReviewThemes>[0], summary?: ClientSummary | null, look?: string }} input */
 export function buildClientReportEmail({
   report,
   branding,
@@ -169,6 +192,7 @@ export function buildClientReportEmail({
   const sentBy = t("sentBy", { agency });
   const summaryParts = summaryEmailParts(summary);
   const heading = served ? subject : t("reportHeading", { host });
+  /** @type {[string, string][]} */
   const scoreRow = served ? [] : [[t("seoScore"), `${score}/100${change}`]];
   const intro = Number(intervalDays) === 7 ? t("reportIntro", { host }) : t("reportIntroDays", { host, days });
   const htmlLines = served ? lines : lines.map((line) => (line === scoreLine ? intro : line));
@@ -214,14 +238,17 @@ export function buildClientReportEmail({
   };
 }
 
+/** @param {{ heading: string, scoreRow: [string, string][], lines: string[], summary: ClientSummary | null, shareUrl: string, pdfUrl: string, unsubscribeUrl: string, sentBy: string, t: ClientTranslator, accent: string }} parts */
 function newLookClientHtml({ heading, scoreRow, lines, summary, shareUrl, pdfUrl, unsubscribeUrl, sentBy, t, accent }) {
   const NL = EMAIL_NEW_COLORS;
   const ui = { look: "new", accent };
   const groups = summary?.headline
-    ? [
-        [summary.labels?.wins, summary.wins],
-        [summary.labels?.nextSteps, summary.nextSteps]
-      ].filter(([, items]) => Array.isArray(items) && items.length)
+    ? /** @type {[string | undefined, string[]][]} the filter keeps groups with a non-empty list */ (
+        [
+          [summary.labels?.wins, summary.wins],
+          [summary.labels?.nextSteps, summary.nextSteps]
+        ].filter(([, items]) => Array.isArray(items) && items.length)
+      )
     : [];
   const summaryHtml = summary?.headline
     ? [
@@ -253,13 +280,16 @@ function newLookClientHtml({ heading, scoreRow, lines, summary, shareUrl, pdfUrl
   ].join("");
 }
 
+/** @param {ClientSummary | null | undefined} summary @returns {{ html: string, text: string[] }} */
 function summaryEmailParts(summary) {
   if (!summary?.headline) return { html: "", text: [] };
   const labels = summary.labels || {};
-  const groups = [
-    [labels.wins, summary.wins],
-    [labels.nextSteps, summary.nextSteps]
-  ].filter(([, items]) => Array.isArray(items) && items.length);
+  const groups = /** @type {[string | undefined, string[]][]} the filter keeps groups with a non-empty list */ (
+    [
+      [labels.wins, summary.wins],
+      [labels.nextSteps, summary.nextSteps]
+    ].filter(([, items]) => Array.isArray(items) && items.length)
+  );
   const html = [
     `<div style="border-left:3px solid #1f6f50;margin:0 0 18px;padding:2px 0 2px 14px">`,
     `<p style="font-weight:600;margin:0 0 10px">${escapeHtml(summary.headline)}</p>`,
@@ -287,6 +317,7 @@ const HOLD_DAYS = 3;
  * show: "unreachable" when the site couldn't be reached this time, "unfinished" when the summary draft failed. A held
  * report still waits for the agency either way.
  */
+/** @param {{ clientName: string, host: string, headline?: string, reviewUrl: string, held?: boolean, fallback?: string, missing?: string, look?: string }} input */
 export function summaryReviewMessage({
   clientName,
   host,
@@ -325,6 +356,7 @@ export function summaryReviewMessage({
 
 export const RESEND_AFTER_MS = 10 * 60_000;
 
+/** @param {Env} env @param {{ reportId: string, ownerEmail: string, clientName: string, now: string }} input */
 async function createScheduledShare(env, { reportId, ownerEmail, clientName, now }) {
   const share = {
     id: crypto.randomUUID(),
@@ -339,8 +371,10 @@ async function createScheduledShare(env, { reportId, ownerEmail, clientName, now
   return share;
 }
 
+/** @param {Env} env @param {{ schedule: ClientSchedule, reportId: string, clientName: string, now: string }} input */
 async function scheduledShareFor(env, { schedule, reportId, clientName, now }) {
   const minimumExpiry = new Date(Date.parse(now) + 86_400_000).toISOString();
+  /** @type {{ id: string, expires_at: string } | null} */
   const reused = await env.WAITLIST_DB.prepare(
     `SELECT l.id, l.expires_at FROM client_report_sends s JOIN report_share_links l ON l.id = s.share_id
       WHERE s.schedule_id = ? AND s.report_id = ? AND l.owner_email = ? AND l.status = 'active'
@@ -410,7 +444,9 @@ async function clientSendFailed(env, claim, error) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 export async function brokenFeedsFor(env, ownerEmail) {
+  /** @type {string[]} */
   const feeds = [];
   for (const connection of BROKEN_CONNECTIONS) {
     try {
@@ -427,6 +463,9 @@ export async function brokenFeedsFor(env, ownerEmail) {
   return feeds;
 }
 
+/** @param {Env} env
+ * @param {{ schedule: ClientSchedule, report: ClientReport, appOrigin: string, now?: string, branding: ClientBranding, shareOrigin?: string, summary?: ClientSummary | null, resend?: boolean, retryEmails?: string[] | null }} input
+ * @returns {Promise<ClientSendOutcome>} */
 export async function sendClientReports(
   env,
   {
@@ -451,6 +490,7 @@ export async function sendClientReports(
   if (!recipients.length || !report?.id) return { sent: 0, reason: "no-recipients" };
   if (!env.EMAIL || !emailSender(env)) return { sent: 0, reason: "email-not-configured" };
   if (!(await hasAgencyExtras(env, schedule.owner_email))) return { sent: 0, reason: "not-agency" };
+  /** @type {{ recipient: ClientRecipient, claim: NonNullable<Awaited<ReturnType<typeof claimClientSend>>> }[]} */
   const claimed = [];
   for (const recipient of recipients) {
     const claim = await claimClientSend(env, { schedule, reportId: report.id, email: recipient.email, now, resend });
@@ -461,7 +501,13 @@ export async function sendClientReports(
   const base = shareOrigin || appOrigin;
   let prepared;
   try {
-    prepared = await prepareClientReportEmails(env, { schedule, report, branding, host, now });
+    prepared = await prepareClientReportEmails(env, {
+      schedule,
+      report: /** @type {ClientReport & { id: string }} the early return above needs report.id */ (report),
+      branding,
+      host,
+      now
+    });
     await recordClientShare(
       env,
       claimed.map((item) => item.claim),
@@ -469,6 +515,7 @@ export async function sendClientReports(
     );
   } catch (error) {
     console.error("Client report could not be prepared", schedule.id, error);
+    /** @type {ClientDelivery[]} */
     const deliveries = [];
     for (const { claim } of claimed) deliveries.push(await clientSendFailed(env, claim, error));
     const failed = deliveries.map((item) => item.email);
@@ -487,6 +534,7 @@ export async function sendClientReports(
     return { sent: 0, reason: "error", failed, deliveries };
   }
   const { share, missingData, sender, brand, locale, aiVisibility, reviewThemes, aiTraffic } = prepared;
+  /** @type {ClientDelivery[]} */
   const deliveries = [];
   for (const { recipient, claim } of claimed) {
     const unsubscribeUrl = `${appOrigin}/email/client-unsubscribe/${recipient.token}`;
@@ -550,6 +598,7 @@ export async function sendClientReports(
   return { sent, failed, shareId: share.id, deliveries };
 }
 
+/** @param {Env} env @param {{ schedule: ClientSchedule, report: ClientReport & { id: string }, branding: ClientBranding, host: string, now: string }} input */
 async function prepareClientReportEmails(env, { schedule, report, branding, host, now }) {
   const share = await scheduledShareFor(env, {
     schedule,
@@ -567,6 +616,7 @@ async function prepareClientReportEmails(env, { schedule, report, branding, host
   return { share, missingData, sender, brand, locale, aiVisibility, reviewThemes, aiTraffic };
 }
 
+/** @param {{ clientName: string, host: string, failed: string[], shareUrl: string, appOrigin: string, early?: boolean, look?: string }} input */
 export function clientReportFailedMessage({
   clientName,
   host,
@@ -599,6 +649,7 @@ export function clientReportFailedMessage({
   return { subject, html, text, preheader: lead, tag: "client-report-failed" };
 }
 
+/** @param {Env} env @param {{ schedule: ClientSchedule, report: ClientReport, failed: string[], shareUrl: string, appOrigin: string, early?: boolean }} input */
 async function tellAgencyReportFailed(env, { schedule, report, failed, shareUrl, appOrigin, early = false }) {
   const message = clientReportFailedMessage({
     clientName: schedule.client_name || "",
@@ -611,8 +662,10 @@ async function tellAgencyReportFailed(env, { schedule, report, failed, shareUrl,
   await sendWorkerEmail(env, { to: schedule.owner_email, ...message });
 }
 
+/** @param {Env} env @param {unknown} token */
 export async function scheduleForClientToken(env, token) {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(String(token || ""))) return null;
+  /** @type {ClientSchedule | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT s.* FROM client_report_tokens t JOIN audit_schedules s ON s.id = t.schedule_id WHERE t.token = ? LIMIT 1`
   )
@@ -623,6 +676,7 @@ export async function scheduleForClientToken(env, token) {
   return recipient ? { schedule: row, recipient } : null;
 }
 
+/** @param {Env} env @param {{ id?: unknown, owner_email?: unknown }} schedule @param {ClientRecipient[]} recipients @param {string} [now] */
 export function clientTokenStatements(env, schedule, recipients, now = new Date().toISOString()) {
   const db = env.WAITLIST_DB;
   return [
@@ -640,6 +694,7 @@ export function clientTokenStatements(env, schedule, recipients, now = new Date(
   ];
 }
 
+/** @param {Env} env @param {ClientColumns & { id?: unknown, owner_email?: unknown, target_host?: unknown }} schedule @param {unknown} token */
 export async function removeClientRecipient(env, schedule, token) {
   const now = new Date().toISOString();
   const recipient = clientRecipients(schedule).find((item) => item.token === token);

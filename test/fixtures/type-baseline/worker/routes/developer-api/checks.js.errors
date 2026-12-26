@@ -1,2 +1,0 @@
-TS18048: 'profile.target' is possibly 'undefined'.
-TS2345: Argument of type '{ status: string; release: any; builtAt: any; source: string; target: { domain: any; found: any; authority: any; referringDomains: any

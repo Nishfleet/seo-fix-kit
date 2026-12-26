@@ -16,7 +16,14 @@ const LINKEDIN_POSTS = "https://api.linkedin.com/rest/posts";
 export const LINKEDIN_CALLBACK_PATH = "/api/post-publish/linkedin/callback";
 const DEFAULT_LINKEDIN_VERSION = "202607";
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} PublishFetcher */
+/** @typedef {{ fetcher?: PublishFetcher, now?: number }} PublishOptions */
+/** @typedef {{ channel: string, title: string, body: string, status: string, postUrl: string | null, fileName?: string }} PublishPost */
+/** @typedef {{ token?: string, author?: string }} PublishSecret The sealed secret saved for a channel */
+/** @typedef {{ channel: string, secret_enc: string, account_label: string, expires_at: string | null, status: string }} PublishAccountRow */
+
 export class PublishError extends Error {
+  /** @param {string} message @param {number} status @param {string} code @param {Record<string, unknown>} [extra] */
   constructor(message, status, code, extra = {}) {
     super(message);
     this.status = status;
@@ -25,14 +32,18 @@ export class PublishError extends Error {
   }
 }
 
+/** @type {PublishFetcher} */
 function vendorFetch(input, init) {
   return safeFetch(input, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
 }
 
+/** @param {string} ownerEmail @param {string} channel */
 const context = (ownerEmail, channel) => `post-publish:${channel}:${String(ownerEmail).toLowerCase()}`;
 
+/** @param {Partial<Env> | null | undefined} env */
 export const linkedinConfigured = (env) => Boolean(env?.LINKEDIN_CLIENT_ID && env?.LINKEDIN_CLIENT_SECRET);
 
+/** @param {Env} env @param {string} ownerEmail @param {string} channel @returns {Promise<PublishAccountRow | null>} */
 async function loadAccount(env, ownerEmail, channel) {
   return env.WAITLIST_DB.prepare(
     `SELECT channel, secret_enc, account_label, expires_at, status FROM post_publish_accounts
@@ -42,6 +53,7 @@ async function loadAccount(env, ownerEmail, channel) {
     .first();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} channel @param {PublishSecret} secret @param {string} label @param {string | null} [expiresAt] @param {number} [now] */
 async function saveAccount(env, ownerEmail, channel, secret, label, expiresAt = null, now = Date.now()) {
   const stamp = new Date(now).toISOString();
   const sealed = await sealJson(env, secret, context(ownerEmail, channel));
@@ -56,6 +68,7 @@ async function saveAccount(env, ownerEmail, channel, secret, label, expiresAt = 
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} channel */
 async function markBroken(env, ownerEmail, channel) {
   await env.WAITLIST_DB.prepare(
     `UPDATE post_publish_accounts SET status = 'needs-reconnect', updated_at = ? WHERE owner_email = ? AND channel = ?`
@@ -64,20 +77,23 @@ async function markBroken(env, ownerEmail, channel) {
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} channel */
 export async function deletePublishAccount(env, ownerEmail, channel) {
   await env.WAITLIST_DB.prepare(`DELETE FROM post_publish_accounts WHERE owner_email = ? AND channel = ?`)
     .bind(ownerEmail, String(channel || ""))
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {number} [now] */
 export async function publishStatus(env, ownerEmail, now = Date.now()) {
+  /** @type {D1Result<{ channel: string, account_label: string, expires_at: string | null, status: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT channel, account_label, expires_at, status FROM post_publish_accounts WHERE owner_email = ?`
   )
     .bind(ownerEmail)
     .all();
   const byChannel = new Map((rows.results || []).map((row) => [row.channel, row]));
-  const account = (channel) => {
+  const account = (/** @type {string} */ channel) => {
     const row = byChannel.get(channel);
     const expired = row?.expires_at && Date.parse(row.expires_at) <= now;
     return row
@@ -102,6 +118,7 @@ export async function publishStatus(env, ownerEmail, now = Date.now()) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} tokenInput @param {PublishOptions} [options] */
 export async function saveGistToken(env, ownerEmail, tokenInput, { fetcher = vendorFetch, now = Date.now() } = {}) {
   const token = String(tokenInput || "").trim();
   if (!/^(ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,})$/.test(token))
@@ -122,6 +139,7 @@ export async function saveGistToken(env, ownerEmail, tokenInput, { fetcher = ven
   return { account: cleanText(user?.login || "GitHub", 120) };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} origin @param {string} [returnTo] */
 export async function linkedinConnectUrl(env, ownerEmail, origin, returnTo = "/beta/reports") {
   if (!linkedinConfigured(env) || !secretBoxConfigured(env))
     throw new PublishError("LinkedIn publishing isn't set up on this server yet.", 503, "LINKEDIN_OFF");
@@ -137,6 +155,7 @@ export async function linkedinConnectUrl(env, ownerEmail, origin, returnTo = "/b
   return url.href;
 }
 
+/** @param {Env} env @param {{ code: unknown, state: unknown, origin: string }} callback @param {PublishOptions} [options] */
 export async function finishLinkedinConnect(
   env,
   { code, state, origin },
@@ -175,24 +194,29 @@ export async function finishLinkedinConnect(
   return { returnTo: String(payload.returnTo || "") };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} channel @param {number} now */
 async function secretFor(env, ownerEmail, channel, now) {
   const row = await loadAccount(env, ownerEmail, channel);
   if (!row || row.status !== "active" || (row.expires_at && Date.parse(row.expires_at) <= now)) return null;
-  return openJson(env, row.secret_enc, context(ownerEmail, channel)).catch(() => null);
+  return /** @type {Promise<PublishSecret | null>} */ (
+    openJson(env, row.secret_enc, context(ownerEmail, channel)).catch(() => null)
+  );
 }
 
+/** @param {string} channel */
 const notConnected = (channel) =>
   new PublishError(
-    {
+    /** @type {Record<string, string | undefined>} */ ({
       github_gist: "Connect GitHub first: paste a token with only the gist scope.",
       linkedin: "Connect LinkedIn first.",
       google_doc: "Allow SEO Fix Kit to create Google Docs first."
-    }[channel] || "That channel can't be published from here.",
+    })[channel] || "That channel can't be published from here.",
     409,
     "NOT_CONNECTED",
     { channel }
   );
 
+/** @param {Env} env @param {string} ownerEmail @param {PublishPost} post @param {PublishFetcher} fetcher @param {number} now */
 async function publishGist(env, ownerEmail, post, fetcher, now) {
   const secret = await secretFor(env, ownerEmail, "github_gist", now);
   if (!secret?.token) throw notConnected("github_gist");
@@ -219,6 +243,7 @@ async function publishGist(env, ownerEmail, post, fetcher, now) {
   return gist.html_url;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {PublishPost} post @param {PublishFetcher} fetcher */
 async function publishGoogleDoc(env, ownerEmail, post, fetcher) {
   const connection = googleConfigured(env) ? await loadGoogleConnection(env, ownerEmail) : null;
   if (!connection || connection.status !== "active" || !grantedScopes(connection.scopes).docs)
@@ -265,6 +290,7 @@ async function publishGoogleDoc(env, ownerEmail, post, fetcher) {
   return `https://docs.google.com/document/d/${file.id}/edit`;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {PublishPost} post @param {PublishFetcher} fetcher @param {number} now */
 async function publishLinkedin(env, ownerEmail, post, fetcher, now) {
   const secret = await secretFor(env, ownerEmail, "linkedin", now);
   if (!secret?.token || !secret.author) throw notConnected("linkedin");
@@ -295,6 +321,7 @@ async function publishLinkedin(env, ownerEmail, post, fetcher, now) {
   return `https://www.linkedin.com/feed/update/${urn}/`;
 }
 
+/** @param {Env} env @param {{ ownerEmail: string, accessMode: unknown, reportId?: string, post: PublishPost }} publish @param {PublishOptions} [options] @returns {Promise<string>} the published post's URL */
 export async function publishToChannel(
   env,
   { ownerEmail, accessMode, reportId = "", post },

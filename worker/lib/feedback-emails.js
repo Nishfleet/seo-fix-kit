@@ -3,6 +3,7 @@ import { same } from "./email-language.js";
 
 export const FEEDBACK_ASK_KIND = "feedback-ask";
 
+/** @param {{ appOrigin: string, host: string, firstScore: number | string, latestScore: number | string, token: string, unsubscribeUrl: string, t?: import("./email-language.js").Translator }} input */
 export function buildFeedbackAsk({ appOrigin, host, firstScore, latestScore, token, unsubscribeUrl, t = same }) {
   const subject = t(`${host} went from ${firstScore} to ${latestScore}. How did it go?`);
   const href = `${appOrigin}/feedback/${token}`;

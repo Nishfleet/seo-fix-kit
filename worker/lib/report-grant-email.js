@@ -45,7 +45,7 @@ export function reportUnlockedMessage({ host, reportUrl, t = same }) {
   return { subject, html, text, preheader: lead, tag: "report-unlocked" };
 }
 
-/** @param {any} env
+/** @param {Env} env
  * @param {{ to: string, host: string, reportUrl: string }} options
  * @returns {Promise<{ sent: boolean, error: string }>}
  */
@@ -53,6 +53,7 @@ export async function sendReportUnlockedEmail(env, { to, host, reportUrl }) {
   if (!env.EMAIL || !emailSender(env)) return { sent: false, error: "Email isn't set up." };
   try {
     const language = await recipientLanguage(env, to, to).catch(() => "en");
+    /** @param {import("./email-language.js").Translator} t */
     const build = (t) => reportUnlockedMessage({ host, reportUrl, t });
     const message = await localizeEmail(build, await dictionaryFor(env, language), language);
     await sendWorkerEmailWithRetry(env, { to, ...message });

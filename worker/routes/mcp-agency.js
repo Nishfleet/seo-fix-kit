@@ -2,6 +2,12 @@ import { z } from "zod";
 import { LEAD_CATEGORIES } from "../../shared/agency-leads.js";
 import * as api from "./agency-api.js";
 
+/** @typedef {import("@modelcontextprotocol/server").McpServer} McpServer */
+/** @typedef {import("@modelcontextprotocol/server").ToolAnnotations} ToolAnnotations */
+/** @typedef {{ content: { type: string, text: string }[], isError: boolean }} ToolAnswer What toolResult in worker/routes/mcp/tool-kit.js hands back */
+/** @typedef {(request: Request, env: Env, params: Record<string, string>, origin: string, ctx: ExecutionContext) => Promise<Response>} AgencyRoute */
+/** @typedef {(path: string, handler: AgencyRoute, params: Record<string, string>, options?: { method?: string, body?: unknown }) => Promise<ToolAnswer>} AgencyCall */
+
 const enc = encodeURIComponent;
 const AGENCY = " Needs an API key and Agency Workspace.";
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -12,10 +18,20 @@ const auditId = z.string().describe("The audit_id from list_audits or start_audi
 const language = z.string().max(4).optional().describe("Language code, like en, es or de. Defaults to English.");
 const items = z.array(z.string().max(300)).max(6);
 
+/** @template {z.ZodObject} S
+ * @param {McpServer} server @param {string} name @param {string} title @param {ToolAnnotations} annotations
+ * @param {string} description @param {S} inputSchema @param {(args: z.infer<S>) => Promise<ToolAnswer>} run */
 function tool(server, name, title, annotations, description, inputSchema, run) {
-  server.registerTool(name, { title, annotations: { title, ...annotations }, description, inputSchema }, run);
+  server.registerTool(
+    name,
+    { title, annotations: { title, ...annotations }, description, inputSchema },
+    /** @type {import("@modelcontextprotocol/server").ToolCallback<S>} run takes the parsed input of inputSchema; TypeScript can't resolve the SDK's conditional callback type for a generic schema */ (
+      /** @type {unknown} */ (run)
+    )
+  );
 }
 
+/** @param {McpServer} server @param {AgencyCall} call */
 export function registerAgencyTools(server, call) {
   tool(
     server,

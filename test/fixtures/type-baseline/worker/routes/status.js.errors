@@ -39,7 +39,6 @@ TS7006: Parameter 'sinceIso' implicitly has an 'any' type.
 TS7006: Parameter 'status' implicitly has an 'any' type.
 TS7006: Parameter 'upstream' implicitly has an 'any[]' type.
 TS7006: Parameter 'upstream' implicitly has an 'any[]' type.
-TS7006: Parameter 'value' implicitly has an 'any' type.
 TS7034: Variable 'timer' implicitly has type 'any' in some locations where its type cannot be determined.
 TS7053: Element implicitly has an 'any' type because expression of type '"page-check"' can't be used to index type 'Record<string, { ok: number; failed: number;
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'Readonly<{ mcp: { key: string; detail: string; }; 

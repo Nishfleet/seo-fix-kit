@@ -19,9 +19,19 @@ import { reportFixesUnlocked } from "./fix-kit.js";
 import { auditWhenBrowserFrees, paidApiCheckQuotaChecks } from "./public-check.js";
 import { resolveGscSite } from "./search-console-api.js";
 
+/** @typedef {import("../lib/auth.js").ApiAccess} ApiAccess */
+/** @typedef {{ id?: string, title?: string, severity?: string, fix?: unknown, pageUrl?: unknown }} ReportFinding A finding in a saved report */
+/** @typedef {{ email: string, name: string }} Assignee */
+/** @typedef {{ status: string, assignee: Assignee | null }} CollaborationState */
+/** @typedef {{ id: string, title: string, severity: string, fix: string, status: string, assignee: Assignee | null }} PageFinding */
+/** @typedef {any} SearchAnalyticsRow A Search Console searchAnalytics row (vendor JSON) */
+/** @typedef {{ id: string, page_url: string, kind: string, target: string | null, before_value: string | null, value: string | null }} FixDraftRow An ai_fix_drafts row as pendingFixes selects it */
+
 export const EXTENSION_CLICK_DAYS = 28;
 const CLOSED_STATUSES = new Set(["fixed", "ignored"]);
+/** @type {Record<string, number>} */
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
+/** @type {Record<string, string>} */
 const FIX_LABELS = {
   title: "Title",
   description: "Meta description",
@@ -33,6 +43,7 @@ const FIX_LABELS = {
 const FixReviewBody = body({ status: z.enum(["approved", "rejected"]) });
 const RecheckBody = body({ url: z.string().min(8).max(2048) });
 
+/** @param {Response} response */
 export function withExtensionCors(response) {
   response.headers.set("access-control-allow-origin", "*");
   response.headers.set("access-control-allow-methods", "GET, POST, OPTIONS");
@@ -44,8 +55,10 @@ export function withExtensionCors(response) {
 export const extensionPreflight = () =>
   withExtensionCors(new Response(null, { status: 204, headers: secureHeaders() }));
 
+/** @param {unknown} value @param {number} [status] */
 const reply = (value, status = 200) => withExtensionCors(jsonNoStore(value, status));
 
+/** @param {unknown} value */
 export function pageKey(value) {
   let url;
   try {
@@ -59,15 +72,20 @@ export function pageKey(value) {
   return `${host}${path}`;
 }
 
+/** @param {unknown} value */
 const hostOf = (value) => pageKey(value).split("/")[0];
 
+/** @param {Request} request @param {Env} env
+ * @returns {Promise<{ response: Response, access?: undefined } | { access: ApiAccess, response?: undefined }>} */
 async function extensionAccess(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return { response: reply({ error: access.error, code: "SIGNED_OUT" }, access.status) };
   return { access };
 }
 
+/** @param {Env} env @param {ApiAccess} access @param {string} host */
 async function latestReportFor(env, access, host) {
+  /** @type {{ id: string } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id FROM audit_reports WHERE owner_email = ? AND target_host IN (?, ?) AND (expires_at IS NULL OR
       expires_at > ?) ORDER BY created_at DESC LIMIT 1`
@@ -79,19 +97,23 @@ async function latestReportFor(env, access, host) {
   return resolved.ok ? resolved : null;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} reportId @returns {Promise<Map<string, CollaborationState>>} */
 async function collaborationFor(env, ownerEmail, reportId) {
-  const [issues, members] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT issue_id, assignee_email, status FROM issue_collaboration WHERE report_id = ? AND owner_email = ?`
-    )
-      .bind(reportId, ownerEmail)
-      .all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT member_email, member_name FROM team_members WHERE owner_email = ? AND status = 'active'`
-    )
-      .bind(ownerEmail)
-      .all()
-  ]);
+  const [issues, members] =
+    /** @type {[D1Result<{ issue_id: string, assignee_email: string | null, status: string | null }>, D1Result<{ member_email: string, member_name: string | null }>]} rows of the SELECTs below */ (
+      await Promise.all([
+        env.WAITLIST_DB.prepare(
+          `SELECT issue_id, assignee_email, status FROM issue_collaboration WHERE report_id = ? AND owner_email = ?`
+        )
+          .bind(reportId, ownerEmail)
+          .all(),
+        env.WAITLIST_DB.prepare(
+          `SELECT member_email, member_name FROM team_members WHERE owner_email = ? AND status = 'active'`
+        )
+          .bind(ownerEmail)
+          .all()
+      ])
+    );
   const names = new Map((members.results || []).map((row) => [row.member_email, row.member_name || ""]));
   return new Map(
     (issues.results || []).map((row) => [
@@ -104,12 +126,24 @@ async function collaborationFor(env, ownerEmail, reportId) {
   );
 }
 
+/** @param {{ findings?: ReportFinding[] } | null | undefined} report @param {string} key @param {Map<string, CollaborationState>} [collaboration]
+ * @returns {PageFinding[]} */
 export function pageFindings(report, key, collaboration = new Map()) {
   return (Array.isArray(report?.findings) ? report.findings : [])
     .filter((finding) => finding && finding.severity !== "good" && pageKey(finding.pageUrl) === key)
-    .map((finding) => ({ finding, state: collaboration.get(finding.id) || { status: "open", assignee: null } }))
+    .map((finding) => ({
+      finding,
+      state: collaboration.get(/** @type {string} a finding with no id finds no row */ (finding.id)) || {
+        status: "open",
+        assignee: null
+      }
+    }))
     .filter(({ state }) => !CLOSED_STATUSES.has(state.status))
-    .sort((a, b) => (SEVERITY_ORDER[a.finding.severity] ?? 3) - (SEVERITY_ORDER[b.finding.severity] ?? 3))
+    .sort(
+      (a, b) =>
+        (SEVERITY_ORDER[/** @type {string} an unknown or missing severity sorts last */ (a.finding.severity)] ?? 3) -
+        (SEVERITY_ORDER[/** @type {string} */ (b.finding.severity)] ?? 3)
+    )
     .map(({ finding, state }) => ({
       id: finding.id || "",
       title: finding.title || "",
@@ -120,7 +154,9 @@ export function pageFindings(report, key, collaboration = new Map()) {
     }));
 }
 
+/** @param {{ assignee: Assignee | null }[]} findings */
 export function pageAssignee(findings) {
+  /** @type {Map<string, Assignee & { count: number }>} */
   const counts = new Map();
   for (const finding of findings) {
     if (!finding.assignee) continue;
@@ -132,11 +168,14 @@ export function pageAssignee(findings) {
   return top ? { email: top.email, name: top.name, problems: top.count } : null;
 }
 
+/** @param {number} [now] */
 function clickRange(now = Date.now()) {
+  /** @param {number} offset */
   const day = (offset) => new Date(now - offset * 86_400_000).toISOString().slice(0, 10);
   return { startDate: day(EXTENSION_CLICK_DAYS + 2), endDate: day(3) };
 }
 
+/** @param {Env} env @param {ApiAccess} access @param {string} url */
 async function pageClicks(env, access, url) {
   if (!googleConfigured(env)) return { status: "off" };
   if (!(await hasAnyPaidPlan(env, access.ownerEmail, access))) return { status: "plan" };
@@ -170,7 +209,7 @@ async function pageClicks(env, access, url) {
       dimensionFilterGroups: [{ filters: [{ dimension: "page", operator: "equals", expression: page.toString() }] }]
     });
     const total = rows.reduce(
-      (sum, row) => ({
+      (/** @type {{ clicks: number, impressions: number }} */ sum, /** @type {SearchAnalyticsRow} */ row) => ({
         clicks: sum.clicks + Number(row.clicks || 0),
         impressions: sum.impressions + Number(row.impressions || 0)
       }),
@@ -182,14 +221,17 @@ async function pageClicks(env, access, url) {
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} reportId @param {string} key */
 async function pendingFixes(env, ownerEmail, reportId, key) {
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT id, page_url, kind, target, before_value, value FROM ai_fix_drafts WHERE owner_email = ? AND report_id = ?
+  const rows = /** @type {{ results?: FixDraftRow[] }} rows of the SELECT below */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT id, page_url, kind, target, before_value, value FROM ai_fix_drafts WHERE owner_email = ? AND report_id = ?
       AND status = 'draft' ORDER BY kind, target LIMIT 500`
-  )
-    .bind(ownerEmail, reportId)
-    .all()
-    .catch(() => ({ results: [] }));
+    )
+      .bind(ownerEmail, reportId)
+      .all()
+      .catch(() => ({ results: [] }))
+  );
   return (rows.results || [])
     .filter((row) => pageKey(row.page_url) === key)
     .slice(0, 20)
@@ -203,6 +245,7 @@ async function pendingFixes(env, ownerEmail, reportId, key) {
     }));
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getExtensionPage(request, env) {
   const gate = await extensionAccess(request, env);
   if (gate.response) return gate.response;
@@ -252,12 +295,14 @@ export async function getExtensionPage(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id?: string }} params */
 export async function reviewExtensionFix(request, env, params) {
   const gate = await extensionAccess(request, env);
   if (gate.response) return gate.response;
   const { access } = gate;
   const parsed = await parseJsonBody(request, FixReviewBody);
   if (parsed.error) return reply(parsed.error, 400);
+  /** @type {{ id: string, report_id: string, status: string } | null} */
   const draft = await env.WAITLIST_DB.prepare(
     `SELECT id, report_id, status FROM ai_fix_drafts WHERE id = ? AND owner_email = ? LIMIT 1`
   )
@@ -272,6 +317,7 @@ export async function reviewExtensionFix(request, env, params) {
   return reply({ ok: true, id: draft.id, status: parsed.data.status });
 }
 
+/** @template {{ title: string }} B @template {{ title: string }} A @param {B[]} before @param {A[]} after */
 export function compareRecheck(before, after) {
   const now = new Set(after.map((finding) => finding.title));
   const earlier = new Set(before.map((finding) => finding.title));
@@ -282,6 +328,7 @@ export function compareRecheck(before, after) {
   };
 }
 
+/** @param {Request} request @param {Env} env @param {unknown} executionCtx @param {{ runAudit?: typeof auditUrl }} [options] */
 export async function recheckExtensionPage(request, env, executionCtx, { runAudit = auditUrl } = {}) {
   const gate = await extensionAccess(request, env);
   if (gate.response) return gate.response;
@@ -299,6 +346,7 @@ export async function recheckExtensionPage(request, env, executionCtx, { runAudi
   if (!quota.ok) return reply({ error: quota.error, resetAt: quota.resetAt }, 429);
   const collaboration = await collaborationFor(env, access.ownerEmail, resolved.report.id);
   const before = pageFindings(resolved.report, key, collaboration);
+  /** @type {{ findings?: ReportFinding[] } | null | undefined} */
   let fresh;
   try {
     fresh = await auditWhenBrowserFrees(() =>

@@ -57,22 +57,33 @@ export const GSC_MAX_INSPECT = 25;
 export const GSC_LIMITS = { queryHour: 300, inspectDay: 500, opportunitiesDay: 40 };
 const REPORTING_LAG_DAYS = 2;
 
+/** @param {number} offset @param {number} now */
 const day = (offset, now) => new Date(now - offset * 86400000).toISOString().slice(0, 10);
 
+/** @param {{ period?: string, startDate?: string, endDate?: string }} [input] @param {number} [now]
+ * @returns {{ error: `${string}.`, startDate?: undefined, endDate?: undefined } | { error?: undefined, startDate: string, endDate: string }} */
 export function gscDateRange({ period, startDate, endDate } = {}, now = Date.now()) {
   const iso = /^\d{4}-\d{2}-\d{2}$/;
   if (startDate || endDate) {
     if (!iso.test(String(startDate || "")) || !iso.test(String(endDate || ""))) {
       return { error: "Pass both startDate and endDate as YYYY-MM-DD." };
     }
-    if (startDate > endDate) return { error: "startDate must be on or before endDate." };
-    return { startDate, endDate };
+    if (
+      /** @type {string} matched YYYY-MM-DD above */ (startDate) >
+      /** @type {string} matched YYYY-MM-DD above */ (endDate)
+    )
+      return { error: "startDate must be on or before endDate." };
+    return {
+      startDate: /** @type {string} matched YYYY-MM-DD above */ (startDate),
+      endDate: /** @type {string} matched YYYY-MM-DD above */ (endDate)
+    };
   }
-  const days = GSC_PERIODS[period || "28d"];
+  const days = /** @type {Record<string, number | undefined>} */ (GSC_PERIODS)[period || "28d"];
   if (!days) return { error: `period must be one of ${Object.keys(GSC_PERIODS).join(", ")}.` };
   return { startDate: day(REPORTING_LAG_DAYS + days - 1, now), endDate: day(REPORTING_LAG_DAYS, now) };
 }
 
+/** @param {{ siteUrl: string, permissionLevel?: string }[]} sites @param {unknown} site @returns {string} */
 export function resolveGscSite(sites, site) {
   const wanted = String(site || "").trim();
   if (!wanted) return sites.length === 1 ? sites[0].siteUrl : "";
@@ -109,6 +120,7 @@ const FilterListSchema = z.object({
   expressions: z.array(z.string().min(1).max(64)).min(1).max(100)
 });
 
+/** @param {{ filters?: { dimension: string, operator?: string, expression: string }[], filterLists?: { dimension: string, expressions: string[] }[] }} [input] */
 export function gscFilterError({ filters = [], filterLists = [] } = {}) {
   const branded = filters.filter((filter) => filter.dimension === "brandedClassification");
   for (const filter of branded) {
@@ -120,6 +132,7 @@ export function gscFilterError({ filters = [], filterLists = [] } = {}) {
   if (branded.length && filters.some((filter) => filter.dimension === "query")) {
     return "Google can't combine a brandedClassification filter with a query filter. Drop one of them.";
   }
+  /** @type {Set<string>} */
   const listed = new Set();
   for (const list of filterLists) {
     if (listed.has(list.dimension)) return `Pass ${list.dimension} once in filterLists.`;
@@ -131,8 +144,10 @@ export function gscFilterError({ filters = [], filterLists = [] } = {}) {
   return "";
 }
 
+/** @param {{ filters?: { dimension: string, operator?: string, expression: string }[], filterLists?: { dimension: string, expressions: string[] }[] }} [input] */
 export function gscFilterGroups({ filters = [], filterLists = [] } = {}) {
   if (!filters.length && !filterLists.length) return {};
+  /** @type {{ filters?: { dimension: string, operator?: string, expression: string }[], filterLists?: { dimension: string, expressions: string[] }[] }} */
   const group = {};
   if (filters.length) {
     group.filters = filters.map((filter) => ({
@@ -173,6 +188,7 @@ const GscInspectBody = body({
   urls: z.array(z.string().max(2048)).min(1).max(GSC_MAX_INSPECT)
 });
 
+/** @param {string} kind @param {string} ownerEmail @param {number} limit @param {{ key: string, resetAt: Date }} window */
 function quota(kind, ownerEmail, limit, window) {
   return {
     bucket: `gsc:${kind}:${window.key}:${ownerEmail}`,
@@ -183,6 +199,7 @@ function quota(kind, ownerEmail, limit, window) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {"query" | "inspect" | "opportunities"} kind @param {number} [count] */
 async function spend(env, ownerEmail, kind, count = 1) {
   const now = new Date();
   const checks = {
@@ -197,6 +214,7 @@ async function spend(env, ownerEmail, kind, count = 1) {
   return null;
 }
 
+/** @param {Request} request @param {Env} env @param {{ ownerEmail: string, accessMode?: string }} access */
 async function searchConsoleAccess(request, env, access) {
   const origin = new URL(request.url).origin;
   if (!(await paidDataCovers(env, access.ownerEmail, access))) {
@@ -244,6 +262,7 @@ async function searchConsoleAccess(request, env, access) {
   }
 }
 
+/** @param {unknown} error */
 function googleFailure(error) {
   const status = error instanceof GoogleApiError ? Number(error.status || 0) : 0;
   const message = error instanceof GoogleApiError && error.message ? error.message : "Google did not answer.";
@@ -253,6 +272,7 @@ function googleFailure(error) {
   );
 }
 
+/** @param {Request} request @param {Env} env @param {{ accessToken: string, connectUrl: string }} gate @param {string | undefined} site */
 async function withSite(request, env, gate, site) {
   let sites;
   try {
@@ -364,13 +384,17 @@ export const apiGscQuery = withApiAccess(async function apiGscQuery(request, env
           }
         : {}),
       dimensions,
-      rows: rows.map((row) => ({
-        keys: Object.fromEntries(dimensions.map((name, index) => [name, row.keys?.[index] ?? ""])),
-        clicks: Number(row.clicks || 0),
-        impressions: Number(row.impressions || 0),
-        ctr: Math.round(Number(row.ctr || 0) * 10000) / 10000,
-        ...(generativeAi ? {} : { position: Math.round(Number(row.position || 0) * 10) / 10 })
-      })),
+      rows: rows.map(
+        (
+          /** @type {{ keys?: unknown[], clicks?: unknown, impressions?: unknown, ctr?: unknown, position?: unknown }} */ row
+        ) => ({
+          keys: Object.fromEntries(dimensions.map((name, index) => [name, row.keys?.[index] ?? ""])),
+          clicks: Number(row.clicks || 0),
+          impressions: Number(row.impressions || 0),
+          ctr: Math.round(Number(row.ctr || 0) * 10000) / 10000,
+          ...(generativeAi ? {} : { position: Math.round(Number(row.position || 0) * 10) / 10 })
+        })
+      ),
       ...(fetched.length === limit
         ? { next_offset: (input.offset || 0) + limit, note: "More rows exist: call again with this offset." }
         : {})
@@ -401,8 +425,9 @@ export function generativeAiScopeError(input, range) {
   return null;
 }
 
+/** @template {{ keys?: unknown[] }} R @param {R[]} rows */
 export function lastDayOfHours(rows) {
-  const at = (row) => Date.parse(String(row?.keys?.[0] || ""));
+  const at = (/** @type {R} */ row) => Date.parse(String(row?.keys?.[0] || ""));
   const latest = Math.max(...rows.map(at).filter(Number.isFinite));
   if (!Number.isFinite(latest)) return { rows: [], updatedThrough: null };
   return {
@@ -442,10 +467,12 @@ export const apiGscInspect = withApiAccess(async function apiGscInspect(request,
         lastCrawlTime: index.lastCrawlTime || "",
         sitemaps: index.sitemap || [],
         referringUrls: (index.referringUrls || []).slice(0, 5),
-        richResults: (result.richResultsResult?.detectedItems || []).map((item) => ({
-          type: item.richResultType,
-          issues: (item.items || []).flatMap((entry) => (entry.issues || []).map((issue) => issue.issueMessage))
-        })),
+        richResults: (result.richResultsResult?.detectedItems || []).map(
+          (/** @type {{ richResultType?: string, items?: { issues?: { issueMessage?: string }[] }[] }} */ item) => ({
+            type: item.richResultType,
+            issues: (item.items || []).flatMap((entry) => (entry.issues || []).map((issue) => issue.issueMessage))
+          })
+        ),
         mobileUsability: result.mobileUsabilityResult?.verdict || ""
       };
     } catch (error) {
@@ -478,11 +505,13 @@ export const apiGscSitemaps = withApiAccess(async function apiGscSitemaps(reques
         isPending: Boolean(entry.isPending),
         warnings: Number(entry.warnings || 0),
         errors: Number(entry.errors || 0),
-        contents: (entry.contents || []).map((content) => ({
-          type: content.type,
-          submitted: Number(content.submitted || 0),
-          indexed: content.indexed == null ? null : Number(content.indexed)
-        }))
+        contents: (entry.contents || []).map(
+          (/** @type {{ type?: string, submitted?: unknown, indexed?: unknown }} */ content) => ({
+            type: content.type,
+            submitted: Number(content.submitted || 0),
+            indexed: content.indexed == null ? null : Number(content.indexed)
+          })
+        )
       }))
     });
   } catch (error) {
@@ -571,7 +600,9 @@ const INTENTS = {
 
 export const apiGscIntent = withApiAccess(async function apiGscIntent(request, env, access) {
   const params = new URL(request.url).searchParams;
-  const intent = INTENTS[params.get("kind") || ""];
+  const intent = /** @type {Record<string, (typeof INTENTS)[keyof typeof INTENTS] | undefined>} */ (INTENTS)[
+    params.get("kind") || ""
+  ];
   if (!intent) return jsonNoStore({ error: "Pass kind=comparison or kind=question." }, 400);
   const range = gscDateRange({ period: params.get("period") || "28d" });
   if (range.error) return jsonNoStore({ error: range.error }, 400);

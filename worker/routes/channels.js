@@ -157,7 +157,12 @@ export async function finishChannelConnect(request, env, params, options = {}) {
       label = config.shopId ? `shop ${config.shopId}` : "no shop yet";
     }
     if (provider === "amazon") {
-      const market = AMAZON_MARKETPLACES[pending.extra?.marketplace] || AMAZON_MARKETPLACES.US;
+      const market =
+        AMAZON_MARKETPLACES[
+          /** @type {keyof typeof AMAZON_MARKETPLACES} a missing marketplace falls back to US */ (
+            pending.extra?.marketplace
+          )
+        ] || AMAZON_MARKETPLACES.US;
       Object.assign(config, {
         sellerId: String(query.get("selling_partner_id") || ""),
         marketplaceId: market.id,

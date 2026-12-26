@@ -16,49 +16,76 @@ import { vendorBacklinksFor } from "./paid-backlinks.js";
 import { jobScope, paidPlanKey } from "./spend-budget.js";
 import { siteActivityFor } from "./site-watch.js";
 
+/** @typedef {import("../../shared/backlinks.js").BacklinkEntry} BacklinkEntry */
+/** @typedef {{ crawl: string, previous?: string, builtAt?: string, files?: number, previousFiles?: number }} BacklinksPointer */
+/** @typedef {{ links: BacklinkEntry[], total?: number, sourceDomains?: number, assetLinks?: number }} CrawledLinks A domain's links file from the crawl */
+/** @typedef {{ status?: string, anchor?: string, nofollow?: boolean, checkedAt?: string, reason?: string, movedTo?: string }} LinkCheck */
+/** @typedef {{ pages?: Record<string, LinkCheck | undefined>, discovered?: BacklinkEntry[], checkedAt?: string, counts?: unknown }} LiveChecks A domain's live link checks file */
+/** @typedef {{ links?: BacklinkEntry[], updatedAt?: string }} NewsLinks */
+/** @typedef {{ url?: string, links?: unknown, sourceDomains?: string[] }} LinkTarget */
+/** @typedef {NonNullable<Awaited<ReturnType<typeof import("./link-graph.js").linkProfile>>> & { backlinks?: unknown, siteActivity?: unknown }} AuditLinkProfile */
+/** @typedef {{ owner_email?: string | null, access_mode?: string | null, target_url?: string | null }} BacklinksJob */
+
 const POINTER_TTL_MS = 10 * 60_000;
 
+/** @type {{ at: number, pointer: BacklinksPointer | null, bucket: R2Bucket | null }} */
 let state = { at: 0, pointer: null, bucket: null };
 
+/** @param {Partial<Env>} env @param {number} [now] */
 async function currentPointer(env, now = Date.now()) {
   const bucket = env.REPORTS;
   if (!bucket) return null;
   if (state.bucket === bucket && now - state.at < POINTER_TTL_MS) return state.pointer;
   const object = await bucket.get(BACKLINKS_POINTER_KEY);
-  const pointer = object ? await object.json().catch(() => null) : null;
+  const pointer = /** @type {BacklinksPointer | null} */ (object ? await object.json().catch(() => null) : null);
   state = { at: now, pointer: pointer?.crawl ? pointer : null, bucket };
   return state.pointer;
 }
 
+/** @param {Partial<Env>} env @param {string} key @returns {Promise<unknown>} the stored JSON file, or null */
 async function readGzip(env, key) {
-  const object = await env.REPORTS.get(key);
+  const object = await /** @type {R2Bucket} callers check REPORTS first or catch the throw */ (env.REPORTS).get(key);
   if (!object) return null;
   return JSON.parse(await new Response(object.body.pipeThrough(new DecompressionStream("gzip"))).text());
 }
 
+/** @param {Partial<Env>} env @param {string | undefined} crawl @param {string} domain */
 const readDomainFile = (env, crawl, domain) =>
-  crawl && env.REPORTS ? readGzip(env, backlinksKey(crawl, domain)) : null;
+  crawl && env.REPORTS
+    ? /** @type {Promise<CrawledLinks | null>} */ (readGzip(env, backlinksKey(crawl, domain)))
+    : null;
 
+/** @param {Partial<Env>} env @param {string} domain */
+const readLiveChecks = (env, domain) =>
+  /** @type {Promise<LiveChecks | null>} */ (readGzip(env, backlinksLiveKey(domain)));
+
+/** @param {Partial<Env>} env @param {string} domain */
+const readNewsLinks = (env, domain) => /** @type {Promise<NewsLinks | null>} */ (readGzip(env, newsLinksKey(domain)));
+
+/** @param {BacklinksPointer | null | undefined} pointer */
 export function comparableSamples(pointer) {
   const before = Number(pointer?.previousFiles || 0);
   const now = Number(pointer?.files || 0);
   return !before || !now || (now >= before * 0.8 && now <= before * 1.25);
 }
 
+/** @param {string} url */
 const sourceDomainOf = (url) => registrableDomain(url);
 
+/** @param {Partial<Env>} env @param {string} domain */
 export async function standingSourcesFor(env, domain) {
   const sources = await checkedSourcesFor(env, domain);
   return sources && sources.filter((link) => link.verified !== "removed" && link.verified !== "page-gone");
 }
 
+/** @param {Partial<Env>} env @param {string} domain */
 export async function checkedSourcesFor(env, domain) {
   const pointer = await currentPointer(env);
   if (!pointer || !domain) return null;
   const [crawled, live, news] = await Promise.all([
     readDomainFile(env, pointer.crawl, domain),
-    readGzip(env, backlinksLiveKey(domain)).catch(() => null),
-    readGzip(env, newsLinksKey(domain)).catch(() => null)
+    readLiveChecks(env, domain).catch(() => null),
+    readNewsLinks(env, domain).catch(() => null)
   ]);
   const checks = live?.pages || {};
   const known = new Set((crawled?.links || []).map((link) => link.source));
@@ -78,8 +105,9 @@ export async function checkedSourcesFor(env, domain) {
   ];
 }
 
+/** @param {Partial<Env>} env @param {string} domain */
 export async function goneSourcesFor(env, domain) {
-  const live = domain ? await readGzip(env, backlinksLiveKey(domain)).catch(() => null) : null;
+  const live = domain ? await readLiveChecks(env, domain).catch(() => null) : null;
   return new Set(
     Object.entries(live?.pages || {})
       .filter(([, check]) => check?.status === "removed" || check?.status === "page-gone")
@@ -87,6 +115,7 @@ export async function goneSourcesFor(env, domain) {
   );
 }
 
+/** @param {Partial<Env>} env @param {string} domain @param {[string, number][]} [refs] */
 export async function backlinksFor(env, domain, refs = []) {
   try {
     const pointer = await currentPointer(env);
@@ -94,10 +123,11 @@ export async function backlinksFor(env, domain, refs = []) {
     const [crawled, previous, live, news] = await Promise.all([
       readDomainFile(env, pointer.crawl, domain),
       comparableSamples(pointer) ? readDomainFile(env, pointer.previous, domain)?.catch(() => null) : null,
-      readGzip(env, backlinksLiveKey(domain)).catch(() => null),
-      readGzip(env, newsLinksKey(domain)).catch(() => null)
+      readLiveChecks(env, domain).catch(() => null),
+      readNewsLinks(env, domain).catch(() => null)
     ]);
     if (!crawled && !news?.links?.length) return null;
+    /** @type {CrawledLinks} */
     const file = crawled || { links: [], total: 0, sourceDomains: 0 };
     const authority = new Map(refs);
     const before = previous ? new Set(previous.links.map((link) => sourceDomainOf(link.source))) : null;
@@ -123,7 +153,9 @@ export async function backlinksFor(env, domain, refs = []) {
           authority: authority.get(source) ?? null,
           isNew: link.discovered || link.news ? true : before ? !before.has(source) : false,
           verified: link.discovered ? "live" : check?.status || null,
-          verifiedAt: link.discovered ? live.checkedAt : check?.checkedAt || null
+          verifiedAt: link.discovered
+            ? /** @type {LiveChecks} discovered links only come from the live file */ (live).checkedAt
+            : check?.checkedAt || null
         };
       })
       .filter((link) => link.verified !== "removed" && link.verified !== "page-gone")
@@ -139,27 +171,34 @@ export async function backlinksFor(env, domain, refs = []) {
       checkedAt: live?.checkedAt || "",
       liveCounts: live?.counts || null,
       lostLinks: file.links
-        .filter((link) => ["removed", "page-gone"].includes(checks[link.source]?.status))
+        .filter((link) => ["removed", "page-gone"].includes(/** @type {string} */ (checks[link.source]?.status)))
         .slice(0, 20)
-        .map((link) => ({
-          ...link,
-          status: checks[link.source].status,
-          reason:
-            checks[link.source].reason || (checks[link.source].status === "page-gone" ? "page-gone" : "link-removed"),
-          movedTo: checks[link.source].movedTo || "",
-          checkedAt: checks[link.source].checkedAt
-        })),
+        .map((link) => {
+          const check = /** @type {LinkCheck} the filter above kept only checked links */ (checks[link.source]);
+          return {
+            ...link,
+            status: check.status,
+            reason: check.reason || (check.status === "page-gone" ? "page-gone" : "link-removed"),
+            movedTo: check.movedTo || "",
+            checkedAt: check.checkedAt
+          };
+        }),
       nofollowedLinks: file.links
         .filter((link) => checks[link.source]?.reason === "now-nofollow")
         .slice(0, 20)
-        .map((link) => ({ ...link, status: "live", reason: "now-nofollow", checkedAt: checks[link.source].checkedAt })),
+        .map((link) => ({
+          ...link,
+          status: "live",
+          reason: "now-nofollow",
+          checkedAt: /** @type {LinkCheck} the filter above kept only checked links */ (checks[link.source]).checkedAt
+        })),
       sourceDomains: Number(file.sourceDomains || 0),
       assetLinksFiltered: Number(file.assetLinks || 0),
       links: links.slice(0, BACKLINKS_SHOWN),
       lostSourceDomains: before ? [...before].filter((source) => !now.has(source)).slice(0, 20) : [],
       topTargets: linkTargets(
         [...file.links, ...discovered, ...fresh].filter(
-          (link) => !["removed", "page-gone"].includes(checks[link.source]?.status)
+          (link) => !["removed", "page-gone"].includes(/** @type {string} */ (checks[link.source]?.status))
         ),
         TARGETS_CHECKED
       )
@@ -169,11 +208,14 @@ export async function backlinksFor(env, domain, refs = []) {
   }
 }
 
+/** @param {Partial<Env>} env @param {Iterable<unknown>} urls @param {string} [today] */
 export async function rememberBacklinkTargets(env, urls, today = new Date().toISOString().slice(0, 10)) {
   if (!env.REPORTS) return;
   try {
     const object = await env.REPORTS.get(BACKLINKS_TARGETS_KEY);
-    const current = object ? await object.json().catch(() => null) : null;
+    const current = /** @type {{ domains?: Record<string, string> } | null} */ (
+      object ? await object.json().catch(() => null) : null
+    );
     const { changed, file } = mergeBacklinkTargets(current, urls, today);
     if (changed) {
       await env.REPORTS.put(BACKLINKS_TARGETS_KEY, JSON.stringify(file), {
@@ -185,6 +227,8 @@ export async function rememberBacklinkTargets(env, urls, today = new Date().toIS
   }
 }
 
+/** @param {Env} env @param {BacklinksJob} job @param {unknown[]} competitorUrls @param {AuditLinkProfile | null | undefined} profile
+ * @param {{ bingRows?: import("../../shared/backlinks.js").BingLinkRow[] }} [options] */
 export async function addPaidBacklinks(env, job, competitorUrls, profile, { bingRows = [] } = {}) {
   try {
     if (!env.REPORTS) return;
@@ -207,7 +251,9 @@ export async function addPaidBacklinks(env, job, competitorUrls, profile, { bing
     authority: new Map(refPairs(profile))
   });
   if (backlinks) {
-    const { topTargets: crawledTargets, ...shown } = backlinks;
+    const { topTargets: crawledTargets, ...shown } = /** @type {typeof backlinks & { topTargets?: LinkTarget[] }} */ (
+      backlinks
+    );
     const topTargets = vendor
       ? joinTargets(crawledTargets, linkTargets(vendor.links, TARGETS_CHECKED))
       : crawledTargets;
@@ -217,7 +263,9 @@ export async function addPaidBacklinks(env, job, competitorUrls, profile, { bing
   if (activity.length) profile.siteActivity = activity;
 }
 
+/** @param {...((LinkTarget | null | undefined)[] | null | undefined)} lists */
 function joinTargets(...lists) {
+  /** @type {Map<string, { url: string, links: number, sourceDomains: Set<string> }>} */
   const byUrl = new Map();
   for (const target of lists.flat()) {
     if (!target?.url) continue;
@@ -232,6 +280,7 @@ function joinTargets(...lists) {
     .slice(0, TARGETS_CHECKED);
 }
 
+/** @template {{ links: { source: string }[] }} V @param {V | null | undefined} vendor @param {Parameters<typeof refPairs>[0]} profile */
 function withAuthority(vendor, profile) {
   if (!vendor) return null;
   const authority = new Map(refPairs(profile));
@@ -241,6 +290,7 @@ function withAuthority(vendor, profile) {
   };
 }
 
+/** @param {{ target?: { topReferringDomains?: { domain: string, authority: number }[] } }} profile @returns {[string, number][]} */
 export function refPairs(profile) {
   return (profile.target?.topReferringDomains || []).map((ref) => [ref.domain, ref.authority]);
 }

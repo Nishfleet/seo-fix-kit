@@ -9,11 +9,14 @@ import { applyCmsFixes, cmsFixSession, previewCmsFixes, reportContext } from "./
 const UA = "Mozilla/5.0 (compatible; SEOFixKitTools/1.0; +https://seofixkit.com/bot)";
 const HOP_TIMEOUT_MS = 8000;
 
+/** @typedef {import("./ai-fixes.js").FixContext} FixContext */
+
 /** @param {string} url a public address
  * @param {typeof fetch} [fetcher] the network
  * @returns {Promise<object>} the redirect path, one request per hop so a loop still shows every hop before it
  */
 export async function traceRedirects(url, fetcher = safeFetch) {
+  /** @type {{ from: string, to: string, status: number }[]} */
   const hops = [];
   let current = url;
   for (let count = 0; count <= TRACE_MAX_HOPS; count += 1) {
@@ -30,11 +33,17 @@ export async function traceRedirects(url, fetcher = safeFetch) {
         {
           maxRedirects: 1,
           stopRedirect: () => true,
-          privateAddressResolver: (host) => resolvesToPrivateAddress(host, fetcher)
+          privateAddressResolver: (/** @type {string} */ host) => resolvesToPrivateAddress(host, fetcher)
         }
       );
     } catch (error) {
-      return traceSummary({ url, finalUrl: current, status: 0, hops, error: String(error?.message || error) });
+      return traceSummary({
+        url,
+        finalUrl: current,
+        status: 0,
+        hops,
+        error: String(/** @type {Error | undefined} */ (error)?.message || error)
+      });
     }
     await step.response.body?.cancel().catch(() => {});
     if (!step.stoppedAt) return traceSummary({ url, finalUrl: step.finalUrl, status: step.response.status, hops });
@@ -53,22 +62,27 @@ export const apiTraceRedirect = withApiAccess(async function apiTraceRedirect(re
   return jsonNoStore({ ok: true, ...(await traceRedirects(url)) });
 });
 
+/** @param {unknown} value */
 const hostOf = (value) => {
   try {
-    return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
+    return new URL(/** @type {string} new URL throws on anything else, which the catch handles */ (value)).hostname
+      .toLowerCase()
+      .replace(/^www\./, "");
   } catch {
     return "";
   }
 };
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function apiListRedirects(request, env, params) {
-  const context = await reportContext(request, env, params.id);
+  const context = /** @type {FixContext} */ (await reportContext(request, env, params.id));
   if (context.response) return context.response;
   const compare = new URL(request.url).searchParams.get("compare") || "";
+  /** @type {(import("../../shared/redirect-paths.js").MigrationRow | null)[]} */
   let migrationRows = [];
   let migration = null;
   if (compare) {
-    const other = await reportContext(request, env, compare);
+    const other = /** @type {FixContext} */ (await reportContext(request, env, compare));
     if (other.response) return other.response;
     const map = buildRedirectMap(legacyUrls(context.report), other.report, {
       sameSite: hostOf(context.report.url) === hostOf(other.report.url)
@@ -92,6 +106,7 @@ const RedirectBody = body({
   publish: z.boolean().optional()
 });
 
+/** @param {Request} request @param {unknown} payload */
 function delegated(request, payload) {
   const headers = new Headers(request.headers);
   headers.set("content-type", "application/json");

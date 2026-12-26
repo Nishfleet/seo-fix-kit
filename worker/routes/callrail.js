@@ -20,6 +20,12 @@ const PAID_MESSAGE = "Calls from CallRail come with a Fix Pack, Pro or Agency Wo
 const SYNC_NOW_GAP_MS = 5 * 60 * 1000;
 const DAY_MS = 86_400_000;
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
+/** @typedef {{ fetcher?: typeof safeFetch, now?: number }} CallRailRouteOptions */
+/** @typedef {{ error: `${string}.`, config?: undefined } | { error?: undefined, config: { apiKey: string, accountId: string, companyId: string } }} CleanedConfig */
+
+/** @param {Request} request @param {Env} env @param {{ needPaid?: boolean }} [options]
+ * @returns {Promise<{ response: Response, access?: undefined } | { response?: undefined, access: SignedInAccess }>} */
 async function gate(request, env, { needPaid = true } = {}) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -29,15 +35,19 @@ async function gate(request, env, { needPaid = true } = {}) {
   return { access };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getCallRail(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT label, synced_through, last_sync_at, last_error, created_at FROM callrail_connections WHERE owner_email = ?
+  const row =
+    /** @type {{ label: string, synced_through: string, last_sync_at: string | null, last_error: string, created_at: string } | null} */ (
+      await env.WAITLIST_DB.prepare(
+        `SELECT label, synced_through, last_sync_at, last_error, created_at FROM callrail_connections WHERE owner_email = ?
       LIMIT 1`
-  )
-    .bind(access.ownerEmail)
-    .first();
+      )
+        .bind(access.ownerEmail)
+        .first()
+    );
   return jsonNoStore({
     ok: true,
     available: secretBoxConfigured(env),
@@ -54,17 +64,22 @@ export async function getCallRail(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env @param {unknown} _ctx @param {CallRailRouteOptions} [options] */
 export async function checkCallRail(request, env, _ctx, options = {}) {
   const gated = await gate(request, env);
   if (gated.response) return gated.response;
   const body = await request.json().catch(() => ({}));
-  const cleaned = cleanCallRailConfig(body);
+  const cleaned =
+    /** @type {CleanedConfig} shared/callrail.js has no JSDoc; each of its errors ends with a full stop */ (
+      cleanCallRailConfig(body)
+    );
   if (cleaned.error) return jsonNoStore({ error: cleaned.error }, 400);
   const fetcher = options.fetcher || safeFetch;
   const accounts = await callRailGet(fetcher, accountsRequest(cleaned.config.apiKey));
   if (accounts.error) return jsonNoStore({ error: accounts.error }, 400);
   const list = namedList(accounts.payload, "accounts");
   const accountId = cleaned.config.accountId || (list.length === 1 ? list[0].id : "");
+  /** @type {ReturnType<typeof namedList>} */
   let companies = [];
   if (accountId) {
     const result = await callRailGet(fetcher, companiesRequest(cleaned.config.apiKey, accountId));
@@ -74,12 +89,16 @@ export async function checkCallRail(request, env, _ctx, options = {}) {
   return jsonNoStore({ ok: true, accounts: list, accountId, companies });
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext | undefined} ctx @param {CallRailRouteOptions} [options] */
 export async function saveCallRail(request, env, ctx, options = {}) {
   const gated = await gate(request, env);
   if (gated.response) return gated.response;
   const ownerEmail = gated.access.ownerEmail;
   const body = await request.json().catch(() => ({}));
-  const cleaned = cleanCallRailConfig(body);
+  const cleaned =
+    /** @type {CleanedConfig} shared/callrail.js has no JSDoc; each of its errors ends with a full stop */ (
+      cleanCallRailConfig(body)
+    );
   if (cleaned.error) return jsonNoStore({ error: cleaned.error }, 400);
   if (!cleaned.config.accountId) return jsonNoStore({ error: "Pick a CallRail account." }, 400);
   const fetcher = options.fetcher || safeFetch;
@@ -114,15 +133,16 @@ export async function saveCallRail(request, env, ctx, options = {}) {
   return jsonNoStore({ ok: true, connection: { label } });
 }
 
+/** @param {Request} request @param {Env} env @param {unknown} _ctx @param {CallRailRouteOptions} [options] */
 export async function syncCallRailNow(request, env, _ctx, options = {}) {
   const gated = await gate(request, env);
   if (gated.response) return gated.response;
   const ownerEmail = gated.access.ownerEmail;
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT last_sync_at FROM callrail_connections WHERE owner_email = ? LIMIT 1`
-  )
-    .bind(ownerEmail)
-    .first();
+  const row = /** @type {{ last_sync_at: string | null } | null} */ (
+    await env.WAITLIST_DB.prepare(`SELECT last_sync_at FROM callrail_connections WHERE owner_email = ? LIMIT 1`)
+      .bind(ownerEmail)
+      .first()
+  );
   if (!row) return jsonNoStore({ error: "Connect CallRail first." }, 400);
   const now = options.now ?? Date.now();
   if (row.last_sync_at && now - Date.parse(row.last_sync_at) < SYNC_NOW_GAP_MS)
@@ -132,6 +152,7 @@ export async function syncCallRailNow(request, env, _ctx, options = {}) {
   return jsonNoStore(result);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function deleteCallRail(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -142,6 +163,7 @@ export async function deleteCallRail(request, env) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request @param {Env} env @param {{ id?: string }} params @param {unknown} _ctx @param {CallRailRouteOptions} [options] */
 export async function reportCallRail(request, env, params, _ctx, options = {}) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -164,7 +186,7 @@ export async function reportCallRail(request, env, params, _ctx, options = {}) {
   const report = parseJson(row.report_json, {}) || {};
   const delta = report.reportDelta || report.report_delta || {};
   const fixedPaths = (Array.isArray(delta.fixedIssues) ? delta.fixedIssues : [])
-    .map((issue) => matchLandingPage(issue?.pageUrl, [host])?.path)
+    .map((/** @type {{ pageUrl?: unknown } | null} */ issue) => matchLandingPage(issue?.pageUrl, [host])?.path)
     .filter(Boolean);
   return jsonNoStore({
     ok: true,
@@ -172,6 +194,13 @@ export async function reportCallRail(request, env, params, _ctx, options = {}) {
     label: connection.label,
     lastSyncAt: connection.last_sync_at,
     lastError: connection.last_error,
-    ...callsProof({ rows, fixedPaths, fixedAt: row.created_at, now })
+    ...callsProof(
+      /** @type {Parameters<typeof callsProof>[0]} shared/callrail.js has no JSDoc, so its rows = [] default reads as never[] */ ({
+        rows,
+        fixedPaths,
+        fixedAt: row.created_at,
+        now
+      })
+    )
   });
 }

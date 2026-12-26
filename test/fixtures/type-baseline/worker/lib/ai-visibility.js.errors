@@ -1,7 +1,6 @@
 TS2339: Property 'owner_email' does not exist on type 'never'.
 TS2339: Property 'signal' does not exist on type '{}'.
 TS2339: Property 'signal' does not exist on type '{}'.
-TS2353: Object literal may only specify known properties, and 'fetcher' does not exist in type '{ resolver?: ((host: any) => any) | undefined; }'.
 TS7005: Variable 'fromOverviews' implicitly has an 'any[]' type.
 TS7005: Variable 'fromOverviews' implicitly has an 'any[]' type.
 TS7006: Parameter 'access' implicitly has an 'any' type.

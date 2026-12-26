@@ -26,7 +26,11 @@ const DRAFT_SCHEMA = {
   additionalProperties: false
 };
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} ReviewFetcher */
+/** @typedef {{ id: string, stars: number, reviewer: string, comment: string }} CleanReview */
+
 export class ReviewDraftError extends Error {
+  /** @param {string} message @param {number} status @param {string} code */
   constructor(message, status, code) {
     super(message);
     this.status = status;
@@ -34,11 +38,14 @@ export class ReviewDraftError extends Error {
   }
 }
 
+/** @param {unknown} list @returns {CleanReview[]} */
 export function cleanReviewInput(list) {
   return (Array.isArray(list) ? list : [])
-    .map((review, index) => ({
+    .map((/** @type {any} client-sent JSON review */ review, index) => ({
       id: cleanText(review?.id || `pasted-${index + 1}`, 200),
-      stars: STAR_WORDS[review?.starRating] || Math.min(5, Math.max(0, Number(review?.stars) || 0)),
+      stars:
+        /** @type {Readonly<Record<string, number | undefined>>} */ (STAR_WORDS)[review?.starRating] ||
+        Math.min(5, Math.max(0, Number(review?.stars) || 0)),
       reviewer: cleanText(review?.reviewer || "", 80),
       comment: cleanText(review?.comment || "", 2000)
     }))
@@ -46,6 +53,7 @@ export function cleanReviewInput(list) {
     .slice(0, MAX_REVIEWS);
 }
 
+/** @param {string | null | undefined} business @param {CleanReview[]} reviews */
 export function reviewReplyPrompt(business, reviews) {
   return [
     `You write replies from the owner of ${business || "a local business"} to its reviews.`,
@@ -58,6 +66,9 @@ export function reviewReplyPrompt(business, reviews) {
   ].join("\n");
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, accessMode: unknown, business?: string | null, reviews: unknown, reportId?: string }} input
+ * @param {{ fetcher?: ReviewFetcher, now?: number }} [options] */
 export async function draftReviewReplies(
   env,
   { ownerEmail, accessMode, business, reviews, reportId = "" },
@@ -110,11 +121,14 @@ export async function draftReviewReplies(
   } finally {
     await recordSpend(env, ownerEmail, "anthropic-review-replies", allowance, now);
   }
-  const text = (payload?.content || []).find((block) => block.type === "text")?.text || "";
+  const text =
+    (payload?.content || []).find((/** @type {any} vendor JSON */ block) => block.type === "text")?.text || "";
   const ids = new Set(list.map((review) => review.id));
   const replies = (parseJson(text, null)?.replies || [])
-    .filter((row) => ids.has(row?.id) && typeof row.reply === "string" && row.reply.trim())
-    .map((row) => ({ id: row.id, reply: cleanText(row.reply, 1500) }));
+    .filter(
+      (/** @type {any} model JSON */ row) => ids.has(row?.id) && typeof row.reply === "string" && row.reply.trim()
+    )
+    .map((/** @type {any} model JSON */ row) => ({ id: row.id, reply: cleanText(row.reply, 1500) }));
   if (!replies.length)
     throw new ReviewDraftError("The reply writer didn't return usable drafts. Try again.", 502, "DRAFT_FAILED");
   return replies;
