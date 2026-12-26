@@ -9,6 +9,7 @@ export function SiteHeader({ navStart = null, navEnd = null, signUp = null }) {
   const navRef = useRef(null);
   const menuButtonRef = useRef(null);
   const sheetRef = useRef(null);
+  const openedByPointer = useRef(false);
   const state = useRef({ open, group });
 
   useEffect(() => {
@@ -36,7 +37,9 @@ export function SiteHeader({ navStart = null, navEnd = null, signUp = null }) {
   useLayoutEffect(() => (open && sheetRef.current ? holdOutside(sheetRef.current) : undefined), [open]);
 
   useEffect(() => {
-    if (open) navRef.current?.querySelector("a[href], button")?.focus({ preventScroll: true });
+    if (!open) return;
+    const target = openedByPointer.current ? menuButtonRef.current : navRef.current?.querySelector("a[href], button");
+    target?.focus({ preventScroll: true });
   }, [open]);
 
   return (
@@ -116,7 +119,10 @@ export function SiteHeader({ navStart = null, navEnd = null, signUp = null }) {
               aria-expanded={open}
               className="site-menu-button"
               data-site-menu
-              onClick={() => setOpen((value) => !value)}
+              onClick={(event) => {
+                openedByPointer.current = event.detail > 0;
+                setOpen((value) => !value);
+              }}
               ref={menuButtonRef}
               type="button"
             >

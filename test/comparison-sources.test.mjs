@@ -87,7 +87,7 @@ for (const slug of CITED) {
   test(`${path} is in the sitemap, llms.txt and the comparisons index`, async () => {
     assert.ok(ROOT_PUBLIC_PATHS.includes(path));
     assert.ok((await renderPublic("/sitemap.xml")).html.includes(`<loc>https://seofixkit.com${path}</loc>`));
-    assert.ok((await renderPublic("/llms.txt")).html.includes(`${path}]`));
+    assert.ok((await renderPublic("/llms.txt")).html.includes(`${path})`));
     assert.ok((await renderPublic("/vs")).html.includes(`href="https://seofixkit.com${path}"`));
   });
 

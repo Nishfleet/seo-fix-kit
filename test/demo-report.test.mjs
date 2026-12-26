@@ -130,6 +130,6 @@ test("llms.txt describes the sample report", async () => {
   const llms = await (await get("/llms.txt")).text();
   assert.match(
     llms,
-    /\/demo\]\(https:\/\/seofixkit\.com\/demo\): Public sample report for a made-up 46-page React app/
+    /\[Sample report\]\(https:\/\/seofixkit\.com\/demo\): Public sample report for a made-up 46-page React app/
   );
 });

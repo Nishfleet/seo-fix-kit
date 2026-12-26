@@ -96,7 +96,8 @@ Fix Pack as $299, or drop its price, since store reviews can take weeks.
 ## 2. WordPress.org plugin
 
 The plugin is generated from `shared/fix-apply/wordpress-plugin.js` (version
-`1.15.0`) and served as `https://seofixkit.com/downloads/seo-fix-kit-connector.zip`.
+`1.15.0`). `https://seofixkit.com/downloads/seo-fix-kit-connector.zip` serves the published
+copy (`docs/wordpress-org.md`, "Publishing").
 Note that `plugins/seofixkit/` is the Claude Code plugin, not the WordPress plugin.
 
 ### Before you submit

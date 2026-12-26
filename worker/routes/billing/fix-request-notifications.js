@@ -1,4 +1,9 @@
-import { EMAIL_PROVIDER, sendWorkerEmail, shouldSkipOwnedInternalEmail } from "../../lib/email.js";
+import {
+  EMAIL_PROVIDER,
+  sendWorkerEmail,
+  sendWorkerEmailWithRetry,
+  shouldSkipOwnedInternalEmail
+} from "../../lib/email.js";
 import { OFFER_KEYS } from "../../../shared/offers.js";
 import {
   adminNotificationEmail,
@@ -174,7 +179,7 @@ async function sendFixRequestEmail({ env, fixRequest, event, tag, recipientType,
     return { recipientType, status: "skipped", reason: "owned_internal_email" };
   }
   try {
-    const payload = await sendWorkerEmail(env, {
+    const payload = await sendWorkerEmailWithRetry(env, {
       to: recipientEmail,
       subject: email.subject,
       text: email.text,

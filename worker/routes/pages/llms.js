@@ -9,7 +9,18 @@ import { BLOG_POSTS } from "../../../shared/blog-posts.js";
 import { HELP_ARTICLES } from "../../../shared/help-articles.js";
 import { dataForSeoOn, rankTrackingOn } from "../../lib/rank-tracking.js";
 import { yearlyBillingOn } from "./layout.js";
+import { referralsOn } from "../../lib/referrals.js";
+import { reportDomainsOn } from "../../lib/report-domain-claims.js";
 import { FIX_PACK_RERUN_SENTENCE } from "../../../shared/offers.js";
+
+const UNNAMED_WHILE_OFF = { referrals: referralsOn, "report-domains": reportDomainsOn };
+
+/** @param {(typeof HELP_ARTICLES)[number]} article
+ * @param {object} env */
+const helpLinkName = ({ slug, title }, env) => {
+  const on = UNNAMED_WHILE_OFF[/** @type {keyof typeof UNNAMED_WHILE_OFF} */ (slug)];
+  return on && !on(env) ? `/docs/${slug}` : title;
+};
 
 /** @param {string} origin */
 export const llmsText = (origin, env = {}) => `# SEO Fix Kit
@@ -19,57 +30,57 @@ SEO Fix Kit is a self-serve SEO and AI-search audit that renders every page in a
 How buying works: the audit is free and shows a site's score and names every problem it found, by area and severity. A one-time Fix Pack unlocks one report with the pages, evidence and fix files for every problem. Pro (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly; yearly billing is coming soon"}) unlocks every report you run, weekly re-audits and one-click CMS fixes. Data features such as Search Console, AI visibility tracking, keyword volumes and rank tracking are listed on /pricing only while they are switched on, so check there for what is live. Agency Workspace (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly"}) adds client branding, report domains, the lead-capture audit widget and 25 client sites. Prices are on /pricing.
 
 ## Pages
-- [${origin}/](https://seofixkit.com/): Homepage: what the audit checks, how fixes ship, and the free check.
-- [${origin}/check](https://seofixkit.com/check): Anonymous one-page browser-rendered SEO audit. No account, no stored report, no ranking promises.
-- [${origin}/demo](https://seofixkit.com/demo): Public sample report for a made-up 46-page React app: score breakdown, raw-vs-rendered evidence, fixes, AI fix prompts, repair queue and a rerun.
-- [${origin}/methodology](https://seofixkit.com/methodology): Proof standard, limits, and boundaries. No ranking or citation guarantees.
-- [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Pro and Agency Workspace plans, billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly"}. Dodo checkout is the price source of truth.
-- [${origin}/proof](https://seofixkit.com/proof): Case study: a before/after repair proof receipt, published with consent.
-- [${origin}/small-business-seo-audit](https://seofixkit.com/small-business-seo-audit): Proof-backed SEO audit for small businesses. Check one page free, pay only when real fixes exist.
-- [${origin}/rendered-vs-static-seo-audit](https://seofixkit.com/rendered-vs-static-seo-audit): Renders pages in a real browser to compare raw HTML with the rendered DOM — guarding static-crawler false positives and showing AI crawler visibility for JavaScript-blind crawlers like GPTBot, ClaudeBot, PerplexityBot, and CCBot.
-- [${origin}/ai-answer-readiness](https://seofixkit.com/ai-answer-readiness): Proof-derived AI Answer Readiness from rendered content, schema, links, sitemap context, and optional llms.txt. Citation tracking across AI engines is a separate Pro and Agency Workspace feature.
-- [${origin}/shopify-seo-audit](https://seofixkit.com/shopify-seo-audit): SEO audit for Shopify stores, with problem counts from a ${SHOPIFY_AUDIT_SAMPLE.completed}-store sample of public Shopify stores audited on ${SHOPIFY_AUDIT_SAMPLE.auditDate}. Counts only; no store is named.
-- [${origin}/support](https://seofixkit.com/support): Support and contact page.
-- [${origin}/agencies](https://seofixkit.com/agencies): Finished SEO fixes for agencies: fixes written into each client's SEO plugin and rerun to prove them, plus white-label client reports, client sites, team seats and the lead-capture audit widget.
-- [${origin}/security](https://seofixkit.com/security): Security and trust: sign-in, encrypted tokens, site verification, how we build and scan the code, compliance, incident response, a security questionnaire (CSV at /security/questionnaire.csv) and vulnerability reporting.
-- [${origin}/accessibility](https://seofixkit.com/accessibility): Accessibility statement: WCAG 2.2 AA target, automated axe checks, known gaps and how to report a barrier.
-- [${origin}/press](https://seofixkit.com/press): Press kit: description, facts, logos and contact.
-- [${origin}/ai-prompts](https://seofixkit.com/ai-prompts): Example prompts for using SEO Fix Kit from Claude, ChatGPT and other MCP clients.
-- [${origin}/agent-skills](https://seofixkit.com/agent-skills): 21 free agent skills for Claude Code, Cursor, Codex and other agents (audit and fix, Search Console, keyword gap, AI answers, weekly check-in, daily SEO loop), with install steps. Index: ${origin}/.well-known/agent-skills/index.json.
-- [${origin}/privacy](https://seofixkit.com/privacy): Privacy policy: what we collect, every processor, Google user data (Limited Use), retention and deletion.
-- [${origin}/terms](https://seofixkit.com/terms): Terms of service, including plan renewal, cancellation and refunds.
-- [${origin}/dpa](https://seofixkit.com/dpa): Data processing agreement for agencies.
-- [${origin}/docs/api](https://seofixkit.com/docs/api): API reference: every REST endpoint with parameters, curl examples and responses.
-- [${origin}/openapi.json](https://seofixkit.com/openapi.json): OpenAPI 3.1 spec for the REST API. Official JavaScript (@seofixkit/sdk) and Python (seofixkit) clients are generated from it.
-- [${origin}/issues](https://seofixkit.com/issues): Issue library: what each audit check means, why it matters and how to fix it. Each page also has a .md version.
-- [${origin}/checks](https://seofixkit.com/checks): Check catalogue: the full counted list of every check an audit runs, by area and severity (also /checks.json and /checks.md).
-- [${origin}/seo-myths](https://seofixkit.com/seo-myths): SEO myths we deliberately don't flag (keyword density, text-to-HTML ratio, toxic link scores, sitemap priority, llms.txt as a ranking factor), each with Google's documentation and what we check instead.
-- [${origin}/status](https://seofixkit.com/status): Live service status, including each integration.
-- [${origin}/docs](https://seofixkit.com/docs): Searchable help center and API docs.
-- [${origin}/changelog](https://seofixkit.com/changelog): What shipped, newest first.
-- [${origin}/blog](https://seofixkit.com/blog): Guides to technical SEO and AI search readiness.
+- [Home](https://seofixkit.com/): Homepage: what the audit checks, how fixes ship, and the free check.
+- [Free page check](https://seofixkit.com/check): Anonymous one-page browser-rendered SEO audit. No account, no stored report, no ranking promises.
+- [Sample report](https://seofixkit.com/demo): Public sample report for a made-up 46-page React app: score breakdown, raw-vs-rendered evidence, fixes, AI fix prompts, repair queue and a rerun.
+- [How it works](https://seofixkit.com/methodology): Proof standard, limits, and boundaries. No ranking or citation guarantees.
+- [Pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Pro and Agency Workspace plans, billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly"}. Dodo checkout is the price source of truth.
+- [Case study](https://seofixkit.com/proof): Case study: a before/after repair proof receipt, published with consent.
+- [Small business SEO audit](https://seofixkit.com/small-business-seo-audit): Proof-backed SEO audit for small businesses. Check one page free, pay only when real fixes exist.
+- [JavaScript SEO audit](https://seofixkit.com/rendered-vs-static-seo-audit): Renders pages in a real browser to compare raw HTML with the rendered DOM — guarding static-crawler false positives and showing AI crawler visibility for JavaScript-blind crawlers like GPTBot, ClaudeBot, PerplexityBot, and CCBot.
+- [AI answer readiness](https://seofixkit.com/ai-answer-readiness): Proof-derived AI Answer Readiness from rendered content, schema, links, sitemap context, and optional llms.txt. Citation tracking across AI engines is a separate Pro and Agency Workspace feature.
+- [Shopify SEO audit](https://seofixkit.com/shopify-seo-audit): SEO audit for Shopify stores, with problem counts from a ${SHOPIFY_AUDIT_SAMPLE.completed}-store sample of public Shopify stores audited on ${SHOPIFY_AUDIT_SAMPLE.auditDate}. Counts only; no store is named.
+- [Support](https://seofixkit.com/support): Support and contact page.
+- [For agencies](https://seofixkit.com/agencies): Finished SEO fixes for agencies: fixes written into each client's SEO plugin and rerun to prove them, plus white-label client reports, client sites, team seats and the lead-capture audit widget.
+- [Security](https://seofixkit.com/security): Security and trust: sign-in, encrypted tokens, site verification, how we build and scan the code, compliance, incident response, a security questionnaire (CSV at /security/questionnaire.csv) and vulnerability reporting.
+- [Accessibility](https://seofixkit.com/accessibility): Accessibility statement: WCAG 2.2 AA target, automated axe checks, known gaps and how to report a barrier.
+- [Press kit](https://seofixkit.com/press): Press kit: description, facts, logos and contact.
+- [AI prompts](https://seofixkit.com/ai-prompts): Example prompts for using SEO Fix Kit from Claude, ChatGPT and other MCP clients.
+- [Agent skills](https://seofixkit.com/agent-skills): 21 free agent skills for Claude Code, Cursor, Codex and other agents (audit and fix, Search Console, keyword gap, AI answers, weekly check-in, daily SEO loop), with install steps. Index: ${origin}/.well-known/agent-skills/index.json.
+- [Privacy policy](https://seofixkit.com/privacy): Privacy policy: what we collect, every processor, Google user data (Limited Use), retention and deletion.
+- [Terms of service](https://seofixkit.com/terms): Terms of service, including plan renewal, cancellation and refunds.
+- [Data processing agreement](https://seofixkit.com/dpa): Data processing agreement for agencies.
+- [API reference](https://seofixkit.com/docs/api): API reference: every REST endpoint with parameters, curl examples and responses.
+- [OpenAPI spec](https://seofixkit.com/openapi.json): OpenAPI 3.1 spec for the REST API. Official JavaScript (@seofixkit/sdk) and Python (seofixkit) clients are generated from it.
+- [SEO issue library](https://seofixkit.com/issues): Issue library: what each audit check means, why it matters and how to fix it. Each page also has a .md version.
+- [Every check we run](https://seofixkit.com/checks): Check catalogue: the full counted list of every check an audit runs, by area and severity (also /checks.json and /checks.md).
+- [SEO myths](https://seofixkit.com/seo-myths): SEO myths we deliberately don't flag (keyword density, text-to-HTML ratio, toxic link scores, sitemap priority, llms.txt as a ranking factor), each with Google's documentation and what we check instead.
+- [Status](https://seofixkit.com/status): Live service status, including each integration.
+- [Help center](https://seofixkit.com/docs): Searchable help center and API docs.
+- [Changelog](https://seofixkit.com/changelog): What shipped, newest first.
+- [Blog](https://seofixkit.com/blog): Guides to technical SEO and AI search readiness.
 
 ## Help center
 Each link below is the article's Markdown version (/docs/<slug>.md); the HTML page is /docs/<slug>. All articles in one file: ${origin}/llms-full.txt
-${HELP_ARTICLES.map((article) => `- [${origin}/docs/${article.slug}](https://seofixkit.com/docs/${article.slug}.md): ${article.summary}`).join("\n")}
+${HELP_ARTICLES.map((article) => `- [${helpLinkName(article, env)}](https://seofixkit.com/docs/${article.slug}.md): ${article.summary}`).join("\n")}
 
 ## Comparisons
-${COMPARISONS.map((item) => `- [${origin}/vs/${item.slug}](https://seofixkit.com/vs/${item.slug}): SEO Fix Kit vs ${item.rival}.`).join("\n")}
-- [${origin}/best-seo-tools-for-agencies](https://seofixkit.com/best-seo-tools-for-agencies): The best SEO tools for agencies, with who each suits, its starting price and where it beats SEO Fix Kit.
+${COMPARISONS.map((item) => `- [SEO Fix Kit vs ${item.rival}](https://seofixkit.com/vs/${item.slug}): SEO Fix Kit vs ${item.rival}.`).join("\n")}
+- [Best SEO tools for agencies](https://seofixkit.com/best-seo-tools-for-agencies): The best SEO tools for agencies, with who each suits, its starting price and where it beats SEO Fix Kit.
 
 ## Blog
-${BLOG_POSTS.map((post) => `- [${origin}/blog/${post.slug}](https://seofixkit.com/blog/${post.slug}): ${post.description}`).join("\n")}
+${BLOG_POSTS.map((post) => `- [${post.title}](https://seofixkit.com/blog/${post.slug}): ${post.description}`).join("\n")}
 
 ## Integrations, glossary, templates and comparisons
-- [${origin}/integrations](https://seofixkit.com/integrations): Every integration (Search Console, GA4, Bing Webmaster Tools, GitHub, WordPress, Shopify, Webflow, Slack, Teams, Jira, Linear, Asana, Google Ads, MCP, API) with setup steps.
-- [${origin}/glossary](https://seofixkit.com/glossary): ${GLOSSARY.length} technical SEO and AI search terms, each with why it matters and how to fix it.
-- [${origin}/templates](https://seofixkit.com/templates): Free downloadable templates: audit report, client report, technical SEO checklist, robots.txt for AI crawlers, llms.txt starter, redirect map.
-- [${origin}/vs](https://seofixkit.com/vs): Honest comparisons with ${COMPARISONS.map((item) => item.rival).join(", ")}.
+- [Integrations](https://seofixkit.com/integrations): Every integration (Search Console, GA4, Bing Webmaster Tools, GitHub, WordPress, Shopify, Webflow, Slack, Teams, Jira, Linear, Asana, Google Ads, MCP, API) with setup steps.
+- [SEO glossary](https://seofixkit.com/glossary): ${GLOSSARY.length} technical SEO and AI search terms, each with why it matters and how to fix it.
+- [Free templates](https://seofixkit.com/templates): Free downloadable templates: audit report, client report, technical SEO checklist, robots.txt for AI crawlers, llms.txt starter, redirect map.
+- [Compare SEO tools](https://seofixkit.com/vs): Honest comparisons with ${COMPARISONS.map((item) => item.rival).join(", ")}.
 
 ## Free tools
 No account. Generators run in the browser and send nothing to SEO Fix Kit; live URL checks fetch the address you enter once and keep no copy.
-- [${origin}/tools](https://seofixkit.com/tools): Index of the free SEO tools.
-${FREE_TOOLS.map((tool) => `- [${origin}/tools/${tool.slug}](https://seofixkit.com/tools/${tool.slug}): ${tool.description}`).join("\n")}
+- [Free SEO tools](https://seofixkit.com/tools): Index of the free SEO tools.
+${FREE_TOOLS.map((tool) => `- [${tool.name}](https://seofixkit.com/tools/${tool.slug}): ${tool.description}`).join("\n")}
 
 Live product claims:
 - Visitors can request a secure email access link.

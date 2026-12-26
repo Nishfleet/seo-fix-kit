@@ -242,8 +242,9 @@ function beforeAfterRows(summary, t = same) {
     rows.push([t("Score"), `${summary.beforeScore} → ${summary.afterScore} (${delta >= 0 ? "+" : ""}${delta})`]);
   }
   if (Number.isFinite(Number(summary.beforeFindings)) && Number.isFinite(Number(summary.afterFindings))) {
-    const fixed = Math.max(0, Number(summary.beforeFindings) - Number(summary.afterFindings));
-    rows.push([t("Problems"), `${summary.beforeFindings} → ${summary.afterFindings} (${t(`${fixed} fewer`)})`]);
+    const fixed = Number(summary.beforeFindings) - Number(summary.afterFindings);
+    const change = fixed >= 0 ? ` (${t(`${fixed} fewer`)})` : "";
+    rows.push([t("Problems"), `${summary.beforeFindings} → ${summary.afterFindings}${change}`]);
   }
   return rows;
 }
@@ -271,10 +272,11 @@ function formatMoneyMinorUnits(currency, amount) {
     "XOF",
     "XPF"
   ]);
-  const divisor = zeroDecimalCurrencies.has(code) ? 1 : 100;
+  const threeDecimalCurrencies = new Set(["BHD", "JOD", "KWD", "OMR", "TND"]);
+  const divisor = zeroDecimalCurrencies.has(code) ? 1 : threeDecimalCurrencies.has(code) ? 1000 : 100;
   try {
     return new Intl.NumberFormat("en-US", { style: "currency", currency: code }).format(value / divisor);
   } catch {
-    return `${code} ${(value / divisor).toFixed(divisor === 1 ? 0 : 2)}`;
+    return `${code} ${(value / divisor).toFixed(String(divisor).length - 1)}`;
   }
 }

@@ -126,7 +126,7 @@ test("the agency tools list is in the sitemap, llms.txt and the comparisons inde
   assert.ok(ROOT_PUBLIC_PATHS.includes(path));
   assert.ok(!THIN_PATHS.includes(path));
   assert.ok((await renderPublic("/sitemap.xml")).html.includes(`<loc>https://seofixkit.com${path}</loc>`));
-  assert.ok((await renderPublic("/llms.txt")).html.includes(`${path}]`));
+  assert.ok((await renderPublic("/llms.txt")).html.includes(`${path})`));
   for (const cookie of LOOKS) {
     const index = (await renderPublic("/vs", {}, cookie ? { headers: { cookie } } : {})).html;
     assert.ok(index.includes(`href="https://seofixkit.com${path}"`), cookie);

@@ -1,5 +1,7 @@
 import { lastPathSegment, nullable, storedText } from "./head-html.js";
 import { translatedRefusalFor } from "./locale.js";
+import { sameFieldValue, versionConflict } from "./ops.js";
+/** @import { FixChange } from "./types.js" */
 /** @import { DatoAnswer, DatoConnection, DatoField, DatoItem, DatoModel, DatoTarget, DudaAnswer, DudaConnection, DudaPage, DudaTarget, FetchLike, FieldValues, HeadlessTarget, JsonObject, PayloadAnswer, PayloadConnection, PrecheckResult, PublishOptions, Resolved, StatusError, StoryblokAnswer, StoryblokConnection, StoryblokStory, StrapiAnswer, StrapiConnection, StrapiRow } from "./platform-types.js" */
 
 /** @param {FetchLike} request
@@ -14,7 +16,10 @@ async function json(request, url, init, label) {
       await response.json().catch(() => null)
     );
   if (!response.ok) {
-    const message = data?.error?.message || data?.error || data?.message || `HTTP ${response.status}`;
+    const code = /** @type {{ data?: { attributes?: { code?: string } }[] } | null} @description DatoCMS errors */ (
+      /** @type {unknown} */ (data)
+    )?.data?.[0]?.attributes?.code;
+    const message = data?.error?.message || data?.error || data?.message || code || `HTTP ${response.status}`;
     /** @type {StatusError} */
     const error = new Error(
       `${label}: ${String(typeof message === "string" ? message : JSON.stringify(message)).slice(0, 300)}`
@@ -67,6 +72,29 @@ const writableFields = (map, holder) =>
       return key === "jsonLd" || value === null || typeof value !== "object";
     })
   );
+
+/** @description Whether the published copy still shows a value we applied.
+ * @param {FixChange[]} changes
+ * @param {(key: string) => string | null} live */
+const stillShows = (changes, live) => changes.some((each) => sameFieldValue(each.key, live(each.key), each.after));
+
+/** @template Row
+ * @param {() => Promise<Row>} work
+ * @returns {Promise<Row | null>} null when the CMS has no such version */
+const orMissing = async (work) => {
+  try {
+    return await work();
+  } catch (error) {
+    if (/** @type {StatusError} */ (error).status === 404) return null;
+    throw error;
+  }
+};
+
+/** @param {string} label
+ * @param {string} thing
+ * @param {string} where */
+const stillLiveNote = (label, thing, where) =>
+  `Our change is still live. This ${label} ${thing} has unpublished changes, and publishing it would put those live too, so undo only changes your draft. When the draft is ready, ${where}`;
 
 /** @description With no SEO group, a lone "title" is the page's visible headline, not its SEO title.
  * @param {Record<string, string>} map
@@ -252,6 +280,21 @@ export function createStrapiAdapter({ request, fetchPage }) {
       await strapiJson(request, connection, "PUT", `/${target.kind}/${encodeURIComponent(target.id)}${draft}`, {
         data: { seo }
       });
+    },
+    /** @param {StrapiConnection} connection
+     * @param {HeadlessTarget} target
+     * @param {FixChange[]} changes */
+    async undoLimit(connection, target, changes) {
+      const row = await load(connection, target, "draft");
+      const published = await orMissing(() => load(connection, target, "published"));
+      if (!published || !(Date.parse(String(row.updatedAt)) > Date.parse(String(published.updatedAt)))) return null;
+      const seo = published.seo || {};
+      if (!stillShows(changes, (key) => seoValue(seo[target.fields[key]], key))) return null;
+      return stillLiveNote(
+        "Strapi",
+        "entry",
+        "open the entry in the Strapi Content Manager, check the SEO fields show the old values, and click Publish."
+      );
     }
   };
 }
@@ -366,6 +409,36 @@ export function createStoryblokAdapter({ request }) {
         story: { content },
         ...(publish ? { publish: 1 } : {})
       });
+    },
+    /** @param {StoryblokConnection} connection
+     * @param {HeadlessTarget} target
+     * @param {FixChange[]} changes */
+    async undoLimit(connection, target, changes) {
+      const story = await load(connection, target.id);
+      if (!story?.published || !story.unpublished_changes) return null;
+      /** @description https://www.storyblok.com/docs/api/management/stories/get-story-versions-new - show_content adds each version's content, status says which were published. */
+      const answer =
+        /** @type {{ story_versions?: { status?: string, created_at?: string, content?: JsonObject }[] } | null} @description the story_versions list */ (
+          /** @type {unknown} */ (
+            await storyblokJson(
+              request,
+              connection,
+              "GET",
+              `/story_versions?by_story_id=${encodeURIComponent(target.id)}&show_content=true`
+            )
+          )
+        );
+      const live = (answer?.story_versions || [])
+        .filter((version) => version.status === "published")
+        .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0]?.content;
+      if (!live) throw new Error("Storyblok did not return the published version.");
+      const seo = seoHolder(live, storySeo(live).holder);
+      if (!stillShows(changes, (key) => seoValue(seo[target.fields[key]], key))) return null;
+      return stillLiveNote(
+        "Storyblok",
+        "story",
+        "open the story in Storyblok, check the SEO fields show the old values, and click Publish."
+      );
     }
   };
 }
@@ -608,6 +681,23 @@ export function createPayloadAdapter({ request, fetchPage }) {
         `/${target.kind}/${encodeURIComponent(target.id)}?depth=0${draft ? "&draft=true" : ""}`,
         doc._status ? { ...patch, _status: doc._status } : patch
       );
+    },
+    /** @param {PayloadConnection} connection
+     * @param {HeadlessTarget} target
+     * @param {FixChange[]} changes */
+    async undoLimit(connection, target, changes) {
+      if ((await load(connection, target))._status !== "draft") return null;
+      const published = await orMissing(() =>
+        payloadJson(request, connection, "GET", `/${target.kind}/${encodeURIComponent(target.id)}?depth=0&draft=false`)
+      );
+      if (!published || published._status === "draft") return null;
+      const seo = holderOf(published, target);
+      if (!stillShows(changes, (key) => seoValue(seo[target.fields[key]], key))) return null;
+      return stillLiveNote(
+        "Payload",
+        "document",
+        "open the document in the Payload admin, check the SEO fields show the old values, and click Publish changes."
+      );
     }
   };
 }
@@ -699,6 +789,13 @@ export function createDatoCmsAdapter({ request }) {
     const seo = target.locale ? value?.[target.locale] : value;
     return seo && typeof seo === "object" ? /** @type {JsonObject} */ (seo) : {};
   };
+  /** @description Versions our own writes replaced, so two addresses of one record don't refuse each other.
+   * @type {Map<string, string>} */
+  const ours = new Map();
+  /** @param {DatoItem} item */
+  const versionOf = (item) =>
+    /** @type {{ current_version?: string } | undefined} @description the record's optimistic lock */ (item.meta)
+      ?.current_version;
   return {
     provider: "datocms",
     label: "DatoCMS",
@@ -754,7 +851,9 @@ export function createDatoCmsAdapter({ request }) {
      * @param {string[]} keys
      * @returns {Promise<FieldValues>} */
     async read(connection, target, keys) {
-      const seo = seoOf(await load(connection, target.id), target);
+      const item = await load(connection, target.id);
+      /** @type {DatoTarget & { version?: string }} */ (target).version = versionOf(item);
+      const seo = seoOf(item, target);
       return Object.fromEntries(keys.map((key) => [key, storedText(seo[DATO_FIELDS[key]])]));
     },
     /** @param {DatoConnection} connection
@@ -762,6 +861,11 @@ export function createDatoCmsAdapter({ request }) {
      * @param {FieldValues} values */
     async write(connection, target, values) {
       const item = await load(connection, target.id);
+      const version = versionOf(item);
+      let seen = /** @type {DatoTarget & { version?: string }} */ (target).version;
+      while (seen && ours.has(seen)) seen = ours.get(seen);
+      const moved = "This DatoCMS record changed since we read it.";
+      if (seen && seen !== version) throw versionConflict(moved);
       const seo = { ...seoOf(item, target) };
       for (const [key, value] of Object.entries(values)) seo[DATO_FIELDS[key]] = value ?? null;
       /** @description An SEO field with nothing left in it was empty before, so it goes back to empty. */
@@ -770,11 +874,37 @@ export function createDatoCmsAdapter({ request }) {
       const next = target.locale
         ? { .../** @type {JsonObject | null | undefined} */ (current || {}), [target.locale]: filled }
         : filled;
-      await datoJson(request, connection, "PUT", `/items/${target.id}`, {
-        data: { type: "item", id: target.id, attributes: { [target.seoField]: next } }
-      });
+      /** @description https://www.datocms.com/docs/content-management-api/resources/item/update - meta.current_version makes a stale update fail with STALE_ITEM_VERSION. */
+      const lock = version ? { meta: { current_version: version } } : {};
+      try {
+        const saved = await datoJson(request, connection, "PUT", `/items/${target.id}`, {
+          data: { type: "item", id: target.id, attributes: { [target.seoField]: next }, ...lock }
+        });
+        const after = versionOf(/** @type {DatoItem} */ (saved?.data || {}));
+        if (version && after && after !== version) ours.set(version, after);
+      } catch (error) {
+        if (/STALE_ITEM_VERSION/.test(String(/** @type {Error} */ (error).message))) throw versionConflict(moved);
+        throw error;
+      }
       if (item.meta?.status === "published")
         await datoJson(request, connection, "PUT", `/items/${target.id}/publish`, undefined);
+    },
+    /** @param {DatoConnection} connection
+     * @param {DatoTarget} target
+     * @param {FixChange[]} changes */
+    async undoLimit(connection, target, changes) {
+      if ((await load(connection, target.id)).meta?.status !== "updated") return null;
+      const published = await orMissing(() =>
+        datoJson(request, connection, "GET", `/items/${target.id}?version=published`)
+      );
+      if (!published?.data) return null;
+      const seo = seoOf(/** @type {DatoItem} */ (published.data), target);
+      if (!stillShows(changes, (key) => storedText(seo[DATO_FIELDS[key]]))) return null;
+      return stillLiveNote(
+        "DatoCMS",
+        "record",
+        "open the record in DatoCMS, check its SEO field shows the old values, and click Publish."
+      );
     }
   };
 }
