@@ -223,6 +223,7 @@ export const CLIENT_LOOK_CSS = `<style>
     ${N} .score-card { align-items: flex-start; border-inline-start: 0; border-top: 1px solid var(--line); padding: 16px 0 0; text-align: start; }
     ${N} .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     ${N} .actions .cta { justify-content: center; width: 100%; }
+    ${N} .actions :is(a, button), ${N} .cl-head-actions :is(a, button) { min-height: 40px; }
     ${N} .metric { border-inline-start: 0; padding: 10px 0; }
     ${N} .pages-table .cl-phone-hide { display: none; }
     ${N} .cover h1[data-domain] { font-size: clamp(18px, calc((100vw - 40px) / (var(--cl-len) * 0.58)), 26px); white-space: nowrap; }

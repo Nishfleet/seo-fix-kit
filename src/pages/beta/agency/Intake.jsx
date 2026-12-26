@@ -12,7 +12,7 @@ import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
 import { Link } from "../../../lib/router.jsx";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 import { busyControl } from "../../../lib/busy-control.js";
-import { handOnFocus } from "../../../lib/focus-revealed.js";
+import { focusIfLost, handOnFocus } from "../../../lib/focus-revealed.js";
 
 export function AddClient({ data, onClose }) {
   return (
@@ -113,7 +113,13 @@ export function IntakeLink({ host = "", url = "", variant = "", manage = false }
   if (!link) {
     return (
       <>
-        <BusyButton className={className} disabled={busy} onClick={() => start(false)} type="button">
+        <BusyButton
+          className={className}
+          disabled={busy}
+          onClick={() => start(false)}
+          ref={revoke.isSuccess ? focusIfLost : undefined}
+          type="button"
+        >
           {create.isPending ? "Creating…" : `Get ${noun}`}
         </BusyButton>
         {revoke.isSuccess && (
@@ -123,10 +129,18 @@ export function IntakeLink({ host = "", url = "", variant = "", manage = false }
       </>
     );
   }
-  if (!manage) return <CopyButton className={className} label={`Copy ${noun}`} value={link} />;
+  const copy = (
+    <CopyButton
+      className={className}
+      label={`Copy ${noun}`}
+      ref={create.isSuccess ? focusIfLost : undefined}
+      value={link}
+    />
+  );
+  if (!manage) return copy;
   return (
     <>
-      <CopyButton className={className} label={`Copy ${noun}`} value={link} />
+      {copy}
       <span className="agency-actions" ref={handOnFocus}>
         <ConfirmButton
           confirmLabel="Turn off the old link and make a new one"

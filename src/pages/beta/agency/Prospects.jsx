@@ -12,7 +12,7 @@ import { GhostView } from "../../../components/GhostView.jsx";
 import { ListSearch, ListPager } from "./ListControls.jsx";
 import { useUrlState } from "../../../lib/use-url-state.js";
 import { useUrlPage } from "../../../lib/use-url-list.js";
-import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
+import { isFieldError, useFieldErrors } from "../../../lib/use-field-errors.jsx";
 import { Link } from "../../../lib/router.jsx";
 import { Revealed } from "../../../components/Revealed.jsx";
 import { focusIfLost } from "../../../lib/focus-revealed.js";
@@ -281,6 +281,9 @@ export function ProspectsNew({ ghost = false }) {
       setList("");
       setChecking(false);
       queryClient.setQueryData(KEYS.prospects, data);
+    },
+    onError: (error) => {
+      if (isFieldError(error)) checks.setError("prospect-list", error.message);
     }
   });
   const pending = ghost || prospects.isPending;
@@ -479,7 +482,9 @@ export function ProspectsNew({ ghost = false }) {
               </label>
               <span className="agency-nl-muted">{fileName || "or paste above"}</span>
             </div>
-            {start.error && <StatusMessage tone="error">{start.error.message}</StatusMessage>}
+            {start.error && !isFieldError(start.error) && (
+              <StatusMessage tone="error">{start.error.message}</StatusMessage>
+            )}
             <div className="agency-nl-panel-foot">
               <button className="app-button-secondary" onClick={() => setChecking(false)} type="button">
                 Cancel
