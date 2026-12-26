@@ -228,3 +228,13 @@ test("Templates join the CMS fixes, and the weekly run applies them to new pages
     "a page that already has its template value is left as it is"
   );
 });
+
+test("a page with no name gets no templated text, so unnamed pages don't all share one title", () => {
+  const facts = { shop: "Trail Co Outdoor Gear", name: "" };
+  assert.equal(renderTemplate("{name} | {shop}", "title", facts), "");
+  assert.notEqual(renderTemplate("Shop the range | {shop}", "title", facts), "");
+});
+
+test("a page type that is only an inherited object key is refused", () => {
+  assert.deepEqual(normalizeTemplates([{ pageType: "constructor", field: "title", template: "{name}" }]), []);
+});
