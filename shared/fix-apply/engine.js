@@ -4,6 +4,7 @@ import {
   altSource,
   expectedBeforeByOp,
   fieldLabel,
+  imageSrcKey,
   isAltKey,
   isLinkKey,
   LINK_KEYS,
@@ -90,6 +91,11 @@ async function batchStep(work) {
   }
 }
 
+/** @param {Set<string>} supported
+ * @param {string} key */
+const supportsImageAlt = (supported, key) =>
+  [...supported].some((each) => isAltKey(each) && imageSrcKey(altSource(each)) === imageSrcKey(altSource(key)));
+
 /** @param {FixAdapter} adapter
  * @param {FixConnection} connection
  * @param {ValidOp[]} ops */
@@ -121,7 +127,7 @@ async function resolvePages(adapter, connection, ops) {
     for (const op of pageOps) {
       if (
         supported.has(op.key) ||
-        (isAltKey(op.key) && supported.has(ALT_KEYS)) ||
+        (isAltKey(op.key) && (supported.has(ALT_KEYS) || supportsImageAlt(supported, op.key))) ||
         (isLinkKey(op.key) && supported.has(LINK_KEYS))
       )
         usable.push(op);
