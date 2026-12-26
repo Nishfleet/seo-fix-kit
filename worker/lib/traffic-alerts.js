@@ -13,6 +13,7 @@ import {
   trafficDropMetrics
 } from "../../shared/traffic-alerts.js";
 import { emailPreferencesFor } from "./audit-emails.js";
+import { sendFailureIsRetryable } from "./email-guard.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { accessTokenFor, grantedScopes, googleConfigured, querySearchAnalytics } from "./google.js";
 import { syncGenerativeAiDays } from "./gsc-ai-sync.js";
@@ -266,7 +267,7 @@ async function sendTrafficDropEmail(env, ownerEmail, alert, appOrigin) {
     return "sent";
   } catch (error) {
     console.error("Traffic drop email failed", error);
-    return "failed";
+    return sendFailureIsRetryable(error) ? "failed" : "skipped";
   }
 }
 
@@ -350,7 +351,15 @@ async function checkSite(env, site, accessToken, now, appOrigin) {
     alertedAt,
     alert: { ...alert, alertedAt }
   });
-  await sendTrafficDropEmail(env, site.owner_email, alert, appOrigin);
+  if ((await sendTrafficDropEmail(env, site.owner_email, alert, appOrigin)) === "failed") {
+    await saveState(env, site, {
+      checkedOn,
+      lastDay: site.last_day ?? undefined,
+      status: site.status || "ok",
+      episodeDay: site.episode_day
+    });
+    return "error";
+  }
   await deliverApiWebhooks(env, site.owner_email, "traffic.dropped", webhookPayload(alert, appOrigin)).catch((error) =>
     console.error("Traffic drop webhooks failed", error)
   );
