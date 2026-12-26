@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
-import { createWordPressAdapter } from "../shared/fix-apply/wordpress.js";
+import { createWordPressAdapter, wordpressSiteSchema } from "../shared/fix-apply/wordpress.js";
 import { hasPhp, SITE, wordpressPluginHost } from "./support/wordpress-plugin-host.mjs";
 
 const needsPhp = { skip: hasPhp ? false : "php is not installed" };
@@ -180,8 +180,6 @@ function comparable(db) {
   for (const row of Object.values(copy.aioseo))
     for (const [key, value] of Object.entries(row))
       if (value === null || key === "post_id" || (key.startsWith("robots_") && value !== false)) delete row[key];
-  for (const post of Object.values(copy.posts))
-    post.post_content = post.post_content.replace(/<img\b[^>]*>/g, (tag) => tag.replace(/\s+/g, " "));
   for (const [id, row] of Object.entries(copy.aioseo)) {
     delete row.robots_default;
     delete row.robots_noindex;
@@ -351,7 +349,7 @@ test("Undo leaves an image with no alt text without one, and keeps the other cop
   const undone = await rollbackFixes(adapter, connection, applied.changes);
   assert.equal(undone.ok, true);
   const end = await host.dump();
-  assert.equal(end.posts[12].post_content.replace(/ +/g, " "), content);
+  assert.equal(end.posts[12].post_content, content);
   assert.equal(end.meta[30]?._wp_attachment_image_alt, undefined);
 });
 
@@ -377,4 +375,286 @@ test("an empty object in structured data stays an object", needsPhp, async (t) =
   const applied = await applyFixes(adapter, connection, [{ pageUrl: PAGE, key: "jsonLd", value }]);
   assert.equal((await host.dump()).meta[12]._seofixkit_json_ld, value);
   assert.equal(applied.changes[0].requested, undefined);
+});
+
+test("Undo of added alt text gives back the post content byte for byte", needsPhp, async (t) => {
+  const host = wordpressPluginHost("none");
+  t.after(() => host.close());
+  const adapter = createWordPressAdapter({ request: host.request });
+  const src = image("team");
+  for (const content of [
+    `<img src="${src}">`,
+    `<img src="${src}"/>`,
+    `<img src="${src}" />`,
+    `<img\n\tsrc="${src}"\n\tclass="a"\n>`,
+    `<img  class=wide src="${src}">\r\n<p> two  spaces </p>`,
+    `<img src="${src}" alt="">`
+  ]) {
+    await host.load({ posts: { 12: { type: "page", title: "P", url: PAGE, post_content: content } } });
+    const applied = await applyFixes(adapter, connection, [{ pageUrl: PAGE, key: `alt:${src}`, value: "Our team" }]);
+    assert.equal(applied.ok, true, applied.error);
+    const undone = await rollbackFixes(adapter, connection, applied.changes);
+    assert.equal(undone.ok, true);
+    assert.equal((await host.dump()).posts[12].post_content, content);
+  }
+});
+
+test("an SEO plugin's sanitizer changes neither what apply stores nor what Undo puts back", needsPhp, async (t) => {
+  for (const plugin of ["yoast", "seopress", "tsf"]) {
+    const host = wordpressPluginHost(plugin);
+    t.after(() => host.close());
+    const adapter = createWordPressAdapter({ request: host.request });
+    const meta = Object.fromEntries(
+      KEYS[plugin].map((key, index) => [
+        key,
+        [
+          "Save 50%25 &amp; more",
+          "a\\b %41 <3",
+          `${SITE}/%C3%BC`,
+          "I <3 it",
+          "two  spaces\nand a line",
+          `${SITE}/a%20b.jpg`
+        ][index]
+      ])
+    );
+    await host.load({ posts: { 12: { type: "page", title: "P", url: PAGE, post_content: "" } }, meta: { 12: meta } });
+    const applied = await applyFixes(adapter, connection, [
+      { pageUrl: PAGE, key: "title", value: "Now 100%da <3" },
+      { pageUrl: PAGE, key: "description", value: "New %41" },
+      { pageUrl: PAGE, key: "canonical", value: `${SITE}/%C3%A9` },
+      { pageUrl: PAGE, key: "og:title", value: "New %25" },
+      { pageUrl: PAGE, key: "og:description", value: "a <3 b" },
+      { pageUrl: PAGE, key: "og:image", value: `${SITE}/c%20d.jpg` }
+    ]);
+    assert.equal(applied.ok, true, applied.error);
+    for (const change of applied.changes) assert.equal(change.requested, undefined, `${plugin} ${change.key}`);
+    const stored = (await host.dump()).meta[12];
+    assert.equal(stored[KEYS[plugin][0]], "Now 100%da <3", plugin);
+    assert.equal(stored[KEYS[plugin][5]], `${SITE}/c%20d.jpg`, plugin);
+    assert.equal((await rollbackFixes(adapter, connection, applied.changes)).ok, true, plugin);
+    assert.deepEqual((await host.dump()).meta[12], meta, plugin);
+  }
+});
+
+/** @description A site where the owner saves an edit just before the server's next write to a route matching `when`.
+ * @param {import("node:test").TestContext} t
+ * @param {object} db */
+async function editedBeforeWrite(t, db, plugin = "none") {
+  const host = wordpressPluginHost(plugin);
+  t.after(() => host.close());
+  await host.load(db);
+  const state = { when: null, edit: null, edited: null };
+  const request = async (address, init) => {
+    if (init?.method === "POST" && state.when?.test(address)) {
+      const now = await host.dump();
+      for (const table of ["meta", "options", "aioseo"]) if (Array.isArray(now[table])) now[table] = {};
+      state.edit(now);
+      await host.load(now);
+      state.edited = await host.dump();
+      state.when = null;
+    }
+    return host.request(address, init);
+  };
+  const before = (when, edit) => Object.assign(state, { when, edit });
+  return { host, request, adapter: createWordPressAdapter({ request }), before, state };
+}
+
+const onePage = () => ({
+  posts: {
+    12: {
+      type: "page",
+      title: "P",
+      url: PAGE,
+      post_content: `<p>We make steel widgets.</p><img src="${image("team")}" alt="Old">`
+    }
+  },
+  meta: { 12: { _seofixkit_title: "Old title", _seofixkit_robots: "noindex, follow" } },
+  options: {
+    seofixkit_redirects: { "/about": { to: `${SITE}/old`, code: 301 } },
+    seofixkit_robots_txt: "User-agent: *\nDisallow: /a",
+    seofixkit_indexnow_key: "abcdefgh12345678",
+    seofixkit_content_signal: "search=yes",
+    seofixkit_crawl_cleanup: ["feeds"],
+    seofixkit_site_schema: '{"@type":"Thing"}'
+  }
+});
+
+const LINK = "link:https://acme.example/widgets";
+const WRITES = [
+  ["a title", "title", "New", /\/fields$/, (db) => (db.meta[12]._seofixkit_title = "Owner's")],
+  ["robots", "robots", "index, nofollow", /\/fields$/, (db) => (db.meta[12]._seofixkit_robots = "index, follow")],
+  [
+    "structured data",
+    "jsonLd",
+    '{"@type":"A"}',
+    /\/fields$/,
+    (db) => (db.meta[12]._seofixkit_json_ld = '{"@type":"B"}')
+  ],
+  [
+    "alt text",
+    `alt:${image("team")}`,
+    "New",
+    /\/fields$/,
+    (db) => (db.posts[12].post_content = db.posts[12].post_content.replace("Old", "Owner's"))
+  ],
+  [
+    "a redirect",
+    "redirect",
+    `${SITE}/new`,
+    /\/redirects$/,
+    (db) => (db.options.seofixkit_redirects["/about"].to = `${SITE}/mine`)
+  ],
+  [
+    "the text around a link",
+    LINK,
+    "steel widgets",
+    /\/posts\/12$/,
+    (db) => (db.posts[12].post_content += "<p>Added by the owner.</p>")
+  ],
+  [
+    "robots.txt",
+    "robotsTxt",
+    "User-agent: *\nDisallow: /b",
+    /site-settings$/,
+    (db) => (db.options.seofixkit_robots_txt = "User-agent: *\nDisallow: /c")
+  ],
+  [
+    "the IndexNow key",
+    "indexNowKey",
+    "0123456789abcdef",
+    /site-settings$/,
+    (db) => (db.options.seofixkit_indexnow_key = "ownerkey12345678")
+  ],
+  [
+    "the content signal",
+    "contentSignal",
+    "ai-train=no",
+    /site-settings$/,
+    (db) => (db.options.seofixkit_content_signal = "search=no")
+  ],
+  [
+    "crawl cleanup",
+    "crawlCleanup",
+    "replytocom",
+    /site-settings$/,
+    (db) => (db.options.seofixkit_crawl_cleanup = ["attachments"])
+  ]
+];
+
+for (const [name, key, value, route, edit] of WRITES) {
+  test(`an edit made just before the write of ${name} refuses it and is kept`, needsPhp, async (t) => {
+    const site = await editedBeforeWrite(t, onePage());
+    const pageUrl = ["robotsTxt", "indexNowKey", "contentSignal", "crawlCleanup"].includes(key) ? ROBOTS : PAGE;
+    site.before(route, edit);
+    const refused = await applyFixes(site.adapter, connection, [{ pageUrl, key, value }]);
+    assert.equal(refused.code, "CMS_CHANGED_SINCE_PREVIEW", refused.error);
+    assert.deepEqual(await site.host.dump(), site.state.edited);
+  });
+}
+
+test("a link the owner reworded after we read it is not overwritten", needsPhp, async (t) => {
+  const db = onePage();
+  db.posts[12].post_content = `<p><a href="${SITE}/widgets">our widgets</a></p>`;
+  const site = await editedBeforeWrite(t, db);
+  const target = (await site.adapter.resolve(connection, PAGE)).target;
+  await site.adapter.read(connection, target, [LINK]);
+  db.posts[12].post_content = db.posts[12].post_content.replace("our widgets", "these widgets");
+  await site.host.load(db);
+  const before = await site.host.dump();
+  await assert.rejects(site.adapter.write(connection, target, { [LINK]: null }), { code: "CMS_VERSION_CONFLICT" });
+  assert.deepEqual(await site.host.dump(), before);
+});
+
+test("a refusal after part of a page was saved puts that part back and keeps the owner's edit", needsPhp, async (t) => {
+  const site = await editedBeforeWrite(t, onePage());
+  site.before(/\/fields$/, (db) => (db.meta[12]._seofixkit_title = "Owner's"));
+  const failed = await applyFixes(site.adapter, connection, [
+    { pageUrl: PAGE, key: "redirect", value: `${SITE}/new` },
+    { pageUrl: PAGE, key: LINK, value: "steel widgets" },
+    { pageUrl: PAGE, key: "title", value: "New" }
+  ]);
+  assert.equal(failed.ok, false);
+  assert.match(failed.error, /changed in WordPress after SEO Fix Kit last read it/);
+  const end = await site.host.dump();
+  assert.equal(end.meta[12]._seofixkit_title, "Owner's");
+  assert.equal(end.options.seofixkit_redirects["/about"].to, `${SITE}/old`);
+  assert.equal(end.posts[12].post_content, onePage().posts[12].post_content);
+});
+
+test("two addresses for one post are applied and undone without a false refusal", needsPhp, async (t) => {
+  const host = wordpressPluginHost("none");
+  t.after(() => host.close());
+  const other = `${SITE}/about?ref=1`;
+  const adapter = createWordPressAdapter({
+    request: (address, init) => host.request(address.replace("about%3Fref%3D1", "about"), init)
+  });
+  await host.load(onePage());
+  const before = await host.dump();
+  const applied = await applyFixes(
+    adapter,
+    connection,
+    [PAGE, other].flatMap((pageUrl, index) => [
+      { pageUrl, key: "title", value: `Title ${index}` },
+      { pageUrl, key: `alt:${image("team")}`, value: `Alt ${index}` },
+      { pageUrl, key: LINK, value: index ? "We make [steel] widgets" : "steel widgets" }
+    ])
+  );
+  assert.equal(applied.ok, true, applied.error);
+  assert.equal((await host.dump()).meta[12]._seofixkit_title, "Title 1");
+  const undone = await rollbackFixes(
+    adapter,
+    connection,
+    applied.changes.filter((change) => change.pageUrl === other)
+  );
+  assert.equal(undone.ok, true, JSON.stringify([undone.failed, undone.changedSince]));
+  assert.deepEqual((await host.dump()).meta, before.meta);
+});
+
+test(
+  "site schema and redirects saved from the site tools are refused when the screen is out of date",
+  needsPhp,
+  async (t) => {
+    const site = await editedBeforeWrite(t, onePage());
+    const before = await site.host.dump();
+    await assert.rejects(wordpressSiteSchema(site.request, connection, "", '{"@type":"Old"}'), { status: 409 });
+    const answer = await site.request(`${SITE}/wp-json/seofixkit/v1/redirects`, {
+      method: "POST",
+      body: JSON.stringify({
+        redirects: [
+          { from: "/new", to: `${SITE}/a`, expect: null },
+          { from: "/about", to: "", expect: `${SITE}/older` }
+        ]
+      })
+    });
+    assert.equal(answer.status, 409);
+    assert.deepEqual(await site.host.dump(), before);
+    assert.equal(await wordpressSiteSchema(site.request, connection, "", '{"@type":"Thing"}'), "");
+  }
+);
+
+test("a plugin that ignores the expected values still takes every write", needsPhp, async (t) => {
+  const host = wordpressPluginHost("none");
+  t.after(() => host.close());
+  const adapter = createWordPressAdapter({
+    request: (address, init) => {
+      if (!init?.body) return host.request(address, init);
+      const body = JSON.parse(init.body);
+      delete body.expected;
+      delete body.seofixkit_content_sha256;
+      for (const rule of body.redirects || []) delete rule.expect;
+      return host.request(address, { ...init, body: JSON.stringify(body) });
+    }
+  });
+  await host.load(onePage());
+  const applied = await applyFixes(
+    adapter,
+    connection,
+    WRITES.map(([, key, value]) => ({
+      pageUrl: ["robotsTxt", "indexNowKey", "contentSignal", "crawlCleanup"].includes(key) ? ROBOTS : PAGE,
+      key,
+      value
+    }))
+  );
+  assert.equal(applied.ok, true, applied.error);
+  assert.equal((await rollbackFixes(adapter, connection, applied.changes)).ok, true);
 });

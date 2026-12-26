@@ -49,10 +49,36 @@ function untrailingslashit($v) { return rtrim($v, '/'); }
 function wp_parse_url($url, $part = -1) { return parse_url($url, $part); }
 function do_action() {}
 function clean_post_cache() {}
+function wp_cache_delete() {}
+function register_rest_route() {}
+function get_post_types() { return array('post', 'page'); }
+$filters = array();
+function add_filter($hook, $callback, $priority = 10) { $GLOBALS['filters'][$hook][$priority][] = $callback; }
+function remove_filter($hook, $callback, $priority = 10) {
+	$left = array_filter($GLOBALS['filters'][$hook][$priority] ?? array(), fn($each) => $each !== $callback);
+	if ($left) {
+		$GLOBALS['filters'][$hook][$priority] = $left;
+		return;
+	}
+	unset($GLOBALS['filters'][$hook][$priority]);
+	if (empty($GLOBALS['filters'][$hook])) {
+		unset($GLOBALS['filters'][$hook]);
+	}
+}
+function apply_filters($hook, $value, ...$args) {
+	$priorities = $GLOBALS['filters'][$hook] ?? array();
+	ksort($priorities);
+	foreach ($priorities as $callbacks) {
+		foreach ($callbacks as $callback) {
+			$value = $callback($value, ...$args);
+		}
+	}
+	return $value;
+}
 function delete_transient() {}
 function __($text) { return $text; }
 function get_edit_post_link($id) { return home_url('/wp-admin/post.php?post=' . $id . '&action=edit'); }
-function get_post_type($id) { return $GLOBALS['db']['posts'][$id]['type']; }
+function get_post_type($id) { return $GLOBALS['db']['posts'][$id]['type'] ?? false; }
 function get_post($id) { return isset($GLOBALS['db']['posts'][(int) $id]) ? (object) $GLOBALS['db']['posts'][(int) $id] : null; }
 function get_the_title($id) { return htmlspecialchars($GLOBALS['db']['posts'][$id]['title'], ENT_QUOTES); }
 function get_post_field($field, $id) { return $GLOBALS['db']['posts'][$id][$field] ?? ''; }
@@ -80,7 +106,13 @@ function attachment_url_to_postid($url) {
 function wp_slash($v) { return is_array($v) ? array_map('wp_slash', $v) : (is_string($v) ? addslashes($v) : $v); }
 function wp_unslash($v) { return is_array($v) ? array_map('wp_unslash', $v) : (is_string($v) ? stripslashes($v) : $v); }
 function get_post_meta($id, $key) { return $GLOBALS['db']['meta'][$id][$key] ?? ''; }
-function update_post_meta($id, $key, $value) { $GLOBALS['db']['meta'][$id][$key] = wp_unslash($value); return true; }
+// As WordPress's sanitize_meta: the filters for the post type replace the general ones.
+function update_post_meta($id, $key, $value) {
+	$general = 'sanitize_post_meta_' . $key;
+	$typed = $general . '_for_' . get_post_type($id);
+	$GLOBALS['db']['meta'][$id][$key] = apply_filters(isset($GLOBALS['filters'][$typed]) ? $typed : $general, wp_unslash($value), $key);
+	return true;
+}
 function delete_post_meta($id, $key) { unset($GLOBALS['db']['meta'][$id][$key]); return true; }
 function get_option($key, $default = false) { return $GLOBALS['db']['options'][$key] ?? $default; }
 function update_option($key, $value) { $GLOBALS['db']['options'][$key] = $value; return true; }
@@ -205,6 +237,20 @@ function wp_doing_cron() { return false; }
 function wp_safe_redirect($to, $code) { throw new Exception($code . ' ' . $to); }
 
 require getenv('SFK_PLUGIN_FILE');
+SEOFixKit_Connector::routes();
+
+// Yoast SEO runs every value of its meta keys through its own sanitize_text_field, which drops "%41" and encodes "<".
+// SEOPress and The SEO Framework get the same here, so a write that lets a sanitizer at the value shows.
+if (in_array($sfk_plugin, array('yoast', 'seopress', 'tsf'), true)) {
+	foreach (SEOFixKit_Connector::meta_keys($sfk_plugin) as $field => $key) {
+		if ('jsonLd' === $field) {
+			continue;
+		}
+		foreach (array('', '_for_page') as $suffix) {
+			add_filter('sanitize_post_meta_' . $key . $suffix, fn($value) => sanitize_text_field(trim($value)));
+		}
+	}
+}
 
 function sfk_route($method, $route, $query, $body) {
 	$c = 'SEOFixKit_Connector';
@@ -226,6 +272,12 @@ function sfk_route($method, $route, $query, $body) {
 	}
 	if (preg_match('#^wp/v2/posts/(\d+)$#', $route, $m)) {
 		if ($post) {
+			$type = $GLOBALS['db']['posts'][(int) $m[1]]['type'];
+			$prepared = (object) array('ID' => (int) $m[1], 'post_content' => $body['content']);
+			$prepared = apply_filters('rest_pre_insert_' . $type, $prepared, new Sfk_Request($body));
+			if (is_wp_error($prepared)) {
+				return $prepared;
+			}
 			$GLOBALS['db']['posts'][(int) $m[1]]['post_content'] = $body['content'];
 		}
 		$raw = $GLOBALS['db']['posts'][(int) $m[1]]['post_content'];
