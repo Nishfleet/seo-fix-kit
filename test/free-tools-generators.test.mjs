@@ -152,11 +152,11 @@ test("robots.txt: allow and disallow rules, AI bot blocks and the sitemap are wr
     sitemaps: "https://shop.example/sitemap.xml",
     aiTraining: "block"
   });
-  assert.match(result.code, /^User-agent: \*\nAllow: \/public\nDisallow: \/admin\nDisallow: cart\n\n/);
+  assert.match(result.code, /^User-agent: \*\nAllow: \/public\nDisallow: \/admin\nDisallow: \/cart\n\n/);
   assert.match(result.code, /User-agent: GPTBot\n[\s\S]*User-agent: Bytespider\nDisallow: \/\n/);
   assert.doesNotMatch(result.code, /OAI-SearchBot/);
   assert.match(result.code, /\n\nSitemap: https:\/\/shop\.example\/sitemap\.xml\n$/);
-  assert.ok(has(result, "error", /"cart" must start with \//));
+  assert.ok(has(result, "warn", /"cart" was written as "\/cart"/));
   const closed = robotsTxt({ access: "block", aiSearch: "block", disallow: "/assets/app.js" });
   assert.match(closed.code, /^User-agent: \*\nDisallow: \/\n/);
   assert.ok(has(closed, "error", /blocks every search engine/));

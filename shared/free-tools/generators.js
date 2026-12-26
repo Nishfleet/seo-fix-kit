@@ -1,4 +1,7 @@
 import { robotsRuleMatches } from "../robots-match.js";
+import { words } from "../words.js";
+
+export { words };
 
 /** @typedef {Record<string, unknown>} ToolValues */
 /** @typedef {{ level: "warn" | "error" | "info", text: string }} ToolNote */
@@ -106,11 +109,25 @@ const ARIAL_WIDTHS = {
   z: 0.5
 };
 
+const FULL_WIDTH =
+  /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|\p{Extended_Pictographic}/u;
+
+/** @param {string} char */
+function charWidth(char) {
+  if (/\d/.test(char)) return 0.556;
+  if (FULL_WIDTH.test(char)) return 1;
+  if (/[\p{Mn}\p{Cf}]/u.test(char)) return 0;
+  return ARIAL_WIDTHS[char] ?? 0.6;
+}
+
+/** @param {string} value */
+const charCount = (value) => [...value].length;
+
 /** @param {string} text @param {string} [font] */
 export function estimateTextWidth(text, font = SERP_LIMITS.titleFont) {
   const size = Number.parseFloat(font) || 16;
   let width = 0;
-  for (const char of String(text)) width += (/\d/.test(char) ? 0.556 : (ARIAL_WIDTHS[char] ?? 0.6)) * size;
+  for (const char of String(text)) width += charWidth(char) * size;
   return Math.round(width);
 }
 
@@ -195,7 +212,7 @@ const info = (text) => ({ level: "info", text });
 
 /** @param {string} label @param {string} value @param {{ min: number, max: number }} limits */
 function lengthNotes(label, value, { min, max }) {
-  const length = clean(value).length;
+  const length = charCount(clean(value));
   if (!length) return [error(`Add a ${label}.`)];
   if (length > max)
     return [warn(`The ${label} is ${length} characters. Over ${max} usually gets cut off in search results.`)];
@@ -210,6 +227,18 @@ function urlNote(label, value) {
   return [];
 }
 
+/** @param {unknown} value */
+function twitterHandle(value) {
+  const typed = clean(value);
+  if (!typed) return { handle: "", notes: [] };
+  const name = typed.replace(/^(?:https?:\/\/)?(?:www\.)?(?:twitter|x)\.com\//i, "").replace(/^@|[/?#].*$/g, "");
+  if (/^\w{1,15}$/.test(name)) return { handle: `@${name}`, notes: [] };
+  return {
+    handle: "",
+    notes: [error(`"${typed}" is not an X username (letters, numbers and _, up to 15), so it was left out.`)]
+  };
+}
+
 /** @param {ToolValues} values */
 export function metaTags(values) {
   const title = clean(values.title);
@@ -217,7 +246,7 @@ export function metaTags(values) {
   const url = clean(values.url);
   const image = clean(values.image);
   const siteName = clean(values.siteName);
-  const twitter = clean(values.twitterHandle).replace(/^@?/, "@");
+  const twitter = twitterHandle(values.twitterHandle);
   const robots = clean(values.robots) || "index, follow";
   const head = [
     `<title>${escapeAttr(title)}</title>`,
@@ -234,14 +263,15 @@ export function metaTags(values) {
     siteName && `<meta property="og:site_name" content="${escapeAttr(siteName)}" />`,
     image && `<meta property="og:image" content="${escapeAttr(image)}" />`,
     `<meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}" />`,
-    twitter.length > 1 && `<meta name="twitter:site" content="${escapeAttr(twitter)}" />`
+    twitter.handle && `<meta name="twitter:site" content="${escapeAttr(twitter.handle)}" />`
   ];
   const code = [head, social].map((group) => group.filter(Boolean).join("\n")).join("\n\n");
   const notes = [
     ...lengthNotes("title", title, { min: 30, max: 60 }),
     ...lengthNotes("description", description, { min: 70, max: 160 }),
     ...urlNote("canonical URL", url),
-    ...urlNote("image URL", image)
+    ...urlNote("image URL", image),
+    ...twitter.notes
   ];
   if (!url) notes.push(warn("Add the page's canonical URL so search engines know which address to index."));
   if (!image) notes.push(info("Add a share image (1200 × 630 px) so links look good on social apps and chat."));
@@ -292,10 +322,10 @@ export function serpPreview(values, measure = estimateTextWidth) {
       description,
       url,
       measurements: [
-        { label: "Title", value: `${title.length} characters · ~${titleWidth}px of ${SERP_LIMITS.titlePx}px` },
+        { label: "Title", value: `${charCount(title)} characters · ~${titleWidth}px of ${SERP_LIMITS.titlePx}px` },
         {
           label: "Description",
-          value: `${description.length} characters · ~${descriptionWidth}px of ${SERP_LIMITS.descriptionPxDesktop}px`
+          value: `${charCount(description)} characters · ~${descriptionWidth}px of ${SERP_LIMITS.descriptionPxDesktop}px`
         }
       ]
     }
@@ -318,30 +348,37 @@ export function openGraph(values) {
   const url = clean(values.url);
   const image = clean(values.image);
   const imageAlt = clean(values.imageAlt);
+  const locale = clean(values.locale).replace(
+    /^([a-z]{2,3})[-_]([a-z]{2})$/i,
+    (_, language, region) => `${language.toLowerCase()}_${region.toUpperCase()}`
+  );
   const card = clean(values.twitterCard) || "summary_large_image";
-  const twitter = clean(values.twitterSite).replace(/^@?/, "@");
+  const twitter = twitterHandle(values.twitterSite);
   const tags = [
     `<meta property="og:type" content="${escapeAttr(clean(values.type) || "website")}" />`,
     `<meta property="og:title" content="${escapeAttr(title)}" />`,
     description && `<meta property="og:description" content="${escapeAttr(description)}" />`,
     url && `<meta property="og:url" content="${escapeAttr(url)}" />`,
     clean(values.siteName) && `<meta property="og:site_name" content="${escapeAttr(clean(values.siteName))}" />`,
-    clean(values.locale) && `<meta property="og:locale" content="${escapeAttr(clean(values.locale))}" />`,
+    /^[a-z]{2,3}_[A-Z]{2}$/.test(locale) && `<meta property="og:locale" content="${locale}" />`,
     image && `<meta property="og:image" content="${escapeAttr(image)}" />`,
     image && imageAlt && `<meta property="og:image:alt" content="${escapeAttr(imageAlt)}" />`,
     `<meta name="twitter:card" content="${escapeAttr(card)}" />`,
-    twitter.length > 1 && `<meta name="twitter:site" content="${escapeAttr(twitter)}" />`,
+    twitter.handle && `<meta name="twitter:site" content="${escapeAttr(twitter.handle)}" />`,
     `<meta name="twitter:title" content="${escapeAttr(title)}" />`,
     description && `<meta name="twitter:description" content="${escapeAttr(description)}" />`,
     image && `<meta name="twitter:image" content="${escapeAttr(image)}" />`
   ].filter(Boolean);
   const notes = [];
   if (!title) notes.push(error("Add a title."));
-  else if (title.length > 70)
-    notes.push(warn(`The title is ${title.length} characters. Most apps cut it around 60 to 70.`));
+  else if (charCount(title) > 70)
+    notes.push(warn(`The title is ${charCount(title)} characters. Most apps cut it around 60 to 70.`));
   if (!image) notes.push(warn("Add an image. Links without one show as a small grey card on most apps."));
   if (image && !imageAlt) notes.push(info("Add image alt text for people using screen readers."));
   const shown = previewImage(image, url);
+  notes.push(...twitter.notes);
+  if (locale && !/^[a-z]{2,3}_[A-Z]{2}$/.test(locale))
+    notes.push(error(`"${locale}" is not a locale, so it was left out. Use language_COUNTRY, like en_US.`));
   notes.push(...urlNote("page URL", url));
   if (image && shown && shown !== image)
     notes.push(error(`The image URL "${image}" is relative. Apps need the full address: ${shown}`));
@@ -390,7 +427,7 @@ export function parseFaq(text) {
   for (const line of String(text ?? "").split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    if (trimmed.endsWith("?") || !entries.length) entries.push({ q: trimmed, a: "" });
+    if (/[?？؟]$/.test(trimmed) || !entries.length) entries.push({ q: trimmed, a: "" });
     else {
       const last = /** @type {{ q: string, a: string }} the test above found entries */ (entries.at(-1));
       last.a = `${last.a} ${trimmed}`.trim();
@@ -414,6 +451,38 @@ function compact(object) {
     out[key] = value;
   }
   return out;
+}
+
+const ISO_DATE =
+  /^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?)?)?$/;
+
+/** @param {unknown} value */
+function isoDate(value) {
+  const text = clean(value).replace(/^(\d{4}-\d{2}-\d{2}) (?=\d)/, "$1T");
+  const match = ISO_DATE.exec(text);
+  if (!match) return null;
+  const [, year, month = "01", day = "01", hour, zone] = match;
+  const date = new Date(`${year}-${month}-${day}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.getUTCDate() !== Number(day)) return null;
+  return { text, day: Boolean(match[3]), time: Boolean(hour), zone: Boolean(zone) };
+}
+
+/** @param {unknown} value */
+const schemaDate = (value) => {
+  const date = isoDate(value);
+  return date?.day ? date.text : "";
+};
+
+/** @param {string} typed */
+function readPrice(typed) {
+  const bare = typed.replace(/^\p{Sc}\s*/u, "");
+  const price = /^\d+(\.\d+)?$/.test(bare) ? bare : "";
+  const note = "Write the price as a plain number, like 49.00.";
+  if (!typed || price === typed) return { price, notes: [] };
+  return {
+    price,
+    notes: [error(`${note} ${price ? `"${typed}" was written as ${price}.` : "The offer was left out."}`)]
+  };
 }
 
 /** @param {ToolValues} values */
@@ -462,8 +531,8 @@ export function schemaMarkup(values) {
         headline: name,
         description,
         image: image ? [image] : [],
-        datePublished: clean(values.datePublished),
-        dateModified: clean(values.dateModified),
+        datePublished: schemaDate(values.datePublished),
+        dateModified: schemaDate(values.dateModified),
         author: clean(values.author)
           ? { "@type": "Person", name: clean(values.author), url: clean(values.authorUrl) }
           : null,
@@ -476,7 +545,7 @@ export function schemaMarkup(values) {
       if (!clean(values.datePublished)) notes.push(warn("Add the publish date."));
       break;
     case "Product": {
-      const price = clean(values.price);
+      const { price, notes: priceNotes } = readPrice(clean(values.price));
       data = {
         "@type": "Product",
         name,
@@ -495,8 +564,8 @@ export function schemaMarkup(values) {
           : null
       };
       need("a name", name);
-      if (!price) notes.push(error("Product rich results need a price (or reviews or a rating)."));
-      if (price && !/^\d+(\.\d+)?$/.test(price)) notes.push(error("Write the price as a plain number, like 49.00."));
+      if (!clean(values.price)) notes.push(error("Product rich results need a price (or reviews or a rating)."));
+      notes.push(...priceNotes);
       if (!image) notes.push(warn("Google recommends a product image."));
       break;
     }
@@ -504,14 +573,16 @@ export function schemaMarkup(values) {
       const faq = parseFaq(values.faq);
       data = {
         "@type": "FAQPage",
-        mainEntity: faq.map(({ q, a }) => ({
-          "@type": "Question",
-          name: q,
-          acceptedAnswer: { "@type": "Answer", text: a }
-        }))
+        mainEntity: faq
+          .filter(({ a }) => a)
+          .map(({ q, a }) => ({
+            "@type": "Question",
+            name: q,
+            acceptedAnswer: { "@type": "Answer", text: a }
+          }))
       };
       if (!faq.length) notes.push(error("Add at least one question and answer."));
-      for (const { q, a } of faq) if (!a) notes.push(error(`"${q}" has no answer.`));
+      for (const { q, a } of faq) if (!a) notes.push(error(`"${q}" has no answer, so it was left out.`));
       notes.push(
         info(
           "Google stopped showing FAQ rich results on 7 May 2026. The markup still helps Google, Bing and AI answer engines read your questions and answers."
@@ -545,8 +616,8 @@ export function schemaMarkup(values) {
         name,
         description,
         image: image ? [image] : [],
-        startDate: clean(values.startDate),
-        endDate: clean(values.endDate),
+        startDate: schemaDate(values.startDate),
+        endDate: schemaDate(values.endDate),
         eventAttendanceMode: `https://schema.org/${online ? "OnlineEventAttendanceMode" : "OfflineEventAttendanceMode"}`,
         eventStatus: "https://schema.org/EventScheduled",
         location: online
@@ -556,7 +627,10 @@ export function schemaMarkup(values) {
       };
       need("a name", name);
       need("a start date", values.startDate);
-      if (!online) need("a venue name", values.venue);
+      if (!online) {
+        need("a venue name", values.venue);
+        need("the venue's city or street address", clean(values.city) || clean(values.street));
+      } else need("the page URL where people join", url);
       break;
     }
     case "Person":
@@ -564,7 +638,8 @@ export function schemaMarkup(values) {
       need("a name", name);
       break;
     case "SoftwareApplication": {
-      const price = clean(values.price);
+      const typed = clean(values.price);
+      const { price, notes: priceNotes } = readPrice(typed);
       data = {
         "@type": "SoftwareApplication",
         name,
@@ -572,9 +647,13 @@ export function schemaMarkup(values) {
         url,
         applicationCategory: clean(values.appCategory) || "BusinessApplication",
         operatingSystem: clean(values.operatingSystem) || "Web",
-        offers: { "@type": "Offer", price: price || "0", priceCurrency: clean(values.currency).toUpperCase() || "USD" }
+        offers:
+          !typed || price
+            ? { "@type": "Offer", price: price || "0", priceCurrency: clean(values.currency).toUpperCase() || "USD" }
+            : null
       };
       need("a name", name);
+      notes.push(...priceNotes);
       notes.push(
         info("Google shows software rich results only with a rating or reviews. Add them only if they are real.")
       );
@@ -607,9 +686,12 @@ export function schemaMarkup(values) {
   for (const link of sameAs) if (!isAbsoluteUrl(link)) notes.push(error(`Profile link "${link}" must be a full URL.`));
   for (const key of ["datePublished", "dateModified", "startDate", "endDate"]) {
     const value = clean(values[key]);
-    if (value && Number.isNaN(Date.parse(value)))
-      notes.push(error(`"${value}" is not a date. Use the format 2026-10-13.`));
+    if (value && !schemaDate(value))
+      notes.push(error(`"${value}" is not a date, so it was left out. Use the format 2026-10-13.`));
   }
+  const currency = clean(values.currency).toUpperCase();
+  if (clean(values.price) && currency && !/^[A-Z]{3}$/.test(currency))
+    notes.push(error(`"${currency}" is not a currency code. Use three letters, like USD or EUR.`));
   const json = JSON.stringify({ "@context": "https://schema.org", ...compact(data) }, null, 2).replace(/</g, "\\u003c");
   return result({
     code: `<script type="application/ld+json">\n${json}\n</script>`,
@@ -643,9 +725,24 @@ export const AI_TRAINING_BOTS = [
 
 /** @param {ToolValues} values */
 export function robotsTxt(values) {
-  const disallow = lines(values.disallow);
-  const allow = lines(values.allow);
-  const sitemaps = lines(values.sitemaps);
+  const notes = [];
+  const sitemaps = lines(values.sitemaps).map((line) => {
+    const url = line.replace(/^sitemap\s*:\s*/i, "");
+    return isAbsoluteUrl(url) ? new URL(url).href : url;
+  });
+  /** @param {unknown} text */
+  const paths = (text) =>
+    lines(text).map((line) => {
+      const typed = line.replace(/^(?:dis)?allow\s*:\s*/i, "");
+      let path = isAbsoluteUrl(typed) ? pathAndQuery(typed) : typed;
+      if (path && !/^[/*]/.test(path)) {
+        notes.push(warn(`"${typed}" was written as "/${path}" (paths start with /).`));
+        path = `/${path}`;
+      }
+      return path.replace(/\s/g, "%20");
+    });
+  const disallow = paths(values.disallow);
+  const allow = paths(values.allow);
   const blockAll = values.access === "block";
   const groups = [];
   const main = ["User-agent: *"];
@@ -660,15 +757,12 @@ export function robotsTxt(values) {
     ...(values.aiSearch === "block" ? AI_SEARCH_BOTS : []),
     ...(values.aiTraining === "block" ? AI_TRAINING_BOTS : []),
     ...lines(values.customBlocked)
+      .map((line) => line.replace(/^user-agent\s*:\s*/i, ""))
+      .filter(Boolean)
   ];
   if (blocked.length)
     groups.push(`${[...new Set(blocked)].map((bot) => `User-agent: ${bot}`).join("\n")}\nDisallow: /`);
-  const notes = [];
   if (blockAll) notes.push(error("This blocks every search engine from the whole site. Use it only on staging sites."));
-  for (const path of [...allow, ...disallow]) {
-    if (!path.startsWith("/") && !path.startsWith("*"))
-      notes.push(error(`"${path}" must start with / (paths are relative to the site root).`));
-  }
   for (const sitemap of sitemaps)
     if (!isAbsoluteUrl(sitemap)) notes.push(error(`Sitemap "${sitemap}" must be a full URL.`));
   if (!sitemaps.length) notes.push(info("Add your sitemap URL so crawlers find every page."));
@@ -695,13 +789,13 @@ export function parseRobots(text) {
   /** @type {RobotsGroup | null} */
   let current = null;
   let lastWasAgent = false;
-  for (const raw of String(text ?? "").split(/\r?\n/)) {
+  for (const raw of String(text ?? "").split(/\r\n|\r|\n/)) {
     const line = raw.replace(/#.*$/, "").trim();
     const match = line.match(/^([A-Za-z-]+)\s*:\s*(.*)$/);
     if (!match) continue;
     const field = match[1].toLowerCase();
     const value = match[2].trim();
-    if (field === "user-agent") {
+    if (field === "user-agent" && value) {
       if (!lastWasAgent || !current) {
         current = { agents: [], rules: [] };
         groups.push(current);
@@ -710,8 +804,6 @@ export function parseRobots(text) {
       lastWasAgent = true;
     } else if ((field === "allow" || field === "disallow") && current) {
       current.rules.push({ type: field, path: value });
-      lastWasAgent = false;
-    } else {
       lastWasAgent = false;
     }
   }
@@ -727,6 +819,12 @@ function pathAndQuery(value) {
     return value;
   }
 }
+
+/** @param {string} value */
+const octets = (value) =>
+  value
+    .replace(/%[0-9a-f]{2}/gi, (escape) => escape.toUpperCase())
+    .replace(/[^\x21-\x7e]/gu, (char) => percentEncode(char));
 
 /** @param {RobotsGroup[]} groups @param {string} agent @param {string} path */
 export function robotsDecision(groups, agent, path) {
@@ -752,11 +850,16 @@ export function robotsDecision(groups, agent, path) {
   }
   /** @type {RobotsRule | null} */
   let winner = null;
+  let longest = 0;
+  const target = octets(path);
   for (const rule of rules) {
-    if (!robotsRuleMatches(rule.path, path)) continue;
-    const length = rule.path.length;
-    if (!winner || length > winner.path.length || (length === winner.path.length && rule.type === "allow"))
+    const pattern = octets(rule.path);
+    if (!robotsRuleMatches(pattern, target)) continue;
+    const { length } = pattern;
+    if (!winner || length > longest || (length === longest && rule.type === "allow")) {
       winner = rule;
+      longest = length;
+    }
   }
   return { allowed: !winner || winner.type === "allow", winner, matchedAgent, rules };
 }
@@ -809,11 +912,21 @@ export function robotsTest(values) {
   });
 }
 
+/** @param {string} line */
+function llmsLink(line) {
+  const markdown = /^\[([^\]]*)\]\(([^)]*)\)\s*(?::\s*(.*))?$/.exec(line);
+  if (markdown) return { title: markdown[1] || markdown[2], url: markdown[2], note: markdown[3] || "" };
+  if (isAbsoluteUrl(line) && !line.includes("|")) return { title: line, url: line, note: "" };
+  const [title, rest] = splitPair(line);
+  const [url, note] = splitPair(rest);
+  return { title: title || url, url, note };
+}
+
 /** @param {ToolValues} values */
 export function llmsTxt(values) {
   const name = clean(values.siteName);
   const summary = clean(values.summary).replace(/\s+/g, " ");
-  const details = clean(values.details);
+  const details = clean(values.details).replace(/^#{1,6}[ \t]+(.+?)[ \t#]*$/gm, "**$1**");
   const out = [`# ${name || "Your site"}`, ""];
   if (summary) out.push(`> ${summary}`, "");
   if (details) out.push(details, "");
@@ -824,8 +937,10 @@ export function llmsTxt(values) {
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean)) {
-    if (line.startsWith("##")) {
-      section = line.replace(/^#+\s*/, "");
+    if (line.startsWith("#")) {
+      const heading = line.replace(/^#+\s*/, "");
+      if (!heading) continue;
+      section = heading;
       out.push(`## ${section}`, "");
       continue;
     }
@@ -833,11 +948,12 @@ export function llmsTxt(values) {
       section = "Docs";
       out.push("## Docs", "");
     }
-    const [title, rest] = splitPair(line);
-    const [url, note] = splitPair(rest);
+    const { title, url, note } = llmsLink(line.replace(/^[-*+]\s+/, ""));
     if (!isAbsoluteUrl(url))
       notes.push(error(`"${title}" needs a full URL, like "${title} | https://example.com/page".`));
-    out.push(`- [${title}](${url})${note ? `: ${note}` : ""}`);
+    if (!url) continue;
+    const href = url.replace(/[\s()]/g, percentEncode);
+    out.push(`- [${title.replace(/[[\]]/g, "\\$&")}](${href})${note ? `: ${note}` : ""}`);
     linkCount += 1;
   }
   if (!name) notes.push(error("Add the site name. It becomes the file's only H1."));
@@ -863,7 +979,11 @@ function unknownSubtag(code, typed) {
       new Intl.DisplayNames(["en"], { type: "language", fallback: "none" }).of(language) == null
     )
       return `"${typedParts[0]}" isn't an ISO 639-1 language code`;
-    if (region && new Intl.DisplayNames(["en"], { type: "region", fallback: "none" }).of(region) == null)
+    if (
+      region &&
+      (NOT_COUNTRIES.has(region) ||
+        new Intl.DisplayNames(["en"], { type: "region", fallback: "none" }).of(region) == null)
+    )
       return `"${typedParts[regionAt + 1]}" isn't an ISO 3166-1 country code`;
   } catch {
     return "";
@@ -871,7 +991,8 @@ function unknownSubtag(code, typed) {
   return "";
 }
 
-const HREFLANG_PATTERN = /^(x-default|[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|\d{3}))?)$/;
+const HREFLANG_PATTERN = /^(x-default|[a-z]{2}(-[A-Z][a-z]{3})?(-[A-Z]{2})?)$/;
+const NOT_COUNTRIES = new Set("AC CP CQ DG EA EU EZ IC SU TA UN XA XB XK ZZ".split(" "));
 
 /** @param {unknown} code */
 export function normalizeHreflang(code) {
@@ -920,7 +1041,7 @@ export function hreflang(values) {
     if (seen.has(code)) notes.push(error(`${typed} is listed twice. Each language needs exactly one URL.`));
     if (notes.length > before) continue;
     seen.add(code);
-    kept.push({ code, url });
+    kept.push({ code, url: sitemapLoc(url) });
   }
   const left = entries.length - kept.length;
   if (left)
@@ -933,15 +1054,14 @@ export function hreflang(values) {
   const format = values.format || "html";
   let code;
   if (format === "header") {
-    code = `Link: ${kept.map(({ code: lang, url }) => `<${url}>; rel="alternate"; hreflang="${lang}"`).join(",\n      ")}`;
+    code = `Link: ${kept.map(({ code: lang, url }) => `<${url}>; rel="alternate"; hreflang="${lang}"`).join(", ")}`;
   } else if (format === "sitemap") {
     const links = kept.map(
       ({ code: lang, url }) =>
         `    <xhtml:link rel="alternate" hreflang="${escapeXml(lang)}" href="${escapeXml(url)}" />`
     );
-    const urls = kept
-      .filter(({ code: lang }) => lang !== "x-default")
-      .map(({ url }) => `  <url>\n    <loc>${escapeXml(url)}</loc>\n${links.join("\n")}\n  </url>`);
+    const pages = new Set(kept.filter(({ code: lang }) => lang !== "x-default").map(({ url }) => url));
+    const urls = [...pages].map((url) => `  <url>\n    <loc>${escapeXml(url)}</loc>\n${links.join("\n")}\n  </url>`);
     code = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>`;
   } else {
     code = kept
@@ -1078,18 +1198,27 @@ export function redirects(values) {
 
 const UNSAFE_IN_LOC = /[^\x21-\x7e]|[\\^`{|}"<>]/;
 
+/** @param {string} char */
+function percentEncode(char) {
+  return [...new TextEncoder().encode(char)]
+    .map((byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`)
+    .join("");
+}
+
 /** @param {string} value */
 function sitemapLoc(value) {
   if (!isAbsoluteUrl(value)) return "";
-  return new URL(value).href.replace(new RegExp(UNSAFE_IN_LOC.source, "gu"), (char) =>
-    [...new TextEncoder().encode(char)].map((byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`).join("")
-  );
+  const url = new URL(value);
+  url.hash = "";
+  return url.href.replace(new RegExp(UNSAFE_IN_LOC.source, "gu"), percentEncode);
 }
 
 /** @param {ToolValues} values */
 export function sitemapXml(values) {
   const urls = lines(values.urls);
-  const lastmod = clean(values.lastmod);
+  const typed = clean(values.lastmod);
+  const date = isoDate(typed);
+  const lastmod = date && (!date.time || date.zone) ? date.text : "";
   const notes = [];
   const skipped = urls.filter((url) => !sitemapLoc(url));
   const locs = urls.map(sitemapLoc).filter(Boolean);
@@ -1119,10 +1248,11 @@ export function sitemapXml(values) {
         `URLs come from ${hosts.size} hosts (${[...hosts].join(", ")}). A sitemap may only list URLs from its own host.`
       )
     );
+  else if (new Set(unique.map((url) => new URL(url).protocol)).size > 1)
+    notes.push(error("The URLs mix http and https. A sitemap may only list one of them: use the https addresses."));
   if (unique.length > 50000)
     notes.push(error("A sitemap holds at most 50,000 URLs. Split it and add a sitemap index."));
-  if (lastmod && Number.isNaN(Date.parse(lastmod)))
-    notes.push(error("The last-modified date must look like 2026-10-13."));
+  if (typed && !lastmod) notes.push(error("The last-modified date must look like 2026-10-13, so it was left out."));
   if (!urls.length) notes.push(info("Paste your page URLs, one per line."));
   notes.push(
     info(
@@ -1159,13 +1289,19 @@ export function utmLink(values) {
     return result({ notes });
   }
   const url = new URL(base);
+  let pairs = url.search.slice(1).split("&").filter(Boolean);
+  /** @param {string} pair */
+  const keyOf = (pair) => new URLSearchParams(pair).keys().next().value;
   for (const [key, value] of params) {
-    if (url.searchParams.has(key)) notes.push(warn(`The address already had ${key}. It was replaced.`));
-    if (value) url.searchParams.set(key, value.replace(/\s+/g, values.spaces === "underscore" ? "_" : "-"));
-    else url.searchParams.delete(key);
+    if (!value) continue;
+    const others = pairs.filter((pair) => keyOf(pair) !== key);
+    if (others.length < pairs.length) notes.push(warn(`The address already had ${key}. It was replaced.`));
+    const joined = value.replace(/\s+/g, values.spaces === "underscore" ? "_" : "-");
+    pairs = [...others, `${key}=${encodeURIComponent(joined.replace(/\p{Surrogate}/gu, "\uFFFD"))}`];
   }
+  url.search = pairs.join("&");
   for (const key of ["utm_source", "utm_medium", "utm_campaign"]) {
-    if (!(/** @type {string[]} params holds every utm key */ (params.find(([name]) => name === key))[1]))
+    if (!url.searchParams.get(key))
       notes.push(error(`Add ${key.replace("utm_", "the ")}. Analytics needs source, medium and campaign.`));
   }
   if (params.some(([, value]) => /[A-Z]/.test(value)))
@@ -1184,16 +1320,6 @@ const STOP_WORDS = new Set(
   )
 );
 
-/** @param {unknown} text @returns {string[]} */
-export function words(text) {
-  return (
-    String(text ?? "")
-      .toLowerCase()
-      .replace(/[’]/g, "'")
-      .match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) ?? []
-  );
-}
-
 /** @param {number} count @param {number} wpm */
 function minutes(count, wpm) {
   const total = count / wpm;
@@ -1201,11 +1327,13 @@ function minutes(count, wpm) {
   return `${Math.round(total)} min`;
 }
 
+const SENTENCE_END = /(?<=[。！？｡।॥؟۔])|(?<=[.!?…]["'”’)\]]*)(?=\s)|\n+/u;
+
 /** @param {ToolValues} values */
 export function wordCount(values) {
   const text = String(values.text ?? "");
   const list = words(text);
-  const sentences = (text.match(/[^.!?\n]+[.!?]+|[^.!?\n]+$/gm) ?? []).filter((s) => s.trim()).length;
+  const sentences = text.split(SENTENCE_END).filter((part) => /[\p{L}\p{N}]/u.test(part)).length;
   const paragraphs = text.split(/\n\s*\n/).filter((p) => p.trim()).length;
   const longest = list.reduce((max, word) => (word.length > max.length ? word : max), "");
   const average = sentences ? (list.length / sentences).toFixed(1) : "0";
@@ -1224,8 +1352,8 @@ export function wordCount(values) {
       kind: "stats",
       rows: [
         { label: "Words", value: list.length.toLocaleString("en-US") },
-        { label: "Characters", value: text.length.toLocaleString("en-US") },
-        { label: "Characters without spaces", value: text.replace(/\s/g, "").length.toLocaleString("en-US") },
+        { label: "Characters", value: charCount(text).toLocaleString("en-US") },
+        { label: "Characters without spaces", value: charCount(text.replace(/\s/g, "")).toLocaleString("en-US") },
         { label: "Sentences", value: String(sentences) },
         { label: "Paragraphs", value: String(paragraphs) },
         { label: "Words per sentence", value: average },
@@ -1270,7 +1398,7 @@ export function keywordDensity(values) {
         density: total ? `${((n * size * 100) / total).toFixed(1)}%` : "0%"
       }));
   };
-  const target = clean(values.keyword).toLowerCase();
+  const target = clean(values.keyword).normalize("NFC").toLowerCase();
   const tables = [
     { title: "Single words", rows: count(1) },
     { title: "Two-word phrases", rows: count(2) },
@@ -1313,6 +1441,18 @@ export function keywordDensity(values) {
   return result({ notes, preview: { kind: "tables", summary, tables, total }, empty: !total });
 }
 
+/** @param {string} typed */
+function domainEntry(typed) {
+  if (/\s/.test(typed)) return "";
+  try {
+    const { hostname } = new URL(/^https?:\/\//i.test(typed) ? typed : `http://${typed.replace(/^\*\./, "")}`);
+    const host = hostname.replace(/^www\./, "").replace(/\.$/, "");
+    return /^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/.test(host) && /\.[a-z][a-z0-9-]+$/.test(host) ? `domain:${host}` : "";
+  } catch {
+    return "";
+  }
+}
+
 /** @param {ToolValues} values */
 export function disavow(values) {
   const notes = [];
@@ -1320,23 +1460,16 @@ export function disavow(values) {
   const out = [];
   const seen = new Set();
   for (const line of lines(values.entries)) {
-    let entry = line;
-    if (/^domain:/i.test(entry))
-      entry = `domain:${entry
-        .slice(7)
-        .trim()
-        .toLowerCase()
-        .replace(/^www\./, "")}`;
-    else if (values.mode === "domain" && !isAbsoluteUrl(entry) && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(entry))
-      entry = `domain:${entry.toLowerCase().replace(/^www\./, "")}`;
-    else if (values.mode === "domain" && isAbsoluteUrl(entry))
-      entry = `domain:${new URL(entry).hostname.replace(/^www\./, "")}`;
-    else if (!isAbsoluteUrl(entry)) {
-      if (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(entry)) entry = `domain:${entry.toLowerCase().replace(/^www\./, "")}`;
-      else {
-        notes.push(error(`"${line}" is neither a full URL nor a domain.`));
-        continue;
-      }
+    const asDomain = /^domain:/i.test(line);
+    const typed = asDomain ? line.slice(7).trim() : line;
+    const url = !asDomain && isAbsoluteUrl(typed);
+    let entry = "";
+    if (url && !/\s+https?:\/\//i.test(typed))
+      entry = values.mode === "domain" ? domainEntry(typed) : typed.replace(/\s/g, percentEncode);
+    else if (asDomain || !/[/?#@]/.test(typed)) entry = domainEntry(typed);
+    if (!entry) {
+      notes.push(error(`"${line}" is neither a full URL nor a domain, so it was left out. Put one on each line.`));
+      continue;
     }
     if (seen.has(entry)) continue;
     seen.add(entry);

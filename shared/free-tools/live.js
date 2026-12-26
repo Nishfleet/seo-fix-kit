@@ -192,6 +192,20 @@ export function linkHeaderCanonical(link, baseUrl) {
   return "";
 }
 
+/** @param {string} url */
+const comparable = (url) => {
+  try {
+    const parsed = new URL(url);
+    parsed.hash = "";
+    return parsed.href.replace(/%[0-9a-f]{2}/gi, (escape) => escape.toUpperCase());
+  } catch {
+    return url;
+  }
+};
+
+/** @param {string} a @param {string} b */
+const samePage = (a, b) => comparable(a) === comparable(b);
+
 /** @param {ToolValues} _values @param {TextMeasure | undefined} _measure @param {LiveToolData | null | undefined} data */
 export function indexabilityCheck(_values, _measure, data) {
   if (!data) return waiting("check whether it can be indexed");
@@ -216,7 +230,7 @@ export function indexabilityCheck(_values, _measure, data) {
   const notes = [...blockers];
   if (!blockers.length && headerMaybe) notes.push(warn(joinedNoindexNote(header(data, "x-robots-tag"))));
   const canonical = page.canonical || linkHeaderCanonical(header(data, "link"), data.finalUrl);
-  if (canonical && canonical !== data.finalUrl)
+  if (canonical && !samePage(canonical, data.finalUrl))
     notes.push(
       warn(`The canonical points at ${canonical}, so search engines will usually index that URL instead of this one.`)
     );
