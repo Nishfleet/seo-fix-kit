@@ -81,6 +81,8 @@ test("in the new look Prospects keeps one main button and checks a list from a s
   const empty = page.locator(".agency-page .app-empty-state");
   await expect(empty, "one empty state").toHaveCount(1);
   await expect(empty).toContainText("No prospects yet");
+  await expect(empty, "an empty tab fills the page").toHaveAttribute("data-size", "page");
+  await expect(empty.getByRole("heading", { name: "No prospects yet" })).toBeVisible();
   await expect(empty.locator(".app-empty-art"), "it draws a client card").toHaveAttribute("data-kind", "client");
 
   await page.getByRole("button", { name: "Check a list" }).click();
