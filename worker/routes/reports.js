@@ -63,9 +63,20 @@ import { contentPolicyText, parseContentPolicy } from "../../shared/content-poli
 import { fixRequestOpenSql } from "../lib/paid-features.js";
 import { advertisedEarlyBird } from "../lib/plan-pricing.js";
 
+/** @typedef {Awaited<ReturnType<typeof betaAccessStatus>>} BetaAccess The signed-in access betaAccessStatus returns, once ok */
+/** @typedef {{ id: string, owner_email: string, member_email: string, member_name: string | null, role: string, status: string, created_at: string, updated_at: string, revoked_at: string | null }} TeamMemberRow A team_members row */
+/** @typedef {ReturnType<typeof teamMemberResponse>} TeamMember */
+/** @typedef {{ id: string, report_id: string, owner_email: string, issue_id: string, assignee_email: string | null, status: string, note: string | null, due_on: string | null, created_at: string, updated_at: string, updated_by_email: string }} CollaborationRow An issue_collaboration row */
+/** @typedef {{ id?: string, title?: string, severity?: string, pageLabel?: string, pageUrl?: string, evidence?: string, fix?: string }} CollaborationIssue A finding the Repair board lists */
+/** @typedef {{ id: string, createdAt: string, score: number | null }} CompareOption */
+/** @typedef {import("../lib/report-data.js").ReportRow} ReportRow */
+/** @typedef {{ owner: string, role: string }} Workspace A workspace the user was invited to, as workspacesFor lists it */
+/** @typedef {{ url?: string, findings?: { id?: string, title?: string, severity?: string }[] }} SavedReport The parts of a saved report_json this file reads */
+
 const TEAMMATES_PLAN_MESSAGE =
   "Teammates come with a paid plan. Choose Pro or Agency Workspace under Billing to invite them.";
 
+/** @param {Env} env @param {BetaAccess} access */
 const teammatesAllowedFor = (env, access) => teammatesAllowed(env, access.ownerEmail, access);
 
 const TeamMemberBody = body({
@@ -117,6 +128,7 @@ const RepairProposalApprovalBody = body({ action: text(40), ownerNote: text(1000
 
 const REPAIR_PROPOSAL_ACTIVE_FIX_REQUEST_STATUSES = new Set(["paid", "in_progress"]);
 
+/** @param {Request} request @param {Env} env */
 async function getTeamMembers(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -127,7 +139,7 @@ async function getTeamMembers(request, env) {
   ]);
   return jsonNoStore({
     ok: true,
-    members: members.map((member) => ({
+    members: members.map((/** @type {TeamMember} */ member) => ({
       ...member,
       overLimit: member.status !== "invited" && !seats.seated.has(member.id)
     })),
@@ -139,6 +151,8 @@ async function getTeamMembers(request, env) {
 
 const OTHER_SITES = "You can only manage teammates whose sites you can also see.";
 
+/** @param {Env} env @param {BetaAccess} access @param {string[] | null | undefined} hosts
+ * @returns {Promise<{ ok: false, error: string, hosts?: undefined } | { ok: true, hosts: string[], error?: undefined }>} */
 async function teamHostsFromInput(env, access, hosts) {
   const wanted = cleanHostList(hosts || []);
   if (!wanted.length) {
@@ -153,6 +167,7 @@ async function teamHostsFromInput(env, access, hosts) {
   return { ok: true, hosts: wanted };
 }
 
+/** @param {Request} request @param {Env} env */
 async function createTeamMember(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -166,6 +181,7 @@ async function createTeamMember(request, env) {
   const scope = await teamHostsFromInput(env, access, body.hosts);
   if (!scope.ok) return jsonNoStore({ error: scope.error }, 400);
 
+  /** @type {TeamMemberRow | null} */
   const existing = await env.WAITLIST_DB.prepare(
     `SELECT * FROM team_members WHERE owner_email = ? AND member_email = ? AND status IN ('active', 'invited') LIMIT 1`
   )
@@ -173,6 +189,7 @@ async function createTeamMember(request, env) {
     .first();
   if (existing?.id) return jsonNoStore({ ok: true, member: teamMemberResponse(existing), deduped: true });
 
+  /** @type {{ count: number } | null} */
   const count = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS count FROM team_members WHERE owner_email = ? AND status IN ('active', 'invited')`
   )
@@ -227,12 +244,22 @@ async function createTeamMember(request, env) {
   const invited = await sendTeamEmail(
     env,
     memberEmail,
-    (t) => teamInviteMessage({ ownerEmail: access.ownerEmail, role: row.role, appOrigin, hosts, t }),
+    (/** @type {(text: string) => string} */ t) =>
+      teamInviteMessage(
+        /** @type {Parameters<typeof teamInviteMessage>[0]} team-emails.js infers never[] from its [] default */ ({
+          ownerEmail: access.ownerEmail,
+          role: row.role,
+          appOrigin,
+          hosts,
+          t
+        })
+      ),
     access.ownerEmail
   );
   return jsonNoStore({ ok: true, member: teamMemberResponse(row, hosts), invited });
 }
 
+/** @param {Request} request @param {Env} env */
 async function updateTeamMember(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -240,6 +267,7 @@ async function updateTeamMember(request, env) {
   if (!isSafeUuid(id)) return json({ error: "Teammate not found." }, 404);
   const parsed = await parseJsonBody(request, TeamMemberBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
+  /** @type {TeamMemberRow | null} */
   const existing = await env.WAITLIST_DB.prepare(
     `SELECT * FROM team_members WHERE id = ? AND owner_email = ? AND status IN ('active', 'invited') LIMIT 1`
   )
@@ -251,6 +279,7 @@ async function updateTeamMember(request, env) {
   const currentHosts = (await memberHostsByEmail(env, access.ownerEmail)).get(existing.member_email) || [];
   if (!canManageMember(access.allowedHosts, currentHosts)) return jsonNoStore({ error: OTHER_SITES }, 403);
   const keepHosts = parsed.data.hosts === undefined || parsed.data.hosts === null;
+  /** @type {Awaited<ReturnType<typeof teamHostsFromInput>>} */
   const scope = keepHosts ? { ok: true, hosts: [] } : await teamHostsFromInput(env, access, parsed.data.hosts);
   if (!scope.ok) return jsonNoStore({ error: scope.error }, 400);
   const role = parsed.data.role ? cleanTeamRole(parsed.data.role) : existing.role;
@@ -264,10 +293,12 @@ async function updateTeamMember(request, env) {
   return jsonNoStore({ ok: true, member: teamMemberResponse({ ...existing, role, updated_at: now }, hosts) });
 }
 
+/** @param {Request} request @param {Env} env */
 async function listMyFixes(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const viewer = access.userEmail || access.ownerEmail;
+  /** @type {D1Result<{ report_id: string, issue_id: string, issue_title: string | null, page_label: string | null, status: string | null, due_on: string | null, note: string | null, updated_at: string, target_host: string | null, url: string | null }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT c.report_id, c.issue_id, c.issue_title, c.page_label, c.status, c.due_on, c.note, c.updated_at,
       r.target_host, r.url FROM issue_collaboration c JOIN audit_reports r ON r.id = c.report_id WHERE c.owner_email = ?
@@ -293,17 +324,21 @@ async function listMyFixes(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function listWorkspaces(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const userEmail = access.userEmail || access.ownerEmail;
   const shared = await workspacesFor(env, userEmail);
   const [ownBlocked, ...blocked] = await Promise.all(
-    [userEmail, ...shared.map((item) => item.owner)].map(
+    [userEmail, ...shared.map((/** @type {Workspace} */ item) => item.owner)].map(
       async (owner) => !(await ipAccessStatus(request, env, owner)).ok
     )
   );
-  const passkey = await Promise.all(shared.map((item) => passkeyGateFor(env, item.owner, access)));
+  const passkey = await Promise.all(
+    shared.map((/** @type {Workspace} */ item) => passkeyGateFor(env, item.owner, access))
+  );
+  /** @type {D1Result<{ owner_email: string, role: string }>} */
   const invites = await env.WAITLIST_DB.prepare(
     `SELECT owner_email, role FROM team_members WHERE member_email = ? AND status = 'invited' AND
       (revoked_at IS NULL OR revoked_at = '') ORDER BY created_at DESC LIMIT 20`
@@ -319,7 +354,7 @@ async function listWorkspaces(request, env) {
     ...(access.passkeyRequiredBy ? { passkeyRequiredBy: access.passkeyRequiredBy } : {}),
     workspaces: [
       { owner: "", role: "owner", own: true, ...(ownBlocked ? { blocked: true } : {}) },
-      ...shared.map((item, index) => ({
+      ...shared.map((/** @type {Workspace} */ item, /** @type {number} */ index) => ({
         ...item,
         own: false,
         ...(blocked[index] ? { blocked: true } : {}),
@@ -331,6 +366,7 @@ async function listWorkspaces(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function switchWorkspace(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -353,6 +389,7 @@ async function switchWorkspace(request, env) {
 
 const InviteBody = body({ owner: text(254), accept: z.boolean() });
 
+/** @param {Request} request @param {Env} env */
 async function answerTeamInvite(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -400,11 +437,13 @@ async function answerTeamInvite(request, env) {
   return jsonNoStore({ ok: true, owner, accepted: accept });
 }
 
+/** @param {Request} request @param {Env} env */
 async function revokeTeamMember(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const id = decodeURIComponent(new URL(request.url).pathname.slice("/api/team/members/".length));
   if (!isSafeUuid(id)) return json({ error: "Teammate not found." }, 404);
+  /** @type {{ id: string, member_email: string } | null} */
   const existing = await env.WAITLIST_DB.prepare(
     `SELECT id, member_email FROM team_members WHERE id = ? AND owner_email = ? AND status IN ('active', 'invited')
       LIMIT 1`
@@ -427,6 +466,7 @@ async function revokeTeamMember(request, env) {
   return jsonNoStore({ ok: true, id, status: "revoked" });
 }
 
+/** @param {Request} request @param {Env} env */
 async function getReportCollaboration(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -438,6 +478,7 @@ async function getReportCollaboration(request, env) {
   return jsonNoStore(await reportCollaborationResponse(env, access, reportId, report));
 }
 
+/** @param {Request} request @param {Env} env */
 async function compareReports(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -446,6 +487,7 @@ async function compareReports(request, env) {
   const base = await ownerReportRow(env, reportId, access);
   if (!base) return json({ error: "Report not found." }, 404);
   const host = base.target_host || "";
+  /** @type {D1Result<{ id: string, created_at: string, score: number | null }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, created_at, score FROM audit_reports WHERE owner_email = ? AND target_host = ? AND id != ? AND
       (expires_at IS NULL OR expires_at > ?) AND served_error IS NULL ORDER BY created_at DESC LIMIT 100`
@@ -480,6 +522,7 @@ async function compareReports(request, env) {
   });
 }
 
+/** @param {Env} env @param {BetaAccess} access @param {ReportRow} base @param {CompareOption[]} options */
 async function historySteps(env, access, base, options) {
   const earlier = options
     .filter((option) => String(option.createdAt) < String(base.created_at))
@@ -509,6 +552,7 @@ async function historySteps(env, access, base, options) {
   return reportSteps(checks);
 }
 
+/** @param {Request} request @param {Env} env */
 async function saveReportCollaboration(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -525,6 +569,7 @@ async function saveReportCollaboration(request, env) {
   return jsonNoStore(await reportCollaborationResponse(env, access, reportId, report));
 }
 
+/** @param {Request} request @param {Env} env */
 async function changeIgnoredIssue(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -545,13 +590,16 @@ async function changeIgnoredIssue(request, env) {
     return jsonNoStore({ ok: true, removed });
   }
   const report = parseJson(await reportJsonForRow(env, row), {});
-  const finding = (report.findings || []).find((item) => item?.id === input.findingId && item.severity !== "good");
+  const finding = (report.findings || []).find(
+    (/** @type {{ id?: string, severity?: string }} */ item) => item?.id === input.findingId && item.severity !== "good"
+  );
   if (!finding) return jsonNoStore({ error: "That problem is no longer in this report. Refresh the report." }, 400);
   const rule = ignoreRuleFor(finding, { everyPage: input.everyPage, note: input.note });
   await saveIgnoreRule(env, { ownerEmail, targetHost: row.target_host, rule, byEmail: access.ownerEmail });
   return jsonNoStore({ ok: true, rule });
 }
 
+/** @param {Request} request @param {Env} env */
 async function contentPolicy(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -577,6 +625,7 @@ async function contentPolicy(request, env) {
   return jsonNoStore({ ok: true, host: row.target_host, rules, count: policy.rules.length });
 }
 
+/** @param {Request} request @param {Env} env */
 async function updateRepairProposalApproval(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -589,6 +638,7 @@ async function updateRepairProposalApproval(request, env) {
   const row = await ownerReportRow(env, reportId, access);
   if (!row) return json({ error: "Report not found." }, 404);
 
+  /** @type {{ id: string, delivery_status: string | null, execution_mode: string | null, owner_note: string | null, approved_at: string | null, approved_by_email: string | null, fix_request_id: string | null, approval_status: string | null } | null} */
   const existing = await env.WAITLIST_DB.prepare(
     `SELECT * FROM repair_proposals WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`
   )
@@ -642,18 +692,21 @@ async function updateRepairProposalApproval(request, env) {
     toStatus: nextApprovalStatus,
     detail: { reportId, hadOwnerNote: Boolean(ownerNote) }
   });
-  const updated = await env.WAITLIST_DB.prepare("SELECT * FROM repair_proposals WHERE id = ? LIMIT 1")
-    .bind(proposalId)
-    .first();
+  const updated = /** @type {import("../lib/serializers.js").RepairProposalRow | null} */ (
+    await env.WAITLIST_DB.prepare("SELECT * FROM repair_proposals WHERE id = ? LIMIT 1").bind(proposalId).first()
+  );
   if (!updated) return json({ error: "Repair proposal not found." }, 404);
   return jsonNoStore({ ok: true, proposal: repairProposalResponse(updated) });
 }
 
+/** @param {unknown} status */
 function repairProposalApprovalWindowStatus(status) {
   const normalized = normalizeFixRequestStatus(status, "missing");
   return { ok: REPAIR_PROPOSAL_ACTIVE_FIX_REQUEST_STATUSES.has(normalized), status: normalized };
 }
 
+/** @param {Env} env
+ * @param {{ proposalId: string, fixRequestId?: string, event: string, actorEmail: string, fromStatus?: string, toStatus?: string, detail?: Record<string, unknown> }} entry */
 async function logRepairProposalEvent(
   env,
   { proposalId, fixRequestId = "", event, actorEmail, fromStatus, toStatus, detail = {} }
@@ -680,19 +733,23 @@ async function logRepairProposalEvent(
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 async function teamMembersForOwner(env, ownerEmail) {
   const [rows, hostsByEmail] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT * FROM team_members WHERE owner_email = ? AND status IN ('active', 'invited') ORDER BY member_email ASC
+    /** @type {Promise<D1Result<TeamMemberRow>>} */ (
+      env.WAITLIST_DB.prepare(
+        `SELECT * FROM team_members WHERE owner_email = ? AND status IN ('active', 'invited') ORDER BY member_email ASC
         LIMIT 50`
-    )
-      .bind(ownerEmail)
-      .all(),
+      )
+        .bind(ownerEmail)
+        .all()
+    ),
     memberHostsByEmail(env, ownerEmail)
   ]);
   return rows.results.map((row) => teamMemberResponse(row, hostsByEmail.get(row.member_email) || []));
 }
 
+/** @param {Partial<TeamMemberRow>} [row] @param {string[]} [hosts] */
 const teamMemberResponse = (row = {}, hosts = []) => ({
   id: row.id || "",
   email: row.member_email || "",
@@ -704,31 +761,37 @@ const teamMemberResponse = (row = {}, hosts = []) => ({
   updatedAt: row.updated_at || ""
 });
 
+/** @param {TeamMember[]} members @param {unknown} host @param {Set<string>} seated */
 const membersForHost = (members, host, seated) =>
   members.filter((member) => member.status === "active" && seated.has(member.id) && canSeeHost(member.hosts, host));
 
+/** @param {Env} env @param {BetaAccess} access @param {string} reportId @param {SavedReport} report */
 async function reportCollaborationResponse(env, access, reportId, report) {
   const [members, saved, today, seats] = await Promise.all([
     teamMembersForOwner(env, access.ownerEmail),
-    env.WAITLIST_DB.prepare(`SELECT * FROM issue_collaboration WHERE report_id = ? AND owner_email = ?`)
-      .bind(reportId, access.ownerEmail)
-      .all(),
+    /** @type {Promise<D1Result<CollaborationRow>>} */ (
+      env.WAITLIST_DB.prepare(`SELECT * FROM issue_collaboration WHERE report_id = ? AND owner_email = ?`)
+        .bind(reportId, access.ownerEmail)
+        .all()
+    ),
     workspaceToday(env, access.ownerEmail),
     workspaceSeats(env, access.ownerEmail, access)
   ]);
+  /** @type {Map<string | undefined, CollaborationRow>} */
   const savedByIssue = new Map(saved.results.map((item) => [item.issue_id, item]));
   return {
     ok: true,
     members: membersForHost(members, report.url, seats.seated),
     viewerEmail: access.userEmail || access.ownerEmail,
     today,
-    issues: reportIssuesForCollaboration(report).map((finding) =>
+    issues: reportIssuesForCollaboration(report).map((/** @type {CollaborationIssue} */ finding) =>
       issueCollaborationResponse(finding, savedByIssue.get(finding.id))
     ),
     updatedAt: new Date().toISOString()
   };
 }
 
+/** @param {CollaborationIssue} [finding] @param {Partial<CollaborationRow> | null} [row] */
 const issueCollaborationResponse = (finding = {}, row = {}) => ({
   issueId: finding.id || "",
   title: finding.title || "",
@@ -745,10 +808,14 @@ const issueCollaborationResponse = (finding = {}, row = {}) => ({
   updatedByEmail: row?.updated_by_email || ""
 });
 
+/** @param {Env} env @param {BetaAccess} access @param {string} reportId @param {SavedReport} report
+ * @param {{ issueId?: string | null, issue_id?: string | null, assigneeEmail?: string | null, assignee_email?: string | null, status?: string | null, note?: string | null, dueOn?: string | null, due_on?: string | null }[]} [items]
+ * @returns {Promise<{ ok: false, error: string, notified?: undefined } | { ok: true, notified: string[], error?: undefined }>} */
+
 async function saveIssueCollaborations(env, access, reportId, report, items = []) {
   if (!Array.isArray(items)) return { ok: false, error: "Send collaboration items as a JSON array." };
   const issues = reportIssuesForCollaboration(report);
-  const issueIds = new Set(issues.map((issue) => issue.id));
+  const issueIds = new Set(issues.map((/** @type {CollaborationIssue} */ issue) => issue.id));
   const [allMembers, seats] = await Promise.all([
     teamMembersForOwner(env, access.ownerEmail),
     workspaceSeats(env, access.ownerEmail, access)
@@ -757,6 +824,7 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
   const assignees = new Set(members.map((member) => member.email));
   const now = new Date().toISOString();
   const actor = access.userEmail || access.ownerEmail;
+  /** @type {Map<string, (CollaborationIssue & { dueOn?: string })[]>} */
   const newlyAssigned = new Map();
 
   for (const item of items.slice(0, 50)) {
@@ -767,6 +835,7 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
     if (assigneeEmail && !assignees.has(assigneeEmail)) {
       return { ok: false, error: "Pick a teammate who has joined and can see this site." };
     }
+    /** @type {{ id: string, created_at: string, assignee_email: string | null, due_on: string | null } | null} */
     const existing = await env.WAITLIST_DB.prepare(
       `SELECT id, created_at, assignee_email, due_on FROM issue_collaboration WHERE report_id = ? AND issue_id = ?
         LIMIT 1`
@@ -775,8 +844,9 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
       .first();
     const dueInput = item?.dueOn ?? item?.due_on;
     const due = cleanDueOn(dueInput, { keep: existing?.due_on || "" });
-    if (!due.ok) return { ok: false, error: due.error };
-    const issue = issues.find((candidate) => candidate.id === issueId);
+    if (!due.ok) return { ok: false, error: /** @type {string} cleanDueOn's refusals carry an error */ (due.error) };
+    /** @type {CollaborationIssue | undefined} */
+    const issue = issues.find((/** @type {CollaborationIssue} */ candidate) => candidate.id === issueId);
     const row = {
       id: existing?.id || crypto.randomUUID(),
       report_id: reportId,
@@ -822,7 +892,16 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
     await sendTeamEmail(
       env,
       assignee,
-      (t) => teamAssignedMessage({ assignerEmail: actor, items: assigned, reportId, appOrigin, t }),
+      (/** @type {(text: string) => string} */ t) =>
+        teamAssignedMessage(
+          /** @type {Parameters<typeof teamAssignedMessage>[0]} team-emails.js infers never[] from its [] default */ ({
+            assignerEmail: actor,
+            items: assigned,
+            reportId,
+            appOrigin,
+            t
+          })
+        ),
       access.ownerEmail
     );
     await deliverPushToUser(env, assignee, "issue.assigned", {
@@ -836,11 +915,14 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
   return { ok: true, notified: [...newlyAssigned.keys()] };
 }
 
+/** @param {SavedReport} [report] @returns {CollaborationIssue[]} */
 const reportIssuesForCollaboration = (report = {}) => repairQueueFindings(report);
 
+/** @param {string} pathname @param {string} suffix */
 const reportIdFromSuffixPath = (pathname, suffix) =>
   decodeURIComponent(pathname.slice("/api/reports/".length, -suffix.length));
 
+/** @param {unknown} value */
 function cleanTeamRole(value) {
   const role = String(value || "")
     .trim()
@@ -848,6 +930,7 @@ function cleanTeamRole(value) {
   return ["admin", "editor", "viewer"].includes(role) ? role : "editor";
 }
 
+/** @param {unknown} value */
 function cleanIssueStatus(value) {
   const status = String(value || "")
     .trim()
@@ -855,6 +938,7 @@ function cleanIssueStatus(value) {
   return ["open", "in_progress", "fixed", "ignored"].includes(status) ? status : "open";
 }
 
+/** @param {Request} request @param {Env} env */
 async function getSavedReport(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -873,6 +957,7 @@ async function getSavedReport(request, env) {
         : relative;
   if (!isSafeReportId(id)) return json({ error: "Report not found." }, 404);
 
+  /** @type {{ id: string, url: string, target_host: string, report_json: string, owner_email: string | null, owner_invite_id: string | null, expires_at: string | null } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, url, target_host, report_json, owner_email, owner_invite_id, expires_at FROM audit_reports WHERE id = ? LIMIT 1`
   )
@@ -882,6 +967,7 @@ async function getSavedReport(request, env) {
   if (row.expires_at && row.expires_at <= new Date().toISOString()) {
     const deleted = await deleteReportRowsWithBlobs(env, [{ id, report_json: row.report_json }]);
     if (deleted.protectedIds.includes(id)) {
+      /** @type {{ expires_at: string | null } | null} */
       const kept = await env.WAITLIST_DB.prepare("SELECT expires_at FROM audit_reports WHERE id = ?").bind(id).first();
       row.expires_at = kept?.expires_at || null;
     } else {
@@ -921,7 +1007,9 @@ async function getSavedReport(request, env) {
   if (!fullAccess && (wantsBrief || wantsRemediationBrief || wantsWorkbook)) return planRequiredResponse();
 
   if (wantsWorkbook) {
-    const issues = (report.findings || []).filter((finding) => finding.severity !== "good");
+    const issues = (report.findings || []).filter(
+      (/** @type {{ severity?: string }} */ finding) => finding.severity !== "good"
+    );
     return new Response(
       xlsxWorkbook(issueSheets(issues, problemPoints(report)), new Date(), { title: `${row.target_host} problems` }),
       {
@@ -956,7 +1044,7 @@ async function getSavedReport(request, env) {
   if (fixRequest?.id) {
     report.fixRequest = fixRequestResponse(fixRequest);
     if (fixRequest.final_report_id) {
-      report.fixRequest.finalReportPath = `/beta/reports/${encodeURIComponent(fixRequest.final_report_id)}`;
+      report.fixRequest.finalReportPath = `/beta/reports/${encodeURIComponent(/** @type {string} fix_requests.final_report_id is TEXT */ (fixRequest.final_report_id))}`;
     }
   }
   if (!fullAccess) {
@@ -987,6 +1075,7 @@ async function getSavedReport(request, env) {
   return jsonNoStore(report);
 }
 
+/** @param {Env} env @param {string} reportId @param {string} ownerEmail */
 async function repairProposalsForReport(env, reportId, ownerEmail) {
   try {
     const rows = await env.WAITLIST_DB.prepare(
@@ -1001,6 +1090,8 @@ async function repairProposalsForReport(env, reportId, ownerEmail) {
   }
 }
 
+/** @param {Env} env @param {{ url?: string } | null | undefined} report the saved report
+ * @param {{ id?: string, url?: string | null, target_host?: string | null } | null | undefined} reportRow @param {string} ownerEmail */
 async function seedRepairProposalsForReport(env, report, reportRow, ownerEmail) {
   if (!report?.url || !reportRow?.id || !ownerEmail) return;
   const proposals = buildRepairProposalsFromReport(report, {
@@ -1011,6 +1102,7 @@ async function seedRepairProposalsForReport(env, report, reportRow, ownerEmail) 
     limit: 25
   });
   if (!proposals.length) return;
+  /** @type {D1Result<{ issue_id: string | null }>} */
   const saved = await env.WAITLIST_DB.prepare(
     `SELECT issue_id FROM repair_proposals WHERE report_id = ? AND owner_email = ?`
   )
@@ -1054,6 +1146,7 @@ async function seedRepairProposalsForReport(env, report, reportRow, ownerEmail) 
   }
 }
 
+/** @param {unknown} value @param {number} [max] @param {unknown} [fallback] */
 function jsonForStorage(value, max = 4000, fallback = {}) {
   const json = JSON.stringify(value ?? fallback);
   if (json.length <= max) return json;
@@ -1062,10 +1155,12 @@ function jsonForStorage(value, max = 4000, fallback = {}) {
   return JSON.stringify(fallback);
 }
 
+/** @param {unknown} value @param {number} stringMax @returns {unknown} */
 function compactJsonValue(value, stringMax) {
   if (typeof value === "string") return cleanText(value, stringMax);
   if (Array.isArray(value)) return value.slice(0, 10).map((item) => compactJsonValue(item, stringMax));
   if (!value || typeof value !== "object") return value;
+  /** @type {Record<string, unknown>} */
   const compact = {};
   for (const [key, child] of Object.entries(value).slice(0, 20)) {
     compact[key] = compactJsonValue(child, stringMax);
@@ -1074,8 +1169,11 @@ function compactJsonValue(value, stringMax) {
   return compact;
 }
 
+/** @param {{ report_json?: unknown }[]} rows */
 function summarizeIssuePatterns(rows) {
+  /** @type {Map<string, { title: string, count: number, critical: number, warnings: number, notices: number }>} */
   const counts = new Map();
+
   for (const row of rows) {
     const report = parseJson(row.report_json, {});
     for (const finding of report.findings || []) {

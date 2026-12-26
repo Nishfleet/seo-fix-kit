@@ -14,26 +14,45 @@ import { cleanText, parseJson } from "./text.js";
 import { upcomingHolidays } from "../../shared/public-holidays.js";
 import { linkAttributeValues } from "../../shared/profile-actions.js";
 
+/** @typedef {any} GbpLocation A Business Profile location as Google's Business Information API sends it (vendor JSON) */
+/** @typedef {{ hours?: number, minutes?: number }} GbpTime */
+/** @typedef {{ field: string, value?: unknown }} GbpEdit A cleaned edit from cleanGbpEdit */
+/** @typedef {{ error: string, edit?: undefined } | { error?: undefined, edit: GbpEdit }} CleanedGbpEdit */
+/** @typedef {{ mask?: string, before?: any, after?: any }} GbpEditPlan A plan from shared/gbp-edits.js: before and after are partial Google location bodies */
+/** @typedef {any} GbpJson Part of a Google Business Profile payload (vendor JSON) */
+/** @typedef {{ edit?: Record<string, unknown>, locations?: unknown, expectedBefore?: Record<string, unknown> | null }} GbpEditBody A preview or apply request body */
+/** @typedef {typeof googleApi} GoogleApi */
+/** @typedef {{ google?: GoogleApi, now?: number }} GbpEditOptions */
+/** @typedef {{ id: string, owner_email: string, site: string, location: string, location_title: string, field: string, source: string, mask: string, before_json: string, after_json: string, media_name: string | null, status: string, error: string | null, created_at: string, undone_at: string | null }} GbpEditRow A gbp_edits row */
+/** @typedef {{ id: string, location: string, location_title: string, field: string, source: string, before: any, after: any, status: string, error?: string | null, created_at: string, undone_at?: string | null }} LoggedGbpEdit */
+/** @typedef {{ id: string, owner_email: string, site: string, location: string, location_title: string, field: string, source: string, mask: string, before: any, after: any, media_name?: string, status: string, error?: string, created_at: string }} NewGbpEdit */
+/** @typedef {{ ownerEmail: string, site: unknown, source: string, now: number }} SendContext */
+
 const MAX_LOCATIONS_PER_EDIT = 50;
 const STATUS_LOOKUPS = 10;
 const RECENT_MS = 14 * 86_400_000;
 
 export class GbpEditError extends Error {
+  /** @param {string} message @param {number} [status] */
   constructor(message, status = 400) {
     super(message);
     this.status = status;
   }
 }
 
+/** @param {unknown} site */
 const bare = (site) =>
   String(site || "")
     .toLowerCase()
     .replace(/^www\./, "");
 
+/** @param {GbpTime | undefined} part */
 const hhmm = (part) => `${String(part?.hours || 0).padStart(2, "0")}:${String(part?.minutes || 0).padStart(2, "0")}`;
 
+/** @param {GbpLocation} location */
 function hoursForm(location) {
   const days = Object.fromEntries(GBP_DAYS.map((day) => [day, { closed: true, open: "09:00", close: "17:00" }]));
+  /** @param {GbpTime | undefined} part */
   const pad = (part) => `${String(part?.hours || 0).padStart(2, "0")}:${String(part?.minutes || 0).padStart(2, "0")}`;
   for (const period of location?.regularHours?.periods || []) {
     if (!days[period.openDay]?.closed) continue;
@@ -42,6 +61,7 @@ function hoursForm(location) {
   return days;
 }
 
+/** @param {GbpLocation} location */
 function listingView(location) {
   return {
     name: location.name,
@@ -54,14 +74,14 @@ function listingView(location) {
       name: String(location.categories?.primaryCategory?.name || ""),
       displayName: String(location.categories?.primaryCategory?.displayName || "")
     },
-    additionalCategories: (location.categories?.additionalCategories || []).map((row) => ({
+    additionalCategories: (location.categories?.additionalCategories || []).map((/** @type {GbpJson} */ row) => ({
       name: String(row?.name || ""),
       displayName: String(row?.displayName || "")
     })),
     services: gbpEditSummary("services", { serviceItems: location.serviceItems }).split(", ").filter(Boolean),
     specialHours: (location.specialHours?.specialHourPeriods || [])
-      .filter((row) => row?.startDate)
-      .map((row) => ({
+      .filter((/** @type {GbpJson} */ row) => row?.startDate)
+      .map((/** @type {GbpJson} */ row) => ({
         date: `${row.startDate.year}-${String(row.startDate.month).padStart(2, "0")}-${String(row.startDate.day).padStart(2, "0")}`,
         closed: Boolean(row.closed),
         open: hhmm(row.openTime),
@@ -72,12 +92,14 @@ function listingView(location) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site @param {GoogleApi} google */
 async function listingsFor(env, ownerEmail, site, google) {
   const found = await google.businessSiteListings(env, ownerEmail, bare(site));
   if (found.error) throw new GbpEditError(found.error, 409);
   return found;
 }
 
+/** @param {GbpLocation[]} listings @param {unknown} names @returns {GbpLocation[]} */
 function pickLocations(listings, names) {
   const wanted = new Set((Array.isArray(names) ? names : []).map(String));
   const picked = listings.filter((listing) => wanted.has(listing.name));
@@ -85,6 +107,7 @@ function pickLocations(listings, names) {
   return picked.slice(0, MAX_LOCATIONS_PER_EDIT);
 }
 
+/** @param {Env} env @param {NewGbpEdit} row */
 async function logEdit(env, row) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO gbp_edits (id, owner_email, site, location, location_title, field, source, mask, before_json,
@@ -109,7 +132,9 @@ async function logEdit(env, row) {
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site */
 async function editRows(env, ownerEmail, site) {
+  /** @type {D1Result<GbpEditRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM gbp_edits WHERE owner_email = ? AND site = ? ORDER BY created_at DESC LIMIT 50`
   )
@@ -122,12 +147,17 @@ async function editRows(env, ownerEmail, site) {
   }));
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site @param {GbpEditOptions} [options] */
 export async function gbpEditorState(env, ownerEmail, site, { google = googleApi, now = Date.now() } = {}) {
-  const found = await google.businessSiteListings(env, ownerEmail, bare(site)).catch((error) => ({
-    error: String(error?.message || "Google didn't answer.")
-  }));
+  const found = await google.businessSiteListings(env, ownerEmail, bare(site)).catch(
+    (error) =>
+      /** @type {{ error: string, listings: GbpLocation[], accessToken?: undefined }} */ ({
+        error: String(error?.message || "Google didn't answer.")
+      })
+  );
   const edits = await editRows(env, ownerEmail, site);
-  if (found.error) return { connected: false, error: found.error, listings: [], edits: edits.map(editView) };
+  if (found.error)
+    return { connected: false, error: found.error, listings: [], edits: edits.map((row) => editView(row)) };
   const recent = new Set(
     edits
       .filter((row) => row.status === "applied" && now - Date.parse(row.created_at) < RECENT_MS)
@@ -138,12 +168,15 @@ export async function gbpEditorState(env, ownerEmail, site, { google = googleApi
     .slice(0, STATUS_LOOKUPS);
   const updated = new Map(
     await Promise.all(
-      lookups.map(async (listing) => [
-        listing.name,
-        await google
-          .googleUpdatedBusinessLocation(found.accessToken, listing.name, GBP_EDIT_READ_MASK)
-          .catch(() => null)
-      ])
+      lookups.map(
+        async (listing) =>
+          /** @type {[string, GbpJson]} */ ([
+            listing.name,
+            await google
+              .googleUpdatedBusinessLocation(found.accessToken, listing.name, GBP_EDIT_READ_MASK)
+              .catch(() => null)
+          ])
+      )
     )
   );
   const byName = new Map(found.listings.map((listing) => [listing.name, listing]));
@@ -162,13 +195,14 @@ export async function gbpEditorState(env, ownerEmail, site, { google = googleApi
   };
 }
 
+/** @param {LoggedGbpEdit} row @param {{ live?: GbpLocation, pendingMask?: string }} [context] */
 function editView(row, context = {}) {
   return {
     id: row.id,
     location: row.location,
     locationTitle: row.location_title,
     field: row.field,
-    label: GBP_EDIT_FIELDS[row.field] || row.field,
+    label: /** @type {Record<string, string>} */ (GBP_EDIT_FIELDS)[row.field] || row.field,
     source: row.source,
     before: row.field === "photo" ? "" : gbpEditSummary(row.field, row.before),
     after: gbpEditSummary(row.field, row.after),
@@ -179,6 +213,8 @@ function editView(row, context = {}) {
   };
 }
 
+/** @param {GoogleApi} google @param {string | undefined} accessToken @param {GbpLocation[]} listings @param {GbpEdit} edit
+ * @returns {Promise<GbpLocation[]>} */
 async function withAttributes(google, accessToken, listings, edit) {
   if (edit.field === "bookingLink")
     return Promise.all(
@@ -196,6 +232,7 @@ async function withAttributes(google, accessToken, listings, edit) {
   );
 }
 
+/** @param {GoogleApi} google @param {string | undefined} accessToken @param {GbpLocation} listing @param {GbpEditPlan} plan */
 async function sendPlaceAction(google, accessToken, listing, plan) {
   const link = plan.after.placeAction;
   if (link.name) return google.patchPlaceActionLink(accessToken, link.name, link);
@@ -204,9 +241,10 @@ async function sendPlaceAction(google, accessToken, listing, plan) {
   return created;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site @param {GbpEditBody | null | undefined} body @param {GbpEditOptions} [options] */
 export async function previewGbpEdit(env, ownerEmail, site, body, { google = googleApi, now = Date.now() } = {}) {
-  const cleaned = cleanGbpEdit(body?.edit, now);
-  if (cleaned.error) throw new GbpEditError(cleaned.error);
+  const cleaned = /** @type {CleanedGbpEdit} */ (cleanGbpEdit(body?.edit, now));
+  if (!cleaned.edit) throw new GbpEditError(cleaned.error);
   const found = await listingsFor(env, ownerEmail, site, google);
   const picked = await withAttributes(
     google,
@@ -224,7 +262,10 @@ export async function previewGbpEdit(env, ownerEmail, site, body, { google = goo
   });
 }
 
+/** @param {Env} env @param {GoogleApi} google @param {string | undefined} accessToken @param {GbpLocation} listing @param {string} field
+ * @param {GbpEdit | null} edit @param {GbpEditPlan | null} plan @param {SendContext} context */
 async function sendPlan(env, google, accessToken, listing, field, edit, plan, context) {
+  /** @type {NewGbpEdit} */
   const row = {
     id: crypto.randomUUID(),
     owner_email: context.ownerEmail,
@@ -239,23 +280,27 @@ async function sendPlan(env, google, accessToken, listing, field, edit, plan, co
     status: "applied",
     created_at: new Date(context.now).toISOString()
   };
+  const sent = /** @type {GbpEditPlan} */ (plan);
   try {
-    if (field === "photo") row.media_name = await google.addBusinessPhoto(accessToken, listing, edit.value);
+    if (field === "photo")
+      row.media_name = await google.addBusinessPhoto(accessToken, listing, /** @type {GbpEdit} */ (edit).value);
     else if (field === "attributes" || field === "links")
-      await google.updateBusinessAttributes(accessToken, listing.name, plan.after.attributes, plan.mask);
-    else if (field === "bookingLink") await sendPlaceAction(google, accessToken, listing, plan);
-    else await google.patchBusinessLocation(accessToken, listing.name, plan.after, plan.mask);
+      await google.updateBusinessAttributes(accessToken, listing.name, sent.after.attributes, sent.mask);
+    else if (field === "bookingLink") await sendPlaceAction(google, accessToken, listing, sent);
+    else await google.patchBusinessLocation(accessToken, listing.name, sent.after, sent.mask);
   } catch (error) {
     row.status = "failed";
-    row.error = cleanText(error?.message || "Google didn't take the change.", 300);
+    row.error = cleanText(/** @type {Error | undefined} */ (error)?.message || "Google didn't take the change.", 300);
   }
   await logEdit(env, row);
   return editView(row);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site
+ * @param {GbpEditBody | null | undefined} body @param {GbpEditOptions} [options] */
 export async function applyGbpEdit(env, ownerEmail, site, body, { google = googleApi, now = Date.now() } = {}) {
-  const cleaned = cleanGbpEdit(body?.edit, now);
-  if (cleaned.error) throw new GbpEditError(cleaned.error);
+  const cleaned = /** @type {CleanedGbpEdit} */ (cleanGbpEdit(body?.edit, now));
+  if (!cleaned.edit) throw new GbpEditError(cleaned.error);
   const found = await listingsFor(env, ownerEmail, site, google);
   const results = [];
   const picked = await withAttributes(
@@ -264,6 +309,7 @@ export async function applyGbpEdit(env, ownerEmail, site, body, { google = googl
     pickLocations(found.listings, body?.locations),
     cleaned.edit
   );
+  /** @type {Record<string, unknown>} */
   const expected = body?.expectedBefore && typeof body.expectedBefore === "object" ? body.expectedBefore : {};
   for (const listing of picked) {
     const plan = cleaned.edit.field === "photo" ? null : gbpEditPlan(cleaned.edit, listing);
@@ -276,7 +322,7 @@ export async function applyGbpEdit(env, ownerEmail, site, body, { google = googl
         location: listing.name,
         locationTitle: cleanText(listing.title || "", 160),
         field: cleaned.edit.field,
-        label: GBP_EDIT_FIELDS[cleaned.edit.field],
+        label: /** @type {Record<string, string>} */ (GBP_EDIT_FIELDS)[cleaned.edit.field],
         status: "changed",
         error: "This changed on Google since the preview. Preview it again before applying."
       });
@@ -294,6 +340,8 @@ export async function applyGbpEdit(env, ownerEmail, site, body, { google = googl
   return results;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site
+ * @param {{ field?: unknown, choice?: unknown, location?: unknown } | null | undefined} body @param {GbpEditOptions} [options] */
 export async function resolveGoogleUpdate(env, ownerEmail, site, body, { google = googleApi, now = Date.now() } = {}) {
   const field = String(body?.field || "");
   const choice = body?.choice === "google" ? "google" : body?.choice === "mine" ? "mine" : "";
@@ -315,7 +363,9 @@ export async function resolveGoogleUpdate(env, ownerEmail, site, body, { google 
   });
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site @param {unknown} id @param {GbpEditOptions} [options] */
 export async function undoGbpEdit(env, ownerEmail, site, id, { google = googleApi, now = Date.now() } = {}) {
+  /** @type {GbpEditRow | null} */
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM gbp_edits WHERE id = ? AND owner_email = ? AND site = ?`)
     .bind(String(id), ownerEmail, bare(site))
     .first();
@@ -340,7 +390,10 @@ export async function undoGbpEdit(env, ownerEmail, site, id, { google = googleAp
       );
     else await google.patchBusinessLocation(found.accessToken, row.location, parseJson(row.before_json, {}), row.mask);
   } catch (error) {
-    throw new GbpEditError(cleanText(error?.message || "Google didn't take the undo.", 300), 502);
+    throw new GbpEditError(
+      cleanText(/** @type {Error | undefined} */ (error)?.message || "Google didn't take the undo.", 300),
+      502
+    );
   }
   await env.WAITLIST_DB.prepare(`UPDATE gbp_edits SET status = 'undone', undone_at = ? WHERE id = ?`)
     .bind(new Date(now).toISOString(), row.id)
@@ -348,6 +401,7 @@ export async function undoGbpEdit(env, ownerEmail, site, id, { google = googleAp
   return true;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site @param {unknown} query @param {{ google?: GoogleApi }} [options] */
 export async function searchGbpCategories(env, ownerEmail, site, query, { google = googleApi } = {}) {
   const text = String(query || "").trim();
   if (text.length < 2) return [];
@@ -356,6 +410,7 @@ export async function searchGbpCategories(env, ownerEmail, site, query, { google
   return google.searchBusinessCategories(found.accessToken, text, region);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site @param {unknown} location @param {{ google?: GoogleApi }} [options] */
 export async function gbpAttributeOptions(env, ownerEmail, site, location, { google = googleApi } = {}) {
   const found = await listingsFor(env, ownerEmail, site, google);
   const [listing] = pickLocations(found.listings, [location]);
@@ -363,13 +418,14 @@ export async function gbpAttributeOptions(env, ownerEmail, site, location, { goo
     google.businessAttributeOptions(found.accessToken, listing.name),
     google.readBusinessAttributes(found.accessToken, listing.name)
   ]);
-  const values = new Map(current.map((row) => [row.name, row.values?.[0]]));
-  return options.map((row) => ({
+  const values = new Map(current.map((/** @type {GbpJson} */ row) => [row.name, row.values?.[0]]));
+  return options.map((/** @type {GbpJson} */ row) => ({
     ...row,
     value: typeof values.get(row.name) === "boolean" ? values.get(row.name) : null
   }));
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site @param {unknown} location @param {{ google?: GoogleApi }} [options] */
 export async function gbpProfileLinks(env, ownerEmail, site, location, { google = googleApi } = {}) {
   const found = await listingsFor(env, ownerEmail, site, google);
   const [listing] = pickLocations(found.listings, [location]);

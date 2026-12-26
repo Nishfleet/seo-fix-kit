@@ -1,7 +1,6 @@
 TS2322: Type 'number | undefined' is not assignable to type 'number'.
 TS2339: Property 'message' does not exist on type '{}'.
 TS2339: Property 'message' does not exist on type '{}'.
-TS7006: Parameter '_unsubscribeUrl' implicitly has an 'any' type.
 TS7006: Parameter 'ctx' implicitly has an 'any' type.
 TS7006: Parameter 'ctx' implicitly has an 'any' type.
 TS7006: Parameter 'env' implicitly has an 'any' type.
@@ -34,7 +33,6 @@ TS7006: Parameter 'row' implicitly has an 'any' type.
 TS7006: Parameter 'sinceIso' implicitly has an 'any' type.
 TS7006: Parameter 'statuses' implicitly has an 'any' type.
 TS7006: Parameter 'subscriptionId' implicitly has an 'any' type.
-TS7006: Parameter 't' implicitly has an 'any' type.
 TS7031: Binding element 'access' implicitly has an 'any' type.
 TS7031: Binding element 'comment' implicitly has an 'any' type.
 TS7031: Binding element 'offerShown' implicitly has an 'any' type.
