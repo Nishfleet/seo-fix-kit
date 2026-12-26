@@ -250,6 +250,7 @@
     .finding-more > summary,
     .finding-links .source-link,
     .paid-panel-more > summary,
+    .post-stack-accounts > summary,
     .agency-nl-text-link,
     .aiv-cited-site > a
   ) {
@@ -290,6 +291,10 @@
     .app-shell
     :is(.rnl-band-row, .aiv-question, .app-brand, .nl-tabs button, .severity-filter button) {
     min-height: 40px !important;
+  }
+
+  :root[data-look="new"] .app-shell .client-report-card input[type="color"] {
+    min-height: 40px;
   }
 
   :root[data-look="new"]
