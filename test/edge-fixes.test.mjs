@@ -19,7 +19,8 @@ const OPS = [
 ];
 
 function matches(selector, name, attrs) {
-  const parsed = selector.match(/^(\w+)(?:\[(\w+)="([^"]+)"\])?$/);
+  const parsed = selector.match(/^(\w+)(?:\[(\w+)="([^"]+)"(?: i)?\])?$/);
+  if (!parsed) return false;
   return parsed[1] === name && (!parsed[2] || attrs[parsed[2]] === parsed[3]);
 }
 

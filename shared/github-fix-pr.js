@@ -171,11 +171,19 @@ export function planFixPullRequest(report, repo) {
     llmsLive || hasFindingTitle(report, /^Your llms\.txt isn't linked/)
       ? [{ pageUrl: siteHome(report), key: "describedby", value: "/llms.txt" }]
       : [];
+  const marked = new Set();
+  const sources = new Map(
+    [...(repo.templates instanceof Map ? repo.templates : Object.entries(repo.templates || {}))].map(([path, text]) => {
+      if (!text.startsWith("\uFEFF")) return [path, text];
+      marked.add(path);
+      return [path, text.slice(1)];
+    })
+  );
   const templates = planTemplateEdits(ops, {
     paths,
     truncated: repo.truncated,
     packageJson: repo.packageJson,
-    templates: repo.templates,
+    templates: sources,
     siteLinks
   });
   const written = new Set(files.map((file) => file.path));
@@ -183,7 +191,8 @@ export function planFixPullRequest(report, repo) {
   const edited = [];
   for (const edit of templates.edits) {
     if (edit.path.startsWith(`${KIT_FOLDER}/`) || written.has(edit.path) || !paths.has(edit.path)) continue;
-    files.push({ path: edit.path, content: edit.content, mode: repo.modes?.get(edit.path) || "100644" });
+    const content = marked.has(edit.path) ? `\uFEFF${edit.content}` : edit.content;
+    files.push({ path: edit.path, content, mode: repo.modes?.get(edit.path) || "100644" });
     written.add(edit.path);
     edited.push({ path: edit.path, changes: edit.changes });
   }

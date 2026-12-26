@@ -83,6 +83,8 @@ const META = {
 
 const escapeAttr = (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 const escapeText = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const rawAttr = (value) => String(value).replace(/&/g, "&amp;");
+const readAttr = (value) => String(value).replace(/&(amp|#38|#x26);/gi, "&");
 
 ${PATH_OF}
 
@@ -106,8 +108,11 @@ export default {
       request = new Request(request, { headers });
     }
     const fields = FIXES[pathOf(new URL(request.url))];
-    if (fields?.redirect && (request.method === "GET" || request.method === "HEAD"))
-      return Response.redirect(fields.redirect, 301);
+    if (fields?.redirect && fields.redirect !== request.url && (request.method === "GET" || request.method === "HEAD"))
+      return new Response(null, {
+        status: 301,
+        headers: { location: fields.redirect, "cache-control": "max-age=300" }
+      });
     const isRobots = new URL(request.url).pathname === "/robots.txt";
     if (fields?.robotsTxt && (request.method === "GET" || request.method === "HEAD"))
       return new Response(request.method === "HEAD" ? null : withSignal(fields.robotsTxt), {
@@ -130,10 +135,22 @@ export default {
       return new Response(request.method === "HEAD" ? null : indexNowKey, {
         headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" }
       });
+    if (fields && request.method === "GET") {
+      const headers = new Headers(request.headers);
+      headers.delete("if-none-match");
+      headers.delete("if-modified-since");
+      request = new Request(request, { headers });
+    }
     const response = await fetch(request);
     const type = response.headers.get("content-type") || "";
     if (request.method !== "GET" || !type.includes("text/html")) return response;
-    const fixed = fields ? await rewrite(response, fields) : response;
+    let fixed = response;
+    if (fields) {
+      const rewritten = await rewrite(response, fields);
+      fixed = new Response(rewritten.body, rewritten);
+      fixed.headers.delete("etag");
+      fixed.headers.delete("last-modified");
+    }
     if (wantsMarkdown) {
       const markdown = htmlToMarkdown(await fixed.text(), request.url);
       const headers = new Headers(fixed.headers);
@@ -160,29 +177,31 @@ export default {
 function rewrite(response, fields) {
     const seen = new Set();
     let rewriter = new HTMLRewriter();
+    let iconTitle = false;
     if (fields.title !== undefined)
-      rewriter = rewriter.on("title", {
+      rewriter = rewriter.on("svg title", { element: () => void (iconTitle = true) }).on("title", {
         element(element) {
+          if (iconTitle) return void (iconTitle = false);
           seen.add("title");
           element.setInnerContent(escapeText(fields.title), { html: true });
         }
       });
     for (const [key, [attr, name]] of Object.entries(META)) {
       if (fields[key] === undefined) continue;
-      rewriter = rewriter.on(\`meta[\${attr}="\${name}"]\`, {
+      rewriter = rewriter.on(\`meta[\${attr}="\${name}" i]\`, {
         element(element) {
           if (seen.has(key)) return element.remove();
           seen.add(key);
-          element.setAttribute("content", fields[key]);
+          element.setAttribute("content", rawAttr(fields[key]));
         }
       });
     }
     if (fields.canonical !== undefined)
-      rewriter = rewriter.on('link[rel="canonical"]', {
+      rewriter = rewriter.on('link[rel="canonical" i]', {
         element(element) {
           if (seen.has("canonical")) return element.remove();
           seen.add("canonical");
-          element.setAttribute("href", fields.canonical);
+          element.setAttribute("href", rawAttr(fields.canonical));
         }
       });
     const alts = new Map(
@@ -195,12 +214,12 @@ function rewrite(response, fields) {
         element(element) {
           let src;
           try {
-            src = new URL(element.getAttribute("src"), response.url || "https://invalid/");
+            src = new URL(readAttr(element.getAttribute("src")), response.url || "https://invalid/");
           } catch {
             return;
           }
           src.hash = "";
-          if (alts.has(src.href)) element.setAttribute("alt", alts.get(src.href));
+          if (alts.has(src.href)) element.setAttribute("alt", rawAttr(alts.get(src.href)));
         }
       });
     rewriter = rewriter.on("head", {
@@ -230,9 +249,14 @@ function rewrite(response, fields) {
  * @param {{ siteHost?: string }} [options] */
 export function edgeSnippetScript(ops = [], { siteHost = "" } = {}) {
   const { pages } = edgeFixMap(ops, siteHost);
+  const serverOnly = Object.entries(pages).flatMap(([path, fields]) =>
+    Object.keys(fields)
+      .filter((key) => ["redirect", "robotsTxt", "indexNowKey", "contentSignal"].includes(key))
+      .map((key) => `// Not applied by this script (use the Cloudflare Worker): ${key} for ${path}\n`)
+  );
   return `<script>
 /* SEO Fix Kit fixes for ${siteHost || "your site"}. Paste before </head> on every page. */
-(function () {
+${serverOnly.join("")}(function () {
   var FIXES = ${scriptJson(pages)};
   var url = new URL(location.href);
   var path = url.pathname.length > 1 ? url.pathname.replace(/\\/+$/, "") : "/";
