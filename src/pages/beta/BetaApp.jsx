@@ -115,6 +115,8 @@ function AwaitingData() {
 }
 
 const REPORT_VIEW_TITLES = { repair: "Repair board", insights: "Insights", share: "Share and white-label" };
+/** @param {string} hash @returns {string} the report view an address opens: its own key, or Insights for one tool's #insight-<key> */
+const reportViewOf = (hash) => (hash.startsWith("#insight-") ? "insights" : hash.slice(1));
 const CLIENT_TABS = ["Clients", "Prospects", "Proposals", "Lead widget"];
 
 const SECTION_TITLES = {
@@ -372,8 +374,8 @@ export function BetaApp() {
         ? "Create your free account"
         : "Sign in"
       : section === "report"
-        ? newLook && REPORT_VIEW_TITLES[location.hash.slice(1)]
-          ? [REPORT_VIEW_TITLES[location.hash.slice(1)], report?.url ? safeHostnameLabel(report.url) : ""]
+        ? newLook && REPORT_VIEW_TITLES[reportViewOf(location.hash)]
+          ? [REPORT_VIEW_TITLES[reportViewOf(location.hash)], report?.url ? safeHostnameLabel(report.url) : ""]
               .filter(Boolean)
               .join(" · ")
           : report?.url
@@ -943,12 +945,12 @@ export function BetaApp() {
     );
 
   if (section === "report") {
-    const viewTitle = newLook ? REPORT_VIEW_TITLES[location.hash.slice(1)] : "";
+    const viewTitle = newLook ? REPORT_VIEW_TITLES[reportViewOf(location.hash)] : "";
     const reportLoading = viewTitle ? (
       <LoadingAuditState
         page
         message={`Loading ${viewTitle}…`}
-        shape={{ shape: "view", title: viewTitle, view: location.hash.slice(1) }}
+        shape={{ shape: "view", title: viewTitle, view: reportViewOf(location.hash) }}
       />
     ) : (
       <LoadingAuditState page message="Loading report…" shape={{ shape: "report" }} />

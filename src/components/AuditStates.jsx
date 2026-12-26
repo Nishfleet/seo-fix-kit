@@ -69,12 +69,19 @@ export function ShareViewShape({ label = "" }) {
   );
 }
 
-/** @description The Insights view's body while its panels load: stacked panels, each an eyebrow, a heading, a short
- * paragraph and a block of content, the way the panels draw. Given a label it announces itself as loading; inside the
- * page skeleton it stays silent.
+/** @description The Insights view's body while its panels load, in the shape that replaces it: the overview well
+ * with a group of tool tiles for this audit and one for the tools to set up, then an open card for a tool that read
+ * this audit and the folded rows of the tools to set up. Given a label it announces itself as loading; inside the page
+ * skeleton it stays silent.
  * @param {{ label?: string }} props
  */
 export function InsightsViewShape({ label = "" }) {
+  const tiles = (/** @type {number} */ count) => (
+    <div className="nl-skel-insights-tiles">
+      {bar("nl-skel-insights-name")}
+      <div>{bars(count, "nl-skel-insights-tile")}</div>
+    </div>
+  );
   return (
     <div
       aria-busy={label ? true : undefined}
@@ -83,14 +90,25 @@ export function InsightsViewShape({ label = "" }) {
       className="nl-skel-insights"
       role={label ? "status" : undefined}
     >
-      {Array.from({ length: 3 }, (_, index) => (
-        <div className="nl-skel-insight" key={index}>
-          {bar("nl-skel-insight-eyebrow")}
-          {bar("nl-skel-insight-title")}
-          {bars(2, "nl-skel-insight-line")}
-          {bar("nl-skel-insight-body")}
+      <div className="nl-skel-insights-overview">
+        {tiles(3)}
+        {tiles(5)}
+      </div>
+      <div className="nl-skel-insights-group">
+        {bar("nl-skel-insights-name")}
+        <div className="nl-skel-insights-card">
+          {bar("nl-skel-insights-summary")}
+          <div className="nl-skel-insights-body">
+            {bar("nl-skel-insight-title")}
+            {bars(2, "nl-skel-insight-line")}
+            {bar("nl-skel-insight-body")}
+          </div>
         </div>
-      ))}
+      </div>
+      <div className="nl-skel-insights-group">
+        {bar("nl-skel-insights-name")}
+        {bars(4, "nl-skel-insights-row")}
+      </div>
     </div>
   );
 }
