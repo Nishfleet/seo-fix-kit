@@ -35,7 +35,7 @@ export function keyPageUrls(targetUrl = "", reportPages = [], limit = KEY_PAGE_L
   const seen = new Set();
   const urls = [];
   for (const candidate of [targetUrl, ...reportPages.map((page) => (page?.isHtml === false ? "" : page?.url || ""))]) {
-    const key = comparable(candidate);
+    const key = comparable(candidate).replace(/^(https?:\/\/)www\./, "$1");
     if (!key || seen.has(key)) continue;
     if (hostOf(candidate) !== host) continue;
     seen.add(key);

@@ -31,6 +31,7 @@ const ClientBody = body({
 });
 const NoteBody = body({ note: text(500) });
 
+/** @param {Env} env @param {string} owner @returns {Promise<Set<unknown>>} */
 async function prospectReportIds(env, owner) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT report_id FROM agency_prospects WHERE owner_email = ? AND report_id IS NOT NULL`
@@ -45,18 +46,21 @@ const WEEK_MS = 7 * 86_400_000;
 
 const HISTORY_POINTS = 24;
 
+/** @param {{ weeks: { at: unknown, score: number }[] }} client @param {Record<string, unknown>} row an audit_reports row @param {number} nowMs */
 function addWeeklyScore(client, row, nowMs) {
   if (row.served_error || row.score == null) return;
-  const age = nowMs - Date.parse(row.created_at);
+  const age = nowMs - Date.parse(/** @type {string} audit_reports.created_at is TEXT */ (row.created_at));
   if (!(age >= 0 && age < HISTORY_WEEKS * WEEK_MS) || client.weeks.length >= HISTORY_POINTS) return;
   client.weeks.push({ at: row.created_at, score: Number(row.score) });
 }
 
+/** @template T @param {T[]} points */
 function weeklyHistory(points) {
   if (points.length < 2) return [];
   return [...points].reverse();
 }
 
+/** @param {Request} request @param {Env} env */
 export async function listAgencyClients(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -100,11 +104,12 @@ export async function listAgencyClients(request, env) {
       workspaceSettings(env, owner)
     ]);
   const origin = await proposalOrigin(env, owner, new URL(request.url).origin);
+  /** @param {unknown} id */
   const intakeUrl = (id) => (id ? `${origin}/intake/${id}` : "");
   const linkByHost = new Map(intakeLinks.results.map((row) => [row.host, row.id]));
   const submissions = intake.results.map((row) => ({
     id: row.id,
-    host: row.host,
+    host: /** @type {string} agency_intake_submissions.host is TEXT */ (row.host),
     createdAt: row.created_at,
     answers: parseJson(row.answers_json, {}),
     auditBody: intakeAuditBody(parseJson(row.answers_json, {}))
@@ -160,13 +165,16 @@ export async function listAgencyClients(request, env) {
     (client) => client.host
   );
   const listed = new Map(list.flatMap((client) => hostVariants(client.host).map((host) => [host, client])));
-  const held = await env.WAITLIST_DB.prepare(
-    `SELECT target_host, pending_client_report_id, pending_client_since FROM audit_schedules WHERE owner_email = ?
+  const held =
+    /** @type {{ results: { target_host: string, pending_client_report_id: string, pending_client_since: string | null }[] }} rows of the SELECT below */ (
+      await env.WAITLIST_DB.prepare(
+        `SELECT target_host, pending_client_report_id, pending_client_since FROM audit_schedules WHERE owner_email = ?
       AND status = 'active' AND pending_client_report_id IS NOT NULL`
-  )
-    .bind(owner)
-    .all()
-    .catch(() => ({ results: [] }));
+      )
+        .bind(owner)
+        .all()
+        .catch(() => ({ results: [] }))
+    );
   for (const client of list) {
     client.access = accessChecklist(accessRows.results.filter((row) => row.host === client.host));
     const hold = held.results.find((row) => hostVariants(client.host).includes(row.target_host));
@@ -201,6 +209,7 @@ export async function listAgencyClients(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env @param {{ host?: string }} params */
 export async function updateAgencyClient(request, env, params) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
@@ -209,6 +218,7 @@ export async function updateAgencyClient(request, env, params) {
   const parsed = await parseJsonBody(request, ClientBody);
   if (parsed.error) return json(parsed.error, 400);
   const now = nowIso();
+  /** @type {{ name: string | null, archived_at: string | null, language: string | null, time_zone: string | null, stopped_json: string | null } | null} */
   const current = await env.WAITLIST_DB.prepare(
     `SELECT name, archived_at, language, time_zone, stopped_json FROM agency_clients WHERE owner_email = ? AND host = ?`
   )
@@ -232,7 +242,10 @@ export async function updateAgencyClient(request, env, params) {
     .run();
   if ((timeZone || null) !== (current?.time_zone || null)) await realignSchedules(env, gate.owner, host);
   if (archive === true && !current?.archived_at) {
-    const stopped = await stopHostWork(env, gate.owner, host, { now: archivedAt, reason: "client archived" });
+    const stopped = await stopHostWork(env, gate.owner, host, {
+      now: /** @type {string} archive === true sets it to the old date or now */ (archivedAt),
+      reason: "client archived"
+    });
     await endOrphanPortalSessions(env, gate.owner, { host });
     await env.WAITLIST_DB.prepare(`UPDATE agency_clients SET stopped_json = ? WHERE owner_email = ? AND host = ?`)
       .bind(JSON.stringify(stopped), gate.owner, host)
@@ -272,6 +285,7 @@ export async function updateAgencyClient(request, env, params) {
   });
 }
 
+/** @param {Request} request @param {Env} env @param {{ host?: string }} params */
 export async function getAgencyWorkLog(request, env, params) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
@@ -361,7 +375,7 @@ export async function getAgencyWorkLog(request, env, params) {
     entries.push({
       at: row.created_at,
       kind: "proposal",
-      text: `Sent proposal: ${row.title} (${formatMoney(row.price_cents, row.currency)})`
+      text: `Sent proposal: ${row.title} (${formatMoney(row.price_cents, /** @type {string | undefined} agency_proposals.currency is TEXT */ (row.currency))})`
     });
     if (row.first_viewed_at)
       entries.push({ at: row.first_viewed_at, kind: "proposal", text: `Client opened ${row.title}` });
@@ -379,6 +393,7 @@ export async function getAgencyWorkLog(request, env, params) {
   return jsonNoStore({ ok: true, host, entries: mergeWorkLog(entries) });
 }
 
+/** @param {Request} request @param {Env} env @param {{ host?: string }} params */
 export async function addAgencyWorkNote(request, env, params) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;

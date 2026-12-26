@@ -23,12 +23,21 @@ import {
 } from "../lib/repair-agent-actions.js";
 import { parseJsonBody } from "../lib/validation.js";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} BetaAccess */
+/** @typedef {import("../lib/repair-agent-actions.js").RepairReport} RepairReport */
+/** @typedef {import("../../shared/repair-types").RepairActionInput} RepairActionInput */
+/** @typedef {{ ok: true, env: Env, access: BetaAccess, reportId: string, report: ReturnType<typeof reportWithAuditRow>, ctx: ExecutionContext | null }} RepairContext */
+/** @typedef {NonNullable<ReturnType<typeof repairImplementationItemForAction>>} RepairItem */
+/** @typedef {{ ok: boolean, error?: string, status?: number, markdown?: unknown, filename?: unknown, contentType?: unknown }} RepairDocument */
+
+/** @param {Request} request @param {Env} env */
 async function getRepairQueue(request, env) {
   const context = await repairContext(request, env, "/repair-queue");
   if (!context.ok) return context.response;
   return jsonNoStore(await repairQueueResponse(context.env, context.access, context.reportId, context.report));
 }
 
+/** @param {Request} request @param {Env} env */
 async function saveRepairQueue(request, env) {
   const context = await repairContext(request, env, "/repair-queue");
   if (!context.ok) return context.response;
@@ -42,6 +51,7 @@ async function saveRepairQueue(request, env) {
   return jsonNoStore(await repairQueueResponse(context.env, context.access, context.reportId, context.report));
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext | null} [ctx] */
 async function createRepairAction(request, env, ctx = null) {
   const context = await repairContext(request, env, "/repair-actions", ctx);
   if (!context.ok) return context.response;
@@ -58,6 +68,7 @@ async function createRepairAction(request, env, ctx = null) {
   return jsonNoStore({ ok: true, action: agentActionResponse(created.action), queue }, created.status || 201);
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext | null} [ctx] */
 async function updateRepairAction(request, env, ctx = null) {
   const actionId = repairActionIdFromPath(request.url);
   if (!isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
@@ -86,12 +97,15 @@ async function updateRepairAction(request, env, ctx = null) {
   return jsonNoStore({ ok: true, action: agentActionResponse(updated.action), queue });
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext | null} ctx @param {string} suffix
+ * @param {(context: RepairContext, item: RepairItem, action: RepairActionInput) => RepairDocument | Promise<RepairDocument>} build */
 async function repairActionDocument(request, env, ctx, suffix, build) {
   const [reportId, actionId] = repairActionPathParts(request.url, "/api/reports/", suffix);
   if (!reportId || !isSafeUuid(actionId)) return json({ error: "Action not found." }, 404);
   const context = await repairContextForReportId(request, env, reportId, ctx);
   if (!context.ok) return context.response;
 
+  /** @type {RepairActionInput | null} */
   const action = await context.env.WAITLIST_DB.prepare(
     `SELECT * FROM repair_agent_actions WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`
   )
@@ -108,11 +122,13 @@ async function repairActionDocument(request, env, ctx, suffix, build) {
   return markdownDownload(doc);
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext | null} [ctx] */
 const getRepairActionImplementationPack = (request, env, ctx = null) =>
   repairActionDocument(request, env, ctx, "/implementation.md", (context, item, action) =>
     buildRepairImplementationPack({ report: context.report, item, action })
   );
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext | null} [ctx] */
 const getRepairActionProofReceipt = (request, env, ctx = null) =>
   repairActionDocument(request, env, ctx, "/proof.md", async (context, item, action) => {
     const rerun = await ownerProofReport(context, action.rerun_report_id || "");
@@ -120,6 +136,7 @@ const getRepairActionProofReceipt = (request, env, ctx = null) =>
     return buildRepairProofReceipt({ report: context.report, item, action, rerunReport: rerun.report });
   });
 
+/** @param {RepairContext} context @param {string} [reportId] */
 async function ownerProofReport(context, reportId = "") {
   if (!reportId)
     return { ok: false, status: 409, error: "Attach the fixed rerun report before creating a proof receipt." };
@@ -130,11 +147,14 @@ async function ownerProofReport(context, reportId = "") {
   return { ok: true, report: reportWithAuditRow(parsedReport, row, reportId) };
 }
 
+/** @param {Request} request @param {Env} env @param {string} suffix @param {ExecutionContext | null} [ctx] */
 async function repairContext(request, env, suffix, ctx = null) {
   const reportId = reportIdFromActionPath(request.url, suffix);
   return repairContextForReportId(request, env, reportId, ctx);
 }
 
+/** @param {Request} request @param {Env} env @param {string} reportId @param {ExecutionContext | null} [ctx]
+ * @returns {Promise<{ ok: false, response: Response } | RepairContext>} */
 async function repairContextForReportId(request, env, reportId, ctx = null) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { ok: false, response: betaAccessResponse(access) };
@@ -146,11 +166,13 @@ async function repairContextForReportId(request, env, reportId, ctx = null) {
   return { ok: true, env, access, reportId, report, ctx };
 }
 
+/** @param {Env} env @param {BetaAccess} access @param {string} reportId @param {RepairReport} report */
 async function repairQueueResponse(env, access, reportId, report) {
   const items = await ensureRepairQueueRows(env, access, reportId, report);
   return { ok: true, reportId, items, counts: queueCounts(items), updatedAt: new Date().toISOString() };
 }
 
+/** @param {string} rawUrl @param {string} suffix */
 function reportIdFromActionPath(rawUrl, suffix) {
   const pathname = new URL(rawUrl).pathname;
   const prefix = "/api/reports/";
@@ -158,6 +180,7 @@ function reportIdFromActionPath(rawUrl, suffix) {
   return decodeURIComponent(pathname.slice(prefix.length, -suffix.length));
 }
 
+/** @param {string} rawUrl */
 function repairActionIdFromPath(rawUrl) {
   const pathname = new URL(rawUrl).pathname;
   const marker = "/repair-actions/";
@@ -166,9 +189,10 @@ function repairActionIdFromPath(rawUrl) {
   return decodeURIComponent(pathname.slice(index + marker.length));
 }
 
+/** @param {{ status: string, latestAction?: unknown }[]} [items] */
 const queueCounts = (items = []) =>
   items.reduce(
-    (counts, item) => {
+    (/** @type {Record<string, number> & { total: number, withActions: number }} */ counts, item) => {
       counts.total += 1;
       counts[item.status] = (counts[item.status] || 0) + 1;
       if (item.latestAction) counts.withActions += 1;
@@ -188,6 +212,7 @@ const queueCounts = (items = []) =>
     }
   );
 
+/** @param {RepairContext} context @param {string} eventType @param {object} action */
 const scheduleWebhook = (context, eventType, action) =>
   scheduleRepairActionWebhook(
     { ...context, ownerEmail: context.access.ownerEmail, label: "Repair action webhook delivery failed" },

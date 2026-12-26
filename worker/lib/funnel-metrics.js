@@ -143,7 +143,13 @@ function finish(group) {
   };
 }
 
-export function funnelGroups(rows = {}, { now = Date.now(), groupOf, keys = [] } = {}) {
+/** @typedef {{ now?: number, groupOf: (owner: string, at: number) => string | null | undefined, keys?: string[] }} FunnelGroupOptions */
+
+/** @param {{ signups?: object[], trials?: object[], payments?: object[] }} [rows] @param {FunnelGroupOptions} [options] */
+export function funnelGroups(
+  rows = {},
+  { now = Date.now(), groupOf, keys = [] } = /** @type {FunnelGroupOptions} every caller passes groupOf */ ({})
+) {
   const signups = firstSignups(rows.signups || []);
   const trials = byOwner(rows.trials || []);
   const payments = byOwner(rows.payments || []);
@@ -193,6 +199,7 @@ function dodoRefundsByPayment(list) {
   return byPayment;
 }
 
+/** @param {Env} env @param {string} sinceIso @param {{ owners?: string[] | null, signupsSince?: string }} [options] */
 export async function loadFunnelRows(env, sinceIso, { owners: onlyOwners = null, signupsSince = sinceIso } = {}) {
   const db = env.WAITLIST_DB;
   const [signups, trials, charges, refunds, fixPacks, addons] = await Promise.all([

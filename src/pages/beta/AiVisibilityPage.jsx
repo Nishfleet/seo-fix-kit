@@ -42,7 +42,7 @@ import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { InlineNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
-import { shortDate as lookDate } from "../../lib/look-date.js";
+import { longDate, shortDate as lookDate } from "../../lib/look-date.js";
 import {
   silentEngines,
   answerCounts,
@@ -395,7 +395,7 @@ function SiteView({ data, site, sites, engines, view, onSite, onView }) {
     : site.dailyRunning
       ? "Checking your top questions now"
       : site.latest?.finishedAt
-        ? `Last checked ${dateText(site.latest.finishedAt)}`
+        ? `Last checked ${newLook ? longDate(site.latest.finishedAt) : dateText(site.latest.finishedAt)}`
         : data.ready
           ? "First check starts within 15 minutes."
           : "Waiting for checks to be switched on.";

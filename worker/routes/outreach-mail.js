@@ -27,9 +27,14 @@ import { ownerReportRow } from "../lib/report-data.js";
 import { constantTimeEqual } from "../lib/security.js";
 import { parseJson } from "../lib/text.js";
 
+/** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} BetaAccess */
+/** @typedef {import("../lib/outreach-mail.js").MailFetcher} MailFetcher */
+/** @typedef {{ state: string, verifier: string, provider: "google" | "microsoft", ownerEmail: string, accessMode?: string, back: string, expiresAt: number }} PendingConnect The sealed state cookie of a mailbox sign-in, as startMailboxConnect wrote it */
+
 const STATE_TTL_SECONDS = 600;
 const LOCKED = "Sending outreach from your mailbox comes with Pro and Agency Workspace.";
 
+/** @param {Request} request @param {string} value @param {number} maxAge */
 const stateCookie = (request, value, maxAge) =>
   stringifySetCookie({
     name: MAIL_STATE_COOKIE,
@@ -41,8 +46,10 @@ const stateCookie = (request, value, maxAge) =>
     secure: new URL(request.url).protocol === "https:"
   });
 
+/** @param {Request} request */
 const redirectUri = (request) => `${new URL(request.url).origin}${MAIL_CALLBACK_PATH}`;
 
+/** @param {Request} request @param {Env} env @returns {Promise<{ response: Response, access?: undefined } | { access: BetaAccess, response?: undefined }>} */
 async function paidAccess(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -52,11 +59,14 @@ async function paidAccess(request, env) {
   return { access };
 }
 
+/** @param {import("../lib/outreach-mail.js").MailConnectionRow | null} connection */
 function mailboxView(connection) {
   return connection
     ? {
         provider: connection.provider,
-        providerName: MAIL_PROVIDERS[connection.provider] || connection.provider,
+        providerName:
+          /** @type {Readonly<Record<string, string | undefined>>} */ (MAIL_PROVIDERS)[connection.provider] ||
+          connection.provider,
         email: connection.mail_email || "",
         canRead: Boolean(connection.can_read),
         status: connection.status,
@@ -65,6 +75,7 @@ function mailboxView(connection) {
     : null;
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getMailbox(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -81,9 +92,11 @@ export async function getMailbox(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function startMailboxConnect(request, env) {
   const loaded = await paidAccess(request, env);
   if (loaded.response) return loaded.response;
+  /** @type {{ provider?: unknown, back?: unknown }} the request body as JSON */
   const input = await request.json().catch(() => ({}));
   const provider = input?.provider === "microsoft" ? "microsoft" : input?.provider === "google" ? "google" : "";
   if (!provider) return jsonNoStore({ error: "Pick Gmail or Outlook." }, 400);
@@ -118,6 +131,7 @@ export async function startMailboxConnect(request, env) {
   return response;
 }
 
+/** @param {Request} request @param {string | undefined} path @param {string} outcome */
 function backTo(request, path, outcome) {
   const url = new URL(path || "/beta", new URL(request.url).origin);
   url.searchParams.set("mailbox", outcome);
@@ -130,9 +144,11 @@ function backTo(request, path, outcome) {
   return new Response(null, { status: 303, headers });
 }
 
+/** @param {Request} request @param {Env} env @param {{ fetcher?: MailFetcher }} [options] */
 export async function finishMailboxConnect(request, env, { fetcher } = {}) {
   const params = new URL(request.url).searchParams;
   const opened = await openSecret(env, cookieValue(request, MAIL_STATE_COOKIE), mailStateContext());
+  /** @type {PendingConnect | null} */
   const pending = parseJson(opened || "", null);
   if (
     !pending?.ownerEmail ||
@@ -161,6 +177,7 @@ export async function finishMailboxConnect(request, env, { fetcher } = {}) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export async function disconnectMailbox(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -168,6 +185,7 @@ export async function disconnectMailbox(request, env) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function writeTemplate(request, env) {
   const loaded = await paidAccess(request, env);
   if (loaded.response) return loaded.response;
@@ -175,6 +193,7 @@ export async function writeTemplate(request, env) {
   return saved.ok ? jsonNoStore(saved) : jsonNoStore({ error: saved.error }, 400);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function removeTemplate(request, env) {
   const loaded = await paidAccess(request, env);
   if (loaded.response) return loaded.response;
@@ -182,6 +201,8 @@ export async function removeTemplate(request, env) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request @param {Env} env @param {BetaAccess} access
+ * @returns {Promise<{ response: Response, site?: undefined, ownerEmail?: undefined } | { site: string, ownerEmail: string, response?: undefined }>} */
 async function reportSite(request, env, access) {
   const reportId = decodeURIComponent(new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
   const row = await ownerReportRow(env, reportId, access);
@@ -193,6 +214,7 @@ async function reportSite(request, env, access) {
   return { site, ownerEmail: row.owner_email || access.ownerEmail };
 }
 
+/** @param {Request} request @param {Env} env @param {{ fetcher?: MailFetcher }} [options] */
 export async function sendReportOutreach(request, env, { fetcher } = {}) {
   const loaded = await paidAccess(request, env);
   if (loaded.response) return loaded.response;
@@ -210,6 +232,7 @@ export async function sendReportOutreach(request, env, { fetcher } = {}) {
   return jsonNoStore({ ok: true, sent: result.sent });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getReportOutreachMessages(request, env) {
   const loaded = await paidAccess(request, env);
   if (loaded.response) return loaded.response;

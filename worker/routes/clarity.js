@@ -19,9 +19,13 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { sealJson, secretBoxConfigured } from "../lib/secret-box.js";
 
+/** @typedef {{ id?: string } | undefined} ReportParams */
+/** @typedef {import("../lib/clarity.js").ClarityOptions} ClarityRouteOptions */
+
 const OFF_MESSAGE = "Microsoft Clarity imports are switching on soon.";
 const SYNC_NOW_GAP_MS = 5 * 60 * 1000;
 
+/** @param {Request} request @param {Env} env @param {ReportParams} params */
 async function ownedReport(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -31,6 +35,7 @@ async function ownedReport(request, env, params) {
   return { ownerEmail: row.owner_email || access.ownerEmail, host };
 }
 
+/** @param {Request} request @param {Env} env @param {ReportParams} params @param {unknown} _ctx @param {ClarityRouteOptions} [options] */
 export async function getReportClarity(request, env, params, _ctx, options = {}) {
   const owned = await ownedReport(request, env, params);
   if (owned.response) return owned.response;
@@ -42,11 +47,12 @@ export async function getReportClarity(request, env, params, _ctx, options = {})
   });
 }
 
+/** @param {Request} request @param {Env} env @param {ReportParams} params @param {unknown} _ctx @param {ClarityRouteOptions} [options] */
 export async function connectReportClarity(request, env, params, _ctx, options = {}) {
   const owned = await ownedReport(request, env, params);
   if (owned.response) return owned.response;
   if (!secretBoxConfigured(env)) return jsonNoStore({ error: OFF_MESSAGE }, 503);
-  const body = await request.json().catch(() => ({}));
+  const body = /** @type {{ token?: unknown } | null} */ (await request.json().catch(() => ({})));
   const cleaned = cleanClarityToken(body?.token);
   if (cleaned.error) return jsonNoStore({ error: cleaned.error, field: "token" }, 400);
   const now = options.now ?? Date.now();
@@ -95,6 +101,7 @@ export async function connectReportClarity(request, env, params, _ctx, options =
   });
 }
 
+/** @param {Request} request @param {Env} env @param {ReportParams} params @param {unknown} _ctx @param {ClarityRouteOptions} [options] */
 export async function syncReportClarity(request, env, params, _ctx, options = {}) {
   const owned = await ownedReport(request, env, params);
   if (owned.response) return owned.response;
@@ -112,6 +119,7 @@ export async function syncReportClarity(request, env, params, _ctx, options = {}
   return jsonNoStore(result);
 }
 
+/** @param {Request} request @param {Env} env @param {ReportParams} params */
 export async function deleteReportClarity(request, env, params) {
   const owned = await ownedReport(request, env, params);
   if (owned.response) return owned.response;
@@ -126,6 +134,7 @@ export async function deleteReportClarity(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
+/** @param {Request} request @param {Env} env @param {unknown} _ctx @param {{ now?: number }} [options] */
 export async function apiGetClarity(request, env, _ctx, options = {}) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);

@@ -12,13 +12,22 @@ import { emailSender, sendWorkerEmail } from "./email.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 import { buildLostLinkEmail, buildNewLinkEmail } from "./won-link-watch.js";
 
+/** @typedef {ReturnType<typeof profileNewLinks>["links"][number]} NewLinkGroup A new linking site and its pages */
+/** @typedef {NewLinkGroup["entries"][number]} NewLinkEntry */
+/** @typedef {{ source?: string, verified?: string, nofollow?: boolean, target?: unknown, anchor?: unknown, authority?: number | null, vendorRank?: number | null }} LiveLink A backlink that is live now */
+/** @typedef {{ key: string, alerted: number, at: string, url: boolean }} SiteSeen What new_link_alerts holds for a linking site */
+/** @typedef {NewLinkGroup & { reason: string, regained: boolean, site: SiteSeen | undefined, fresh: NewLinkEntry[] }} DueNewLink */
+/** @typedef {{ domain: string, source: string, target: string, anchor: string, nofollow: boolean, authority: number | null, pages: number, regained: true, reason: string }} RestoredLink */
+
 const WEEK_MS = 7 * 86_400_000;
+/** @param {unknown} site */
 const bare = (site) =>
   String(site || "")
     .toLowerCase()
     .replace(/^www\./, "");
 
 const BASELINE = "";
+/** @param {string} url */
 const linkDomain = (url) => {
   try {
     return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
@@ -27,8 +36,13 @@ const linkDomain = (url) => {
   }
 };
 
+/** @template {{ source: string, reason: string }} L
+ * @param {Env} env @param {string} table @param {string} ownerEmail @param {string} host @param {L[]} links @param {number} cap @param {number} now
+ * @param {{ removed?: Set<string> | null, liveKeys?: Set<string> | null }} [state]
+ * @returns {Promise<L[]>} */
 async function pickDue(env, table, ownerEmail, host, links, cap, now, { removed = null, liveKeys = null } = {}) {
   const stamp = new Date(now).toISOString();
+  /** @type {D1Result<{ source_url: string, alerted: number }>} */
   const known = await env.WAITLIST_DB.prepare(
     `SELECT source_url, alerted FROM ${table} WHERE owner_email = ? AND site = ?`
   )
@@ -52,6 +66,7 @@ async function pickDue(env, table, ownerEmail, host, links, cap, now, { removed 
   const held = new Map(
     rows.filter((row) => Number(row.alerted) === 0).map((row) => [linkKey(row.source_url), row.source_url])
   );
+  /** @param {L} link */
   const keyOf = (link) => linkKey(link.source);
   if (first)
     await env.WAITLIST_DB.prepare(
@@ -68,6 +83,7 @@ async function pickDue(env, table, ownerEmail, host, links, cap, now, { removed 
     ).values()
   ];
   if (!due.length) return [];
+  /** @type {{ sent: number } | null} */
   const recent = first
     ? null
     : await env.WAITLIST_DB.prepare(
@@ -103,11 +119,16 @@ async function pickDue(env, table, ownerEmail, host, links, cap, now, { removed 
 const REARM_MS = 30 * 86_400_000;
 const RESTORED = 2;
 const REGAINED = 3;
+/** @param {{ alerted: number }} row */
 const isSettled = (row) => Number(row.alerted) === RESTORED || Number(row.alerted) === REGAINED;
+/** @param {unknown} value */
 const isUrl = (value) => /^https?:\/\//i.test(String(value || ""));
 
+/** @param {Env} env @param {string} ownerEmail @param {string} host @param {NewLinkGroup[]} groups @param {number} now @param {LiveLink[]} [liveLinks] @param {Set<string>} [lostNow]
+ * @returns {Promise<Array<RestoredLink | DueNewLink>>} */
 async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = [], lostNow = new Set()) {
   const stamp = new Date(now).toISOString();
+  /** @type {D1Result<{ source_url: string, reason: string, alerted: number, alerted_at: string | null, created_at: string }>} */
   const known = await env.WAITLIST_DB.prepare(
     `SELECT source_url, reason, alerted, alerted_at, created_at FROM new_link_alerts WHERE owner_email = ? AND site = ?`
   )
@@ -116,6 +137,7 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = [], 
   const rows = known.results || [];
   const first = !rows.length;
   const pagesSeen = new Set(rows.filter((row) => isUrl(row.source_url)).map((row) => linkKey(row.source_url)));
+  /** @type {Map<string, SiteSeen>} */
   const sites = new Map();
   for (const row of rows) {
     if (!row.source_url || row.reason === "page") continue;
@@ -125,18 +147,22 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = [], 
     if (!current || Number(row.alerted) === 0 || (Number(current.alerted) !== 0 && at > current.at))
       sites.set(domain, { key: row.source_url, alerted: Number(row.alerted), at, url: isUrl(row.source_url) });
   }
-  const lost = await env.WAITLIST_DB.prepare(
-    `SELECT source_url, reason, alerted FROM lost_link_alerts WHERE owner_email = ? AND site = ? AND source_url != ''`
-  )
-    .bind(ownerEmail, host)
-    .all()
-    .catch(() => ({ results: [] }));
+  const lost = /** @type {{ results?: { source_url: string, reason: string, alerted: number }[] }} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT source_url, reason, alerted FROM lost_link_alerts WHERE owner_email = ? AND site = ? AND source_url != ''`
+    )
+      .bind(ownerEmail, host)
+      .all()
+      .catch(() => ({ results: [] }))
+  );
   const live = new Map(
     liveLinks.filter((link) => link?.source && link.verified === "live").map((link) => [linkKey(link.source), link])
   );
+  /** @type {RestoredLink[]} */
   const restored = [];
   const lostDomains = new Set();
   const stillLost = new Set();
+  /** @param {string} source @param {number} [state] */
   const settle = (source, state = RESTORED) =>
     env.WAITLIST_DB.prepare(
       lostNow.has(linkKey(source))
@@ -179,6 +205,7 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = [], 
     )
       .bind(ownerEmail, host, link.source, stamp)
       .run();
+  /** @type {DueNewLink[]} */
   const due = [];
   for (const group of groups) {
     const site = sites.get(group.domain);
@@ -202,6 +229,7 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = [], 
     const pick = fresh[0] || group;
     due.push({ ...group, ...pick, reason: pick.nofollow ? "nofollow" : "follow", regained, site, fresh });
   }
+  /** @param {DueNewLink} link @param {number} alerted */
   const remember = async (link, alerted) => {
     await env.WAITLIST_DB.prepare(
       `INSERT INTO new_link_alerts (owner_email, site, source_url, reason, alerted, alerted_at, created_at)
@@ -230,6 +258,7 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = [], 
     return [];
   }
   if (!due.length) return restored;
+  /** @type {{ sent: number } | null} */
   const recent = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS sent FROM new_link_alerts WHERE owner_email = ? AND site = ? AND alerted = 1 AND
       COALESCE(alerted_at, created_at) >= ?`
@@ -272,6 +301,7 @@ export async function linkStateFor(env, linkProfile, host, checked) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site @param {unknown} linkProfile @param {{ now?: number, checked?: unknown[] | null }} [options] */
 export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, { now = Date.now(), checked } = {}) {
   const host = bare(site);
   if (!host) return [];
@@ -291,7 +321,7 @@ export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, 
     domain: link.domain,
     page: link.source,
     reason: link.reason,
-    label: LOST_REASON_LABELS[link.reason] || link.reason,
+    label: /** @type {Readonly<Record<string, string | undefined>>} */ (LOST_REASON_LABELS)[link.reason] || link.reason,
     contact: ""
   }));
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
@@ -316,6 +346,7 @@ export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, 
   return lost;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} site @param {unknown} linkProfile @param {{ now?: number, checked?: unknown[] | null }} [options] */
 export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, { now = Date.now(), checked } = {}) {
   const host = bare(site);
   if (!host) return [];

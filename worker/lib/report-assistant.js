@@ -6,6 +6,8 @@ import { safeFetch } from "../../shared/url-safety.js";
 
 export const ASSISTANT_CALL_USD = 0.05;
 
+/** @param {Env} env @param {{ ownerEmail: string, accessMode: unknown, report: { id?: string } & import("../../shared/report-assistant.js").AssistantReport, question: string, history?: { question: string, answer: string }[] }} input
+ * @param {{ fetcher?: import("./ai-page-fixes.js").AiFetcher, now?: number }} [options] */
 export async function askReport(
   env,
   { ownerEmail, accessMode, report, question, history = [] },

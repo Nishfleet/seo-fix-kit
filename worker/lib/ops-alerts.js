@@ -20,7 +20,7 @@ export function alertNeedsRetry(row, now) {
 
 /** @typedef {(line: string) => Promise<{ delivered: boolean, error?: string }>} AlertSender */
 
-/** @param {any} db @param {string} digestKey @param {string} line @param {AlertSender} deliver */
+/** @param {D1Database} db @param {string} digestKey @param {string} line @param {AlertSender} deliver */
 async function deliverRow(db, digestKey, line, deliver) {
   const outcome = await deliver(line).then(
     ({ delivered, error = "" }) => ({
@@ -36,7 +36,7 @@ async function deliverRow(db, digestKey, line, deliver) {
     .run();
 }
 
-/** @param {any} db @param {{ digest_key: string, attempts: number }} row @param {string} at */
+/** @param {D1Database} db @param {{ digest_key: string, attempts: number }} row @param {string} at */
 async function claimRetry(db, row, at) {
   const claimed = await db
     .prepare(
@@ -48,7 +48,7 @@ async function claimRetry(db, row, at) {
   return claimed?.meta?.changes > 0;
 }
 
-/** @param {any} db @param {{ digestKey: string, alertKey: string, kind: string, line: string, at: string, closedAt: string }} episode */
+/** @param {D1Database} db @param {{ digestKey: string, alertKey: string, kind: string, line: string, at: string, closedAt: string }} episode */
 async function insertClaimed(db, { digestKey, alertKey, kind, line, at, closedAt }) {
   const inserted = await db
     .prepare(
@@ -61,12 +61,16 @@ async function insertClaimed(db, { digestKey, alertKey, kind, line, at, closedAt
   return inserted?.meta?.changes > 0;
 }
 
-/** @param {{ WAITLIST_DB: any }} env @param {Array<{ key: string, line: string }>} conditions @param {AlertSender} deliver @param {number} [now] */
+/** @typedef {{ digest_key: string, alert_key: string, status: string, attempts: number, summary_json: string, updated_at: string }} DigestRun An ops_digest_runs row */
+
+/** @param {{ WAITLIST_DB: D1Database }} env @param {Array<{ key: string, line: string }>} conditions @param {AlertSender} deliver @param {number} [now] */
 export async function syncAlertEpisodes(env, conditions, deliver, now = Date.now()) {
   const db = env.WAITLIST_DB;
   const at = new Date(now).toISOString();
+  /** @type {Map<string, { key: string, line: string }>} */
   const active = new Map();
   for (const condition of conditions) if (!active.has(condition.key)) active.set(condition.key, condition);
+  /** @type {D1Result<DigestRun>} */
   const { results: open = [] } = await db
     .prepare(
       `SELECT digest_key, alert_key, status, attempts, summary_json, updated_at FROM ops_digest_runs
@@ -101,6 +105,7 @@ export async function syncAlertEpisodes(env, conditions, deliver, now = Date.now
     if (await insertClaimed(db, { ...resolved, closedAt: at })) await deliverRow(db, digestKey, line, deliver);
   }
 
+  /** @type {D1Result<Omit<DigestRun, "alert_key">>} */
   const { results: unsent = [] } = await db
     .prepare(
       `SELECT digest_key, status, attempts, summary_json, updated_at FROM ops_digest_runs

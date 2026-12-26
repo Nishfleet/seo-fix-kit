@@ -47,6 +47,8 @@ interface EnvVars {
   SEOFIXKIT_WEBHOOK_MAX_ATTEMPTS?: string;
   SEOFIXKIT_WEBHOOK_TIMEOUT_MS?: string;
   SEOFIXKIT_WEBHOOK_EVENT_BUDGET_MS?: string;
+  /** "true" once Google has approved the webmasters scope, so sitemap submission can be offered (worker/lib/google-oauth.js). */
+  GOOGLE_SITEMAP_SCOPE_READY?: string;
 }
 
 interface EnvSecrets {
@@ -76,10 +78,17 @@ interface EnvSecrets {
   DODO_SEOFIXKIT_WEBHOOK_SECRET?: string;
   FIX_APPLY_ENCRYPTION_KEY?: string;
   FIX_APPLY_ENCRYPTION_KEY_PREVIOUS?: string;
+  /** Derives each customer site's IndexNow key (worker/lib/index-now-sites.js); FIX_APPLY_ENCRYPTION_KEY when unset. */
+  INDEX_NOW_SITE_SECRET?: string;
   SHOPIFY_API_KEY?: string;
   SHOPIFY_API_SECRET?: string;
   SHOPIFY_THEME_WRITES?: string;
   SHOPIFY_TRANSLATION_WRITES?: string;
+  /** HubSpot and Wix fix-apply OAuth apps (worker/lib/fix-connections.js). */
+  HUBSPOT_CLIENT_ID?: string;
+  HUBSPOT_CLIENT_SECRET?: string;
+  WIX_APP_ID?: string;
+  WIX_APP_SECRET?: string;
   WEBFLOW_CLIENT_ID?: string;
   WEBFLOW_CLIENT_SECRET?: string;
   WEBFLOW_EU_CLIENT_ID?: string;
@@ -147,6 +156,10 @@ interface EnvSecrets {
   TRAFFIC_TRANCO?: string;
   DATAFORSEO_LOGIN?: string;
   AI_MODE_TRACKING?: string;
+  /** "false" stops the queued DataForSEO rank checks (worker/lib/rank-queue.js rankQueueOn). */
+  RANK_QUEUE?: string;
+  /** Comma-separated order of Google results providers (worker/lib/provider-router.js). */
+  SERP_ROUTE?: string;
   PAID_BACKLINKS?: string;
   DATAFORSEO_PASSWORD?: string;
   DATA_SPEND_DAILY_USD?: string;

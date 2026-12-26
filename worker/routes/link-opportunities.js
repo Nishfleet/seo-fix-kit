@@ -17,9 +17,14 @@ import { VideoFactsError, videoFactsFor, videoFactsOn } from "../lib/video-facts
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
+/** @typedef {NonNullable<Awaited<ReturnType<typeof readOwnedReport>>>["report"]} OwnedReport */
+
+/** @param {string} rawUrl */
 const reportIdFromPath = (rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
 
+/** @param {Request} request @param {Env} env
+ * @returns {Promise<{ response: Response, ownerEmail?: undefined, report?: undefined } | { response?: undefined, ownerEmail: string, report: OwnedReport }>} */
 async function ownedReport(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -33,6 +38,7 @@ async function ownedReport(request, env) {
   };
 }
 
+/** @param {Request} request @param {Env} env @param {string} ownerEmail @param {Parameters<typeof linkOpportunitiesFor>[2] & { url?: string }} report */
 async function writeOutreach(request, env, ownerEmail, report) {
   const input = await request.json().catch(() => null);
   const site = registrableDomain(report.url || "");
@@ -41,18 +47,21 @@ async function writeOutreach(request, env, ownerEmail, report) {
   return saved.ok ? jsonNoStore({ ok: true, outreach: saved.outreach }) : jsonNoStore({ error: saved.error }, 400);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getReportLinkOpportunities(request, env) {
   const loaded = await ownedReport(request, env);
   if (loaded.response) return loaded.response;
   return jsonNoStore({ ok: true, links: await linkOpportunitiesFor(env, loaded.ownerEmail, loaded.report) });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function saveReportOutreach(request, env) {
   const loaded = await ownedReport(request, env);
   if (loaded.response) return loaded.response;
   return writeOutreach(request, env, loaded.ownerEmail, loaded.report);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiGetLinkOpportunities(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -66,6 +75,7 @@ export async function apiGetLinkOpportunities(request, env) {
   return jsonNoStore({ ok: true, links });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiSaveOutreach(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -77,6 +87,7 @@ export async function apiSaveOutreach(request, env) {
   return writeOutreach(request, env, access.ownerEmail, resolved.report);
 }
 
+/** @param {unknown} error */
 const outreachError = (error) =>
   isAiBudgetError(error)
     ? aiPausedResponse()
@@ -84,6 +95,7 @@ const outreachError = (error) =>
       ? jsonNoStore({ error: error.message, code: error.code }, error.status)
       : jsonNoStore({ error: "That didn't work. Try again." }, 502);
 
+/** @param {Request} request @param {Env} env */
 export async function reportLinkOutreach(request, env) {
   const loaded = await ownedReport(request, env);
   if (loaded.response) return loaded.response;
@@ -140,7 +152,10 @@ export async function reportLinkOutreach(request, env) {
       const body = await request.json().catch(() => ({}));
       const domain = registrableDomain(body?.domain || "");
       if (!domain) return jsonNoStore({ error: "Pass the prospect's domain." }, 400);
-      const links = await linkOpportunitiesFor(env, loaded.ownerEmail, loaded.report);
+      const links =
+        /** @type {Partial<Extract<Awaited<ReturnType<typeof linkOpportunitiesFor>>, { opportunities: unknown }>>} the empty result has neither list */ (
+          await linkOpportunitiesFor(env, loaded.ownerEmail, loaded.report)
+        );
       const opportunity = [...(links.opportunities || []), ...(links.outreach || [])].find(
         (row) => row.domain === domain
       ) || { domain, reasons: [] };

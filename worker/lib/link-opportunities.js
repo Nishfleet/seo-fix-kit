@@ -13,6 +13,15 @@ const SERP_LATEST_DAYS = 90;
 const AI_CITATION_DAYS = 45;
 const AUTHORITY_LOOKUPS = 60;
 
+/** @typedef {{ keyword: string, market: string, checked_at: string, position: number | null, url: string | null, results_json: string | null, ai_sources_json: string | null }} SerpDbRow */
+/** @typedef {{ host: string, provider: string, prompt: string, listUrl?: string, listTitle?: string }} AiCitation */
+/** @typedef {{ domain?: unknown, status?: unknown, linkUrl?: unknown, link_url?: unknown, note?: unknown }} OutreachInput */
+/** @typedef {{ prospect_domain: string, status: string, note: string, link_url: string, contacted_at: string | null, replied_at: string | null, won_at: string | null, updated_at: string }} OutreachDbRow */
+/** @typedef {{ domain: string, status: string, note: string, linkUrl: string, contactedAt: string | null, repliedAt: string | null, wonAt: string | null, updatedAt: string }} SavedOutreach */
+/** @typedef {{ signals_json: string | null, log_from: string, log_to: string, analyzed_at: string }} LogDbRow */
+/** @typedef {{ url?: string, origin?: string, linkProfile?: { target?: { topReferringDomains?: { domain: string }[] } | null, backlinks?: { links?: { source: string }[] } | null, competitors?: { domain: string }[], linkGap?: unknown[] } | null, backlinkAudit?: { rows?: { live?: boolean, sourceUrl?: string }[] } | null, rankTracking?: { competitors?: string[] } | null, pages?: { url?: string, title?: string }[], serviceCity?: { cities?: string[] } | null } | null | undefined} LinkReport */
+
+/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {number} now @returns {Promise<SerpDbRow[]>} */
 async function serpRows(env, ownerEmail, siteDomain, now) {
   const since = new Date(now - SERP_HISTORY_DAYS * DAY_MS).toISOString();
   const rows = await env.WAITLIST_DB.prepare(
@@ -21,11 +30,13 @@ async function serpRows(env, ownerEmail, siteDomain, now) {
   )
     .bind(ownerEmail, siteDomain, since)
     .all();
-  return rows.results || [];
+  return /** @type {SerpDbRow[]} */ (rows.results || []);
 }
 
+/** @param {SerpDbRow[]} rows @param {number} now */
 function latestSerps(rows, now) {
   const since = new Date(now - SERP_LATEST_DAYS * DAY_MS).toISOString();
+  /** @type {Map<string, { keyword: string, position: number, url: string, results: { position: number, url: string }[], aiSources: unknown[] | null }>} */
   const latest = new Map();
   for (const row of rows) {
     if (row.checked_at < since || latest.has(row.keyword)) continue;
@@ -33,13 +44,17 @@ function latestSerps(rows, now) {
       keyword: row.keyword,
       position: Number(row.position) || 0,
       url: row.url || "",
-      results: parseJson(row.results_json, []).map(([position, url]) => ({ position, url })),
+      results: parseJson(row.results_json, []).map(
+        (/** @type {[number, string]} stored [position, url] pairs */ [position, url]) => ({ position, url })
+      ),
       aiSources: row.ai_sources_json === null ? null : parseJson(row.ai_sources_json, [])
     });
   }
   return [...latest.values()];
 }
 
+/** @param {Partial<Env> | null | undefined} env @param {string} ownerEmail @param {string} siteDomain
+ * @param {{ summary?: { from?: string, to?: string } | null, links?: unknown } | null | undefined} analysis @param {string} [now] */
 export async function saveLogSignals(env, ownerEmail, siteDomain, analysis, now = new Date().toISOString()) {
   if (!env?.WAITLIST_DB || !ownerEmail || !siteDomain || !analysis?.links) return;
   try {
@@ -62,6 +77,8 @@ export async function saveLogSignals(env, ownerEmail, siteDomain, analysis, now 
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {OutreachInput | null | undefined} input @param {string} [now]
+ * @returns {Promise<{ ok: false, error: string, outreach?: undefined } | { ok: true, outreach: SavedOutreach, error?: undefined }>} */
 export async function saveOutreach(env, ownerEmail, siteDomain, input, now = new Date().toISOString()) {
   const prospect = registrableDomain(input?.domain);
   const status = outreachStatus(input?.status);
@@ -71,7 +88,7 @@ export async function saveOutreach(env, ownerEmail, siteDomain, input, now = new
   if (linkUrl && !/^https?:\/\/[^\s]+$/i.test(linkUrl)) {
     return { ok: false, error: "The link URL must start with http:// or https://." };
   }
-  const stamp = (step) => (["contacted", "replied", "won"].indexOf(status) >= step ? now : null);
+  const stamp = (/** @type {number} */ step) => (["contacted", "replied", "won"].indexOf(status) >= step ? now : null);
   await env.WAITLIST_DB.prepare(
     `INSERT INTO outreach_prospects (owner_email, site_domain, prospect_domain, status, note, link_url, contacted_at,
       replied_at, won_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -97,11 +114,13 @@ export async function saveOutreach(env, ownerEmail, siteDomain, input, now = new
       now
     )
     .run();
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM outreach_prospects WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ?`
-  )
-    .bind(ownerEmail, siteDomain, prospect)
-    .first();
+  const row = /** @type {OutreachDbRow} the row was just upserted */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT * FROM outreach_prospects WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ?`
+    )
+      .bind(ownerEmail, siteDomain, prospect)
+      .first()
+  );
   return {
     ok: true,
     outreach: {
@@ -117,7 +136,8 @@ export async function saveOutreach(env, ownerEmail, siteDomain, input, now = new
   };
 }
 
-/** @returns {Promise<{ citations: any[], rivals: string[] }>} who the site's AI answers cite, and the rivals its AI
+/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {number} now
+ * @returns {Promise<{ citations: AiCitation[], rivals: string[] }>} who the site's AI answers cite, and the rivals its AI
  * visibility tracking names, so a rival cited in those answers is never offered as a link prospect */
 async function aiCitations(env, ownerEmail, siteDomain, now) {
   const sites = await env.WAITLIST_DB.prepare(
@@ -125,11 +145,15 @@ async function aiCitations(env, ownerEmail, siteDomain, now) {
   )
     .bind(ownerEmail)
     .all();
-  const tracked = (sites.results || []).filter((row) => registrableDomain(row.target_host) === siteDomain);
+  const tracked = /** @type {{ id: string, target_host: string, competitors_json: string | null }[]} */ (
+    sites.results || []
+  ).filter((row) => registrableDomain(row.target_host) === siteDomain);
   const ids = tracked.map((row) => row.id);
   const rivals = tracked.flatMap((row) =>
     parseJson(row.competitors_json, [])
-      .map((rival) => (typeof rival === "string" ? rival : rival?.url || rival?.domain || ""))
+      .map((/** @type {string | { url?: string, domain?: string } | null} */ rival) =>
+        typeof rival === "string" ? rival : rival?.url || rival?.domain || ""
+      )
       .filter(Boolean)
   );
   if (!ids.length) return { citations: [], rivals };
@@ -140,13 +164,21 @@ async function aiCitations(env, ownerEmail, siteDomain, now) {
   )
     .bind(...ids, new Date(now - AI_CITATION_DAYS * DAY_MS).toISOString())
     .all();
-  const cited = (rows.results || []).flatMap((row) =>
-    parseJson(row.cited_hosts_json, []).map((host) => ({ host, provider: row.provider, prompt: row.prompt }))
+  const cited = /** @type {{ provider: string, prompt: string, cited_hosts_json: string }[]} */ (
+    rows.results || []
+  ).flatMap((row) =>
+    parseJson(row.cited_hosts_json, []).map((/** @type {string} */ host) => ({
+      host,
+      provider: row.provider,
+      prompt: row.prompt
+    }))
   );
   return { citations: [...cited, ...(await aiListsWithoutYou(env, ids))], rivals };
 }
 
+/** @param {Env} env @param {string[]} siteIds */
 async function aiListsWithoutYou(env, siteIds) {
+  /** @type {AiCitation[]} */
   const out = [];
   for (const id of siteIds.slice(0, 5)) {
     const run = await env.WAITLIST_DB.prepare(
@@ -169,6 +201,7 @@ async function aiListsWithoutYou(env, siteIds) {
   return out;
 }
 
+/** @param {LinkReport} report */
 function existingLinkers(report) {
   const profile = report?.linkProfile;
   return [
@@ -178,6 +211,7 @@ function existingLinkers(report) {
   ];
 }
 
+/** @param {LinkReport} report */
 function competitorDomains(report) {
   return [
     ...(report?.linkProfile?.competitors || []).map((row) => row.domain),
@@ -185,15 +219,18 @@ function competitorDomains(report) {
   ];
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {LinkReport} report @param {number} [now] */
 export async function linkOpportunitiesFor(env, ownerEmail, report, now = Date.now()) {
   const site = registrableDomain(report?.url || report?.origin || "");
   if (!site) return { status: "empty", site: "" };
   const [snapshots, ai, logRow, outreachRows, blocked, elsewhere] = await Promise.all([
     serpRows(env, ownerEmail, site, now),
     aiCitations(env, ownerEmail, site, now),
-    env.WAITLIST_DB.prepare(`SELECT * FROM log_signals WHERE owner_email = ? AND site_domain = ?`)
-      .bind(ownerEmail, site)
-      .first(),
+    /** @type {Promise<LogDbRow | null>} */ (
+      env.WAITLIST_DB.prepare(`SELECT * FROM log_signals WHERE owner_email = ? AND site_domain = ?`)
+        .bind(ownerEmail, site)
+        .first()
+    ),
     env.WAITLIST_DB.prepare(
       `SELECT * FROM outreach_prospects WHERE owner_email = ? AND site_domain = ? ORDER BY updated_at DESC LIMIT 1000`
     )
@@ -222,6 +259,7 @@ export async function linkOpportunitiesFor(env, ownerEmail, report, now = Date.n
     .filter((row) => row.authority === null)
     .slice(0, AUTHORITY_LOOKUPS)
     .map((row) => row.domain);
+  /** @type {Map<string, number>} */
   const authority = new Map();
   await runBounded(missing, 8, async (domain) => {
     const row = await lookupDomain(env, domain).catch(() => null);

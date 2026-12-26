@@ -8,6 +8,13 @@ import { logOfferEntitlementEvent } from "./billing/plan-entitlements.js";
 
 const SHOPIFY_CHARGE = /^gid:\/\/shopify\/(?:AppPurchaseOneTime|AppSubscription)\/\d+$/;
 const SHOPIFY_ENDED = new Set(["CANCELLED", "DECLINED", "EXPIRED"]);
+/** @typedef {{ id: string, status: string | null, payment_id: string, payment_amount: number | null, payment_currency: string | null, refund_amount: number | null, refunded_at?: string | null }} FixRequestRow The fix_requests columns a refund reads */
+/** @typedef {{ payment_id: string, addon_key: string, amount: number | null, refunded_at: string | null }} AddonRow The addon_purchases columns a refund reads */
+/** @typedef {{ id: string, owner_email: string, offer_key: string, status: string, subscription_id: string }} PlanRow The offer_entitlements columns a refund reads */
+/** @typedef {{ id: string, status: string | null, refunded: number, full: boolean }} FixRequestRefund */
+/** @typedef {{ ok: boolean, chargeId: string, fixRequest?: FixRequestRefund, addon?: { key: string, revoked: boolean, full: boolean } }} RefundResult */
+
+/** @type {Record<string, string>} */
 const PLAN_NAMES = { proof_monitoring: "Pro plan", agency_workspace: "Agency Workspace plan" };
 
 const RefundBody = z.object({
@@ -16,32 +23,37 @@ const RefundBody = z.object({
   reason: text(300).nullish()
 });
 
+/** @param {unknown} value */
 export function shopifyChargeIds(value) {
   const raw = String(value || "").trim();
   if (/^\d+$/.test(raw)) return [`gid://shopify/AppPurchaseOneTime/${raw}`, `gid://shopify/AppSubscription/${raw}`];
   return SHOPIFY_CHARGE.test(raw) ? [raw] : [];
 }
 
+/** @param {Request} request @param {Env} env */
 async function listShopifyPurchases(request, env) {
   const admin = await adminAccessStatus(request, env, "list-shopify-purchases");
   if (!admin.ok) return adminDeniedJson(admin);
-  const [fixRequests, addons, plans] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT id, payment_customer_email AS buyer, target_host, payment_id, payment_amount, payment_currency, refund_amount, status, paid_at
+  const [fixRequests, addons, plans] =
+    /** @type {[D1Result<{ id: string, buyer: string, target_host: string | null, payment_id: string, payment_amount: number | null, payment_currency: string | null, refund_amount: number | null, status: string, paid_at: string }>, D1Result<{ payment_id: string, owner_email: string, addon_key: string, amount: number | null, currency: string | null, created_at: string, refunded_at: string | null }>, D1Result<{ subscription_id: string, owner_email: string, offer_key: string, status: string, created_at: string, revoked_at: string | null, prorated: number }>]} rows of the SELECTs below */ (
+      await Promise.all([
+        env.WAITLIST_DB.prepare(
+          `SELECT id, payment_customer_email AS buyer, target_host, payment_id, payment_amount, payment_currency, refund_amount, status, paid_at
          FROM fix_requests WHERE payment_id LIKE 'gid://shopify/%' ORDER BY paid_at DESC LIMIT 50`
-    ).all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT payment_id, owner_email, addon_key, amount, currency, created_at, refunded_at
+        ).all(),
+        env.WAITLIST_DB.prepare(
+          `SELECT payment_id, owner_email, addon_key, amount, currency, created_at, refunded_at
          FROM addon_purchases WHERE payment_id LIKE 'gid://shopify/%' ORDER BY created_at DESC LIMIT 50`
-    ).all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT subscription_id, owner_email, offer_key, status, created_at, revoked_at,
+        ).all(),
+        env.WAITLIST_DB.prepare(
+          `SELECT subscription_id, owner_email, offer_key, status, created_at, revoked_at,
               EXISTS (SELECT 1 FROM offer_entitlement_events e WHERE e.entitlement_id = offer_entitlements.id
                 AND e.event = 'subscription_inactive' AND e.detail_json LIKE '%cancelled_in_app%') AS prorated
          FROM offer_entitlements WHERE provider = 'shopify' AND subscription_id LIKE 'gid://shopify/AppSubscription/%'
         ORDER BY created_at DESC LIMIT 50`
-    ).all()
-  ]);
+        ).all()
+      ])
+    );
   const purchases = [
     ...(fixRequests.results || []).map((row) => ({
       chargeId: row.payment_id,
@@ -79,6 +91,8 @@ async function listShopifyPurchases(request, env) {
   return jsonNoStore({ ok: true, purchases });
 }
 
+/** @param {Env} env @param {FixRequestRow} row @param {number} amount @param {string} reason @param {string} chargeId @param {string} now
+ * @returns {Promise<FixRequestRefund>} */
 async function refundFixRequest(env, row, amount, reason, chargeId, now) {
   const paid = Number(row.payment_amount) || 0;
   const already = Number(row.refund_amount) || 0;
@@ -124,8 +138,10 @@ async function refundFixRequest(env, row, amount, reason, chargeId, now) {
   return { id: row.id, status: full ? "refunded" : row.status, refunded: total, full };
 }
 
+/** @param {Env} env @param {PlanRow[]} plans */
 async function proratedOnCancel(env, plans) {
   const holders = plans.map(() => "?").join(", ");
+  /** @type {{ yes: number } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT 1 AS yes FROM offer_entitlement_events WHERE entitlement_id IN (${holders})
       AND event = 'subscription_inactive' AND detail_json LIKE '%cancelled_in_app%' LIMIT 1`
@@ -135,6 +151,7 @@ async function proratedOnCancel(env, plans) {
   return Boolean(row?.yes);
 }
 
+/** @param {Env} env @param {PlanRow[]} plans @param {{ chargeId: string, amount: number, reason: string, now: string }} refund */
 async function refundShopifyPlan(env, plans, { chargeId, amount, reason, now }) {
   const prorated = await proratedOnCancel(env, plans);
   if (prorated && !amount) {
@@ -158,7 +175,10 @@ async function refundShopifyPlan(env, plans, { chargeId, amount, reason, now }) 
       try {
         await cancelShopifySubscription(connection, chargeId, { prorate: false });
       } catch (error) {
-        console.error("Shopify cancel after refund failed", error?.message);
+        console.error(
+          "Shopify cancel after refund failed",
+          /** @type {{ message?: string } | null | undefined} */ (error)?.message
+        );
         const current = await shopifyCharge(connection, chargeId).catch(() => null);
         if (!current || !SHOPIFY_ENDED.has(current.status)) {
           return {
@@ -203,6 +223,7 @@ async function refundShopifyPlan(env, plans, { chargeId, amount, reason, now }) 
   };
 }
 
+/** @param {Request} request @param {Env} env */
 async function recordShopifyRefund(request, env) {
   const admin = await adminAccessStatus(request, env, "record-shopify-refund");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -216,19 +237,22 @@ async function recordShopifyRefund(request, env) {
   const reason = parsed.data.reason || "";
   const now = new Date().toISOString();
   const holders = ids.map(() => "?").join(", ");
-  const [fixRequest, addon, planRows] = await Promise.all([
-    env.WAITLIST_DB.prepare(`SELECT * FROM fix_requests WHERE payment_id IN (${holders}) LIMIT 1`)
-      .bind(...ids)
-      .first(),
-    env.WAITLIST_DB.prepare(`SELECT * FROM addon_purchases WHERE payment_id IN (${holders}) LIMIT 1`)
-      .bind(...ids)
-      .first(),
-    env.WAITLIST_DB.prepare(
-      `SELECT * FROM offer_entitlements WHERE provider = 'shopify' AND subscription_id IN (${holders})`
-    )
-      .bind(...ids)
-      .all()
-  ]);
+  const [fixRequest, addon, planRows] =
+    /** @type {[FixRequestRow | null, AddonRow | null, D1Result<PlanRow>]} rows of the SELECTs below */ (
+      await Promise.all([
+        env.WAITLIST_DB.prepare(`SELECT * FROM fix_requests WHERE payment_id IN (${holders}) LIMIT 1`)
+          .bind(...ids)
+          .first(),
+        env.WAITLIST_DB.prepare(`SELECT * FROM addon_purchases WHERE payment_id IN (${holders}) LIMIT 1`)
+          .bind(...ids)
+          .first(),
+        env.WAITLIST_DB.prepare(
+          `SELECT * FROM offer_entitlements WHERE provider = 'shopify' AND subscription_id IN (${holders})`
+        )
+          .bind(...ids)
+          .all()
+      ])
+    );
   const plans = planRows.results || [];
   const chargeId = fixRequest?.payment_id || addon?.payment_id || plans[0]?.subscription_id || ids[0];
   if (!fixRequest && !addon && !plans.length) {
@@ -247,6 +271,7 @@ async function recordShopifyRefund(request, env) {
     await logAdminAction(request, env, "record-shopify-refund", false, admin.actorEmail, chargeId);
     return jsonNoStore({ error: "This charge is already refunded in full.", code: "ALREADY_REFUNDED" }, 409);
   }
+  /** @type {RefundResult} */
   const result = { ok: true, chargeId };
   if (fixRequest) result.fixRequest = await refundFixRequest(env, fixRequest, amount, reason, chargeId, now);
   if (addon) {

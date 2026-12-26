@@ -16,18 +16,28 @@ import { safeFetch } from "../../shared/url-safety.js";
 import { stoppedHosts } from "./site-lifecycle.js";
 import { openJson, secretBoxConfigured } from "./secret-box.js";
 
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} ClarityFetcher */
+/** @typedef {{ owner_email: string, target_host: string, token_sealed: string, token_hint?: string | null, status: string, last_sync_at?: string | null, last_attempt_at?: string | null, last_day?: string | null, calls_day?: string | null, calls_used?: number | null, last_error?: string | null, created_at?: string }} ClarityConnection A clarity_connections row */
+/** @typedef {{ ok: boolean, error?: string, auth?: boolean, limited?: boolean, skipped?: string, day?: string, pages?: number, aiSessions?: number, warning?: string }} ClaritySync */
+/** @typedef {{ at: string, error?: string, status?: string, syncedAt?: string, day?: string }} ClarityRecord */
+/** @typedef {{ fetcher?: ClarityFetcher, now?: number }} ClarityOptions */
+
 const DAY_MS = 86_400_000;
 export const CLARITY_SYNCS_PER_TICK = 5;
 export const CLARITY_RETRY_MS = 3 * 60 * 60 * 1000;
 
+/** @param {string} ownerEmail @param {unknown} host */
 export const claritySealContext = (ownerEmail, host) => `clarity:${ownerEmail}:${siteHost(host)}`;
 
+/** @param {string} input @param {RequestInit} [init] */
 export function clarityFetch(input, init) {
   return safeFetch(input, init);
 }
 
+/** @param {number} ms */
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} host @returns {Promise<ClarityConnection | null>} */
 export async function loadClarityConnection(env, ownerEmail, host) {
   return env.WAITLIST_DB.prepare(
     `SELECT owner_email, target_host, token_sealed, token_hint, status, last_sync_at, last_attempt_at, last_day,
@@ -38,12 +48,14 @@ export async function loadClarityConnection(env, ownerEmail, host) {
     .first();
 }
 
+/** @param {ClarityConnection | null | undefined} connection @param {number} [now] */
 export function callsLeft(connection, now = Date.now()) {
   if (!connection) return CLARITY_OUR_DAILY_CALLS;
   const used = connection.calls_day === isoDay(now) ? Number(connection.calls_used) || 0 : 0;
   return Math.max(0, CLARITY_OUR_DAILY_CALLS - used);
 }
 
+/** @param {ClarityFetcher} fetcher @param {{ url: string, init: RequestInit }} request @returns {Promise<{ error?: string, auth?: boolean, payload?: unknown }>} */
 async function claritySend(fetcher, request) {
   try {
     const response = await fetcher(request.url, { ...request.init, signal: AbortSignal.timeout(20_000) });
@@ -55,6 +67,7 @@ async function claritySend(fetcher, request) {
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} host @param {ClarityRecord} fields */
 async function record(env, ownerEmail, host, fields) {
   await env.WAITLIST_DB.prepare(
     `UPDATE clarity_connections SET status = COALESCE(?, status), last_sync_at = COALESCE(?, last_sync_at),
@@ -72,6 +85,7 @@ async function record(env, ownerEmail, host, fields) {
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} host @param {number} calls @param {number} now */
 async function spendCalls(env, ownerEmail, host, calls, now) {
   const today = isoDay(now);
   const result = await env.WAITLIST_DB.prepare(
@@ -83,11 +97,13 @@ async function spendCalls(env, ownerEmail, host, calls, now) {
   return Number(result?.meta?.changes || 0) === 1;
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} host @param {ClarityOptions} [options] @returns {Promise<ClaritySync>} */
 export async function syncClarity(env, ownerEmail, host, { fetcher = clarityFetch, now = Date.now() } = {}) {
   const at = new Date(now).toISOString();
   const name = siteHost(host);
   const connection = await loadClarityConnection(env, ownerEmail, name);
   if (!connection) return { ok: false, error: "Connect Microsoft Clarity first." };
+  /** @type {string} */
   let token;
   try {
     token = (await openJson(env, connection.token_sealed, claritySealContext(ownerEmail, name))).token;
@@ -101,9 +117,10 @@ export async function syncClarity(env, ownerEmail, host, { fetcher = clarityFetc
     await record(env, ownerEmail, name, { at, error: connection.last_error || "" });
     return { ok: false, error, limited: true };
   }
+  /** @type {unknown[]} */
   const payloads = [];
   for (const dimensions of CLARITY_PULLS) {
-    const result = await claritySend(fetcher, clarityRequest(token, dimensions, 1));
+    const result = await claritySend(fetcher, clarityRequest(token, /** @type {string[]} */ (dimensions), 1));
     if (result.error) {
       await record(env, ownerEmail, name, {
         at,
@@ -173,6 +190,7 @@ export async function syncClarity(env, ownerEmail, host, { fetcher = clarityFetc
   };
 }
 
+/** @param {Env} env @param {ClarityOptions} [options] */
 export async function syncDueClarity(env, { fetcher = clarityFetch, now = Date.now() } = {}) {
   if (!secretBoxConfigured(env)) return [];
   const midnight = `${isoDay(now)}T00:00:00.000Z`;
@@ -183,11 +201,13 @@ export async function syncDueClarity(env, { fetcher = clarityFetch, now = Date.n
   )
     .bind(midnight, retry, CLARITY_SYNCS_PER_TICK)
     .all();
+  /** @type {ClaritySync[]} */
   const results = [];
+  /** @type {Map<string, Awaited<ReturnType<typeof stoppedHosts>>>} */
   const stopped = new Map();
-  for (const row of due.results || []) {
+  for (const row of /** @type {{ owner_email: string, target_host: string }[]} */ (due.results || [])) {
     if (!stopped.has(row.owner_email)) stopped.set(row.owner_email, await stoppedHosts(env, row.owner_email));
-    if (stopped.get(row.owner_email).has(row.target_host)) {
+    if (stopped.get(row.owner_email)?.has(row.target_host)) {
       await record(env, row.owner_email, row.target_host, {
         at: new Date(now).toISOString(),
         error: "Paused while this site is stopped."
@@ -208,6 +228,7 @@ export async function syncDueClarity(env, { fetcher = clarityFetch, now = Date.n
   return results;
 }
 
+/** @param {ClarityConnection | null | undefined} connection @param {number} [now] */
 export function connectionView(connection, now = Date.now()) {
   if (!connection) return null;
   return {
@@ -221,10 +242,11 @@ export function connectionView(connection, now = Date.now()) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} host @param {string} sinceDay */
 export async function clarityRows(env, ownerEmail, host, sinceDay) {
   const name = siteHost(host);
   const columns = Object.values(CLARITY_FRICTION)
-    .map((spec) => `SUM(${spec.column}) AS ${spec.column}`)
+    .map((/** @type {{ column: string }} */ spec) => `SUM(${spec.column}) AS ${spec.column}`)
     .join(", ");
   const [pages, channels] = await Promise.all([
     env.WAITLIST_DB.prepare(
@@ -243,6 +265,7 @@ export async function clarityRows(env, ownerEmail, host, sinceDay) {
   return { pages: pages.results || [], channels: channels.results || [] };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} host @param {{ days?: number, now?: number }} [options] */
 export async function clarityView(env, ownerEmail, host, { days = CLARITY_WINDOW_DAYS, now = Date.now() } = {}) {
   const name = siteHost(host);
   const connection = await loadClarityConnection(env, ownerEmail, name);
@@ -252,10 +275,17 @@ export async function clarityView(env, ownerEmail, host, { days = CLARITY_WINDOW
   return {
     connected: true,
     connection: connectionView(connection, now),
-    summary: summarizeClarity({ ...rows, host: name, windowDays })
+    summary: summarizeClarity(
+      /** @type {Parameters<typeof summarizeClarity>[0]} shared/clarity.js has no JSDoc yet, so its [] defaults read as never[] */ ({
+        ...rows,
+        host: name,
+        windowDays
+      })
+    )
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} host @param {string} sinceDay */
 export async function clarityAiForSite(env, ownerEmail, host, sinceDay) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT engine, SUM(sessions) AS sessions FROM clarity_channels WHERE owner_email = ? AND target_host = ? AND day >= ?
@@ -264,7 +294,10 @@ export async function clarityAiForSite(env, ownerEmail, host, sinceDay) {
     .bind(ownerEmail, siteHost(host), sinceDay)
     .all()
     .catch(() => ({ results: [] }));
-  const engines = results.map((row) => ({ engine: row.engine, sessions: Number(row.sessions) || 0 }));
+  const engines = /** @type {{ engine: string, sessions: unknown }[]} */ (results).map((row) => ({
+    engine: row.engine,
+    sessions: Number(row.sessions) || 0
+  }));
   const sessions = engines.reduce((total, row) => total + row.sessions, 0);
   return sessions ? { sessions, engines } : null;
 }

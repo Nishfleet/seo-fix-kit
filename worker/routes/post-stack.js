@@ -15,6 +15,10 @@ import { readOwnedReport } from "../lib/report-store.js";
 import { resolveApiAuditReport, teaserLock } from "./developer-api.js";
 import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
+/** @typedef {import("../lib/post-stack.js").StackReport} StackReport */
+/** @typedef {{ ownerEmail: string, accessMode: unknown, report: StackReport | undefined }} LoadedReport */
+
+/** @param {unknown} error */
 const failure = (error) =>
   isAiBudgetError(error)
     ? aiPausedResponse()
@@ -22,8 +26,13 @@ const failure = (error) =>
       ? jsonNoStore({ error: error.message, code: error.code, ...error.extra }, error.status)
       : jsonNoStore({ error: "That didn't work. Try again." }, 502);
 
-const readBody = (request) => request.json().catch(() => ({}));
+/** @param {Request} request */
+const readBody = (request) =>
+  /** @type {Promise<Record<string, unknown> | null>} any JSON value; its fields are read with ?. and checked */ (
+    request.json().catch(() => ({}))
+  );
 
+/** @param {Request} request @param {Env} env */
 async function ownedReport(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
@@ -38,6 +47,7 @@ async function ownedReport(request, env) {
   };
 }
 
+/** @param {Request} request @param {Env} env @param {{ allowTeaser?: boolean }} [options] */
 async function apiReport(request, env, { allowTeaser = false } = {}) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return { response: apiAccessResponse(access) };
@@ -56,6 +66,7 @@ async function apiReport(request, env, { allowTeaser = false } = {}) {
   };
 }
 
+/** @param {Request} request @param {Env} env @param {LoadedReport} loaded @param {string} action @param {string} stackId */
 async function act(request, env, loaded, action, stackId) {
   const { ownerEmail, accessMode, report } = loaded;
   if (request.method === "GET" && !action) {
@@ -96,6 +107,7 @@ async function act(request, env, loaded, action, stackId) {
   return jsonNoStore({ error: "Not found." }, 404);
 }
 
+/** @param {Request} request @param {string} prefix */
 function parse(request, prefix) {
   const rest = new URL(request.url).pathname.split(prefix)[1] || "";
   const parts = rest.split("/").filter(Boolean).map(decodeURIComponent);
@@ -105,6 +117,7 @@ function parse(request, prefix) {
   return { action: "", stackId: "" };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function reportPostStacks(request, env) {
   const loaded = await ownedReport(request, env);
   if (loaded.response) return loaded.response;
@@ -116,6 +129,7 @@ export async function reportPostStacks(request, env) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiPostStacks(request, env) {
   const { action, stackId } = parse(request, "/post-stacks");
   const loaded = await apiReport(request, env, { allowTeaser: request.method === "GET" && !action });

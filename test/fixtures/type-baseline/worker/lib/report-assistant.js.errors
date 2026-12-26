@@ -1,6 +1,0 @@
-TS7006: Parameter 'env' implicitly has an 'any' type.
-TS7031: Binding element 'accessMode' implicitly has an 'any' type.
-TS7031: Binding element 'history' implicitly has an 'any[]' type.
-TS7031: Binding element 'ownerEmail' implicitly has an 'any' type.
-TS7031: Binding element 'question' implicitly has an 'any' type.
-TS7031: Binding element 'report' implicitly has an 'any' type.

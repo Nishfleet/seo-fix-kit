@@ -7,6 +7,12 @@ import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { cleanText } from "./text.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {{ owner_email: string, api_key_enc: string, key_hint?: string | null, status: string, last_error?: string | null, created_at?: string, updated_at?: string, last_used_at?: string | null }} BingConnection A bing_webmaster_connections row */
+/** @typedef {{ siteUrl: string, verified: boolean }} BingSite */
+/** @typedef {{ sourceUrl: string, targetUrl: string, anchorText: string }} BingBacklink */
+/** @typedef {{ owner_email?: string | null, target_url?: string | null, access_mode?: string }} BingJob The audit job fields the Bing steps read */
+/** @typedef {(method: string, params: Record<string, unknown>, apiKey: string) => Promise<any>} BingFetchMethod resolves to Bing's "d" answer (vendor JSON) */
+
 const BING_API = "https://ssl.bing.com/webmaster/api.svc/json";
 const REQUEST_TIMEOUT_MS = 12_000;
 const BING_MAX_TARGET_PAGES = 10;
@@ -14,6 +20,7 @@ const BING_MAX_BACKLINK_ROWS = 100;
 const BING_CONCURRENCY = 4;
 
 export class BingApiError extends Error {
+  /** @param {string} message @param {{ status?: number, invalidKey?: boolean }} [details] */
   constructor(message, { status = 0, invalidKey = false } = {}) {
     super(message);
     this.name = "BingApiError";
@@ -22,21 +29,26 @@ export class BingApiError extends Error {
   }
 }
 
+/** @param {Env} env */
 export function bingConfigured(env) {
   return sealingConfigured(env);
 }
 
+/** @param {string} ownerEmail */
 export const bingKeyContext = (ownerEmail) => `bing-webmaster-api-key:${ownerEmail.toLowerCase()}`;
 
+/** @param {unknown} value */
 export function normalizeBingApiKey(value) {
   const key = String(value ?? "").trim();
   return /^[A-Za-z0-9_-]{16,128}$/.test(key) ? key : "";
 }
 
+/** @type {BingFetchMethod} */
 export async function bingGet(method, params, apiKey) {
   const url = new URL(`${BING_API}/${method}`);
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, String(value));
   url.searchParams.set("apikey", apiKey);
+  /** @type {Response} */
   let response;
   try {
     response = await safeFetch(url.href, {
@@ -46,7 +58,7 @@ export async function bingGet(method, params, apiKey) {
   } catch {
     throw new BingApiError("Bing Webmaster Tools did not answer. Try again later.");
   }
-  const payload = await response.json().catch(() => null);
+  const payload = /** @type {any} Bing's JSON answer (vendor JSON) */ (await response.json().catch(() => null));
   if (!response.ok) {
     const message = cleanText(payload?.Message || payload?.message || "", 200);
     const invalidKey = response.status === 401 || response.status === 403 || /\bInvalidApiKey\b/.test(message);
@@ -60,9 +72,11 @@ export async function bingGet(method, params, apiKey) {
   return payload?.d ?? null;
 }
 
+/** @param {string} method @param {unknown} body @param {string} apiKey @returns {Promise<any>} Bing's "d" answer (vendor JSON) */
 export async function bingPost(method, body, apiKey) {
   const url = new URL(`${BING_API}/${method}`);
   url.searchParams.set("apikey", apiKey);
+  /** @type {Response} */
   let response;
   try {
     response = await safeFetch(url.href, {
@@ -74,7 +88,7 @@ export async function bingPost(method, body, apiKey) {
   } catch {
     throw new BingApiError("Bing Webmaster Tools did not answer. Try again later.");
   }
-  const payload = await response.json().catch(() => null);
+  const payload = /** @type {any} Bing's JSON answer (vendor JSON) */ (await response.json().catch(() => null));
   if (!response.ok) {
     const message = cleanText(payload?.Message || payload?.message || "", 200);
     const invalidKey = response.status === 401 || response.status === 403;
@@ -88,6 +102,7 @@ export async function bingPost(method, body, apiKey) {
   return payload?.d ?? null;
 }
 
+/** @param {Env} env @param {string} ownerEmail @returns {Promise<{ connection: BingConnection | null, apiKey: string }>} */
 export async function openBingKey(env, ownerEmail) {
   const connection = await loadBingConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return { connection, apiKey: "" };
@@ -95,13 +110,15 @@ export async function openBingKey(env, ownerEmail) {
   return { connection, apiKey: apiKey || "" };
 }
 
+/** @param {string} apiKey @returns {Promise<BingSite[]>} */
 export async function listBingSites(apiKey) {
   const sites = await bingGet("GetUserSites", {}, apiKey);
   return (Array.isArray(sites) ? sites : [])
-    .map((site) => ({ siteUrl: String(site?.Url || ""), verified: site?.IsVerified !== false }))
-    .filter((site) => site.siteUrl);
+    .map((/** @type {any} */ site) => ({ siteUrl: String(site?.Url || ""), verified: site?.IsVerified !== false }))
+    .filter((/** @type {BingSite} */ site) => site.siteUrl);
 }
 
+/** @param {BingSite[]} sites @param {string} host */
 export const pickBingSite = (sites, host) =>
   pickSearchConsoleSite(
     sites.map((site) => ({
@@ -111,28 +128,35 @@ export const pickBingSite = (sites, host) =>
     host
   );
 
+/** @param {any} linkCounts Bing's GetLinkCounts answer (vendor JSON) @returns {string[]} */
 function topLinkedPages(linkCounts) {
+  /** @type {Set<string>} */
   const seen = new Set();
+  /** @typedef {{ url: string, count: number }} LinkCount */
   return (Array.isArray(linkCounts?.Links) ? linkCounts.Links : [])
-    .map((item) => ({ url: String(item?.Url || "").trim(), count: Number(item?.Count) || 0 }))
-    .filter((item) => /^https?:\/\//i.test(item.url) && item.count > 0)
-    .sort((a, b) => b.count - a.count || a.url.localeCompare(b.url))
-    .filter((item) => (seen.has(item.url) ? false : (seen.add(item.url), true)))
+    .map((/** @type {any} */ item) => ({ url: String(item?.Url || "").trim(), count: Number(item?.Count) || 0 }))
+    .filter((/** @type {LinkCount} */ item) => /^https?:\/\//i.test(item.url) && item.count > 0)
+    .sort((/** @type {LinkCount} */ a, /** @type {LinkCount} */ b) => b.count - a.count || a.url.localeCompare(b.url))
+    .filter((/** @type {LinkCount} */ item) => (seen.has(item.url) ? false : (seen.add(item.url), true)))
     .slice(0, BING_MAX_TARGET_PAGES)
-    .map((item) => item.url);
+    .map((/** @type {LinkCount} */ item) => item.url);
 }
 
+/** @param {{ targetUrl: string, details: any }[]} perTarget details is Bing's GetUrlLinks answer (vendor JSON) */
 function bingBacklinkRows(perTarget) {
+  /** @type {BingBacklink[][]} */
   const queues = perTarget.map(({ targetUrl, details }) =>
     (Array.isArray(details?.Details) ? details.Details : [])
-      .map((link) => ({
+      .map((/** @type {any} */ link) => ({
         sourceUrl: String(link?.Url || "").trim(),
         targetUrl,
         anchorText: cleanText(link?.AnchorText || "", 160)
       }))
-      .filter((row) => /^https?:\/\//i.test(row.sourceUrl))
+      .filter((/** @type {BingBacklink} */ row) => /^https?:\/\//i.test(row.sourceUrl))
   );
+  /** @type {BingBacklink[]} */
   const rows = [];
+  /** @type {Set<string>} */
   const seen = new Set();
   for (let index = 0; rows.length < BING_MAX_BACKLINK_ROWS; index += 1) {
     let any = false;
@@ -151,12 +175,14 @@ function bingBacklinkRows(perTarget) {
   return rows;
 }
 
+/** @param {Env} env @param {string} ownerEmail @returns {Promise<BingConnection | null>} */
 export async function loadBingConnection(env, ownerEmail) {
   return env.WAITLIST_DB.prepare(`SELECT * FROM bing_webmaster_connections WHERE owner_email = ? LIMIT 1`)
     .bind(ownerEmail)
     .first();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} apiKey */
 export async function saveBingConnection(env, ownerEmail, apiKey) {
   const now = new Date().toISOString();
   const sealed = await sealSecret(env, apiKey, bingKeyContext(ownerEmail));
@@ -170,6 +196,7 @@ export async function saveBingConnection(env, ownerEmail, apiKey) {
     .run();
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 export async function deleteBingConnection(env, ownerEmail) {
   await deleteBingOrganicCache(env, ownerEmail);
   await env.WAITLIST_DB.batch([
@@ -178,6 +205,7 @@ export async function deleteBingConnection(env, ownerEmail) {
   ]);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} message */
 export async function markNeedsNewKey(env, ownerEmail, message) {
   await env.WAITLIST_DB.prepare(
     `UPDATE bing_webmaster_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?
@@ -187,13 +215,16 @@ export async function markNeedsNewKey(env, ownerEmail, message) {
     .run();
 }
 
+/** @param {Env} env @param {BingJob} job */
 export async function bingBacklinksForAudit(env, job) {
+  /** @type {{ rows: BingBacklink[], siteUrl: string, warnings: string[] }} */
   const none = { rows: [], siteUrl: "", warnings: [] };
   const ownerEmail = String(job.owner_email || "");
   if (!bingConfigured(env) || !ownerEmail) return none;
   const connection = await loadBingConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return none;
   if (!(await paidDataCovers(env, ownerEmail, { accessMode: job.access_mode }, jobScope(job)))) return none;
+  /** @type {string} */
   let host;
   try {
     host = new URL(String(job.target_url)).hostname;
@@ -217,10 +248,12 @@ export async function bingBacklinksForAudit(env, job) {
     const targets = topLinkedPages(await bingGet("GetLinkCounts", { siteUrl, page: 0 }, apiKey));
     const perTarget = await runBounded(targets, BING_CONCURRENCY, async (targetUrl) => ({
       targetUrl,
-      details: await bingGet("GetUrlLinks", { siteUrl, link: targetUrl, page: 0 }, apiKey).catch((error) => {
-        if (error instanceof BingApiError && error.invalidKey) throw error;
-        return null;
-      })
+      details: await bingGet("GetUrlLinks", { siteUrl, link: targetUrl, page: 0 }, apiKey).catch(
+        (/** @type {unknown} */ error) => {
+          if (error instanceof BingApiError && error.invalidKey) throw error;
+          return null;
+        }
+      )
     }));
     await env.WAITLIST_DB.prepare(`UPDATE bing_webmaster_connections SET last_used_at = ? WHERE owner_email = ?`)
       .bind(new Date().toISOString(), ownerEmail)
@@ -231,14 +264,24 @@ export async function bingBacklinksForAudit(env, job) {
     if (error instanceof BingApiError && error.invalidKey) {
       await markNeedsNewKey(env, ownerEmail, error.message).catch(() => {});
     }
-    return { ...none, warnings: [cleanText(error?.message || "Bing Webmaster backlinks could not be read.", 240)] };
+    return {
+      ...none,
+      warnings: [
+        cleanText(
+          /** @type {{ message?: string } | null} */ (error)?.message || "Bing Webmaster backlinks could not be read.",
+          240
+        )
+      ]
+    };
   }
 }
 
 const BING_MAX_SUBMIT_URLS = 10;
 
+/** @param {{ reportDelta?: { status?: string, fixedIssues?: { pageUrl?: unknown }[] } | null } | null} [report] @param {string} [host] */
 export function fixedPageUrls(report = {}, host = "") {
   const fixed = report?.reportDelta?.status === "ready" ? report.reportDelta.fixedIssues || [] : [];
+  /** @type {string[]} */
   const urls = [];
   for (const issue of fixed) {
     try {
@@ -255,7 +298,9 @@ export function fixedPageUrls(report = {}, host = "") {
   return urls;
 }
 
+/** @param {Env} env @param {BingJob | null | undefined} job @param {Parameters<typeof fixedPageUrls>[0]} report */
 export async function submitFixedPagesToBing(env, job, report) {
+  /** @type {string} */
   let host;
   try {
     host = new URL(String(job?.target_url)).hostname;
@@ -265,6 +310,7 @@ export async function submitFixedPagesToBing(env, job, report) {
   return submitUrlsToBing(env, String(job?.owner_email || ""), job?.access_mode, host, fixedPageUrls(report, host));
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string | undefined} accessMode @param {string} host @param {string[] | null | undefined} urlList */
 export async function submitUrlsToBing(env, ownerEmail, accessMode, host, urlList) {
   if (!bingConfigured(env) || !ownerEmail || !host || !urlList?.length) return { submitted: 0 };
   const connection = await loadBingConnection(env, ownerEmail);
@@ -305,25 +351,30 @@ const BING_ORGANIC_PREFIX = "bing-organic/";
 const BING_ORGANIC_KEEP_MS = 2 * 24 * 60 * 60 * 1000;
 const BING_ORGANIC_PRUNE_PAGES = 5;
 
+/** @param {string} value */
 async function sha256HexOf(value) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** @param {string} ownerEmail */
 async function bingOrganicOwnerPrefix(ownerEmail) {
   return `${BING_ORGANIC_PREFIX}${await sha256HexOf(`owner|${ownerEmail}`)}/`;
 }
 
+/** @param {string} ownerEmail @param {string} siteUrl */
 export async function bingOrganicCacheKey(ownerEmail, siteUrl) {
   return `${await bingOrganicOwnerPrefix(ownerEmail)}${await sha256HexOf(`${ownerEmail}|${siteUrl}`)}.json`;
 }
 
+/** @param {Partial<Env>} env @param {string} prefix @param {(object: R2Object) => boolean} [keep] @param {number} [maxPages] */
 async function deleteListed(env, prefix, keep = () => false, maxPages = Infinity) {
   if (!env.REPORTS?.list) return 0;
+  /** @type {string | undefined} */
   let cursor;
   let deleted = 0;
   for (let page = 0; page < maxPages; page += 1) {
-    const listed = await env.REPORTS.list({ prefix, cursor });
+    const listed = /** @type {R2Objects & { cursor?: string }} */ (await env.REPORTS.list({ prefix, cursor }));
     const keys = (listed.objects || []).filter((object) => !keep(object)).map((object) => object.key);
     if (keys.length) await env.REPORTS.delete(keys);
     deleted += keys.length;
@@ -333,10 +384,12 @@ async function deleteListed(env, prefix, keep = () => false, maxPages = Infinity
   return deleted;
 }
 
+/** @param {Partial<Env>} env @param {string} ownerEmail */
 export async function deleteBingOrganicCache(env, ownerEmail) {
   return deleteListed(env, await bingOrganicOwnerPrefix(ownerEmail));
 }
 
+/** @param {Partial<Env>} env @param {number} [now] */
 export async function pruneBingOrganicCache(env, now = Date.now()) {
   return deleteListed(
     env,
@@ -346,16 +399,21 @@ export async function pruneBingOrganicCache(env, now = Date.now()) {
   );
 }
 
+/** @param {Partial<Env>} env @param {string} key @param {number} now */
 async function readBingOrganicCache(env, key, now) {
   if (!env.REPORTS) return null;
   const object = await env.REPORTS.get(key).catch(() => null);
-  const cached = object ? await object.json().catch(() => null) : null;
+  const cached = /** @type {{ status?: string, checkedAt: string } | null} */ (
+    object ? await object.json().catch(() => null) : null
+  );
   return cached?.status === "ready" && now - Date.parse(cached.checkedAt) < BING_ORGANIC_CACHE_MS ? cached : null;
 }
 
+/** @param {string} apiKey @param {string} siteUrl @param {BingFetchMethod} [fetchMethod] */
 export async function fetchBingOrganic(apiKey, siteUrl, fetchMethod = bingGet) {
+  /** @param {string} method */
   const read = (method) =>
-    fetchMethod(method, { siteUrl }, apiKey).catch((error) => {
+    fetchMethod(method, { siteUrl }, apiKey).catch((/** @type {unknown} */ error) => {
       if (error instanceof BingApiError && error.invalidKey) throw error;
       return null;
     });
@@ -369,13 +427,16 @@ export async function fetchBingOrganic(apiKey, siteUrl, fetchMethod = bingGet) {
   return { traffic, queries, pages, crawlStats, crawlIssues };
 }
 
+/** @param {Env} env @param {BingJob} job @param {{ now?: number, fetchMethod?: BingFetchMethod }} [options] */
 export async function bingOrganicForAudit(env, job, { now = Date.now(), fetchMethod = bingGet } = {}) {
+  /** @type {{ bingOrganic: null, warnings: string[] }} */
   const none = { bingOrganic: null, warnings: [] };
   const ownerEmail = String(job?.owner_email || "");
   if (!bingConfigured(env) || !ownerEmail) return none;
   const connection = await loadBingConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return none;
   if (!(await paidDataCovers(env, ownerEmail, { accessMode: job.access_mode }, jobScope(job)))) return none;
+  /** @type {string} */
   let host;
   try {
     host = new URL(String(job.target_url)).hostname;
@@ -388,8 +449,8 @@ export async function bingOrganicForAudit(env, job, { now = Date.now(), fetchMet
     const sites = await fetchMethod("GetUserSites", {}, apiKey);
     const siteUrl = pickBingSite(
       (Array.isArray(sites) ? sites : [])
-        .map((site) => ({ siteUrl: String(site?.Url || ""), verified: site?.IsVerified !== false }))
-        .filter((site) => site.siteUrl),
+        .map((/** @type {any} */ site) => ({ siteUrl: String(site?.Url || ""), verified: site?.IsVerified !== false }))
+        .filter((/** @type {BingSite} */ site) => site.siteUrl),
       host
     );
     if (!siteUrl) return none;
@@ -406,7 +467,7 @@ export async function bingOrganicForAudit(env, job, { now = Date.now(), fetchMet
           siteUrl,
           stored,
           allDaily,
-          { daily: { startDate: allDaily[0].day, endDate: allDaily.at(-1).day } },
+          { daily: { startDate: allDaily[0].day, endDate: /** @type {{ day: string }} */ (allDaily.at(-1)).day } },
           BING_HISTORY_TABLE
         )
       : stored;
@@ -428,6 +489,14 @@ export async function bingOrganicForAudit(env, job, { now = Date.now(), fetchMet
     if (error instanceof BingApiError && error.invalidKey) {
       await markNeedsNewKey(env, ownerEmail, error.message).catch(() => {});
     }
-    return { ...none, warnings: [cleanText(error?.message || "Bing Webmaster data could not be read.", 240)] };
+    return {
+      ...none,
+      warnings: [
+        cleanText(
+          /** @type {{ message?: string } | null} */ (error)?.message || "Bing Webmaster data could not be read.",
+          240
+        )
+      ]
+    };
   }
 }

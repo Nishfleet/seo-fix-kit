@@ -4,35 +4,57 @@ import { publicProductPageHtml } from "./pages.js";
 import { requestSnippet } from "../../shared/api-reference/snippets.js";
 import { filterBoxHtml } from "../lib/new-look.js";
 
+/** @typedef {{ $ref?: string, description?: string, summary?: string, example?: unknown, examples?: unknown, const?: unknown, default?: unknown, enum?: unknown[], allOf?: SpecNode[], oneOf?: SpecNode[], anyOf?: SpecNode[], type?: string | string[], items?: SpecNode, properties?: Record<string, SpecNode>, required?: string[] | boolean, format?: string, name?: string, in?: string, schema?: SpecNode, content?: Record<string, SpecNode> }} SpecNode A schema, parameter, request body, response or media type of the OpenAPI document, or a $ref to one */
+/** @typedef {{ method: string, path: string, operationId: string, summary: string, description: string, tags?: string[], parameters: SpecNode[], requestBody?: SpecNode, responses?: Record<string, SpecNode> }} Operation */
+/** @typedef {Map<string, { status: string, response: SpecNode, uses: number, everywhere: boolean, anchor: string }>} CommonErrors */
+/** @typedef {{ name: string, type: string, required: boolean, description: string }} ChildField */
+/** @typedef {(name: string, type: string, where: string, required: boolean | undefined, description: string | undefined, children?: ChildField[]) => string} ParamRender */
+/** @typedef {{ name: string, slug: string, description?: string, operations: Operation[] }} OperationGroup */
+
+/** @param {unknown} value */
 const text = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/** @param {unknown} [value] */
 const prose = (value = "") => text(value).replace(/`([^`]+)`/g, "<code>$1</code>");
 
 const METHODS = ["get", "post", "put", "patch", "delete"];
 
+/** @param {SpecNode | undefined} value @returns {SpecNode | undefined} */
 const resolve = (value) => {
   if (!value?.$ref) return value;
   const [, , group, name] = value.$ref.split("/");
-  return OPENAPI.components[group][name];
+  return /** @type {Record<string, Record<string, SpecNode>>} */ (OPENAPI.components)[group][name];
 };
 
+/** @returns {Operation[]} */
 export function apiOperations() {
+  /** @type {Operation[]} */
   const operations = [];
-  for (const [path, item] of Object.entries(OPENAPI.paths)) {
+  for (const [path, item] of Object.entries(
+    /** @type {Record<string, Record<string, unknown>>} each path's operations by method, and its parameters */ (
+      OPENAPI.paths
+    )
+  )) {
     for (const method of METHODS) {
-      const operation = item[method];
+      const operation =
+        /** @type {(Omit<Operation, "method" | "path" | "parameters"> & { parameters?: SpecNode[] }) | undefined} */ (
+          item[method]
+        );
       if (operation)
         operations.push({
           ...operation,
           method,
           path,
-          parameters: [...(item.parameters || []), ...(operation.parameters || [])].map(resolve)
+          parameters: /** @type {SpecNode[]} a parameter or a $ref to one always resolves */ (
+            [.../** @type {SpecNode[]} */ (item.parameters || []), ...(operation.parameters || [])].map(resolve)
+          )
         });
     }
   }
   return operations;
 }
 
+/** @param {Operation} operation */
 const requestExample = (operation) => {
   const content = resolve(operation.requestBody)?.content?.["application/json"];
   if (!content) return undefined;
@@ -41,11 +63,14 @@ const requestExample = (operation) => {
   return schema?.example || undefined;
 };
 
+/** @param {Operation} operation */
 const successResponse = (operation) => {
-  const status = Object.keys(operation.responses || {}).find((code) => /^2/.test(code));
-  return status ? { status, response: resolve(operation.responses[status]) } : null;
+  const responses = operation.responses || {};
+  const status = Object.keys(responses).find((code) => /^2/.test(code));
+  return status ? { status, response: resolve(responses[status]) } : null;
 };
 
+/** @param {Operation} operation */
 const textResponse = (operation) => {
   const content = successResponse(operation)?.response?.content;
   return Boolean(
@@ -53,6 +78,7 @@ const textResponse = (operation) => {
   );
 };
 
+/** @param {Operation} operation @param {string} origin */
 export const requestOf = (operation, origin) => {
   const body = requestExample(operation);
   return {
@@ -65,6 +91,8 @@ export const requestOf = (operation, origin) => {
 
 const PLACEHOLDER_DEPTH = 6;
 
+/** @param {SpecNode | undefined} field @param {number} [depth] @param {Set<string>} [seen] the $refs being followed, so a loop stops
+ * @returns {unknown} */
 export function schemaExample(field, depth = 0, seen = new Set()) {
   if (!field || depth > PLACEHOLDER_DEPTH) return undefined;
   if (field.$ref) {
@@ -77,7 +105,9 @@ export function schemaExample(field, depth = 0, seen = new Set()) {
   if ("default" in field) return field.default;
   if (field.enum?.length) return field.enum[0];
   if (field.allOf) {
-    const required = field.allOf.filter((part) => resolve(part)?.required?.length);
+    const required = field.allOf.filter(
+      (part) => /** @type {string[] | undefined} */ (resolve(part)?.required)?.length
+    );
     const parts = (required.length ? required : field.allOf)
       .map((part) => schemaExample(part, depth, seen))
       .filter((part) => part !== undefined);
@@ -107,6 +137,7 @@ export function schemaExample(field, depth = 0, seen = new Set()) {
 
 const INLINE_JSON = 56;
 
+/** @param {unknown} value @param {number} [depth] @returns {string} */
 export function exampleJson(value, depth = 0) {
   const flat = JSON.stringify(value);
   if (flat === undefined) return "null";
@@ -120,11 +151,12 @@ export function exampleJson(value, depth = 0) {
   return `${open}\n${items.join(",\n")}\n${"  ".repeat(depth)}${close}`;
 }
 
+/** @param {Operation} operation */
 export function responseExample(operation) {
   const success = successResponse(operation);
   const content = success?.response?.content?.["application/json"];
   if (!content) return null;
-  const named = content.examples && Object.values(content.examples)[0];
+  const named = /** @type {{ value?: unknown } | undefined} */ (content.examples && Object.values(content.examples)[0]);
   const example =
     content.example !== undefined
       ? content.example
@@ -133,9 +165,10 @@ export function responseExample(operation) {
         : schemaExample(content.schema);
   const empty =
     example === undefined || example === null || (typeof example === "object" && Object.keys(example).length === 0);
-  return empty ? null : { status: success.status, example };
+  return empty ? null : { status: /** @type {NonNullable<typeof success>} it has content */ (success).status, example };
 }
 
+/** @param {SpecNode | undefined} field @returns {string} */
 const typeOf = (field) => {
   const resolved = resolve(field) || {};
   const options = resolved.oneOf || resolved.anyOf;
@@ -145,10 +178,12 @@ const typeOf = (field) => {
   return type || (resolved.enum ? "string" : "object");
 };
 
+/** @param {SpecNode | undefined} field @param {number} [depth] @returns {(SpecNode & { properties: Record<string, SpecNode> }) | null} */
 const objectSchema = (field, depth = 0) => {
   const resolved = resolve(field);
   if (!resolved || typeof resolved !== "object" || depth > 2) return null;
-  if (resolved.properties && Object.keys(resolved.properties).length) return resolved;
+  if (resolved.properties && Object.keys(resolved.properties).length)
+    return /** @type {SpecNode & { properties: Record<string, SpecNode> }} */ (resolved);
   if (resolved.items) return objectSchema(resolved.items, depth + 1);
   for (const option of resolved.oneOf || resolved.anyOf || []) {
     const found = objectSchema(option, depth + 1);
@@ -157,6 +192,7 @@ const objectSchema = (field, depth = 0) => {
   return null;
 };
 
+/** @param {SpecNode} field */
 const childText = (field) =>
   field.description ||
   (field.enum
@@ -166,16 +202,18 @@ const childText = (field) =>
         .replace(/, ([^,]*)$/, " or $1")}.`
     : "");
 
+/** @param {SpecNode | undefined} field @returns {ChildField[]} */
 const childFields = (field) => {
   const schema = objectSchema(field);
   if (!schema) return [];
-  const required = new Set(schema.required || []);
+  const required = new Set(/** @type {string[] | undefined} a schema's required lists names */ (schema.required) || []);
   return Object.entries(schema.properties).map(([name, property]) => {
     const child = resolve(property) || {};
     return { name, type: typeOf(child), required: required.has(name), description: childText(child) };
   });
 };
 
+/** @param {ChildField[]} children */
 const childRows = (children) =>
   children.length
     ? `<ul class="api-param-children">${children
@@ -186,6 +224,7 @@ const childRows = (children) =>
         .join("")}</ul>`
     : "";
 
+/** @param {ChildField[]} children */
 const childItems = (children) =>
   children.length
     ? `<ul class="api-param-children">${children
@@ -196,37 +235,43 @@ const childItems = (children) =>
         .join("")}</ul>`
     : "";
 
+/** @type {ParamRender} */
 const row = (name, type, where, required, description, children = []) =>
   `<tr><th><code>${text(name)}</code></th><td>${text(type)}, ${where}${required ? ", required" : ""}</td><td>${prose(description)}${childRows(children)}</td></tr>`;
 
+/** @type {ParamRender} */
 const listItem = (name, type, where, required, description, children = []) =>
   `<li><p class="api-param-head"><code class="api-param-name">${text(name)}</code> <span class="api-param-type">${text(type)}</span> <span class="api-param-in">${where}</span>${required ? ' <span class="api-param-required">Required</span>' : ""}</p>${description ? `<p class="api-param-text">${prose(description)}</p>` : ""}${childItems(children)}</li>`;
 
+/** @param {Operation} operation @param {ParamRender} [render] */
 const parameterRows = (operation, render = row) =>
   operation.parameters
     .map((parameter) =>
       render(
-        parameter.name,
+        /** @type {string} every parameter has a name */ (parameter.name),
         typeOf(parameter.schema || {}),
         text(parameter.in),
-        parameter.required,
+        /** @type {boolean | undefined} a parameter's required is a flag */ (parameter.required),
         parameter.description,
         childFields(parameter.schema)
       )
     )
     .join("");
 
+/** @param {Operation} operation */
 const bodySchema = (operation) => resolve(resolve(operation.requestBody)?.content?.["application/json"]?.schema);
 
+/** @param {Operation} operation */
 const bodyFieldCount = (operation) => Object.keys(bodySchema(operation)?.properties || {}).length;
 
+/** @param {Operation} operation @param {ParamRender} [render] */
 const bodyRows = (operation, render = row) => {
   const schema = bodySchema(operation);
   if (!schema?.properties) return "";
-  const required = new Set(schema.required || []);
+  const required = new Set(/** @type {string[] | undefined} a schema's required lists names */ (schema.required) || []);
   return Object.entries(schema.properties)
     .map(([name, property]) => {
-      const field = resolve(property);
+      const field = /** @type {SpecNode} a property is a schema or a $ref to one */ (resolve(property));
       return render(
         name,
         typeOf(field),
@@ -241,10 +286,13 @@ const bodyRows = (operation, render = row) => {
 
 const COMMON_ERROR_USES = 10;
 
+/** @param {string} status @param {SpecNode} response */
 const errorKey = (status, response) =>
   response?.$ref && /^[45]/.test(status) ? `${status}-${response.$ref.split("/").pop()}` : null;
 
+/** @param {Operation[]} operations @returns {CommonErrors} */
 export function commonErrors(operations) {
+  /** @type {Map<string, { status: string, response: SpecNode, uses: number }>} */
   const counts = new Map();
   for (const operation of operations)
     for (const [status, response] of Object.entries(operation.responses || {})) {
@@ -254,6 +302,7 @@ export function commonErrors(operations) {
   const common = [...counts]
     .filter(([, entry]) => entry.uses >= COMMON_ERROR_USES)
     .sort(([a], [b]) => a.localeCompare(b));
+  /** @param {string} status */
   const shared = (status) => common.filter(([, entry]) => entry.status === status).length > 1;
   return new Map(
     common.map(([key, entry]) => [
@@ -267,47 +316,61 @@ export function commonErrors(operations) {
   );
 }
 
+/** @param {Operation} operation @param {CommonErrors} common */
 const responsesHtml = (operation, common) => {
+  /** @type {string[]} */
   const shared = [];
+  /** @type {string[]} */
   const items = [];
   for (const [status, response] of Object.entries(operation.responses || {})) {
     const key = errorKey(status, response);
     if (key && common.get(key)?.everywhere) continue;
-    if (key && common.has(key)) shared.push(`<a href="#${common.get(key).anchor}">${status}</a>`);
+    if (key && common.has(key))
+      shared.push(
+        `<a href="#${/** @type {{ anchor: string }} has(key) said so */ (common.get(key)).anchor}">${status}</a>`
+      );
     else items.push(`<li><code>${status}</code> ${prose(resolve(response)?.description)}</li>`);
   }
   if (shared.length) items.push(`<li>Common errors: ${shared.join(" ")}</li>`);
   return `<ul class="api-responses">${items.join("")}</ul>`;
 };
 
+/** @param {string} label @param {string} code @param {string} [attributes] */
 const codeBlock = (label, code, attributes = "") =>
   `<div class="code-wrap"${attributes}><pre class="api-code" tabindex="0" role="group" aria-label="${escapeHtml(label)}"><code>${text(code)}</code></pre></div>`;
 
+/** @param {string} summary @param {string} content */
 const fold = (summary, content) => `<details class="api-fold" open><summary>${summary}</summary>${content}</details>`;
 
 const LEAD_LIMIT = 200;
 const SENTENCE_END = /\.\s+(?=[A-Z0-9`"(])/g;
 
+/** @param {string} [value] @returns {[string, string]} */
 export function splitDescription(value = "") {
   if (value.length <= LEAD_LIMIT) return [value, ""];
   for (const match of value.matchAll(SENTENCE_END)) {
-    const lead = value.slice(0, match.index + 1);
+    const lead = value.slice(0, /** @type {number} matchAll always sets index */ (match.index) + 1);
     if ((lead.match(/`/g) || []).length % 2 || /\b(e\.g|i\.e|vs)\.$/.test(lead)) continue;
-    return [lead, value.slice(match.index + match[0].length)];
+    return [lead, value.slice(/** @type {number} */ (match.index) + match[0].length)];
   }
   return [value, ""];
 }
 
+/** @param {number} count @param {string} one */
 const countLabel = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
+/** @param {number} count */
 const foldLabel = (count) => (count ? `Details · ${countLabel(count, "parameter")}` : "Details");
 
+/** @param {Operation} operation */
 const sdkLine = (operation) =>
   `<p class="api-sdk"><code>seo.${operation.operationId}(…)</code> · <code>seo.${operation.operationId.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}(…)</code></p>`;
 
+/** @param {string} rows */
 const paramsTable = (rows) =>
   `<table class="api-params"><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>`;
 
+/** @param {Operation} operation @param {ReturnType<typeof requestOf>} request */
 const requestBlock = (operation, request) =>
   codeBlock(
     `${operation.summary} request example`,
@@ -315,9 +378,11 @@ const requestBlock = (operation, request) =>
     request.text ? ' data-request="text"' : " data-request"
   );
 
+/** @param {Operation} operation */
 const operationHeading = (operation) =>
   `<h3><span class="api-method api-${operation.method}">${operation.method.toUpperCase()}</span> <code>${text(operation.path)}</code></h3>`;
 
+/** @param {Operation} operation @param {string} origin @param {CommonErrors} common */
 const operationHtml = (operation, origin, common) => {
   const rows = parameterRows(operation) + bodyRows(operation);
   const count = (rows.match(/<tr>/g) || []).length;
@@ -336,6 +401,7 @@ const operationHtml = (operation, origin, common) => {
   }${responsesHtml(operation, common)}${sdkLine(operation)}</article>`;
 };
 
+/** @param {Operation} operation @param {string} origin @param {CommonErrors} common */
 const foldedOperationHtml = (operation, origin, common) => {
   const rows = parameterRows(operation, listItem) + bodyRows(operation, listItem);
   const count = operation.parameters.length + bodyFieldCount(operation);
@@ -352,7 +418,9 @@ const foldedOperationHtml = (operation, origin, common) => {
   }</details></article>`;
 };
 
+/** @param {OperationGroup[]} groups */
 export function apiSideNavHtml(groups) {
+  /** @param {OperationGroup} group */
   const group = ({ name, slug, operations }) =>
     `<details data-filter-group data-group="${slug}"><summary>${escapeHtml(name)}<span class="side-count">${operations.length}</span></summary><ul>${operations
       .map(
@@ -396,10 +464,12 @@ const STYLE = `
       .api-responses a { font-family: var(--font-mono, ui-monospace, monospace); }
       .api-errors { display: grid; margin: 0 0 16px; }`;
 
+/** @param {string} origin @param {{ newLook?: boolean }} [look] */
 export function apiReferenceHtml(origin, { newLook = false } = {}) {
   const operations = apiOperations();
   const common = commonErrors(operations);
   const tags = OPENAPI.tags.filter((tag) => operations.some((operation) => operation.tags?.includes(tag.name)));
+  /** @param {string} name */
   const slug = (name) => `tag-${name.toLowerCase().replace(/\W+/g, "-")}`;
   const groups = tags.map((tag) => ({
     ...tag,
@@ -432,7 +502,7 @@ pip install seofixkit           # Python, standard library only`
         <ul class="api-responses api-errors">${[...common]
           .map(
             ([, { status, response, anchor, everywhere }]) =>
-              `<li id="${anchor}"><code>${status}</code> ${prose(resolve(response).description)}${everywhere ? " Any endpoint can answer with this." : ""}</li>`
+              `<li id="${anchor}"><code>${status}</code> ${prose(/** @type {SpecNode} a common error is a $ref to a response */ (resolve(response)).description)}${everywhere ? " Any endpoint can answer with this." : ""}</li>`
           )
           .join("")}</ul>${
           newLook
@@ -483,4 +553,5 @@ pip install seofixkit           # Python, standard library only`
   });
 }
 
+/** @param {string} origin */
 export const openApiDocument = (origin) => ({ ...OPENAPI, servers: [{ url: origin }] });

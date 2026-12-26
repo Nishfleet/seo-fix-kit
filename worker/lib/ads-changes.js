@@ -21,9 +21,25 @@ import {
 } from "./openai-ads.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
 
+/** @typedef {(input: string | URL | Request, init?: RequestInit) => Promise<Response>} AdsFetcher */
+/** @typedef {import("./microsoft-ads.js").MicrosoftClient} MicrosoftClient */
+/** @typedef {import("./microsoft-ads.js").AccountScope} AccountScope */
+/** @typedef {{ id?: string, name?: string }} ChangeCampaign */
+/** @typedef {{ id: string, type: string, keyword?: unknown, matchType?: string, campaigns: ChangeCampaign[], adGroup?: { id?: string }, criterionId?: string, campaignId?: string, budgetId?: unknown, from?: unknown, to?: unknown }} AdsChange A change the account audit proposed, as stored in the report JSON */
+/** @typedef {{ id: string, name: string, finalUrls?: string[] }} AuditAdGroup */
+/** @typedef {{ account: { id?: string, loginCustomerId?: string, customerId?: string }, changes?: AdsChange[], adGroups?: AuditAdGroup[] }} AdsAuditAccount One platform's account audit in a stored report */
+/** @typedef {{ url?: string, paidAds?: { account?: AdsAuditAccount, microsoftAccount?: AdsAuditAccount, openaiAccount?: AdsAuditAccount } | null }} AdsReport */
+/** @typedef {{ change: AdsChange, kind: string, campaign: ChangeCampaign, target?: string, amount?: number, operation?: unknown }} AdsOp */
+/** @typedef {({ error?: string, resourceName?: string } | undefined)[]} AdsOutcomes */
+/** @typedef {(ops: AdsOp[]) => Promise<AdsOutcomes>} AdsWriter */
+/** @typedef {(env: Env, ownerEmail: string, account: AdsAuditAccount, customerId: string, fetcher: AdsFetcher | undefined) => Promise<AdsWriter>} AdsWriterFactory */
+/** @typedef {{ change_id: string, customer_id: string, campaign_id: string, status: string, error: string | null, applied_at: string }} AppliedChangeRow An ads_changes row */
+/** @typedef {{ adGroupId?: unknown, headlines?: unknown, descriptions?: unknown, path1?: string, path2?: string, finalUrl?: string }} AdDraftInput */
+
 export const MAX_CHANGES_PER_CALL = 50;
 
 export class AdsChangeError extends Error {
+  /** @param {string} message @param {number} status @param {string} code */
   constructor(message, status, code) {
     super(message);
     this.status = status;
@@ -31,17 +47,24 @@ export class AdsChangeError extends Error {
   }
 }
 
+/** @param {unknown} value */
 const digits = (value) => String(value || "").replace(/\D/g, "");
 
+/** @param {AdsAuditAccount | null | undefined} account @param {unknown[]} [changeIds] */
 export function selectChanges(account, changeIds = []) {
   const wanted = new Set(changeIds.map(String));
   return (account?.changes || []).filter((change) => wanted.has(change.id)).slice(0, MAX_CHANGES_PER_CALL);
 }
 
+/** @param {string} customerId @param {AdsChange[]} [changes] */
 export function negativeOperations(customerId, changes = []) {
   const ops = [];
   for (const change of changes) {
-    if (change.type !== "add_negative_keyword" || !["PHRASE", "EXACT", "BROAD"].includes(change.matchType)) continue;
+    if (
+      change.type !== "add_negative_keyword" ||
+      !(/** @type {readonly (string | undefined)[]} */ (["PHRASE", "EXACT", "BROAD"]).includes(change.matchType))
+    )
+      continue;
     for (const campaign of change.campaigns) {
       if (!/^\d+$/.test(String(campaign.id))) continue;
       ops.push({
@@ -60,10 +83,14 @@ export function negativeOperations(customerId, changes = []) {
   return ops;
 }
 
+/** @param {string} customerId @param {AdsChange[]} [changes] */
 export function pauseOperations(customerId, changes = []) {
   return changes
     .filter((change) => change.type === "pause_keyword")
-    .filter((change) => /^\d+$/.test(change.adGroup?.id || "") && /^\d+$/.test(change.criterionId || ""))
+    .filter(
+      /** @param {AdsChange} change @returns {change is AdsChange & { adGroup: { id: string } }} */
+      (change) => /^\d+$/.test(change.adGroup?.id || "") && /^\d+$/.test(change.criterionId || "")
+    )
     .map((change) => ({
       change,
       kind: "pause",
@@ -79,6 +106,7 @@ export function pauseOperations(customerId, changes = []) {
     }));
 }
 
+/** @param {string} customerId @param {AdsChange[]} [changes] @param {string} [platform] */
 export function budgetOperations(customerId, changes = [], platform = "google") {
   const prefix = `customers/${digits(customerId)}/campaignBudgets/`;
   return changes
@@ -98,6 +126,7 @@ export function budgetOperations(customerId, changes = [], platform = "google") 
     }));
 }
 
+/** @param {AdsChange[]} [changes] */
 export function campaignPauseOperations(changes = []) {
   return changes
     .filter((change) => change.type === "pause_campaign" && /^[A-Za-z0-9_-]{1,64}$/.test(change.campaignId || ""))
@@ -109,6 +138,7 @@ export function campaignPauseOperations(changes = []) {
     }));
 }
 
+/** @param {string} customerId @param {AdsChange[]} [changes] @param {string} [platform] @returns {AdsOp[]} */
 export function changeOperations(customerId, changes = [], platform = "google") {
   if (platform === "openai") return campaignPauseOperations(changes);
   return [
@@ -118,45 +148,54 @@ export function changeOperations(customerId, changes = [], platform = "google") 
   ];
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} reportId */
 export async function listAppliedChanges(env, ownerEmail, reportId) {
   if (!env?.WAITLIST_DB) return [];
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT change_id, customer_id, campaign_id, status, error, applied_at FROM ads_changes WHERE owner_email = ? AND
+  const rows = /** @type {{ results?: AppliedChangeRow[] }} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT change_id, customer_id, campaign_id, status, error, applied_at FROM ads_changes WHERE owner_email = ? AND
       report_id = ?`
-  )
-    .bind(ownerEmail, reportId)
-    .all()
-    .catch(() => ({ results: [] }));
+    )
+      .bind(ownerEmail, reportId)
+      .all()
+      .catch(() => ({ results: [] }))
+  );
   return rows.results || [];
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} customerId */
 async function appliedInAccount(env, ownerEmail, customerId) {
   if (!env?.WAITLIST_DB) return [];
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT change_id, campaign_id FROM ads_changes WHERE owner_email = ? AND customer_id = ? AND status = 'applied'`
-  )
-    .bind(ownerEmail, customerId)
-    .all()
-    .catch(() => ({ results: [] }));
+  const rows = /** @type {{ results?: Pick<AppliedChangeRow, "change_id" | "campaign_id">[] }} */ (
+    await env.WAITLIST_DB.prepare(
+      `SELECT change_id, campaign_id FROM ads_changes WHERE owner_email = ? AND customer_id = ? AND status = 'applied'`
+    )
+      .bind(ownerEmail, customerId)
+      .all()
+      .catch(() => ({ results: [] }))
+  );
   return rows.results || [];
 }
 
 export const ADS_PLATFORMS = Object.freeze(["google", "microsoft", "openai"]);
+/** @type {Readonly<Record<string, { field: "account" | "microsoftAccount" | "openaiAccount", label: string, prefix: string }>>} */
 const PLATFORMS = {
   google: { field: "account", label: "Google Ads", prefix: "" },
   microsoft: { field: "microsoftAccount", label: "Microsoft Advertising", prefix: "ms:" },
   openai: { field: "openaiAccount", label: "OpenAI Ads", prefix: "oa:" }
 };
 
+/** @param {string} platform @param {string} customerId */
 const accountKey = (platform, customerId) => `${PLATFORMS[platform]?.prefix || ""}${customerId}`;
 
+/** @type {AdsWriterFactory} */
 async function googleWriter(env, ownerEmail, account, customerId, fetcher) {
   if (!adsAccountReady(env)) throw new AdsChangeError("Google Ads isn't switched on yet.", 503, "ADS_OFF");
   const connection = await loadGoogleConnection(env, ownerEmail);
   if (!connection || connection.status !== "active" || !grantedScopes(connection.scopes).ads)
     throw new AdsChangeError("Reconnect Google Ads on Sites first.", 409, "ADS_NOT_CONNECTED");
   const endpoints = { negative: "campaignCriteria", pause: "adGroupCriteria", budget: "campaignBudgets" };
-  return async (ops) => {
+  return async (/** @type {AdsOp[]} */ ops) => {
     const client = adsClient(env, await accessTokenFor(env, connection), fetcher);
     const results = new Array(ops.length);
     for (const [kind, endpoint] of Object.entries(endpoints)) {
@@ -170,7 +209,9 @@ async function googleWriter(env, ownerEmail, account, customerId, fetcher) {
       for (const detail of payload.partialFailureError?.details || [])
         for (const error of detail.errors || []) {
           const index = Number(
-            error.location?.fieldPathElements?.find((item) => item.fieldName === "operations")?.index
+            error.location?.fieldPathElements?.find(
+              (/** @type {{ fieldName?: unknown, index?: unknown }} */ item) => item.fieldName === "operations"
+            )?.index
           );
           if (Number.isInteger(index))
             failed.set(index, cleanText(error.message || "Google Ads refused this change.", 200));
@@ -186,16 +227,21 @@ async function googleWriter(env, ownerEmail, account, customerId, fetcher) {
   };
 }
 
+/** @type {AdsWriterFactory} */
 async function microsoftWriter(env, ownerEmail, account, customerId, fetcher) {
   if (!microsoftAdsConfigured(env))
     throw new AdsChangeError("Microsoft Advertising isn't switched on yet.", 503, "ADS_OFF");
   const connection = await loadMicrosoftConnection(env, ownerEmail);
   if (!connection || connection.status !== "active")
     throw new AdsChangeError("Reconnect Microsoft Advertising on Sites first.", 409, "ADS_NOT_CONNECTED");
-  return async (ops) => {
+  return async (/** @type {AdsOp[]} */ ops) => {
     const client = microsoftClient(env, await microsoftAccessToken(env, connection, fetcher), fetcher);
     const scope = { customerId: account.account.customerId || "", accountId: customerId };
     const results = new Array(ops.length);
+    /** @template T
+     * @param {string} kind
+     * @param {(client: MicrosoftClient, scope: AccountScope, items: T[]) => Promise<unknown[]>} write
+     * @param {(op: AdsOp) => T} shape */
     const run = async (kind, write, shape) => {
       const batch = ops.map((op, index) => ({ op, index })).filter(({ op }) => op.kind === kind);
       if (!batch.length) return;
@@ -214,7 +260,7 @@ async function microsoftWriter(env, ownerEmail, account, customerId, fetcher) {
       matchType: op.change.matchType
     }));
     await run("pause", pauseMicrosoftKeywords, (op) => ({
-      adGroupId: op.change.adGroup.id,
+      adGroupId: /** @type {{ id: string }} pauseOperations only keeps changes with one */ (op.change.adGroup).id,
       criterionId: op.change.criterionId
     }));
     await run("budget", setMicrosoftBudgets, (op) => ({ campaignId: op.change.campaignId, amount: op.amount }));
@@ -222,18 +268,22 @@ async function microsoftWriter(env, ownerEmail, account, customerId, fetcher) {
   };
 }
 
+/** @type {AdsWriterFactory} */
 async function openaiWriter(env, ownerEmail, account, customerId, fetcher) {
   if (!openaiAdsConfigured(env)) throw new AdsChangeError("OpenAI Ads isn't switched on yet.", 503, "ADS_OFF");
   const connection = await loadOpenaiAdsConnection(env, ownerEmail);
   if (!connection || connection.status !== "active" || (connection.account_id && connection.account_id !== customerId))
     throw new AdsChangeError("Paste your OpenAI Ads key for this account on Sites first.", 409, "ADS_NOT_CONNECTED");
-  return async (ops) =>
+  return async (/** @type {AdsOp[]} */ ops) =>
     pauseOpenaiCampaigns(
       await openaiAdsClientFor(env, connection, fetcher),
-      ops.map((op) => op.target)
+      /** @type {string[]} campaignPauseOperations only keeps changes with a campaign id */ (ops.map((op) => op.target))
     );
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, accessMode?: unknown, reportId: string, report: AdsReport | null | undefined, changeIds?: unknown[], platform?: string }} request
+ * @param {{ fetcher?: AdsFetcher }} [options] */
 export async function applyAdsChanges(
   env,
   { ownerEmail, accessMode, reportId, report, changeIds, platform = "google" },
@@ -247,17 +297,21 @@ export async function applyAdsChanges(
   const customerId =
     platform === "openai"
       ? /^[A-Za-z0-9_-]{1,64}$/.test(account?.account?.id || "")
-        ? account.account.id
+        ? /** @type {{ account: { id: string } }} the test above read its id */ (account).account.id
         : ""
       : digits(account?.account?.id);
   if (!customerId) throw new AdsChangeError(`This report has no ${label} account audit.`, 409, "NO_ADS_ACCOUNT");
   const changes = selectChanges(account, changeIds);
   if (!changes.length)
     throw new AdsChangeError("None of those changes are proposed in this report.", 400, "UNKNOWN_CHANGES");
-  const write = await { google: googleWriter, microsoft: microsoftWriter, openai: openaiWriter }[platform](
+  const write = await /** @type {Record<string, AdsWriterFactory>} */ ({
+    google: googleWriter,
+    microsoft: microsoftWriter,
+    openai: openaiWriter
+  })[platform](
     env,
     ownerEmail,
-    account,
+    /** @type {AdsAuditAccount} customerId was read from it */ (account),
     customerId,
     fetcher
   );
@@ -268,6 +322,7 @@ export async function applyAdsChanges(
   const ops = changeOperations(customerId, changes, platform).filter(
     (op) => !already.has(`${op.change.id}|${op.target}`)
   );
+  /** @type {{ changeId: string, campaign: string | undefined, status: string, error: string, resourceName: string }[]} */
   const results = [];
   if (ops.length) {
     const outcomes = await write(ops);
@@ -312,12 +367,15 @@ export async function applyAdsChanges(
   };
 }
 
+/** @param {unknown} value */
 const textHash = (value) => {
   let hash = 0x811c9dc5;
-  for (const char of String(value)) hash = Math.imul(hash ^ char.codePointAt(0), 0x01000193) >>> 0;
+  for (const char of String(value))
+    hash = Math.imul(hash ^ /** @type {number} a character has a code point */ (char.codePointAt(0)), 0x01000193) >>> 0;
   return hash.toString(36);
 };
 
+/** @param {AdsAuditAccount | null | undefined} account @param {AdsReport | null | undefined} report @param {AdDraftInput} input */
 export function adDraftFor(
   account,
   report,
@@ -335,6 +393,7 @@ export function adDraftFor(
       "INVALID_AD"
     );
   const url = String(finalUrl || group.finalUrls?.[0] || report?.url || "");
+  /** @param {string} value */
   const parse = (value) => {
     try {
       return new URL(value);
@@ -353,6 +412,9 @@ export function adDraftFor(
   };
 }
 
+/** @param {Env} env
+ * @param {{ ownerEmail: string, accessMode?: unknown, reportId: string, report: AdsReport | null | undefined, platform?: string, draft?: AdDraftInput }} request
+ * @param {{ fetcher?: AdsFetcher }} [options] */
 export async function publishAdDraft(
   env,
   { ownerEmail, accessMode, reportId, report, platform = "google", draft: input },
@@ -385,7 +447,10 @@ export async function publishAdDraft(
     const client = microsoftClient(env, await microsoftAccessToken(env, connection, fetcher), fetcher);
     outcome = await addMicrosoftAd(
       client,
-      { customerId: account.account.customerId || "", accountId: customerId },
+      {
+        customerId: /** @type {AdsAuditAccount} customerId was read from it */ (account).account.customerId || "",
+        accountId: customerId
+      },
       draft
     );
   } else {
@@ -404,8 +469,8 @@ export async function publishAdDraft(
               ad: {
                 finalUrls: [draft.finalUrl],
                 responsiveSearchAd: {
-                  headlines: draft.headlines.map((text) => ({ text })),
-                  descriptions: draft.descriptions.map((text) => ({ text })),
+                  headlines: draft.headlines.map((/** @type {string} */ text) => ({ text })),
+                  descriptions: draft.descriptions.map((/** @type {string} */ text) => ({ text })),
                   ...(draft.path1 ? { path1: draft.path1 } : {}),
                   ...(draft.path2 ? { path2: draft.path2 } : {})
                 }
@@ -414,7 +479,8 @@ export async function publishAdDraft(
           }
         ]
       },
-      loginCustomerId: account.account.loginCustomerId || ""
+      loginCustomerId:
+        /** @type {AdsAuditAccount} customerId was read from it */ (account).account.loginCustomerId || ""
     });
     outcome = { error: "", resourceName: String(payload.results?.[0]?.resourceName || "") };
   }

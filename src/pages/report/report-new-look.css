@@ -3113,6 +3113,7 @@
 :root[data-look="new"] .nl-insights-group {
   display: grid;
   gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 :root[data-look="new"] .nl-insights-group[hidden],

@@ -5,6 +5,9 @@ import { loadTemplateSet, publicTemplateSet, saveTemplateSet } from "../lib/meta
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
 import { unlockedReportContext } from "./cms-fixes.js";
 
+/** @typedef {import("./ai-fixes.js").FixContext} FixContext */
+/** @typedef {Exclude<FixContext, { response: Response }>} ReadyContext */
+
 const TemplateBody = body({
   templates: z
     .array(
@@ -22,6 +25,7 @@ const TemplateBody = body({
   connectionId: text(64).optional()
 });
 
+/** @param {ReadyContext} context @param {import("../lib/meta-templates.js").TemplateSetRow | null} row */
 function view(context, row) {
   const set = publicTemplateSet(row);
   const { ops, samples, skipped } = templateOps(context.report, set.templates, set);
@@ -36,14 +40,16 @@ function view(context, row) {
   };
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function getMetaTemplates(request, env, params) {
-  const context = await unlockedReportContext(request, env, params.id);
+  const context = /** @type {FixContext} */ (await unlockedReportContext(request, env, params.id));
   if (context.response) return context.response;
   return jsonNoStore(view(context, await loadTemplateSet(env, context.access.ownerEmail, context.siteHost)));
 }
 
+/** @param {Request} request @param {Env} env @param {{ id: string }} params */
 export async function saveMetaTemplates(request, env, params) {
-  const context = await unlockedReportContext(request, env, params.id);
+  const context = /** @type {FixContext} */ (await unlockedReportContext(request, env, params.id));
   if (context.response) return context.response;
   const parsed = await parseJsonBody(request, TemplateBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);

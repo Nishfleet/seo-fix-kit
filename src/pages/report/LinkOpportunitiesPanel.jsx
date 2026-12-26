@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatDay } from "../../lib/format.js";
+import { longDate } from "../../lib/look-date.js";
 import { addDoNotContact, disconnectMailbox, fetchLinkOpportunities, saveOutreach } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { linkOpportunitiesQuery, outreachMailboxQuery, outreachMessagesQuery } from "./report-view-queries.js";
@@ -36,7 +37,7 @@ function nextFollowUp(messages, domain) {
     .sort((a, b) => (a.sendAt < b.sendAt ? -1 : 1))[0];
   if (!next) return "";
   if (next.error) return `Follow-up ${next.step}: ${next.error}`;
-  return `Follow-up ${next.step} goes ${next.sendAt.slice(0, 10)} unless they reply.`;
+  return `Follow-up ${next.step} goes ${longDate(next.sendAt)} unless they reply.`;
 }
 
 const STEPS = [
@@ -287,7 +288,7 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
               <article key={row.domain} className="keyword-rank-row">
                 <div>
                   <span>
-                    {STATUS_LABELS[row.status]} {dateOnly(row.updatedAt)}
+                    {STATUS_LABELS[row.status]} {longDate(row.updatedAt)}
                   </span>
                   <strong>{row.domain}</strong>
                   <small>{row.note || `${row.reasons.join(". ")}.`}</small>

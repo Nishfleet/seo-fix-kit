@@ -78,7 +78,7 @@ import "./report-round4.css";
 import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
-import { shortDate } from "../../lib/look-date.js";
+import { longDate, shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
 import { rememberReportShape } from "../../lib/report-shape.js";
 import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
@@ -937,9 +937,9 @@ function ReportPage({
               </h1>
               {newLook ? (
                 <p className="report-header-meta">
-                  <span>Checked {report.scannedAt ? shortDate(report.scannedAt) : "just now"}</span>
+                  <span>Checked {report.scannedAt ? longDate(report.scannedAt) : "just now"}</span>
                   {reportDelta?.status === "ready" && reportDelta.previous?.scannedAt && (
-                    <span>{`compared with ${shortDate(reportDelta.previous.scannedAt)}`}</span>
+                    <span>{`compared with ${longDate(reportDelta.previous.scannedAt)}`}</span>
                   )}
                   {report.summary?.crawlLimitHit && !reportServedError(report) && (
                     <span>{`stopped at the ${formatCount(maxPages)}-page limit`}</span>
@@ -1261,7 +1261,7 @@ function ReportPage({
           }
           viewMeta={[
             report.url ? safeHostnameLabel(report.url) : "",
-            `Checked ${report.scannedAt ? shortDate(report.scannedAt) : "just now"}`
+            `Checked ${report.scannedAt ? longDate(report.scannedAt) : "just now"}`
           ]
             .filter(Boolean)
             .join(" · ")}

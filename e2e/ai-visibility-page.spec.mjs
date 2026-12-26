@@ -3,6 +3,7 @@ import { trackedSite, openView, unnamedSite, phoneWidths, atWidth } from "./supp
 
 test("AI visibility: the resting page reads calmly", async ({ page, request, isMobile }, testInfo) => {
   await trackedSite(page, request, testInfo, "aiv-r3-rest");
+  await expect(page.getByText(/Last checked \d{1,2} [A-Z][a-z]{2,} \d{4}/)).toBeVisible();
   const figure = page.locator(".aiv-nl-rate strong");
   expect(await figure.evaluate((element) => getComputedStyle(element).fontSize)).toBe("28px");
   const noAnswer = page.locator('.aiv-nl-table .aiv-dot[data-state="error"]').first();

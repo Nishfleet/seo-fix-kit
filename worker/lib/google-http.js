@@ -4,6 +4,7 @@ import { cleanText } from "./text.js";
 const REQUEST_TIMEOUT_MS = 15_000;
 
 export class GoogleApiError extends Error {
+  /** @param {string} message @param {{ status?: number, code?: string, cause?: unknown }} [options] */
   constructor(message, { status = 0, code = "", cause } = {}) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = "GoogleApiError";
@@ -20,8 +21,10 @@ const READ_ONLY_POST =
   /^https:\/\/(?:oauth2\.googleapis\.com\/token|analyticsdata\.googleapis\.com\/v1beta\/properties\/\d+:run(?:Report|RealtimeReport)|searchconsole\.googleapis\.com\/(?:webmasters\/v3\/sites\/[^/]+\/searchAnalytics\/query|v1\/urlInspection\/index:inspect))$/;
 
 let activeRequests = 0;
+/** @type {((value?: unknown) => void)[]} */
 const waitingRequests = [];
 
+/** @template T @param {() => Promise<T>} run @returns {Promise<T>} */
 async function withRequestSlot(run) {
   if (activeRequests >= MAX_CONCURRENT_REQUESTS) await new Promise((resolve) => waitingRequests.push(resolve));
   activeRequests += 1;
@@ -33,6 +36,7 @@ async function withRequestSlot(run) {
   }
 }
 
+/** @param {Response} response @param {number} [now] */
 export function retryAfterMs(response, now = Date.now()) {
   const value = response.headers.get("retry-after");
   if (!value) return null;
@@ -42,12 +46,15 @@ export function retryAfterMs(response, now = Date.now()) {
   return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
 
+/** @param {unknown} url @param {string} [method] */
 export function canRetryGoogleRequest(url, method = "GET") {
   return method === "GET" || READ_ONLY_POST.test(String(url));
 }
 
+/** @param {number} ms */
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** @param {string} url @param {RequestInit} [init] @returns {Promise<Response>} */
 export async function googleFetch(url, init = {}) {
   const retries = canRetryGoogleRequest(url, init.method || "GET") ? RETRY_DELAYS_MS.length : 0;
   for (let attempt = 0; ; attempt += 1) {
@@ -57,7 +64,7 @@ export async function googleFetch(url, init = {}) {
         safeFetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
       );
     } catch (error) {
-      if (attempt < retries && error?.name !== "TimeoutError") {
+      if (attempt < retries && /** @type {{ name?: unknown } | null} */ (error)?.name !== "TimeoutError") {
         await pause(RETRY_DELAYS_MS[attempt]);
         continue;
       }
@@ -71,6 +78,7 @@ export async function googleFetch(url, init = {}) {
   }
 }
 
+/** @param {Response} response */
 export async function googleError(response) {
   const payload = await response.json().catch(() => ({}));
   const code = String(payload?.error?.status || payload?.error || "");
@@ -78,6 +86,7 @@ export async function googleError(response) {
   return new GoogleApiError(message || `Google answered ${response.status}.`, { status: response.status, code });
 }
 
+/** @param {string | undefined} accessToken @param {string} url @param {unknown} [body] @returns {Promise<any>} Google's JSON answer (vendor JSON) */
 export async function googleApi(accessToken, url, body) {
   const response = await googleFetch(url, {
     method: body === undefined ? "GET" : "POST",

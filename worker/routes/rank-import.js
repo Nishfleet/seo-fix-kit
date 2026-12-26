@@ -13,18 +13,28 @@ const BATCH = 400;
 const INSERT = `INSERT OR IGNORE INTO serp_snapshots (owner_email, site_domain, keyword, market, checked_at, position, url,
   results_json, source) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', 'imported')`;
 
+/** @typedef {{ url?: string, rankTracking?: { market?: string } | null } | null | undefined} ImportReport */
+/** @typedef {Extract<ReturnType<typeof parseRankHistoryCsv>, { format: string }>} ParsedImport */
+
+/** @param {string} rawUrl */
 const reportIdFromPath = (rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
 
+/** @param {Env} env @param {string} ownerEmail @param {ImportReport} report @param {unknown} csv @param {{ now?: number }} [options] */
 export async function importRankHistory(env, ownerEmail, report, csv, { now = Date.now() } = {}) {
   const domain = registrableDomain(report?.url || "");
   if (!domain || !ownerEmail) return { status: 404, error: "Report not found." };
   const text = String(csv || "");
   if (!text.trim()) return { status: 400, error: "Send the CSV export as csv." };
   if (text.length > RANK_IMPORT_MAX_BYTES) return { status: 413, error: "That file is over 8 MB. Split it by date." };
-  const parsed = parseRankHistoryCsv(text, { now });
+  const parsed =
+    /** @type {{ ok: false, error: string } | (ParsedImport & { ok: true })} ok is true exactly when the rows are there */ (
+      parseRankHistoryCsv(text, { now })
+    );
   if (!parsed.ok) return { status: 422, error: parsed.error };
-  const market = report.rankTracking?.market || (await siteMarket(env, ownerEmail, new URL(report.url).hostname));
+  const market =
+    report?.rankTracking?.market ||
+    (await siteMarket(env, ownerEmail, new URL(/** @type {string} the domain came from it */ (report?.url)).hostname));
   let saved = 0;
   for (let start = 0; start < parsed.rows.length; start += BATCH) {
     const results = await env.WAITLIST_DB.batch(
@@ -62,13 +72,15 @@ export async function importRankHistory(env, ownerEmail, report, csv, { now = Da
   };
 }
 
+/** @param {Request} request @param {Env} env @param {string} ownerEmail @param {ImportReport} report */
 async function respond(request, env, ownerEmail, report) {
-  const input = await request.json().catch(() => null);
+  const input = /** @type {{ csv?: unknown } | null} */ (await request.json().catch(() => null));
   const done = await importRankHistory(env, ownerEmail, report, input?.csv);
   if (done.error) return jsonNoStore({ error: done.error }, done.status);
   return jsonNoStore({ ok: true, import: done.import });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function postReportRankImport(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -79,6 +91,7 @@ export async function postReportRankImport(request, env) {
   return respond(request, env, row.owner_email || access.ownerEmail, reportWithAuditRow(parsed, row, reportId));
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiRankImport(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);

@@ -35,12 +35,24 @@ import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./sp
 import { parseJson } from "./text.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
+/** @typedef {import("../../shared/post-stack.js").PostChannel} PostChannel */
+/** @typedef {import("../../shared/post-stack.js").PostStackReport} PostStackReport */
+/** @typedef {{ url?: string, title?: string, h1s?: string[], description?: string, bodyText?: string, rendered?: { description?: string, bodyText?: string } }} StackReportPage */
+/** @typedef {{ id?: string, url?: string, rankTracking?: PostStackReport["rankTracking"], pages?: StackReportPage[] }} StackReport The saved audit report fields a post stack reads */
+/** @typedef {{ id: string, keyword: string, target_url: string, subreddit: string, created_at: string }} StackRow A post_stacks row */
+/** @typedef {{ stack_id: string, channel: string, position: number, title: string, body: string, warnings_json: string, status: string, post_url: string, posted_at: string | null, live_status: string | null, live_checked_at: string | null, updated_at: string }} StackPostRow A post_stack_posts row */
+/** @typedef {{ stack_id: string, channel: string, post_url: string, live_status: string | null, site_domain: string }} CheckRow */
+/** @typedef {(input: string, init?: RequestInit) => Promise<Response>} StackFetcher */
+/** @typedef {(hostname: string) => Promise<boolean>} AddressResolver */
+/** @typedef {{ fetcher?: StackFetcher, privateAddressResolver?: AddressResolver, now?: number }} CheckOptions */
+
 export const POST_STACK_COST_USD = 0.05;
 const DAY_MS = 86_400_000;
 const MAX_STACKS = 60;
 const LIVE_CHECKS = 40;
 
 export class PostStackError extends Error {
+  /** @param {string} message @param {number} status @param {string} code @param {Record<string, unknown>} [extra] */
   constructor(message, status, code, extra = {}) {
     super(message);
     this.status = status;
@@ -49,21 +61,26 @@ export class PostStackError extends Error {
   }
 }
 
+/** @param {StackReport | undefined} report */
 const siteOf = (report) => registrableDomain(report?.url || "");
 
+/** @param {Env} env @param {string} ownerEmail @param {string | undefined} url @param {string} site */
 async function searchConsoleProperty(env, ownerEmail, url, site) {
-  const host = URL.canParse(url) ? hostKey(new URL(url).hostname) : "";
+  const href = /** @type {string} URL.canParse reads a missing url as "undefined", which never parses */ (url);
+  const host = URL.canParse(href) ? hostKey(new URL(href).hostname) : "";
   const row = host
-    ? await env.WAITLIST_DB.prepare(
-        `SELECT gsc_site_url FROM google_site_links WHERE owner_email = ? AND target_host = ? AND gsc_site_url != '' LIMIT 1`
-      )
-        .bind(ownerEmail, host)
-        .first()
-        .catch(() => null)
+    ? await /** @type {Promise<{ gsc_site_url: string } | null>} */ (
+        env.WAITLIST_DB.prepare(
+          `SELECT gsc_site_url FROM google_site_links WHERE owner_email = ? AND target_host = ? AND gsc_site_url != '' LIMIT 1`
+        )
+          .bind(ownerEmail, host)
+          .first()
+      ).catch(() => null)
     : null;
   return row?.gsc_site_url || `sc-domain:${site}`;
 }
 
+/** @param {StackPostRow} row @param {StackRow} stack @param {unknown} google @param {number} now */
 function postRow(row, stack, google, now) {
   const post = {
     channel: row.channel,
@@ -74,7 +91,9 @@ function postRow(row, stack, google, now) {
     postUrl: row.post_url,
     postedAt: row.posted_at,
     liveStatus: row.live_status || null,
-    liveLabel: row.live_status ? LIVE_LABELS[row.live_status] || row.live_status : "",
+    liveLabel: row.live_status
+      ? /** @type {Readonly<Record<string, string | undefined>>} */ (LIVE_LABELS)[row.live_status] || row.live_status
+      : "",
     liveCheckedAt: row.live_checked_at,
     google: google || null
   };
@@ -97,17 +116,19 @@ function postRow(row, stack, google, now) {
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {string[]} keywords @param {number} now */
 async function snapshotsFor(env, ownerEmail, site, keywords, now) {
   if (!keywords.length) return [];
   const since = new Date(now - 120 * DAY_MS).toISOString();
   const marks = keywords.map(() => "?").join(", ");
-  const result = await env.WAITLIST_DB.prepare(
-    `SELECT keyword, checked_at, results_json FROM serp_snapshots WHERE owner_email = ? AND site_domain = ?
+  const result = await /** @type {Promise<D1Result<{ keyword: string, checked_at: string, results_json: string }>>} */ (
+    env.WAITLIST_DB.prepare(
+      `SELECT keyword, checked_at, results_json FROM serp_snapshots WHERE owner_email = ? AND site_domain = ?
       AND checked_at >= ? AND keyword IN (${marks}) ORDER BY checked_at DESC LIMIT 2000`
-  )
-    .bind(ownerEmail, site, since, ...keywords)
-    .all()
-    .catch(() => ({ results: [] }));
+    )
+      .bind(ownerEmail, site, since, ...keywords)
+      .all()
+  ).catch(() => ({ results: [] }));
   return (result.results || []).map((row) => ({
     keyword: row.keyword,
     checkedAt: row.checked_at,
@@ -115,7 +136,9 @@ async function snapshotsFor(env, ownerEmail, site, keywords, now) {
   }));
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site */
 async function stackRows(env, ownerEmail, site) {
+  /** @type {D1Result<StackRow>} */
   const stacks = await env.WAITLIST_DB.prepare(
     `SELECT id, keyword, target_url, subreddit, created_at FROM post_stacks WHERE owner_email = ? AND site_domain = ?
       ORDER BY created_at DESC LIMIT ?`
@@ -124,6 +147,7 @@ async function stackRows(env, ownerEmail, site) {
     .all();
   const rows = stacks.results || [];
   if (!rows.length) return { stacks: [], posts: [] };
+  /** @type {D1Result<StackPostRow>} */
   const posts = await env.WAITLIST_DB.prepare(
     `SELECT p.* FROM post_stack_posts p JOIN post_stacks s ON s.id = p.stack_id
       WHERE s.owner_email = ? AND s.site_domain = ? ORDER BY p.position`
@@ -133,6 +157,7 @@ async function stackRows(env, ownerEmail, site) {
   return { stacks: rows, posts: posts.results || [] };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {StackReport | undefined} report @param {{ now?: number }} [options] */
 export async function postStacksFor(env, ownerEmail, report, { now = Date.now() } = {}) {
   const site = siteOf(report);
   if (!site) return { status: "empty", site: "", stacks: [], candidates: [] };
@@ -185,6 +210,7 @@ export async function postStacksFor(env, ownerEmail, report, { now = Date.now() 
   };
 }
 
+/** @param {Env} env @param {StackFetcher} unmetered @param {string} prompt */
 async function writeDrafts(env, unmetered, prompt) {
   const fetcher = meteredAiFetch(env, "post-stack", unmetered, { charged: true });
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
@@ -205,10 +231,13 @@ async function writeDrafts(env, unmetered, prompt) {
   });
   if (!response.ok) return { posts: null, billed: false };
   const payload = await response.json().catch(() => null);
-  const text = (payload?.content || []).find((block) => block.type === "text")?.text || "";
+  const text =
+    (payload?.content || []).find((/** @type {{ type?: string, text?: string }} */ block) => block.type === "text")
+      ?.text || "";
   return { posts: parseJson(text, null)?.posts || null, billed: true };
 }
 
+/** @param {Env} env @param {{ ownerEmail: string, accessMode: unknown, report: StackReport | undefined, keyword: unknown, targetUrl?: unknown, channels: unknown, subreddit?: unknown }} input @param {{ fetcher?: StackFetcher, now?: number, id?: string }} [options] */
 export async function createPostStack(
   env,
   { ownerEmail, accessMode, report, keyword, targetUrl = "", channels, subreddit = "" },
@@ -233,7 +262,13 @@ export async function createPostStack(
     key,
     now
   );
-  if (!guard.ok) throw new PostStackError(guard.reason, 429, guard.code, { retryAt: guard.retryAt });
+  if (!guard.ok)
+    throw new PostStackError(
+      /** @type {string} stackGuard sets reason and code whenever ok is false */ (guard.reason),
+      429,
+      /** @type {string} */ (guard.code),
+      { retryAt: guard.retryAt }
+    );
   const picked = pickChannels(channels);
   if (!picked.length) throw new PostStackError("Pick at least one channel.", 400, "NO_CHANNELS");
   const target = targetFor(report, key, targetUrl);
@@ -247,6 +282,7 @@ export async function createPostStack(
   const page = (report?.pages || []).find((row) => row.url === target) || (report?.pages || [])[0] || {};
   const brand = brandFor(report);
   const links = Object.fromEntries(picked.map((channel) => [channel, trackedLink(target, channel)]));
+  /** @type {{ channel?: unknown, title?: unknown, body?: unknown }[] | null} */
   let drafts;
   try {
     const written = await writeDrafts(
@@ -274,7 +310,7 @@ export async function createPostStack(
     .map((channel) => {
       const draft = (drafts || []).find((row) => row?.channel === channel);
       if (!draft?.body) return null;
-      const max = channelById(channel).maxChars;
+      const max = /** @type {PostChannel} pickChannels keeps known channel ids only */ (channelById(channel)).maxChars;
       return { channel, title: cleanText(draft.title, 140), body: String(draft.body).slice(0, max + 500) };
     })
     .filter((post) => post !== null);
@@ -310,6 +346,7 @@ export async function createPostStack(
   return all.stacks.find((row) => row.id === id);
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {string} site @param {unknown} stackId @returns {Promise<{ id: string, keyword: string, target_url: string } | null>} */
 async function ownedStack(env, ownerEmail, site, stackId) {
   return env.WAITLIST_DB.prepare(
     `SELECT id, keyword, target_url FROM post_stacks WHERE id = ? AND owner_email = ? AND site_domain = ?`
@@ -318,11 +355,13 @@ async function ownedStack(env, ownerEmail, site, stackId) {
     .first();
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {StackReport | undefined} report @param {unknown} stackId @param {{ channel?: unknown, status?: unknown, postUrl?: unknown, post_url?: unknown, body?: unknown } | null | undefined} input @param {{ now?: number }} [options] */
 export async function recordPost(env, ownerEmail, report, stackId, input, { now = Date.now() } = {}) {
   const site = siteOf(report);
   const stack = await ownedStack(env, ownerEmail, site, stackId);
   if (!stack) throw new PostStackError("Post stack not found.", 404, "NOT_FOUND");
   const channel = String(input?.channel || "");
+  /** @type {{ status: string, post_url: string, body: string } | null} */
   const existing = await env.WAITLIST_DB.prepare(
     `SELECT status, post_url, body FROM post_stack_posts WHERE stack_id = ? AND channel = ?`
   )
@@ -356,6 +395,7 @@ export async function recordPost(env, ownerEmail, report, stackId, input, { now 
 const LOST_STATUSES = new Set(["gone", "no-link", "noindex"]);
 const RECHECK_BATCH = 80;
 
+/** @param {Env} env @param {CheckRow[]} rows @param {CheckOptions} [options] */
 async function checkRows(env, rows, { fetcher, privateAddressResolver, now = Date.now() } = {}) {
   const get = politeFetcher(fetcher, privateAddressResolver);
   const stamp = new Date(now).toISOString();
@@ -378,8 +418,10 @@ async function checkRows(env, rows, { fetcher, privateAddressResolver, now = Dat
   });
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {StackReport | undefined} report @param {CheckOptions} [options] */
 export async function checkPostedLinks(env, ownerEmail, report, options = {}) {
   const site = siteOf(report);
+  /** @type {D1Result<CheckRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT p.stack_id, p.channel, p.post_url, p.live_status, s.site_domain FROM post_stack_posts p
       JOIN post_stacks s ON s.id = p.stack_id
@@ -390,20 +432,24 @@ export async function checkPostedLinks(env, ownerEmail, report, options = {}) {
     .all();
   const checks = await checkRows(env, rows.results || [], options);
   return checks.map((row) => {
+    /** @type {Partial<typeof row>} */
     const out = { ...row };
     delete out.previous;
     return out;
   });
 }
 
+/** @template {{ previous: string | null, status: string }} T @param {T[]} checks */
 export function lostPosts(checks) {
   return checks.filter((row) => row.previous === "live" && LOST_STATUSES.has(row.status));
 }
 
+/** @param {Env} env @param {CheckOptions & { deliver?: typeof deliverApiWebhooks }} [options] */
 export async function recheckDuePostStacks(env, { now = Date.now(), fetcher, privateAddressResolver, deliver } = {}) {
   if (!env?.WAITLIST_DB) return { checked: 0, lost: 0 };
   const postedBefore = new Date(now - CHECK_AFTER_DAYS * DAY_MS).toISOString();
   const checkedBefore = new Date(now - DAY_MS + 3_600_000).toISOString();
+  /** @type {D1Result<CheckRow & { owner_email: string, keyword: string }>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT p.stack_id, p.channel, p.post_url, p.live_status, s.site_domain, s.owner_email, s.keyword
       FROM post_stack_posts p JOIN post_stacks s ON s.id = p.stack_id
@@ -416,9 +462,12 @@ export async function recheckDuePostStacks(env, { now = Date.now(), fetcher, pri
   const due = rows.results || [];
   const checks = await checkRows(env, due, { fetcher, privateAddressResolver, now });
   const lost = lostPosts(checks);
+  /** @type {Map<string, { channel: string, label: string, keyword: string, post_url: string, status: string, status_label: string }[]>} */
   const byOwner = new Map();
   for (const row of lost) {
-    const source = due.find((item) => item.stack_id === row.stackId && item.channel === row.channel);
+    const source = /** @type {(typeof due)[number]} every lost check came from one of the due rows */ (
+      due.find((item) => item.stack_id === row.stackId && item.channel === row.channel)
+    );
     const key = `${source.owner_email}\n${source.site_domain}`;
     const list = byOwner.get(key) || [];
     list.push({
@@ -427,7 +476,7 @@ export async function recheckDuePostStacks(env, { now = Date.now(), fetcher, pri
       keyword: source.keyword,
       post_url: row.postUrl,
       status: row.status,
-      status_label: LIVE_LABELS[row.status] || row.status
+      status_label: /** @type {Readonly<Record<string, string | undefined>>} */ (LIVE_LABELS)[row.status] || row.status
     });
     byOwner.set(key, list);
   }
@@ -441,12 +490,19 @@ export async function recheckDuePostStacks(env, { now = Date.now(), fetcher, pri
   return { checked: checks.length, lost: lost.length };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} accessMode @param {StackReport | undefined} report @param {unknown} stackId */
 export async function nudgeIndexing(env, ownerEmail, accessMode, report, stackId) {
   const site = siteOf(report);
   const stack = await ownedStack(env, ownerEmail, site, stackId);
   if (!stack) throw new PostStackError("Post stack not found.", 404, "NOT_FOUND");
   const host = URL.canParse(stack.target_url) ? new URL(stack.target_url).hostname : "";
-  const bing = await submitUrlsToBing(env, ownerEmail, accessMode, host, [stack.target_url]);
+  const bing = await submitUrlsToBing(
+    env,
+    ownerEmail,
+    /** @type {string | undefined} the request access mode */ (accessMode),
+    host,
+    [stack.target_url]
+  );
   const property = await searchConsoleProperty(env, ownerEmail, stack.target_url, site);
   return {
     targetUrl: stack.target_url,
@@ -455,10 +511,12 @@ export async function nudgeIndexing(env, ownerEmail, accessMode, report, stackId
   };
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} accessMode @param {StackReport | undefined} report @param {unknown} stackId @param {unknown} channel @param {import("./post-publish.js").PublishOptions} [options] */
 export async function publishStackPost(env, ownerEmail, accessMode, report, stackId, channel, options = {}) {
   const site = siteOf(report);
   const stack = await ownedStack(env, ownerEmail, site, stackId);
   if (!stack) throw new PostStackError("Post stack not found.", 404, "NOT_FOUND");
+  /** @type {{ channel: string, title: string, body: string, status: string, post_url: string } | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT channel, title, body, status, post_url FROM post_stack_posts WHERE stack_id = ? AND channel = ?`
   )

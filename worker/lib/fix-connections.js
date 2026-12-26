@@ -27,6 +27,15 @@ import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 import { SHOPIFY_HOST, shopifyEgressFetch } from "./shopify-egress.js";
 import { parseJson } from "./text.js";
 
+/** @typedef {import("../../shared/fix-apply/types").FixRequest} FixRequest */
+/** @typedef {{ id: string, owner_email: string, provider: string, site_host: string, account_label: string | null, meta_json: string | null, credentials_sealed: string, created_at: string, updated_at: string, last_used_at: string | null }} FixConnectionRow A fix_connections row */
+/** @typedef {Pick<FixConnectionRow, "id" | "owner_email" | "provider">} SealedRowKey The fields a connection's credentials are sealed to */
+/** @typedef {{ id?: string, provider?: string, site_host?: string, account_label?: string | null, meta_json?: string | null, created_at?: string, last_used_at?: string | null }} PublicConnectionRow */
+/** @typedef {{ ownerEmail: string, provider: string, siteHost: string, accountLabel?: string, meta?: unknown, credentials: unknown }} NewConnection */
+/** @typedef {any} VendorToken An OAuth token response from Shopify, HubSpot or Wix (vendor JSON) */
+/** @typedef {{ accessToken: string, refreshToken?: string, expiresAt?: number }} OAuthCredentials */
+/** @typedef {{ followRedirects?: boolean }} SiteRequestOptions */
+
 const REQUEST_TIMEOUT_MS = 20_000;
 const VENDOR_HOSTS = new Set([
   "api.webflow.com",
@@ -47,6 +56,7 @@ const VENDOR_HOSTS = new Set([
 const SANITY_HOST = /^[a-z0-9]{6,16}\.api\.sanity\.io$/;
 const BIGCOMMERCE_STOREFRONT_HOST = /^store-[a-z0-9]{5,20}\.mybigcommerce\.com$/;
 
+/** @param {Partial<Env>} env @param {string} region */
 export function webflowClient(env, region) {
   const [id, secret] =
     region === "eu"
@@ -55,6 +65,7 @@ export function webflowClient(env, region) {
   return id && secret ? { id, secret } : null;
 }
 
+/** @param {Partial<Env>} env */
 export function providerAvailability(env) {
   const sealed = secretBoxConfigured(env);
   return {
@@ -77,6 +88,7 @@ export function providerAvailability(env) {
   };
 }
 
+/** @param {string} url @param {RequestInit} [init] @returns {Promise<Response>} */
 export function vendorRequest(url, init = {}) {
   const host = new URL(url).hostname;
   if (SHOPIFY_HOST.test(host)) return shopifyEgressFetch(url, init);
@@ -86,6 +98,7 @@ export function vendorRequest(url, init = {}) {
   return safeFetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 }
 
+/** @param {string} url @param {RequestInit} [init] @param {SiteRequestOptions} [options] */
 export async function customerSiteRequest(url, init = {}, options = {}) {
   const { response } = await fetchPublicUrl(
     safeFetch,
@@ -102,8 +115,10 @@ export async function customerSiteRequest(url, init = {}, options = {}) {
   return response;
 }
 
+/** @param {string} url */
 const sitePage = (url) => customerSiteRequest(url, { headers: { accept: "text/html" } }, { followRedirects: true });
 
+/** @param {string} url */
 export async function siteRedirectTarget(url) {
   const { redirectChain } = await fetchPublicUrl(
     safeFetch,
@@ -118,9 +133,11 @@ export async function siteRedirectTarget(url) {
   return redirectChain[0]?.to || "";
 }
 
-/** @returns {import("../../shared/fix-apply/types").FixAdapter | null} */
+/** @param {unknown} provider @param {Partial<Env>} [env] @returns {import("../../shared/fix-apply/types").FixAdapter | null} */
 export function adapterFor(provider, env = {}) {
+  /** @type {{ waitMs?: number }} */
   const limits = {};
+  /** @param {FixRequest} request */
   const paced = (request) => rateLimitedRequest(request, { limits });
   const adapter =
     /** @type {import("../../shared/fix-apply/types").FixAdapter | null} @description every provider's adapter keeps the engine's adapter contract; callers only use that contract */ (
@@ -130,6 +147,7 @@ export function adapterFor(provider, env = {}) {
   return adapter;
 }
 
+/** @param {unknown} provider @param {Partial<Env>} env @param {(request: FixRequest) => FixRequest} paced */
 function buildAdapter(provider, env, paced) {
   if (provider === "wordpress") return createWordPressAdapter({ request: paced(customerSiteRequest) });
   if (provider === "shopify")
@@ -154,10 +172,13 @@ function buildAdapter(provider, env, paced) {
   return null;
 }
 
+/** @param {{ id?: unknown, owner_email?: unknown, provider?: unknown }} row */
 export const aad = (row) => `${row.id}:${row.owner_email}:${row.provider}`;
 
+/** @param {Env} env @param {NewConnection} connection */
 export async function saveConnection(env, { ownerEmail, provider, siteHost, accountLabel, meta, credentials }) {
   const now = new Date().toISOString();
+  /** @type {{ id: string } | null} */
   const existing = await env.WAITLIST_DB.prepare(
     `SELECT id FROM fix_connections WHERE owner_email = ? AND provider = ? AND site_host = ? LIMIT 1`
   )
@@ -177,16 +198,19 @@ export async function saveConnection(env, { ownerEmail, provider, siteHost, acco
   return id;
 }
 
+/** @param {Env} env @param {string} ownerEmail */
 export async function listConnections(env, ownerEmail) {
+  /** @type {D1Result<PublicConnectionRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, provider, site_host, account_label, meta_json, created_at, updated_at, last_used_at FROM
       fix_connections WHERE owner_email = ? ORDER BY updated_at DESC LIMIT 50`
   )
     .bind(ownerEmail)
     .all();
-  return rows.results.map(publicConnection);
+  return rows.results.map((row) => publicConnection(row));
 }
 
+/** @param {PublicConnectionRow} [row] */
 export function publicConnection(row = {}) {
   const meta = parseJson(row.meta_json, {});
   return {
@@ -209,7 +233,9 @@ export function publicConnection(row = {}) {
 
 const SHOPIFY_REFRESH_EARLY_MS = 5 * 60_000;
 
+/** @param {VendorToken} token @param {number} [now] */
 export function shopifyTokenCredentials(token, now = Date.now()) {
+  /** @type {OAuthCredentials} */
   const credentials = { accessToken: String(token.access_token || "") };
   if (token.refresh_token) {
     credentials.refreshToken = String(token.refresh_token);
@@ -218,6 +244,7 @@ export function shopifyTokenCredentials(token, now = Date.now()) {
   return credentials;
 }
 
+/** @param {Env} env @param {string} shop @param {Record<string, unknown>} fields @returns {Promise<VendorToken>} */
 async function shopifyTokenRequest(env, shop, fields) {
   const response = await vendorRequest(`https://${shop}/admin/oauth/access_token`, {
     method: "POST",
@@ -235,10 +262,12 @@ async function shopifyTokenRequest(env, shop, fields) {
   return token;
 }
 
+/** @param {Env} env @param {string} shop @param {string} code */
 export function exchangeShopifyCode(env, shop, code) {
   return shopifyTokenRequest(env, shop, { code, expiring: 1 });
 }
 
+/** @param {Env} env @param {FixConnectionRow} row @param {OAuthCredentials} credentials @param {number} [now] */
 async function freshShopifyCredentials(env, row, credentials, now = Date.now()) {
   const shop = parseJson(row.meta_json, {}).shop;
   if (!shop) return credentials;
@@ -260,11 +289,13 @@ async function freshShopifyCredentials(env, row, credentials, now = Date.now()) 
   return storeCredentials(env, row, shopifyTokenCredentials(token, now), now);
 }
 
+/** @type {Record<string, string>} */
 export const OAUTH_TOKEN_URLS = {
   hubspot: "https://api.hubapi.com/oauth/v1/token",
   wix: "https://www.wixapis.com/oauth/access"
 };
 
+/** @param {VendorToken} token @param {number} [now] */
 export function oauthTokenCredentials(token, now = Date.now()) {
   return {
     accessToken: String(token.access_token || ""),
@@ -273,6 +304,7 @@ export function oauthTokenCredentials(token, now = Date.now()) {
   };
 }
 
+/** @param {Env} env @param {string} provider @param {Record<string, string | null>} fields @returns {Promise<VendorToken>} */
 export async function oauthTokenRequest(env, provider, fields) {
   const clientId = provider === "hubspot" ? env.HUBSPOT_CLIENT_ID : env.WIX_APP_ID;
   const clientSecret = provider === "hubspot" ? env.HUBSPOT_CLIENT_SECRET : env.WIX_APP_SECRET;
@@ -284,7 +316,13 @@ export async function oauthTokenRequest(env, provider, fields) {
         : { "content-type": "application/json", accept: "application/json" },
     body:
       provider === "hubspot"
-        ? new URLSearchParams({ client_id: clientId, client_secret: clientSecret, ...fields }).toString()
+        ? new URLSearchParams(
+            /** @type {Record<string, string>} URLSearchParams stringifies each value */ ({
+              client_id: clientId,
+              client_secret: clientSecret,
+              ...fields
+            })
+          ).toString()
         : JSON.stringify({ client_id: clientId, client_secret: clientSecret, ...fields })
   });
   const token = await response.json().catch(() => null);
@@ -296,6 +334,7 @@ export async function oauthTokenRequest(env, provider, fields) {
   return token;
 }
 
+/** @param {Env} env @param {FixConnectionRow} row @param {OAuthCredentials} credentials @param {number} [now] */
 async function freshOAuthCredentials(env, row, credentials, now = Date.now()) {
   if (!credentials.refreshToken || Number(credentials.expiresAt || 0) - now > 60_000) return credentials;
   const token = await oauthTokenRequest(env, row.provider, {
@@ -310,7 +349,7 @@ async function freshOAuthCredentials(env, row, credentials, now = Date.now()) {
   );
 }
 
-/** @param {any} env @param {{ id: string, credentials_sealed: string, owner_email: string, provider: string }} row @param {object} next @param {number} now @param {Record<string, string>} [metaSet] @returns {Promise<string | null>} */
+/** @param {Env} env @param {{ id: string, credentials_sealed: string, owner_email: string, provider: string }} row @param {object} next @param {number} now @param {Record<string, string>} [metaSet] @returns {Promise<string | null>} */
 async function swapCredentials(env, row, next, now, metaSet = {}) {
   const sealed = await sealJson(env, next, aad(row));
   const entries = Object.entries(metaSet);
@@ -331,14 +370,16 @@ async function swapCredentials(env, row, next, now, metaSet = {}) {
   return Number(swapped?.meta?.changes || 0) === 1 ? sealed : null;
 }
 
-/** @param {any} env @param {{ id: string, owner_email: string, provider: string }} row @param {object} fallback */
+/** @param {Env} env @param {SealedRowKey} row @param {object} fallback */
 async function latestCredentials(env, row, fallback) {
+  /** @type {{ credentials_sealed: string } | null} */
   const latest = await env.WAITLIST_DB.prepare(`SELECT credentials_sealed FROM fix_connections WHERE id = ? LIMIT 1`)
     .bind(row.id)
     .first();
   return latest ? openJson(env, latest.credentials_sealed, aad(row)) : fallback;
 }
 
+/** @template {object} T @param {Env} env @param {{ id: string, credentials_sealed: string, owner_email: string, provider: string }} row @param {T} next @param {number} now */
 async function storeCredentials(env, row, next, now) {
   if (await swapCredentials(env, row, next, now)) return next;
   return latestCredentials(env, row, next);
@@ -346,7 +387,7 @@ async function storeCredentials(env, row, next, now) {
 
 export const WORDPRESS_PASSWORD_RETRY_MS = 24 * 60 * 60_000;
 
-/** @param {any} env @param {{ id: string, owner_email: string, provider: string, meta_json: string, credentials_sealed: string }} row @param {{ userLogin: string, appPassword: string, uuid?: string, revokeUuid?: string }} credentials @param {number} now */
+/** @param {Env} env @param {{ id: string, owner_email: string, provider: string, meta_json: string | null, credentials_sealed: string }} row @param {{ userLogin: string, appPassword: string, uuid?: string, revokeUuid?: string }} credentials @param {number} now */
 async function freshWordPressCredentials(env, row, credentials, now) {
   if (credentials.uuid && !credentials.revokeUuid) return credentials;
   const meta = parseJson(row.meta_json, {});
@@ -382,7 +423,9 @@ async function freshWordPressCredentials(env, row, credentials, now) {
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} connectionId @param {number} [now] */
 export async function loadConnection(env, ownerEmail, connectionId, now = Date.now()) {
+  /** @type {FixConnectionRow | null} */
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM fix_connections WHERE id = ? AND owner_email = ? LIMIT 1`)
     .bind(String(connectionId || ""), ownerEmail)
     .first();
@@ -406,6 +449,7 @@ export async function loadConnection(env, ownerEmail, connectionId, now = Date.n
   };
 }
 
+/** @param {Env} env @param {unknown} connectionId @param {unknown} [meta] */
 export async function touchConnection(env, connectionId, meta = null) {
   const now = new Date().toISOString();
   if (meta) {
@@ -419,6 +463,7 @@ export async function touchConnection(env, connectionId, meta = null) {
   }
 }
 
+/** @param {Env} env @param {string} ownerEmail @param {unknown} connectionId */
 export async function deleteConnectionRow(env, ownerEmail, connectionId) {
   const result = await env.WAITLIST_DB.prepare(`DELETE FROM fix_connections WHERE id = ? AND owner_email = ?`)
     .bind(connectionId, ownerEmail)

@@ -43,6 +43,7 @@ const SEPARATOR = /\s+[|\-–—·:•»]\s+|\s*[|·•»]\s*/;
 
 /** @type {readonly PlaybookSpec[]} */
 export const PLAYBOOKS = Object.freeze([
+  { id: "brand-voice", title: "Brand voice profile", skills: ["brand-voice"] },
   { id: "intro-rewrites", title: "Opening paragraph rewrites", skills: ["intro"] },
   { id: "homepage-copy", title: "Homepage hero copy brief", skills: ["blitz-copy"] },
   { id: "customer-research", title: "Customer research brief", skills: ["understand-customers"] },
@@ -257,6 +258,86 @@ const header = (report, title, skills, intro) => [
   intro,
   ""
 ];
+
+const VOICE_STOP = new Set(
+  "about after also been before being both can could each from have here into just like more most much only other our over such than that their them then there these they this those through very what when where which while will with your yours you we us".split(
+    " "
+  )
+);
+
+/** @description What the site's own copy sounds like, measured from the text of its first pages: who it talks to, how long its sentences run and which words it repeats.
+ * @param {PlaybookPage[]} pages */
+export function voiceProfile(pages) {
+  const text = pages
+    .slice(0, 12)
+    .map((page) => String(page.bodyText || ""))
+    .join(" ")
+    .slice(0, 60000);
+  const sentences = text
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.split(/\s+/).length >= 4 && sentence.length <= 220);
+  if (sentences.length < 8) return null;
+  const words =
+    sentences
+      .join(" ")
+      .toLowerCase()
+      .match(/[a-z][a-z'’-]+/g) || [];
+  /** @param {RegExp} pattern */
+  const share = (pattern) => words.filter((word) => pattern.test(word)).length / Math.max(1, words.length);
+  /** @type {Map<string, number>} */
+  const counts = new Map();
+  for (const word of words)
+    if (word.length > 3 && !VOICE_STOP.has(word) && !/['’]/.test(word)) counts.set(word, (counts.get(word) || 0) + 1);
+  return {
+    sentenceWords: Math.round(words.length / sentences.length),
+    you: share(/^(you|your|yours|you['’](re|ll|ve))$/),
+    we: share(/^(we|our|us|we['’](re|ll|ve))$/),
+    contractions: share(/['’](re|ll|ve|t|s|m|d)$/) > 0.004,
+    exclamations: sentences.filter((sentence) => sentence.endsWith("!")).length,
+    words: [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 12)
+      .map(([word]) => word),
+    samples: sentences.filter((sentence) => sentence.split(/\s+/).length <= 24).slice(0, 5)
+  };
+}
+
+/** @type {PlaybookGenerator} */
+function brandVoiceProfile(report, pages, spec) {
+  const voice = voiceProfile(pages);
+  if (!voice) return null;
+  const who =
+    voice.you >= voice.we
+      ? "talks to the reader (“you”) more than about itself"
+      : "talks about itself (“we”) more than to the reader";
+  const lines = header(
+    report,
+    spec.title,
+    spec.skills,
+    "Paste this above any writing request, to a person or an assistant, so new copy sounds like the site instead of like a template."
+  );
+  lines.push(
+    "## How the site writes",
+    "",
+    `- It ${who}.`,
+    `- Sentences average ${voice.sentenceWords} words.`,
+    `- ${voice.contractions ? "It uses contractions" : "It avoids contractions"}.`,
+    `- ${voice.exclamations ? "It uses exclamation marks sometimes" : "It doesn't use exclamation marks"}.`,
+    `- Words it keeps using: ${voice.words.join(", ")}.`,
+    "",
+    "## Lines to match",
+    "",
+    ...voice.samples.map((sample) => `> ${clean(sample, 200)}`).flatMap((line) => [line, ""]),
+    "## Rules",
+    "",
+    `- Keep sentences near ${voice.sentenceWords} words.`,
+    `- Speak to ${voice.you >= voice.we ? "the reader" : "what you do"} the same way the lines above do.`,
+    `- Never invent a claim the site doesn't make: ${NEEDS("proof or number")} instead.`,
+    ""
+  );
+  return lines.join("\n");
+}
 
 /** @type {PlaybookGenerator} */
 function introRewrites(report, pages, spec) {
@@ -1444,6 +1525,7 @@ function scraperProtection(report, pages, spec) {
 
 /** @type {Record<string, PlaybookGenerator>} */
 const GENERATORS = {
+  "brand-voice": brandVoiceProfile,
   "intro-rewrites": introRewrites,
   "homepage-copy": homepageCopy,
   "customer-research": customerResearch,
