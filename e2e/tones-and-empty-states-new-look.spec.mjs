@@ -156,6 +156,7 @@ test("Insights opens with one heading and puts the overview of its tools, not a 
       data: { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" }
     })
   ).json();
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   await page.goto(`/beta/reports/${id}?look=new#insights`);
   const panel = page.locator("#report-panel-insights");
   const overview = panel.getByRole("navigation", { name: "Insights overview" });

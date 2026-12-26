@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 
-import { cloudflareApi, newestBackup, runRestoreDrill } from "../server/restore-drill.mjs";
+import { cloudflareApi, dumpRowCounts, newestBackup, runRestoreDrill } from "../server/restore-drill.mjs";
 
 const NOW = new Date("2026-12-25T12:00:00Z");
 const DUMP = Buffer.from("CREATE TABLE fix_requests (id TEXT);\nINSERT INTO fix_requests VALUES ('a');\n");
@@ -14,7 +14,8 @@ function fakeApi({
   liveMigrations = 291,
   orders = 21,
   importError = "",
-  badUpload = false
+  badUpload = false,
+  restoredRows = 1
 } = {}) {
   const calls = [];
   const api = {
@@ -36,7 +37,7 @@ function fakeApi({
     async query(id, sql) {
       calls.push(["query", id, sql]);
       if (sql.startsWith("PRAGMA")) return [{ quick_check: quickCheck }];
-      if (sql.includes("sqlite_master")) return [{ n: 180 }];
+      if (sql.startsWith("SELECT (SELECT")) return [{ fix_requests: restoredRows }];
       if (sql.includes("d1_migrations")) return [{ n: id === "live-id" ? liveMigrations : restoredMigrations }];
       if (sql.includes("fix_requests")) return [{ n: orders }];
       return [];
@@ -74,7 +75,7 @@ test("a fresh backup restores into a new database, passes its checks, and the da
     ["create", "seofixkit-restore-drill-7"]
   );
   assert.deepEqual(calls.at(-1), ["delete", "scratch-id"]);
-  assert.match(result.steps.join("\n"), /290 of 291 migrations, 21 orders/);
+  assert.match(result.steps.join("\n"), /290 of 291 migrations\nall 1 tables hold as many rows as the backup/);
 });
 
 test("the drill writes nothing to production and only counts its migrations", async () => {
@@ -167,4 +168,34 @@ test("Cloudflare API errors name the call and the reason, and every page of back
   );
   assert.match(seen[1], /cursor=next/);
   await assert.rejects(api.createDatabase("x"), /POST \/d1\/database: Authentication error/);
+});
+
+test("a restore that lost rows fails and names the table", async () => {
+  const { api, calls } = fakeApi({ restoredRows: 0 });
+  const result = await drill(api);
+  assert.equal(result.ok, false);
+  assert.match(result.steps.join("\n"), /differ from the backup in: fix_requests/);
+  assert.deepEqual(calls.at(-1), ["delete", "scratch-id"]);
+});
+
+test("rows are counted from the dump's statements, not from text inside a row or a comment", () => {
+  const counts = dumpRowCounts(
+    [
+      "PRAGMA defer_foreign_keys=TRUE;",
+      "CREATE TABLE notes (body TEXT -- don't; count\n);",
+      'CREATE TABLE IF NOT EXISTS "empty" (id TEXT);',
+      "INSERT INTO \"notes\" VALUES('it''s;\nINSERT INTO notes VALUES(1);');",
+      "-- INSERT INTO notes VALUES('commented');",
+      "INSERT INTO notes VALUES('two');",
+      "DELETE FROM sqlite_sequence;",
+      "INSERT INTO \"sqlite_sequence\" VALUES('notes',2)"
+    ].join("\n")
+  );
+  assert.deepEqual(
+    [...counts],
+    [
+      ["notes", 2],
+      ["empty", 0]
+    ]
+  );
 });

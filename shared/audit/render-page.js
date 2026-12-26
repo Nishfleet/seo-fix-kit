@@ -227,14 +227,14 @@ async function waitForNetworkAlmostIdle(page, network, timeoutMs) {
     let quiet = null;
     /** @param {boolean} settled */
     const finish = (settled) => {
-      clearTimeout(quiet);
+      if (quiet) clearTimeout(quiet);
       clearTimeout(ceiling);
       network.listeners.delete(check);
       resolve(settled);
     };
     const check = () => {
       if (network.inFlight.size > NETWORK_BUSY_REQUESTS) {
-        clearTimeout(quiet);
+        if (quiet) clearTimeout(quiet);
         quiet = null;
       } else if (!quiet) {
         quiet = setTimeout(() => finish(true), NETWORK_QUIET_MS);

@@ -1,5 +1,6 @@
 export const WIDGET_HEIGHT_MESSAGE = "seofixkit:widget-height";
 
+/** @type {[number, number][]} */
 export const WIDGET_FORM_HEIGHTS = [
   [300, 430],
   [375, 407],
@@ -8,10 +9,16 @@ export const WIDGET_FORM_HEIGHTS = [
   [Infinity, 377]
 ];
 
+/** @param {number} width @returns {number} */
 export function widgetFormHeight(width) {
-  return WIDGET_FORM_HEIGHTS.find(([below]) => width < below)[1];
+  const row =
+    /** @type {[number, number]} @description the last row is below Infinity, so every finite width matches one */ (
+      WIDGET_FORM_HEIGHTS.find(([below]) => width < below)
+    );
+  return row[1];
 }
 
+/** @param {string} origin @param {string} id */
 export function widgetEmbedCode(origin, id) {
   const frame = `seofixkit-widget-${id}`;
   const first = WIDGET_FORM_HEIGHTS.slice(0, -1)

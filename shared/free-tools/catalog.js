@@ -622,11 +622,11 @@ export const FREE_TOOLS = [
     generate: llmsTxt,
     fields: [
       text("siteName", "Site name", "Ridgeline Running"),
-      text(
+      area(
         "summary",
         "One-line summary",
         "Running shoe shop in Portland, OR. Trail and road shoes, fitted on a treadmill in store.",
-        { wide: true }
+        { rows: 2 }
       ),
       area(
         "details",

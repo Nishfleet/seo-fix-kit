@@ -1,4 +1,0 @@
-TS7006: Parameter 'bytes' implicitly has an 'any' type.
-TS7006: Parameter 'date' implicitly has an 'any' type.
-TS7006: Parameter 'entries' implicitly has an 'any' type.
-TS7006: Parameter 'files' implicitly has an 'any[]' type.

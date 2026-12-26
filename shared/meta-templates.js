@@ -10,6 +10,14 @@ import {
 import { PAGE_TYPE_LABELS, pageTypeOf } from "./content-refresh.js";
 import { siteName } from "./playbook-files.js";
 
+/** @typedef {import("./ai-page-fixes.js").AiFixReport} AiFixReport */
+/** @typedef {import("./ai-page-fixes.js").ReportPageInput} ReportPageInput */
+/** @typedef {{ shop?: unknown, brand?: unknown }} TemplateSettings */
+/** @typedef {{ pageType: string, field: string, template: string, replaceExisting: boolean }} MetaTemplate */
+/** @typedef {{ pageType?: unknown, field?: unknown, template?: unknown, replaceExisting?: unknown }} MetaTemplateInput */
+/** @typedef {ReturnType<typeof pageFacts>} TemplatePageFacts */
+/** @typedef {{ pageUrl: string, key: string, value: string, issueIds: string[] }} TemplateOp */
+
 export const TEMPLATE_FIELDS = Object.freeze(["title", "description", "alt"]);
 export const TEMPLATE_FIELD_LABELS = Object.freeze({
   title: "Title",
@@ -18,9 +26,11 @@ export const TEMPLATE_FIELD_LABELS = Object.freeze({
 });
 export const TEMPLATE_TOKENS = Object.freeze(["name", "category", "brand", "shop", "excerpt", "n"]);
 export const TEMPLATE_LIMITS = Object.freeze({ templates: 40, chars: 300, scan: 400 });
+/** @param {string} pageType @param {string} field */
 export const templateIssueId = (pageType, field) => `template-${pageType}-${field}`;
 
 const TOKEN = /\{(product|name|title|category|brand|shop|site|excerpt|n)\}/gi;
+/** @type {Record<string, string>} */
 const ALIASES = { product: "name", title: "name", site: "shop" };
 const GAP = "\u0000";
 const SEP = "[|\\-–—·:,•»/]";
@@ -60,6 +70,7 @@ const decodedSegment = (segment) => {
   }
 };
 
+/** @param {string} [url] */
 export function categoryFromUrl(url = "") {
   let segments;
   try {
@@ -73,7 +84,9 @@ export function categoryFromUrl(url = "") {
   return clean(titleCase(decodedSegment(last).replace(/[-_+]+/g, " ")), 60);
 }
 
+/** @param {AiFixReport} [report] @returns {string} */
 export function guessShopName(report = {}) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   let home = "";
   for (const page of (report.pages || []).slice(0, TEMPLATE_LIMITS.scan)) {
@@ -82,14 +95,19 @@ export function guessShopName(report = {}) {
       .split(TITLE_SPLIT)
       .map((part) => clean(part, 80))
       .filter(Boolean);
-    if (parts.length > 1) counts.set(parts.at(-1), (counts.get(parts.at(-1)) || 0) + 1);
+    const last = parts[parts.length - 1];
+    if (parts.length > 1) counts.set(last, (counts.get(last) || 0) + 1);
     if (!home && view.url && pageTypeOf(view.url) === "home") home = parts[0] || "";
   }
   const [top] = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   if (top && top[1] > 1) return top[0];
-  return home || siteName(report);
+  return (
+    home ||
+    siteName(/** @type {import("./playbook-files.js").PlaybookReport} @description the stored report */ (report))
+  );
 }
 
+/** @param {AiFixReport} report @param {ReportPageInput} page @param {TemplateSettings} [settings] */
 export function pageFacts(report, page, settings = {}) {
   const view = pageView(page);
   const shop = clean(settings.shop, 80) || guessShopName(report);
@@ -106,6 +124,7 @@ export function pageFacts(report, page, settings = {}) {
   };
 }
 
+/** @param {unknown} template @param {Record<string, unknown>} values */
 function fill(template, values) {
   const text = String(template).replace(TOKEN, (_, raw) => {
     const value = clean(values[ALIASES[raw.toLowerCase()] || raw.toLowerCase()] ?? "", 400);
@@ -120,6 +139,7 @@ function fill(template, values) {
   );
 }
 
+/** @param {string} excerpt @param {number} room */
 const fitExcerpt = (excerpt, room) => {
   if (excerpt.length <= room) return excerpt;
   if (room < 20) return "";
@@ -127,11 +147,13 @@ const fitExcerpt = (excerpt, room) => {
   return `${cut.replace(/[,;:.\s]+$/, "")}…`;
 };
 
+/** @param {string} text */
 const dropLastSegment = (text) => {
   const match = text.match(new RegExp(`^(.*\\S)\\s+${SEP}\\s+[^|\\-–—·:•»]+$`));
   return match ? match[1] : "";
 };
 
+/** @param {unknown} template @param {string} field @param {Partial<TemplatePageFacts>} facts @param {{ n?: number | string }} [extra] @returns {string} */
 export function renderTemplate(template, field, facts, extra = {}) {
   const values = { ...facts, ...extra };
   if (field === "description") {
@@ -157,9 +179,13 @@ export function renderTemplate(template, field, facts, extra = {}) {
   return validTitle(text) || "";
 }
 
+/** @param {unknown} [list] @returns {MetaTemplate[]} */
 export function normalizeTemplates(list = []) {
+  /** @type {Map<string, MetaTemplate>} */
   const out = new Map();
-  for (const item of Array.isArray(list) ? list : []) {
+  for (const entry of Array.isArray(list) ? list : []) {
+    /** @type {MetaTemplateInput | null | undefined} */
+    const item = entry;
     const pageType = String(item?.pageType || "");
     const field = String(item?.field || "");
     const template = clean(item?.template, TEMPLATE_LIMITS.chars);
@@ -170,7 +196,9 @@ export function normalizeTemplates(list = []) {
   return [...out.values()].slice(0, TEMPLATE_LIMITS.templates);
 }
 
+/** @param {AiFixReport} [report] */
 export function pageTypeCounts(report = {}) {
+  /** @type {Map<string, number>} */
   const counts = new Map();
   for (const page of (report.pages || []).slice(0, TEMPLATE_LIMITS.scan)) {
     const view = pageView(page);
@@ -183,13 +211,17 @@ export function pageTypeCounts(report = {}) {
     .map((type) => ({ type, label: PAGE_TYPE_LABELS[type], pages: counts.get(type) }));
 }
 
+/** @param {AiFixReport} [report] @param {unknown} [templates] @param {TemplateSettings} [settings] */
 export function templateOps(report = {}, templates = [], settings = {}) {
   const list = normalizeTemplates(templates);
   if (!list.length) return { ops: [], samples: [], skipped: [] };
   const named = { ...settings, shop: clean(settings.shop, 80) || guessShopName(report) };
   const weak = new Map(pagesNeedingMeta(report).map((row) => [row.url, row.reasons.join(" ")]));
+  /** @type {TemplateOp[]} */
   const ops = [];
+  /** @type {{ pageType: string, field: string, pageUrl: string, before: string, after: string }[]} */
   const samples = [];
+  /** @type {{ pageUrl: string, field: string, reason: string }[]} */
   const skipped = [];
   for (const page of (report.pages || []).slice(0, TEMPLATE_LIMITS.scan)) {
     const facts = pageFacts(report, page, named);

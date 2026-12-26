@@ -94,3 +94,10 @@ test("both Excel downloads of a report's problems open on a tab with the same na
   }
   assert.match(body, /\*\*Problems\*\* sheet/);
 });
+
+test("a number that isn't finite leaves its cell empty, not the text NaN", () => {
+  const files = unzip(xlsxWorkbook([{ name: "Data", rows: [["Clicks"], [NaN], [Infinity], [7]] }]));
+  const all = [...files.values()].join("");
+  assert.doesNotMatch(all, />(NaN|Infinity)</);
+  assert.match(all, /<v>7<\/v>/);
+});

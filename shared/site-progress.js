@@ -1,5 +1,11 @@
 import { bareHost } from "./url.js";
 
+/** @typedef {{ url: string, score?: number | null, totalFindings?: number | null, pagesScanned?: number | null, createdAt: string, reportPath?: string }} ProgressReport @description one score_history row for a page */
+/** @typedef {{ status?: string | null, targetUrl?: string | null, target_url?: string | null, nextRunAt?: string | null, next_run_at?: string | null }} ProgressSchedule */
+/** @typedef {{ toFix?: unknown, toFixBefore?: unknown, fixNext?: unknown, pageStates?: unknown, changes?: unknown, topLosers?: unknown }} HomeDigest */
+/** @typedef {{ home?: HomeDigest | null, pagesScanned?: unknown, critical?: unknown, warnings?: unknown, notices?: unknown }} HomeSummary */
+
+/** @param {string} [value] */
 function pageKey(value = "") {
   try {
     const url = new URL(value);
@@ -9,12 +15,13 @@ function pageKey(value = "") {
   }
 }
 
+/** @param {unknown} value @param {number} [fallback] */
 function numberOr(value, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;
 }
 
-/** @returns {boolean} true for a one-page check. Each host follows the page series of its newest whole-site audit
+/** @param {ProgressReport} row @returns {boolean} true for a one-page check. Each host follows the page series of its newest whole-site audit
  * and only falls back to one-page checks when it has none. An unknown page count (the report expired before counts
  * were stored) counts as whole-site. */
 function isOnePageCheck(row) {
@@ -22,18 +29,24 @@ function isOnePageCheck(row) {
   return row.pagesScanned != null && Number.isFinite(pages) && pages <= 1;
 }
 
+/** @param {ProgressReport[]} rows */
 const newest = (rows) => rows.reduce((max, row) => (row.createdAt > max ? row.createdAt : max), "");
 
+/** @param {ProgressReport[]} [reports] @param {ProgressSchedule[]} [schedules] @param {{ limit?: number }} [options] */
 export function buildSiteProgress(reports = [], schedules = [], { limit = 4 } = {}) {
+  /** @type {Map<string, ProgressReport[]>} */
   const byPage = new Map();
   for (const report of reports) {
     const key = pageKey(report.url);
     if (!key) continue;
-    if (!byPage.has(key)) byPage.set(key, []);
-    byPage.get(key).push(report);
+    const list = byPage.get(key);
+    if (list) list.push(report);
+    else byPage.set(key, [report]);
   }
 
+  /** @type {Map<string, { key: string, rows: ProgressReport[], latest: string, wholeSite: boolean }>} */
   const bestPageByHost = new Map();
+  /** @type {Map<string, string>} */
   const latestByHost = new Map();
   for (const [key, allRows] of byPage) {
     const host = bareHost(allRows[0].url);
@@ -48,12 +61,14 @@ export function buildSiteProgress(reports = [], schedules = [], { limit = 4 } = 
     }
   }
 
+  /** @type {Map<string, string>} */
   const nextCheckByHost = new Map();
   for (const schedule of schedules) {
     if (schedule.status && schedule.status !== "active") continue;
-    const host = bareHost(schedule.targetUrl || schedule.target_url);
+    const host = bareHost(schedule.targetUrl || schedule.target_url || "");
     const next = schedule.nextRunAt || schedule.next_run_at || "";
-    if (host && next && (!nextCheckByHost.has(host) || next < nextCheckByHost.get(host))) {
+    const known = nextCheckByHost.get(host);
+    if (host && next && (known === undefined || next < known)) {
       nextCheckByHost.set(host, next);
     }
   }
@@ -93,15 +108,18 @@ const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 const WEEKS = 52;
 
+/** @param {number} ms */
 function mondayOf(ms) {
   const date = new Date(ms);
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
 }
 
-/** @returns {{ weeklyFrom: string, weekly: (number | null)[] }} the last score of each week, oldest first, for the
+/** @param {{ createdAt: string, score: number }[]} [points] @param {number} [now]
+ * @returns {{ weeklyFrom: string, weekly: (number | null)[] }} the last score of each week, oldest first, for the
  * 52 weeks ending this one. A week with no check is null. */
 export function weeklyScores(points = [], now = Date.now()) {
   const thisWeek = mondayOf(now);
+  /** @type {(number | null)[]} */
   const weekly = Array(WEEKS).fill(null);
   for (const point of points) {
     const at = Date.parse(point.createdAt);
@@ -112,22 +130,27 @@ export function weeklyScores(points = [], now = Date.now()) {
   return { weeklyFrom: new Date(thisWeek - (WEEKS - 1) * WEEK_MS).toISOString().slice(0, 10), weekly };
 }
 
+/** @param {unknown} value */
 const countOrNull = (value) =>
   Number.isFinite(Number(value)) && value !== null && value !== "" ? Number(value) : null;
 
-/** @returns {object} a site's progress with what Home shows beside it, read from its latest report's stored summary.
+/** @template {{ points?: { createdAt: string, score: number }[] }} S
+ * @param {S} site @param {HomeSummary} [summary] @param {number} [now]
+ * @returns a site's progress with what Home shows beside it, read from its latest report's stored summary.
  * Fields the summary doesn't hold (reports saved before they were stored) are null, never zero. `toFixBefore` is the
  * problem count at the check before, stored with the latest report's digest (or its backfill), so Home's
  * "To fix" change counts problems, like the figure beside it, and never page instances. */
 export function homeSiteFields(site, summary = {}, now = Date.now()) {
+  /** @type {HomeDigest} */
   const home = summary.home || {};
-  const twoChecks = (site.points?.length || 0) > 1;
+  const points = site.points || [];
+  const twoChecks = points.length > 1;
   return {
     ...site,
     toFix: countOrNull(home.toFix),
     toFixBefore: twoChecks ? countOrNull(home.toFixBefore) : null,
     fixNext: Array.isArray(home.fixNext) ? home.fixNext : null,
-    scorePrev: site.points?.length > 1 ? site.points.at(-2).score : null,
+    scorePrev: points.length > 1 ? points[points.length - 2].score : null,
     pagesNow: countOrNull(summary.pagesScanned),
     critical: countOrNull(summary.critical),
     warnings: countOrNull(summary.warnings),

@@ -2,12 +2,23 @@ import { validateOp } from "./fix-apply/ops.js";
 import { planTemplateEdits } from "./fix-apply/repo-templates.js";
 import { buildFixKitFiles, groupedFixes } from "./fix-kit-files.js";
 
+/** @import { TemplateChange, TemplateSkip } from "./fix-apply/platform-types.js" */
+/** @typedef {import("./fix-apply/ops.js").FixOpInput} FixOpInput */
+/** @typedef {{ url?: string, origin?: string, score?: unknown, findings?: { title?: string }[] | null, llmsTxt?: { ok?: boolean, status?: number, html?: unknown } | null }} PullReport */
+/** @typedef {{ paths: string[] | Set<string>, truncated?: boolean, packageJson?: unknown, templates?: Map<string, string> | Record<string, string>, ops?: FixOpInput[] | null, modes?: Map<string, string>, includeKit?: boolean, reportUrl?: string }} PullRepoInput */
+/** @typedef {{ path: string, content: string, mode?: string }} PullFile */
+/** @typedef {{ path: string, changes: TemplateChange[] }} PullEdit */
+/** @typedef {{ name: string, reason: string }} KeptInKit */
+/** @typedef {{ title?: string, severity?: string, pages: unknown[], scoreGain?: unknown }} PullFixGroup */
+/** @typedef {"robots.txt" | "sitemap.xml" | "llms.txt"} RootFileName */
+
 export const KIT_FOLDER = "seo-fix-kit";
 export const MAX_PLAN_BYTES = 5 * 1024 * 1024;
 const MAX_BODY_CHARS = 60_000;
 const MAX_LISTED_FIXES = 40;
 const MAX_LISTED_SKIPS = 20;
 
+/** @type {Record<RootFileName, { generator: RegExp, packages: string[] }>} */
 const ROOT_FILES = {
   "robots.txt": {
     generator: /(^|\/)robots(\.txt)?(\/\+server)?\.(ts|tsx|js|jsx|mjs|cjs)$/,
@@ -31,7 +42,9 @@ const ROOT_FILES = {
   }
 };
 
+/** @param {Set<string>} paths @returns {string | null} */
 export function detectWebRoot(paths) {
+  /** @param {string} dir */
   const hasDir = (dir) => [...paths].some((path) => path.startsWith(`${dir}/`));
   if (hasDir("public")) return "public";
   if (hasDir("static")) return "static";
@@ -39,15 +52,19 @@ export function detectWebRoot(paths) {
   return null;
 }
 
+/** @param {unknown} packageJson @returns {Set<string>} */
 function packageNames(packageJson) {
   if (!packageJson || typeof packageJson !== "object") return new Set();
+  const manifest = /** @type {Record<string, unknown>} @description checked above to be an object */ (packageJson);
   return new Set(
-    ["dependencies", "devDependencies"].flatMap((key) =>
-      packageJson[key] && typeof packageJson[key] === "object" ? Object.keys(packageJson[key]) : []
-    )
+    ["dependencies", "devDependencies"].flatMap((key) => {
+      const list = manifest[key];
+      return list && typeof list === "object" ? Object.keys(list) : [];
+    })
   );
 }
 
+/** @param {RootFileName} name @param {Set<string>} paths @param {Set<string>} packages */
 function ownsRootFile(name, paths, packages) {
   const rule = ROOT_FILES[name];
   for (const path of paths) {
@@ -57,14 +74,17 @@ function ownsRootFile(name, paths, packages) {
   return rule.packages.some((pkg) => packages.has(pkg));
 }
 
+/** @param {PullReport} report @param {RegExp} pattern */
 const hasFindingTitle = (report, pattern) =>
   (report.findings || []).some((finding) => pattern.test(finding.title || ""));
+/** @type {Record<RootFileName, (report: PullReport) => unknown>} */
 const rootFileNeeded = {
   "robots.txt": (report) => hasFindingTitle(report, /^Robots\.txt not found/),
   "sitemap.xml": (report) => hasFindingTitle(report, /^Sitemap not found/),
   "llms.txt": (report) => report.llmsTxt?.ok === false && (report.llmsTxt.status === 404 || report.llmsTxt.html)
 };
 
+/** @param {unknown} value */
 const mdText = (value) =>
   String(value ?? "")
     .replace(/[\r\n]+/g, " ")
@@ -72,22 +92,25 @@ const mdText = (value) =>
     .replace(/[<>]/g, "")
     .trim();
 
+/** @param {PullReport} report */
 function reportHost(report) {
   try {
-    return new URL(report.url || report.origin).hostname;
+    return new URL(String(report.url || report.origin)).hostname;
   } catch {
     return "site";
   }
 }
 
+/** @param {PullReport} report */
 function siteHome(report) {
   try {
-    return `${new URL(report.url || report.origin).origin}/`;
+    return `${new URL(String(report.url || report.origin)).origin}/`;
   } catch {
     return "/";
   }
 }
 
+/** @param {PullReport} report @param {unknown} reportId @param {Date} now */
 export function fixBranchName(report, reportId, now) {
   const host =
     reportHost(report)
@@ -102,18 +125,23 @@ export function fixBranchName(report, reportId, now) {
   return `seo-fix-kit/${host}${id ? `-${id}` : ""}-${stamp}`;
 }
 
+/** @param {PullReport} report @param {PullRepoInput} repo */
 export function planFixPullRequest(report, repo) {
   const paths = new Set(repo.paths);
-  const kit = buildFixKitFiles(report);
+  const kitReport = /** @type {import("./fix-kit-files.js").FixKitReport} @description the stored report */ (report);
+  const kit = buildFixKitFiles(kitReport);
+  /** @type {PullFile[]} */
   const files = repo.includeKit
     ? kit.map((file) => ({ path: `${KIT_FOLDER}/${file.path}`, content: file.content }))
     : [];
+  /** @type {string[]} */
   const live = [];
+  /** @type {KeptInKit[]} */
   const keptInKit = [];
   const webRoot = repo.truncated ? null : detectWebRoot(paths);
   const packages = packageNames(repo.packageJson);
 
-  for (const name of Object.keys(ROOT_FILES)) {
+  for (const name of /** @type {RootFileName[]} @description the keys of ROOT_FILES */ (Object.keys(ROOT_FILES))) {
     const file = kit.find((entry) => entry.path === name);
     if (!file || !rootFileNeeded[name](report)) continue;
     let reason = "";
@@ -132,7 +160,7 @@ export function planFixPullRequest(report, repo) {
   const host = reportHost(report);
   const ops = (repo.ops || []).flatMap((op) => {
     const checked = validateOp(op, report.url || report.origin || "");
-    return checked.ok ? [checked.op] : [];
+    return checked.ok && checked.op ? [checked.op] : [];
   });
   const llmsLive = live.some((path) => path.endsWith("llms.txt"));
   const siteLinks =
@@ -147,6 +175,7 @@ export function planFixPullRequest(report, repo) {
     siteLinks
   });
   const written = new Set(files.map((file) => file.path));
+  /** @type {PullEdit[]} */
   const edited = [];
   for (const edit of templates.edits) {
     if (edit.path.startsWith(`${KIT_FOLDER}/`) || written.has(edit.path) || !paths.has(edit.path)) continue;
@@ -156,7 +185,10 @@ export function planFixPullRequest(report, repo) {
   }
   const templateSkipped = templates.skipped;
 
-  const groups = groupedFixes(report);
+  /** @type {PullFixGroup[]} */
+  const groups = groupedFixes(
+    /** @type {import("./fix-kit-files.js").FixKitReport} @description the stored report */ (report)
+  );
   const title = `SEO fixes for ${host}: ${groups.length} ${groups.length === 1 ? "problem" : "problems"} from SEO Fix Kit`;
   const body = pullRequestBody({
     report,
@@ -183,10 +215,14 @@ export function planFixPullRequest(report, repo) {
   };
 }
 
+/** @param {unknown} value */
 const mdCode = (value) => mdText(value).replace(/`/g, "'");
 
+/** @param {{ report: PullReport, groups: PullFixGroup[], live: string[], edited: PullEdit[], templateSkipped: TemplateSkip[], keptInKit: KeptInKit[], reportUrl?: string, includeKit: boolean }} input */
 function pullRequestBody({ report, groups, live, edited, templateSkipped, keptInKit, reportUrl, includeKit }) {
+  /** @param {string} name */
   const kitFile = (name) => (includeKit ? `\`${KIT_FOLDER}/${name}\`` : `\`${name}\` in the Fix Kit download`);
+  /** @type {Record<string, string>} */
   const severity = { critical: "Critical", warning: "Warning", notice: "Notice" };
   const lines = [
     `SEO Fix Kit audited \`${mdText(report.url || report.origin)}\` and found ${groups.length} distinct ${groups.length === 1 ? "problem" : "problems"}${report.score != null ? ` (score ${Number(report.score)}/100)` : ""}.`,
@@ -242,7 +278,7 @@ function pullRequestBody({ report, groups, live, edited, templateSkipped, keptIn
   groups.slice(0, MAX_LISTED_FIXES).forEach((group) => {
     const pages = group.pages.length ? ` · ${group.pages.length} ${group.pages.length === 1 ? "page" : "pages"}` : "";
     const gain = group.scoreGain ? ` · about +${Number(group.scoreGain)} points` : "";
-    lines.push(`- [ ] **${severity[group.severity] || "Notice"}**: ${mdText(group.title)}${pages}${gain}`);
+    lines.push(`- [ ] **${severity[String(group.severity)] || "Notice"}**: ${mdText(group.title)}${pages}${gain}`);
   });
   if (groups.length > MAX_LISTED_FIXES) {
     lines.push(`- …and ${groups.length - MAX_LISTED_FIXES} more in ${kitFile("FIXES.md")}.`);
@@ -254,6 +290,7 @@ function pullRequestBody({ report, groups, live, edited, templateSkipped, keptIn
   return body.length > MAX_BODY_CHARS ? `${body.slice(0, MAX_BODY_CHARS)}\n\n…` : body;
 }
 
+/** @param {{ files: { content: string }[] }} plan */
 export function planBytes(plan) {
   const encoder = new TextEncoder();
   return plan.files.reduce((total, file) => total + encoder.encode(file.content).length, 0);

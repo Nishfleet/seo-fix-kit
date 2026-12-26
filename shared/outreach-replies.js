@@ -42,6 +42,7 @@ export function replyDraft(kind, { firstName = "", myPage = "", myName = "" } = 
   const hi = `Hi ${cleanText(firstName, 40) || "there"},`;
   const sign = cleanText(myName, 60);
   const page = cleanText(myPage, 300) || "the page";
+  /** @type {Record<string, string | undefined>} */
   const bodies = {
     yes: `Thank you! The page is ${page}. If anything on it is unclear or out of date for your readers, tell me and I'll fix it.`,
     conditions:

@@ -12,12 +12,19 @@ export const ASSISTANT_SCHEMA = {
   }
 };
 
+/** @type {Record<string, number | undefined>} */
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 
+/** @typedef {{ title?: string, type?: string, severity?: string, evidence?: unknown, fix?: unknown, effort?: unknown }} AssistantFinding */
+/** @typedef {{ url?: string, status?: number, ok?: boolean, static?: { title?: string }, rendered?: { title?: string } }} AssistantPage */
+/** @typedef {{ url?: string, score?: number | null, findings?: AssistantFinding[],
+ *   pages?: AssistantPage[], summary?: { critical?: number, warnings?: number, notices?: number } }} AssistantReport */
+
+/** @param {AssistantReport} [report] @returns {string} */
 export function reportDigest(report = {}) {
   const findings = (report.findings || [])
     .filter((finding) => finding?.title && finding.type !== "pass")
-    .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3))
+    .sort((a, b) => (SEVERITY_ORDER[String(a.severity)] ?? 3) - (SEVERITY_ORDER[String(b.severity)] ?? 3))
     .slice(0, ASSISTANT_LIMITS.findings)
     .map((finding) =>
       [
@@ -44,6 +51,8 @@ export function reportDigest(report = {}) {
   ].join("\n");
 }
 
+/** @param {AssistantReport} report @param {unknown} question
+ * @param {{ question?: unknown, answer?: unknown }[]} [history] the earlier turns, oldest first @returns {string} */
 export function assistantPrompt(report, question, history = []) {
   const turns = history
     .slice(-ASSISTANT_LIMITS.historyTurns)
@@ -58,6 +67,8 @@ ${turns ? `\n<earlier_questions>\n${turns}\n</earlier_questions>\n` : ""}
 Question: ${cleanText(question, ASSISTANT_LIMITS.questionChars)}`;
 }
 
+/** @param {{ answer?: unknown, findings?: string[] } | null | undefined} payload the model's answer, shaped by ASSISTANT_SCHEMA
+ * @param {AssistantReport} [report] @returns {{ answer: string, findings: string[] } | null} */
 export function assistantAnswer(payload, report = {}) {
   const answer = String(payload?.answer || "")
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ")
@@ -67,6 +78,6 @@ export function assistantAnswer(payload, report = {}) {
     .slice(0, 4000);
   if (!answer) return null;
   const titles = new Set((report.findings || []).map((finding) => finding.title));
-  const findings = [...new Set((payload.findings || []).filter((title) => titles.has(title)))].slice(0, 8);
+  const findings = [...new Set((payload?.findings || []).filter((title) => titles.has(title)))].slice(0, 8);
   return { answer, findings };
 }

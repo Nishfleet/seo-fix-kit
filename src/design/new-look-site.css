@@ -2701,6 +2701,7 @@
     .tool-code-bar > span:first-child,
     .serp figcaption,
     .tool-stats dt,
+    .tool-table thead th,
     .checklist-group legend span,
     .auto-tag,
     .plan-badge,
@@ -2771,6 +2772,40 @@
   border-color: transparent;
 }
 
+/* Nested list items read in the same ink as the items that hold them. */
+:root[data-look="new"] body[data-site-header] main li > :is(ul, ol) > li {
+  color: inherit;
+}
+
+/* On a white panel inside a tinted band, lists, folds and tables keep their text off the panel's edge. */
+:root[data-look="new"] body[data-site-header] main [data-band] :is(.row-list, .week-top, .fold) {
+  padding-inline: 20px;
+}
+
+:root[data-look="new"]
+  body[data-site-header]
+  main
+  [data-band]
+  :is(.tool-table-scroll .tool-table, .csv-table)
+  tr
+  > :first-child {
+  padding-left: 16px;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band] .csv-table tr > :last-child {
+  padding-right: 16px;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-band] + section:not([class]) {
+  margin-top: 48px;
+}
+
+/* The 404 address card shows each address in full. */
+:root[data-look="new"] body.error-page .result-row code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 /* The smallest phones (320px) keep the header's action beside the name and the menu by tightening its own padding and
    the gap before the menu. */
 @media (max-width: 380px) {
@@ -2779,7 +2814,7 @@
     min-width: 0;
     padding: 0 8px;
     text-align: center;
-    white-space: normal;
+    white-space: nowrap;
   }
 
   :root[data-look="new"] .site-header-actions {
@@ -4468,15 +4503,13 @@
   }
 }
 
-@media (max-width: 400px) {
-  :root[data-look="new"] body[data-site-header] main .tool-code-bar {
-    flex-wrap: wrap;
-  }
+:root[data-look="new"] body[data-site-header] main .tool-code-bar {
+  flex-wrap: wrap;
+}
 
-  :root[data-look="new"] body[data-site-header] main .tool-code-bar > span:first-child {
-    flex: 1 1 auto;
-    min-width: max-content;
-  }
+:root[data-look="new"] body[data-site-header] main .tool-code-bar > span:first-child {
+  flex: 1 1 auto;
+  min-width: max-content;
 }
 
 :root[data-look="new"]
@@ -5907,36 +5940,36 @@
   margin: 0 0 12px;
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table {
   border-collapse: collapse;
   font-size: 15px;
   line-height: 1.5;
   width: 100%;
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table :is(th, td) {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table :is(th, td) {
   border-bottom: 1px solid var(--line);
   padding: 12px 20px 12px 0;
   text-align: left;
   vertical-align: top;
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table thead th {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table thead th {
   color: var(--ink-3);
   font-size: 13px;
   font-weight: var(--weight-regular);
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table tbody th {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody th {
   white-space: nowrap;
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table tbody th a {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody th a {
   color: var(--ink);
   font-weight: var(--weight-semibold);
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-table td {
+:root[data-look="new"] body[data-site-header] main .tool-summary .tool-table td {
   color: var(--ink-2);
 }
 
@@ -6030,25 +6063,25 @@
     overscroll-behavior-x: contain;
   }
 
-  :root[data-look="new"] body[data-site-header] main .tool-table {
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table {
     width: max-content;
   }
 
-  :root[data-look="new"] body[data-site-header] main .tool-table :is(th, td) {
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table :is(th, td) {
     padding: 10px 24px 10px 0;
     white-space: nowrap;
   }
 
-  :root[data-look="new"] body[data-site-header] main .tool-table tbody :is(th, td) {
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody :is(th, td) {
     padding-block: 0;
     vertical-align: middle;
   }
 
-  :root[data-look="new"] body[data-site-header] main .tool-table tbody tr {
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tbody tr {
     height: 44px;
   }
 
-  :root[data-look="new"] body[data-site-header] main .tool-table tr > :first-child {
+  :root[data-look="new"] body[data-site-header] main .tool-summary .tool-table tr > :first-child {
     background: var(--surface-card);
     left: 0;
     position: sticky;
@@ -7117,7 +7150,33 @@
 }
 
 :root[data-look="new"] body[data-site-header] main .nl-end .site-cta-actions {
-  margin-top: 0;
+  margin-top: 24px;
+}
+
+@media (min-width: 900px) {
+  :root[data-look="new"] body[data-site-header] main .nl-end .site-cta-actions {
+    margin-top: 0;
+  }
+}
+
+/* The other closing panels split the same way once there is room: copy on the left, buttons on the right. */
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main:not(.nl-article) .site-cta:not(.nl-end) {
+    column-gap: 48px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :root[data-look="new"] body[data-site-header] main:not(.nl-article) .site-cta:not(.nl-end) > :is(h2, p) {
+    grid-column: 1;
+  }
+
+  :root[data-look="new"] body[data-site-header] main:not(.nl-article) .site-cta:not(.nl-end) > .site-cta-actions {
+    align-self: center;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+  }
 }
 
 :root[data-look="new"] body[data-site-header] main .nl-end-check {
@@ -7927,7 +7986,21 @@
   font-size: 13px;
 }
 
-/* A header name stays whole, and every header value, short or long, is set in the code face. */
+/* A header name stays whole, so each tile is at least as wide as its name, and every header value, short or long, is
+   set in the code face. */
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats > div {
+  flex: 1 1 110px;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats > div.stat-text {
+  flex-basis: 100%;
+}
+
 :root[data-look="new"] body[data-site-header] main [data-tool="http-header-checker"] .tool-stats dt {
   white-space: nowrap;
 }
