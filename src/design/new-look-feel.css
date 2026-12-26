@@ -450,6 +450,14 @@
   }
 }
 
+/* Where a toast at the foot would cover the control holding focus, phones show it at the top instead. */
+@media (max-width: 860px) {
+  :root .toaster[data-at="top"] {
+    bottom: auto;
+    top: calc(8px + env(safe-area-inset-top));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toast {
     animation: none;

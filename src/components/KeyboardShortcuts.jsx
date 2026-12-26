@@ -93,7 +93,7 @@ export function KeyboardShortcuts() {
         }
         if (field instanceof HTMLElement) field.focus();
       } else if (action.type === "go") {
-        if (action.path) navigate(action.path);
+        if (action.path) navigate(action.path, { state: { shortcut: true } });
         else {
           const tab = document.getElementById(`report-tab-${action.tab}`);
           if (tab) tab.click();

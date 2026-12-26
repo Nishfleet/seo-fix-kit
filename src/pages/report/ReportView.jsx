@@ -24,6 +24,7 @@ import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useLocation, useLocationSelector, useNavigate } from "../../lib/router-hooks.js";
+import { useUrlState } from "../../lib/use-url-state.js";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { CRAWL_DEPTH_TIERS, DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { languageDirection, translateReport } from "../../../shared/report-language.js";
@@ -336,7 +337,8 @@ function ReportPage({
     Boolean(issueQuery.trim()) || issueCategoryFilter !== "all" || severityFilter !== "all" || Boolean(sectionPaths);
   const issueGroups = useMemo(() => problemGroups(shownIssues), [shownIssues]);
   const allGroups = useMemo(() => problemGroups(issues), [issues]);
-  const [openProblem, setOpenProblem] = useState(() => linkedProblem(issues));
+  const [wantedProblem, setWantedProblem] = useUrlState("problem");
+  const openProblem = linkedProblem(issues, wantedProblem);
   const competitorBenchmark = report.competitorBenchmark || null;
   const crawlInventory = report.crawlInventory || report.crawl_inventory || null;
   const renderedCrawlScale = report.renderedCrawlScale || report.rendered_crawl_scale || null;
@@ -893,19 +895,20 @@ function ReportPage({
       title: newLook || affected.length > 1 ? group.key : group.finding.title
     };
   };
+  const showProblem = (group) => setWantedProblem(group.finding.id || group.key);
   const findingRow = (group, number = 0) => (
     <ProblemRow
       key={group.finding.id || group.key}
       {...problemProps(group, number)}
       columns={newLook}
-      onOpen={() => setOpenProblem(group.key)}
+      onOpen={() => showProblem(group)}
       selected={group.key === openProblem}
     />
   );
   const openProps = openGroup ? problemProps(openGroup, openIndex < firstGroups.length ? openIndex + 1 : 0) : null;
   const stepProblem = (step) => {
     const next = listedGroups[openIndex + step];
-    if (next) setOpenProblem(next.key);
+    if (next) showProblem(next);
   };
 
   if (unlockUnknown) return loading;
@@ -1380,7 +1383,7 @@ function ReportPage({
                     }
                     onClose={() => {
                       const current = openGroup.finding;
-                      setOpenProblem((key) => (key === openGroup.key ? "" : key));
+                      setWantedProblem((wanted) => (linkedProblem(issues, wanted) === openGroup.key ? "" : wanted));
                       window.requestAnimationFrame(() =>
                         /** @type {HTMLElement | null} */ (
                           document.querySelector(`#${CSS.escape(findingAnchor(current))} .finding-row-button`)
@@ -1605,9 +1608,9 @@ const SEVERITY_WORDS = [
   ["notice", "notices"]
 ];
 
-function linkedProblem(issues) {
-  if (typeof window === "undefined") return "";
-  const wanted = new URLSearchParams(window.location.search).get("problem");
+/** @param {any[]} issues @param {string} wanted the address's problem: a finding's id or its pattern key
+ * @returns {string} the key of the problem to show, "" when the address names none of them */
+function linkedProblem(issues, wanted) {
   if (!wanted) return "";
   const match = issues.find((issue) => issue.id === wanted || issuePatternKey(issue.title) === wanted);
   return match ? issuePatternKey(match.title) : "";

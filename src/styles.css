@@ -203,6 +203,8 @@ a {
 
 .skip-link:focus {
   top: 12px;
+  /* Above the sidebar and header, which sit over the page's top left corner. */
+  z-index: 100;
 }
 
 [data-tone="critical"] {

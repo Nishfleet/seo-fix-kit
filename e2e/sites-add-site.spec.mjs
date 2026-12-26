@@ -20,7 +20,7 @@ for (const look of ["new", "old"]) {
     await expect(heading).toBeFocused();
     await expect(page.getByRole("heading", { name: "Verify that you own it" })).toBeVisible();
     await expect(page.getByText("Easiest: paste a tag into your homepage")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Notifications" })).toContainText(`${host} added`);
+    await expect(page.getByRole("region", { name: "Notifications" })).toContainText(`${host} added.`);
     await expect(page.locator("main")).not.toContainText("below");
   });
 

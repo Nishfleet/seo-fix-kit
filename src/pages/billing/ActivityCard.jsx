@@ -55,14 +55,15 @@ export default function ActivityCard() {
               </div>
             ))}
           </div>
-          {log.hasNextPage && (
+          {(log.hasNextPage || log.data.pages.length > 1) && (
             <BusyButton
+              busy={log.isFetchingNextPage}
               className="text-button"
-              disabled={log.isFetchingNextPage}
+              disabled={!log.hasNextPage}
               onClick={() => log.fetchNextPage()}
               type="button"
             >
-              {log.isFetchingNextPage ? "Loading…" : "Show older activity"}
+              {log.isFetchingNextPage ? "Loading…" : log.hasNextPage ? "Show older activity" : "No older activity"}
             </BusyButton>
           )}
         </>
