@@ -20,12 +20,10 @@ const nginxLocation = (path) => {
   return /[\s"'{};]/.test(plain) ? `"${plain.replace(/(["\\])/g, "\\$1")}"` : plain;
 };
 /** @param {string} path */
-const apachePattern = (path) => {
-  const pattern = `^${regexEscape(decodedPath(path).replace(/^\//, ""))}$`;
-  return /[\s"]/.test(pattern) ? `"${pattern.replace(/"/g, '\\"')}"` : pattern;
-};
+const apachePattern = (path) =>
+  `^${regexEscape(decodedPath(path).replace(/^\//, "")).replace(/[\s"]/g, (char) => `\\x{${char.codePointAt(0)?.toString(16)}}`)}$`;
 /** @param {string} url */
-const apacheTarget = (url) => url.replace(/[%$]/g, "\\$&");
+const apacheTarget = (url) => url.replace(/[\\%$]/g, "\\$&");
 
 /** @typedef {{ from: string, to?: string, fromUrl?: string, toUrl?: string, confidence?: string, reason?: string, clicks?: number, backlinks?: number }} RedirectRow */
 

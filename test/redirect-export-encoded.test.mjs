@@ -26,6 +26,11 @@ test("nginx redirects match pages whose old address has accented or encoded char
 test("Apache redirects match encoded old addresses and keep encoded targets intact", () => {
   const apache = redirectExport(map, "apache");
   assert.match(apache, /^RewriteRule \^café\$ https:\/\/new\.example\/menu \[R=301,L\]$/m);
-  assert.match(apache, /^RewriteRule "\^old page\$" https:\/\/new\.example\/stra\\%C3\\%9Fe \[R=301,L,NE\]$/m);
+  assert.match(apache, /^RewriteRule \^old\\x\{20\}page\$ https:\/\/new\.example\/stra\\%C3\\%9Fe \[R=301,L,NE\]$/m);
   assert.match(apache, /^RewriteRule \^about\$ https:\/\/new\.example\/team \[R=301,L\]$/m);
+});
+
+test("Apache rules stay one unquoted argument and keep a target's backslashes literal", () => {
+  const apache = redirectExport({ sameSite: true, rows: [{ from: '/say "hi"', to: "/a\\$1" }] }, "apache");
+  assert.equal(apache.split("\n")[1], "RewriteRule ^say\\x{20}\\x{22}hi\\x{22}$ /a\\\\\\$1 [R=301,L]");
 });
