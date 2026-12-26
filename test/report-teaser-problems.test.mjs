@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ISSUE_CATEGORIES, issueCategory } from "../shared/issue-list.js";
 import { teaseReport, teaserSummary } from "../shared/report-teaser.js";
 
 test("locked problems group the same problem across pages, so the count matches the unlocked list", () => {
@@ -97,4 +98,15 @@ test("plain problem names, including ones with numbers and apostrophes, are stil
     "Page shows content but answers with HTTP 404",
     "Your llms.txt isn't linked the way llms.txt v2 asks"
   ]);
+});
+
+test("a locked report files each problem under the area the unlocked report uses", () => {
+  const titles = ["Hero image is lazy-loaded on home", "Images have no width and height", "Missing meta description"];
+  const summary = teaserSummary({
+    findings: titles.map((title, index) => ({ id: String(index), severity: "warning", title }))
+  });
+  assert.deepEqual(
+    summary.problems.map(({ area }) => area),
+    titles.map((title) => ISSUE_CATEGORIES.find((category) => category.key === issueCategory({ title })).label)
+  );
 });

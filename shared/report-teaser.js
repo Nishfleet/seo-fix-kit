@@ -1,3 +1,4 @@
+import { ISSUE_CATEGORIES, issueCategory } from "./issue-list.js";
 import { competitorPlaybookTeaser } from "./competitor-playbook.js";
 import { linkProfileTeaser } from "./link-graph.js";
 import { linkOpportunitiesTeaser, reportLinkOpportunities } from "./link-opportunities.js";
@@ -40,6 +41,8 @@ import { issuePatternKey, problemPoints } from "./fix-patterns.js";
  *   multiLocation?: Parameters<typeof multiLocationTeaser>[0],
  *   reportDelta?: { pageChanges?: { status?: string, criticalCount?: unknown, changesCount?: unknown } | null } | null
  * }} TeaserReport */
+
+const CATEGORY_LABELS = new Map(ISSUE_CATEGORIES.map((category) => [category.key, category.label]));
 
 /** @type {Array<[string, RegExp]>} */
 const AREAS = [
@@ -93,6 +96,11 @@ function teaserArea(title) {
   return AREAS.find(([, pattern]) => pattern.test(text))?.[0] || "Other";
 }
 
+/** @param {{ title?: unknown }} finding @returns {string} the area the unlocked report files this problem under */
+function reportArea(finding) {
+  return CATEGORY_LABELS.get(issueCategory({ title: String(finding.title || "") })) || "Other";
+}
+
 /** @param {TeaserReport} [report] */
 function teaserSummary(report = {}) {
   const findings = (Array.isArray(report.findings) ? report.findings : []).filter((finding) =>
@@ -108,7 +116,7 @@ function teaserSummary(report = {}) {
   const locked = findings.map((finding, index) => {
     /** @description findings keeps only those whose severity is one of SEVERITIES */
     const severity = /** @type {Severity} */ (String(finding.severity));
-    const area = teaserArea(finding.title);
+    const area = reportArea(finding);
     const row = areas.get(area) || { area, critical: 0, warning: 0, notice: 0 };
     row[severity] += 1;
     counts[severity] += 1;
@@ -141,7 +149,7 @@ function teaserSummary(report = {}) {
       id: `problem-${grouped.size + 1}`,
       title: teaserTitle(finding.title),
       severity,
-      area: teaserArea(finding.title),
+      area: reportArea(finding),
       pages: 1,
       scoreGain: points(finding)
     });
