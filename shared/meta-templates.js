@@ -48,7 +48,17 @@ const GENERIC_SEGMENTS = new Set([
   "tags"
 ]);
 
-const titleCase = (text) => text.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
+/** @param {string} text */
+const titleCase = (text) =>
+  text.replace(/(^|[^\p{L}\p{N}'’])(\p{L})/gu, (_, before, letter) => `${before}${letter.toUpperCase()}`);
+/** @param {string} segment */
+const decodedSegment = (segment) => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
 
 export function categoryFromUrl(url = "") {
   let segments;
@@ -60,7 +70,7 @@ export function categoryFromUrl(url = "") {
   const parents = segments.slice(0, -1).filter((segment) => !GENERIC_SEGMENTS.has(segment.toLowerCase()));
   const last = parents.at(-1);
   if (!last || /^\d+$/.test(last)) return "";
-  return clean(titleCase(decodeURIComponent(last).replace(/[-_+]+/g, " ")), 60);
+  return clean(titleCase(decodedSegment(last).replace(/[-_+]+/g, " ")), 60);
 }
 
 export function guessShopName(report = {}) {

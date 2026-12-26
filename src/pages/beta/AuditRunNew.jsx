@@ -1,6 +1,6 @@
 import { Link } from "../../lib/router.jsx";
 import { useFocusResult } from "../../lib/use-focus-result.js";
-import { safeHostnameLabel } from "../../lib/format.js";
+import { normalizeUrl } from "../../../shared/audit-basics.js";
 import { auditJobDetail } from "../../lib/labels.js";
 import { TONES, crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
 import "./audit-run-new.css";
@@ -8,6 +8,15 @@ import "./audit-run-new.css";
 const MOST_SQUARES = 500;
 
 const plural = (count, word) => `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
+
+/** @param {string} target the address as typed, with or without https:// @returns {string} its host, or "" */
+function typedHost(target) {
+  try {
+    return new URL(normalizeUrl(target)).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
 
 const TONE_ORDER = TONES.map(([key]) => key);
 
@@ -141,7 +150,7 @@ function Finished({ job, host, titleRef }) {
  *   origin: { current: HTMLElement | null } }} props the form that started the audit is the origin: while focus was
  *   in it or was lost, each new state's heading takes focus */
 export default function AuditRunNew({ status, job, message, target, onRetry, onEdit, origin }) {
-  const host = job?.targetHost || safeHostnameLabel(target) || "your site";
+  const host = job?.targetHost || typedHost(target) || "your site";
   const title = useFocusResult(status, origin);
   return (
     <div aria-live="polite" className="ar">

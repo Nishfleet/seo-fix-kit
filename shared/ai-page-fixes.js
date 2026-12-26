@@ -441,3 +441,25 @@ export function mergeJsonLd(a, b) {
     .map((node) => Object.fromEntries(Object.entries(node).filter(([key]) => key !== "@context")));
   return JSON.stringify({ "@context": "https://schema.org", "@graph": nodes });
 }
+
+/** @param {{ onBoard?: { metaPages: number, altPages: number }, pagesNeedingMeta?: number, imagesNeedingAlt?: number, drafts?: unknown[], configured?: boolean }} data
+ * @returns {"nothing" | "off" | "rerun" | "write"} what the AI-written fixes block shows: "nothing" only when the
+ *   report's problem list flags no title, description or alt text and no drafts are waiting; "rerun" when it does flag
+ *   some but the report holds no page text for the AI to write from, so a new audit is the way forward; "off" while AI
+ *   writing isn't switched on; "write" otherwise */
+export function aiFixesBlockState(data = {}) {
+  const drafts = data.drafts?.length || 0;
+  if (!data.onBoard?.metaPages && !data.onBoard?.altPages && !drafts) return "nothing";
+  if (!data.configured) return "off";
+  return data.pagesNeedingMeta || data.imagesNeedingAlt || drafts ? "write" : "rerun";
+}
+
+/** @param {{ metaPages: number, altPages: number }} [onBoard]
+ * @returns {string[]} one sentence for each kind of fix the report's problem list flags, leaving out a kind with none */
+export function aiFixNeedSentences(onBoard = { metaPages: 0, altPages: 0 }) {
+  const { metaPages = 0, altPages = 0 } = onBoard;
+  return [
+    metaPages ? `${metaPages === 1 ? "1 page needs" : `${metaPages} pages need`} a better title or description.` : "",
+    altPages ? `${altPages === 1 ? "1 page has images" : `${altPages} pages have images`} with no alt text.` : ""
+  ].filter(Boolean);
+}

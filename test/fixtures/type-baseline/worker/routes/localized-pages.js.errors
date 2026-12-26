@@ -18,6 +18,4 @@ TS7031: Binding element 'path' implicitly has an 'any' type.
 TS7031: Binding element 'renderEnglish' implicitly has an 'any' type.
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
 TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ "/": string; "/demo": string; "/check": string; 
-TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{ "/": string; "/demo": string; "/check": string; 
 TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type '{}'.

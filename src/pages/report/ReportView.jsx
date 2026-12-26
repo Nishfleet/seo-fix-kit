@@ -83,7 +83,7 @@ import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { FixedProblems } from "./FixedProblems.jsx";
 import { groupByProblem as groupFixedByProblem } from "../../../shared/delta-problems.js";
 import { CrawlMap } from "../beta/CrawlMap.jsx";
-import { Card, EmptyState, FilterPill, NoMatches, SectionHead } from "../../components/look/Look.jsx";
+import { Card, EmptyState, FilterPill, NoMatches } from "../../components/look/Look.jsx";
 import { HostName } from "../../components/look/HostName.jsx";
 import { PillMenu } from "./ReportFilters.jsx";
 import { ScoreHistory } from "./ScoreHistory.jsx";
@@ -212,6 +212,7 @@ const DataAssetsPanel = lazyPanel(() =>
 );
 
 const PowerLinksPanel = lazyPanel(() => import("./PowerLinksPanel.jsx"));
+const InsightsOverviewNew = lazy(() => import("./InsightsOverviewNew.jsx"));
 
 const IgnoredIssuesList = lazy(() =>
   import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoredIssuesList }))
@@ -1538,23 +1539,9 @@ function ReportPage({
 
             {insightPanels.length > 0 && (
               <TabPanel name="insights" view={newLook}>
-                {newLook && (
-                  <header className="nl-insights-head">
-                    <SectionHead title="Insights" />
-                    <p className="nl-caption">
-                      What this audit found beyond the fixes, the most useful first. Settings for your own rules come
-                      last.
-                    </p>
-                  </header>
-                )}
                 <Suspense fallback={newLook ? <InsightsViewShape /> : null}>
                   <InsightsReady report={original}>
-                    {newLook
-                      ? [
-                          ...insightPanels.filter((panel) => panel.key !== "content-policy"),
-                          ...insightPanels.filter((panel) => panel.key === "content-policy")
-                        ]
-                      : insightPanels}
+                    {newLook ? <InsightsOverviewNew panels={insightPanels} report={original} /> : insightPanels}
                   </InsightsReady>
                 </Suspense>
               </TabPanel>

@@ -2,23 +2,32 @@ import { warmRepairBoard } from "./repair-board-data.js";
 import {
   agencyProposalsQuery,
   aiFixesQuery,
+  amazonSearchQuery,
   callRailReportQuery,
   clientSummaryQuery,
   clientToolsQuery,
+  competitorPlaybookQuery,
   contentInventoryQuery,
+  contentPolicyQuery,
   contentScoreQuery,
   dataAssetsQuery,
+  fanOutQuery,
   fixKitQuery,
   fixPullRequestsQuery,
   gitHubConnectionQuery,
   gitLabMergeRequestsQuery,
+  keywordTrendsQuery,
+  linkOpportunitiesQuery,
   metaTemplatesQuery,
+  outreachMailboxQuery,
+  outreachMessagesQuery,
   postStacksQuery,
   powerLinksQuery,
   proofQuery,
   publishAccountsQuery,
   reportsPageQuery,
   researchQuery,
+  reviewRepliesQuery,
   reviewRequestsQuery,
   reviewSourcesQuery,
   scoreBadgeQuery,
@@ -65,6 +74,9 @@ function insightQueries(report) {
   const showLocalDepth = ready(localDepth) || ready(report.localSeoAudit);
   const keywordRankAudit = report.keywordRankAudit || report.keyword_rank_audit;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities;
+  const aiAnswerReadiness = report.aiAnswerReadiness || report.ai_answer_readiness;
+  const linkProfile = report.linkProfile || report.link_profile;
+  const storeMarkup = report.storeMarkup || report.store_markup;
   return [
     proofQuery(reportId),
     postStacksQuery(reportId),
@@ -72,14 +84,33 @@ function insightQueries(report) {
     callRailReportQuery(reportId),
     contentScoreQuery(reportId),
     contentInventoryQuery(reportId),
+    contentPolicyQuery(reportId),
+    competitorPlaybookQuery(reportId),
     researchQuery(reportId),
     reportsPageQuery(),
     dataAssetsQuery(reportId),
     reviewRequestsQuery(reportId),
     !showLocalDepth && reviewSourcesQuery(reportId),
+    showLocalDepth && reviewRepliesQuery(reportId),
     ready(rankTracking) && serpInsightsQuery(reportId),
+    ready(rankTracking) && keywordTrendsQuery(reportId),
+    ready(aiAnswerReadiness) && fanOutQuery(reportId),
+    ready(storeMarkup) && amazonSearchQuery(reportId),
+    (ready(linkProfile) || ready(rankTracking)) && linkOpportunitiesQuery(reportId),
     (ready(keywordRankAudit) || ready(searchOpportunities)) && powerLinksQuery(reportId)
   ].filter(Boolean);
+}
+
+/** @param {import("@tanstack/react-query").QueryClient} queryClient
+ * @param {Record<string, any>} report
+ * @returns {Promise<unknown>} the outreach mailbox, and the emails sent from it, for link opportunities */
+function warmOutreach(queryClient, report) {
+  const rankTracking = report.rankTracking || report.rank_tracking;
+  const linkProfile = report.linkProfile || report.link_profile;
+  if (!ready(linkProfile) && !ready(rankTracking)) return Promise.resolve();
+  return queryClient
+    .ensureQueryData(outreachMailboxQuery())
+    .then((mailbox) => mailbox && queryClient.ensureQueryData(outreachMessagesQuery(report.id)));
 }
 
 /** @type {WeakMap<object, Promise<unknown> & { status?: string, value?: unknown }>} */
@@ -87,14 +118,18 @@ const insightsWarmed = new WeakMap();
 
 /** @param {import("@tanstack/react-query").QueryClient} queryClient
  * @param {Record<string, any>} report
- * @returns {Promise<unknown>} settles once every Insights panel's own data is in the cache. One promise per report, the
+ * @returns {Promise<unknown>} settles once every Insights panel's own data is in the cache, with the overview's code. One promise per report, the
  *   same for the warm-up and the view, and marked fulfilled once it settles, so the view can wait on it with use() and
  *   draw at once when the warm-up has already finished. */
 export function warmInsights(queryClient, report) {
   let warmed = insightsWarmed.get(report);
   if (!warmed) {
     warmed = markSettled(
-      Promise.allSettled(insightQueries(report).map((options) => queryClient.ensureQueryData(options)))
+      Promise.allSettled([
+        ...insightQueries(report).map((options) => queryClient.ensureQueryData(options)),
+        warmOutreach(queryClient, report),
+        import("./InsightsOverviewNew.jsx")
+      ])
     );
     insightsWarmed.set(report, warmed);
   }

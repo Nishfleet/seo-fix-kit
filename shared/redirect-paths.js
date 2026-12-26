@@ -3,6 +3,7 @@ export const REDIRECT_LIST_LIMIT = 500;
 const PERMANENT = new Set([301, 308]);
 const TEMPORARY = new Set([302, 303, 307]);
 
+/** @param {string} value */
 const pathOf = (value) => {
   try {
     const url = new URL(value);
@@ -12,6 +13,7 @@ const pathOf = (value) => {
   }
 };
 
+/** @param {string} value */
 const homeOf = (value) => {
   try {
     return new URL(value).pathname === "/";
@@ -20,9 +22,12 @@ const homeOf = (value) => {
   }
 };
 
+/** @typedef {{ from: string, to: string, status: number, permanent: boolean }} RedirectHop */
+
 /** @param {{ url: string, finalUrl?: string, status?: number, hops?: Array<{ from: string, to: string, status: number }>,
  *   loop?: boolean, tooMany?: boolean, error?: string }} trace what following the address found
- * @returns {object} the redirect path read out for a person or an agent: every hop with its code and whether it is
+ * @returns {{ url: string, finalUrl: string, status: number, hops: RedirectHop[], hopCount: number, loop: boolean, ok: boolean,
+ *   problems: Array<{ kind: string, detail: string, fix: string }>, error?: string }} the redirect path read out for a person or an agent: every hop with its code and whether it is
  *   permanent, the final URL and its status, and named problems (loop, chain of 2 or more, 302 or 307 hops, HTTPS to
  *   HTTP, an old page sent to the homepage, a final page that fails) with what to do about each
  */
@@ -35,6 +40,7 @@ export function traceSummary(trace) {
   }));
   const finalUrl = trace.finalUrl || hops.at(-1)?.to || trace.url;
   const status = Number(trace.status) || 0;
+  /** @type {Array<{ kind: string, detail: string, fix: string }>} */
   const problems = [];
   if (trace.loop)
     problems.push({
@@ -91,30 +97,45 @@ export function traceSummary(trace) {
   };
 }
 
-/** @param {any} report a stored audit report
- * @param {{ migrationRows?: Array<any> }} [options] rows of a migration redirect map, when one was built
+/** @typedef {{ from?: string, to?: string, status?: number | string }} StoredHop */
+/** @typedef {{ kind?: string, redirected?: boolean, url?: string, finalUrl?: string, status?: number | string }} StoredLinkCheck */
+/** @typedef {{ url: string, finalUrl?: string, status?: number | string, redirected?: boolean, redirectChain?: StoredHop[],
+ *   linkChecks?: Array<StoredLinkCheck | null> }} StoredRedirectPage */
+/** @typedef {{ from?: string, fromUrl?: string, to?: string, toUrl?: string, confidence?: string, reason?: string }} MigrationRow */
+/** @typedef {{ from: string, to: string, finalStatus: number, linkedFrom: string[], linkCount?: number }} RedirectedLinkRow */
+
+/** @param {StoredRedirectPage} page @param {StoredHop[]} chain */
+const redirectedPageRow = (page, chain) => ({
+  from: page.url,
+  to: chain.at(-1)?.to || page.finalUrl || page.url,
+  hops: chain.map((hop) => ({ from: hop.from, to: hop.to, status: Number(hop.status) || 0 })),
+  hopCount: chain.length,
+  temporary: chain.some((hop) => TEMPORARY.has(Number(hop.status))),
+  finalStatus: Number(page.status) || 0
+});
+
+/** @param {MigrationRow | null} row @returns {row is MigrationRow} */
+const movedRow = (row) => Boolean(row && row.to && row.confidence !== "keep");
+
+/** @param {{ url?: string, createdAt?: string, completedAt?: string, pages?: StoredRedirectPage[] }} [report] a stored audit report
+ * @param {{ migrationRows?: Array<MigrationRow | null> }} [options] rows of a migration redirect map, when one was built
  * @returns {object} every redirect the crawl saw: crawled pages that redirect (with their stored hop list), internal
  *   links that go through a redirect (and how many pages link that way), the chains among them, and the migration
  *   map's rows. Each list is capped at REDIRECT_LIST_LIMIT.
  */
 export function siteRedirects(report = {}, { migrationRows = [] } = {}) {
+  /** @type {Array<ReturnType<typeof redirectedPageRow>>} */
   const pages = [];
+  /** @type {Set<string>} */
   const seen = new Set();
   for (const page of report.pages || []) {
     const chain = Array.isArray(page.redirectChain) ? page.redirectChain : [];
     if (!chain.length && !page.redirected) continue;
     if (seen.has(page.url)) continue;
     seen.add(page.url);
-    const to = chain.at(-1)?.to || page.finalUrl || page.url;
-    pages.push({
-      from: page.url,
-      to,
-      hops: chain.map((hop) => ({ from: hop.from, to: hop.to, status: Number(hop.status) || 0 })),
-      hopCount: chain.length,
-      temporary: chain.some((hop) => TEMPORARY.has(Number(hop.status))),
-      finalStatus: Number(page.status) || 0
-    });
+    pages.push(redirectedPageRow(page, chain));
   }
+  /** @type {Map<string, RedirectedLinkRow>} */
   const links = new Map();
   for (const page of report.pages || [])
     for (const check of page.linkChecks || []) {
@@ -129,17 +150,15 @@ export function siteRedirects(report = {}, { migrationRows = [] } = {}) {
       row.linkCount = (row.linkCount || 0) + 1;
       links.set(check.url, row);
     }
-  const linkRows = [...links.values()].sort((a, b) => b.linkCount - a.linkCount);
-  const migration = migrationRows
-    .filter((row) => row && row.to && row.confidence !== "keep")
-    .map((row) => ({
-      from: row.from,
-      fromUrl: row.fromUrl,
-      to: row.to,
-      toUrl: row.toUrl,
-      confidence: row.confidence,
-      reason: row.reason || ""
-    }));
+  const linkRows = [...links.values()].sort((a, b) => (b.linkCount || 0) - (a.linkCount || 0));
+  const migration = migrationRows.filter(movedRow).map((row) => ({
+    from: row.from,
+    fromUrl: row.fromUrl,
+    to: row.to,
+    toUrl: row.toUrl,
+    confidence: row.confidence,
+    reason: row.reason || ""
+  }));
   return {
     site: report.url || "",
     crawledAt: report.createdAt || report.completedAt || "",

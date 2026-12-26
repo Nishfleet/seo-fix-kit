@@ -2,7 +2,7 @@ import { escapeHtml as esc } from "../../shared/html.js";
 import { GLOSSARY_BY_SLUG } from "../../shared/glossary.js";
 import { ISSUE_LIBRARY } from "../../shared/issue-library.js";
 import { INTEGRATIONS } from "../../shared/integrations-catalog.js";
-import { heroArtFor } from "./new-look-art.js";
+import { LIVE_TOOL_SLUGS, heroArtFor } from "./new-look-art.js";
 
 const sectionEnd = (html, from) => {
   const tag = /<(\/?)section\b[^>]*>/g;
@@ -327,10 +327,12 @@ export function withClosing(html, path, fallbackOrigin = "") {
 }
 
 const HUBS = /^\/(tools|issues|vs|integrations|templates|blog|changelog)$/;
+const LIVE_TOOLS = new RegExp(`^/tools/(${LIVE_TOOL_SLUGS.join("|")})$`);
 
 const MAIN_CLASSES = [
   [HUBS, "nl-hub"],
-  [/^\/pricing$/, "nl-plans-first"]
+  [/^\/pricing$/, "nl-plans-first"],
+  [LIVE_TOOLS, "nl-form-first"]
 ];
 
 export const withHubClass = (html, path) => {
@@ -340,7 +342,7 @@ export const withHubClass = (html, path) => {
 
 const FIELD_PAGES =
   /^\/(shopify|small-business|wordpress|webflow|rendered-vs-static)-seo-audit$|^\/ai-answer-readiness$|^\/best-seo-tools-for-agencies$/;
-const COMPACT_ART = /^\/(methodology|seo-myths|agent-skills|ai-prompts|checks)$/;
+const COMPACT_ART = /^\/(agent-skills|ai-prompts)$/;
 
 export function withHeroScale(html, path) {
   const scale = FIELD_PAGES.test(path)
@@ -360,11 +362,27 @@ export function withHeroScale(html, path) {
   return FIELD_PAGES.test(path) ? shaped.replace(/<main\b/, "<main data-hero-field-page") : shaped;
 }
 
+const HERO_ACTION_PAGES = /^\/vs(\/[\w-]+)?$|^\/best-seo-tools-for-agencies$/;
+
+export function withHeroActions(html, path, origin = "") {
+  if (!HERO_ACTION_PAGES.test(path)) return html;
+  const main = mainStart(html);
+  if (main < 0) return html;
+  const opening = /<section class="(hero\b[^"]*|enter)"[^>]*>/g;
+  opening.lastIndex = main;
+  const match = opening.exec(html);
+  if (!match) return html;
+  const end = sectionEnd(html, match.index);
+  const inner = html.slice(match.index, end);
+  if (end < 0 || /class="hero-actions"/.test(inner)) return html;
+  const close = end - "</section>".length;
+  const actions = `<div class="hero-actions">${actionLinks(origin, CHECK, { href: "/demo", label: "See a sample report" }).replace(/ btn-lg/g, "")}</div>`;
+  return html.slice(0, close) + actions + html.slice(close);
+}
+
 export function withPageShape(html, path = "", origin = "") {
   if (!path) return html;
   const clean = path.replace(/\/$/, "") || "/";
-  return withHubClass(
-    withClosing(withBand(withHeroScale(withHeroArt(html, heroArtFor(clean)), clean), clean), clean, origin),
-    clean
-  );
+  const shaped = withHeroArt(withHeroActions(html, clean, origin), heroArtFor(clean));
+  return withHubClass(withClosing(withBand(withHeroScale(shaped, clean), clean), clean, origin), clean);
 }

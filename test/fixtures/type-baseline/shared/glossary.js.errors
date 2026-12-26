@@ -1,7 +1,0 @@
-TS2339: Property 'lead' does not exist on type '{ slug: any; term: any; definition: any; why: any; fix: any; }'.
-TS7006: Parameter 'definition' implicitly has an 'any' type.
-TS7006: Parameter 'fix' implicitly has an 'any' type.
-TS7006: Parameter 'slug' implicitly has an 'any' type.
-TS7006: Parameter 'term' implicitly has an 'any' type.
-TS7006: Parameter 'why' implicitly has an 'any' type.
-TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ "robots-txt": string; "xml-sitemap": string; "facet

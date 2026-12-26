@@ -501,9 +501,9 @@ export function brandedTitle(title) {
   return `${title} - SEO Fix Kit`;
 }
 
-/** @param {...string} candidates */
+/** @param {...string} candidates @returns {string} */
 export function fitTitle(...candidates) {
-  return candidates.find((candidate) => brandedTitle(candidate).length <= TITLE_WIDTH) || candidates.at(-1);
+  return candidates.find((candidate) => brandedTitle(candidate).length <= TITLE_WIDTH) || candidates.at(-1) || "";
 }
 
 /** @param {unknown} description */

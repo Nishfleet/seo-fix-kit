@@ -208,3 +208,64 @@ test("a key made from a single sign-on session keeps working when the team requi
   const used = await call(w, "/v1/projects", { bearer: apiKey });
   assert.notEqual((await used.clone().json()).code, "SSO_REQUIRED");
 });
+
+test("rotating the secret of a webhook deleted mid-request answers 404, not a crash", async () => {
+  const w = world({ SEOFIXKIT_API_WEBHOOK_SECRET: "seed-for-tests" });
+  const session = signIn(w, OWNER);
+  w.db.seed("api_webhooks", {
+    id: "wh1",
+    owner_email: OWNER,
+    url: "https://hooks.example.com/in/secret-path-1234",
+    events_json: "[]",
+    status: "active"
+  });
+  w.db.beforeStatement = (sql) => {
+    if (!sql.startsWith("UPDATE api_webhooks SET secret_version")) return;
+    w.db.beforeStatement = null;
+    w.db.sqlite.prepare("DELETE FROM api_webhooks WHERE id = 'wh1'").run();
+  };
+  const rotated = await call(w, "/api/developer/webhooks/wh1/rotate", { method: "POST", session, body: {} });
+  w.db.beforeStatement = null;
+  assert.equal(rotated.status, 404, "the webhook went away before its secret was rotated");
+  assert.deepEqual(await rotated.json(), { error: "Webhook not found." });
+});
+
+test("checking a site verification that is deleted mid-request answers 404, not a crash", async (t) => {
+  const realFetch = globalThis.fetch;
+  let live = false;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    if (url.hostname === "cloudflare-dns.com") return Response.json({ Answer: [{ type: 1, data: "93.184.215.14" }] });
+    if (url.hostname === "acme.dev" && url.pathname === "/" && live)
+      return new Response(`<html><head><meta name="seofixkit-site-verification" content="tok123"></head></html>`, {
+        headers: { "content-type": "text/html" }
+      });
+    return new Response("not here", { status: 404 });
+  };
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  for (const found of [false, true]) {
+    const w = world();
+    const session = signIn(w, OWNER);
+    w.db.seed("site_claims", {
+      id: "claim-1",
+      owner_email: OWNER,
+      host: "acme.dev",
+      status: "pending",
+      verification_token: "tok123"
+    });
+    live = found;
+    w.db.beforeStatement = (sql) => {
+      if (sql !== "SELECT * FROM site_claims WHERE id = ? LIMIT 1") return;
+      w.db.beforeStatement = null;
+      w.db.sqlite.prepare("DELETE FROM site_claims WHERE id = 'claim-1'").run();
+    };
+    const checked = await call(w, "/api/sites/verify", { method: "POST", session, body: { id: "claim-1" } });
+    w.db.beforeStatement = null;
+    assert.equal(checked.status, 404, `the claim went away after it was checked (tag found: ${found})`);
+    assert.deepEqual(await checked.json(), {
+      error: "That site verification was not found. Start verification again from your account."
+    });
+  }
+});

@@ -1,9 +1,6 @@
 TS18047: 'current.verification' is possibly 'null'.
-TS2339: Property 'email' does not exist on type '{ email: string; hostedDomain: string; subject: string; } | undefined'.
 TS2339: Property 'error' does not exist on type '{ ok: boolean; error: string; } | { ok: boolean; }'.
-TS2339: Property 'hostedDomain' does not exist on type '{ email: string; hostedDomain: string; subject: string; } | undefined'.
 TS2339: Property 'name' does not exist on type '{}'.
-TS2353: Object literal may only specify known properties, and 'nonce' does not exist in type '{ now?: number | undefined; }'.
 TS7006: Parameter 'access' implicitly has an 'any' type.
 TS7006: Parameter 'cookies' implicitly has an 'any[]' type.
 TS7006: Parameter 'data' implicitly has an 'any' type.

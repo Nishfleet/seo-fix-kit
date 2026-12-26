@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { focusInPlace } from "../../lib/focus-in-place.js";
 import { lazyWithPreload } from "../../lib/lazy-with-preload.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useFocusRequest, useFocusResult } from "../../lib/use-focus-result.js";
 import { queryKeys } from "../../lib/queries.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
+import { toast } from "../../lib/toast.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { EdgeFixes } from "./EdgeFixes.jsx";
 import { refreshRepairWork } from "./repair-board-data.js";
 import UninstallCheck from "./UninstallCheck.jsx";
@@ -90,7 +93,8 @@ function returnMessage() {
   if (typeof window === "undefined") return null;
   const params = new URLSearchParams(window.location.search);
   if (params.get("cms_error")) return { tone: "error", text: params.get("cms_error") };
-  if (params.get("cms")) return { tone: "good", text: `${PROVIDERS[params.get("cms")] || "Your CMS"} is connected.` };
+  if (params.get("cms"))
+    return { tone: "good", text: "Access approved. Preview the fixes next, and apply the ones you want." };
   return null;
 }
 
@@ -99,9 +103,14 @@ const RERUN_WAITING = {
   running: "running now."
 };
 
-function ConnectForm({ reportId, siteHost, providers, platform }) {
+/** @param {{ reportId: string, siteHost: string, providers: Record<string, boolean>, platform: string, focusRequest?: number }} props
+ *   focusRequest moves focus to the form's first control each time it changes, as after a disconnect */
+function ConnectForm({ reportId, siteHost, providers, platform, focusRequest = 0 }) {
   const [shop, setShop] = useState("");
   const [error, setError] = useState("");
+  const fields = useFieldErrors();
+  const first = useRef(/** @type {any} */ (null));
+  useFocusRequest(focusRequest, () => focusInPlace(first.current));
   const start = useMutation({
     mutationFn: (/** @type {{ provider: string, body: Record<string, string> }} */ { provider, body }) =>
       startCmsConnection(provider, { reportId, ...body }),
@@ -127,6 +136,7 @@ function ConnectForm({ reportId, siteHost, providers, platform }) {
         className="app-button"
         disabled={start.isPending}
         onClick={() => start.mutate({ provider: "wordpress", body: { siteUrl: `https://${siteHost}` } })}
+        ref={primary === "wordpress" ? first : undefined}
         type="button"
       >
         Connect WordPress
@@ -135,21 +145,24 @@ function ConnectForm({ reportId, siteHost, providers, platform }) {
   );
   const shopifyCard = available.includes("shopify") && (
     <form
+      {...fields.formProps}
       className="cms-connect-option"
-      onSubmit={(event) => {
+      onSubmit={fields.guard((event) => {
         event.preventDefault();
         start.mutate({ provider: "shopify", body: { shop } });
-      }}
+      })}
     >
       <h3>Shopify</h3>
       <label htmlFor="cms-shop">Your store’s .myshopify.com address</label>
       <input
-        id="cms-shop"
+        {...fields.fieldProps("cms-shop", "Your store’s address")}
         onChange={(event) => setShop(event.target.value)}
         placeholder="your-store.myshopify.com"
+        ref={primary === "shopify" ? first : undefined}
         required
         value={shop}
       />
+      {fields.errorFor("cms-shop")}
       <button className="app-button" disabled={start.isPending} type="submit">
         Connect Shopify
       </button>
@@ -163,6 +176,7 @@ function ConnectForm({ reportId, siteHost, providers, platform }) {
         className="app-button"
         disabled={start.isPending}
         onClick={() => start.mutate({ provider: "webflow", body: {} })}
+        ref={primary === "webflow" ? first : undefined}
         type="button"
       >
         Connect Webflow
@@ -193,7 +207,7 @@ function ConnectForm({ reportId, siteHost, providers, platform }) {
       {detected && <p className="cms-note">{`This site runs on ${PROVIDERS[detected]}.`}</p>}
       <div className="cms-connect">{cards((provider) => provider === primary)}</div>
       <details className="cms-other-cms">
-        <summary>Other CMS</summary>
+        <summary ref={primary ? undefined : first}>Other CMS</summary>
         <div className="cms-connect">{cards((provider) => provider !== primary)}</div>
       </details>
       {error && (
@@ -538,11 +552,31 @@ function ReturnNote({ notice }) {
   );
 }
 
+/** @param {{ provider: string, label: string, busy: boolean, onDisconnect: () => void }} props the line naming the
+ *   connected CMS, with a Disconnect that asks first */
+function ConnectedLine({ provider, label, busy, onDisconnect }) {
+  return (
+    <p className="cms-connected-line">
+      <span>
+        Connected to {PROVIDERS[provider]}: <strong>{label}</strong>
+      </span>{" "}
+      <ConfirmButton
+        className="app-button-secondary"
+        confirmLabel={`Disconnect ${PROVIDERS[provider]}`}
+        disabled={busy}
+        label={busy ? "Disconnecting…" : "Disconnect"}
+        onConfirm={onDisconnect}
+      />
+    </p>
+  );
+}
+
 /** @param {{ reportId: string, agentFiles: object, onRerun?: () => void }} props onRerun starts the report's own
  * rerun, the same as its Check again button */
 export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
   const queryClient = useQueryClient();
-  const [notice] = useState(returnMessage);
+  const [notice, setNotice] = useState(returnMessage);
+  const [disconnected, setDisconnected] = useState(0);
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState("");
   const [appliedId, setAppliedId] = useState("");
@@ -570,7 +604,22 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
     },
     onError: (caught) => setError(caught.message)
   });
-  const disconnect = useMutation({ mutationFn: () => disconnectCms(connection.id), onSuccess: refresh });
+  const disconnect = useMutation({
+    mutationFn: (/** @type {{ id: string, provider: string }} */ { id }) => disconnectCms(id),
+    onSuccess: (_result, { id, provider }) => {
+      queryClient.setQueryData(
+        queryKeys.cmsFixes(reportId),
+        (/** @type {{ connections?: { id: string }[] } | undefined} */ current) =>
+          current && { ...current, connections: (current.connections || []).filter((item) => item.id !== id) }
+      );
+      setNotice(null);
+      setDisconnected((count) => count + 1);
+      toast(`${PROVIDERS[provider] || "Your CMS"} disconnected.`);
+      queryClient.removeQueries({ queryKey: [...queryKeys.cmsFixes(reportId), "wordpress-site", id] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.cmsFixes(reportId), exact: true });
+    },
+    onError: (caught) => setError(caught.message)
+  });
   if (!data?.unlocked) return null;
   const noticeNote = notice && <ReturnNote notice={notice} />;
   return (
@@ -583,26 +632,26 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
           and re-audit to prove it worked.
         </p>
       </div>
-      {!connection && noticeNote}
+      {!connection && notice?.tone === "error" && noticeNote}
       {!connection && (
-        <ConnectForm platform={data.platform} providers={data.providers} reportId={reportId} siteHost={data.siteHost} />
+        <ConnectForm
+          focusRequest={disconnected}
+          platform={data.platform}
+          providers={data.providers}
+          reportId={reportId}
+          siteHost={data.siteHost}
+        />
       )}
       <AiFixesPanel reportId={reportId} />
       <MetaTemplates connectionId={connection?.id || ""} reportId={reportId} />
       {connection && (
         <div className="cms-connected">
-          <p>
-            Connected to {PROVIDERS[connection.provider]}:{" "}
-            <strong>{connection.accountLabel || connection.siteHost}</strong>{" "}
-            <button
-              className="cms-link"
-              disabled={disconnect.isPending}
-              onClick={() => disconnect.mutate()}
-              type="button"
-            >
-              Disconnect
-            </button>
-          </p>
+          <ConnectedLine
+            busy={disconnect.isPending}
+            label={connection.accountLabel || connection.siteHost}
+            onDisconnect={() => disconnect.mutate({ id: connection.id, provider: connection.provider })}
+            provider={connection.provider}
+          />
           {connection.pluginVersion !== undefined && (
             <p className="cms-site-meta">
               SEO Fix Kit Connector {connection.pluginVersion || "(an older version)"}

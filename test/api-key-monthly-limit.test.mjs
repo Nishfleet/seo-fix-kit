@@ -108,3 +108,38 @@ test("an owner caps one API key's monthly units and the API and MCP stop at the 
   assert.equal(lifted.body.token.monthlyLimit, null);
   assert.equal((await call(w, "/v1/projects", { bearer: capped.secret })).status, 200);
 });
+
+test("capping an API key that is deleted before it is read back answers 404, not a crash", async () => {
+  const w = world();
+  const now = new Date().toISOString();
+  const session = randomBytes(32).toString("hex");
+  w.db.insert("beta_sessions", {
+    token_hash: sha256(session),
+    owner_email: OWNER,
+    created_at: now,
+    expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    last_seen_at: now,
+    access_mode: "self-serve"
+  });
+  const id = crypto.randomUUID();
+  w.db.insert("api_tokens", {
+    id,
+    owner_email: OWNER,
+    token_hash: sha256("secret"),
+    token_prefix: "sfk_live_abc",
+    label: "doomed",
+    scopes_json: "[]",
+    status: "active",
+    created_at: now,
+    updated_at: now
+  });
+  w.db.beforeStatement = (sql) => {
+    if (sql !== "SELECT * FROM api_tokens WHERE id = ?") return;
+    w.db.beforeStatement = null;
+    w.db.sqlite.prepare("DELETE FROM api_tokens WHERE id = ?").run(id);
+  };
+  const capped = await call(w, `/api/developer/tokens/${id}`, { method: "PATCH", body: { monthly_limit: 5 }, session });
+  w.db.beforeStatement = null;
+  assert.equal(capped.status, 404, "the key went away after its cap was saved");
+  assert.deepEqual(capped.body, { error: "API key not found." });
+});

@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { AI_FIX_LIMITS, descriptionPixels, titlePixels } from "../../../shared/ai-page-fixes.js";
+import {
+  AI_FIX_LIMITS,
+  aiFixesBlockState,
+  aiFixNeedSentences,
+  descriptionPixels,
+  titlePixels
+} from "../../../shared/ai-page-fixes.js";
 import { EmptyState } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { lazyWithPreload } from "../../lib/lazy-with-preload.js";
 import { queryKeys } from "../../lib/queries.js";
 import { aiFixAction } from "../../lib/requests.js";
+import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { aiFixesQuery } from "./report-view-queries.js";
 import "./AiFixesPanel.css";
 import { sentences } from "../../lib/sentences.js";
@@ -112,6 +119,7 @@ function Draft({ draft, onReview, busy }) {
 function SchemaFromUrl({ pages, busy, onStart }) {
   const [pageUrl, setPageUrl] = useState(pages[0] || "");
   const [sourceUrl, setSourceUrl] = useState("");
+  const checks = useFieldErrors();
   return (
     <details className="ai-schema-from-url">
       <summary>Start structured data from another page</summary>
@@ -121,10 +129,11 @@ function SchemaFromUrl({ pages, busy, onStart }) {
         your monthly AI allowance.
       </p>
       <form
-        onSubmit={(event) => {
+        {...checks.formProps}
+        onSubmit={checks.guard((event) => {
           event.preventDefault();
           onStart({ pageUrl, sourceUrl });
-        }}
+        })}
       >
         <label>
           Your page
@@ -139,13 +148,16 @@ function SchemaFromUrl({ pages, busy, onStart }) {
         <label>
           Page to start from
           <input
+            {...checks.fieldProps("schema-source-url", "Page to start from")}
             onChange={(event) => setSourceUrl(event.target.value)}
             placeholder="https://example.com/product/best-seller"
+            required
             type="url"
             value={sourceUrl}
           />
         </label>
-        <button className="app-button-secondary" disabled={busy || !pageUrl || !sourceUrl} type="submit">
+        {checks.errorFor("schema-source-url")}
+        <button className="app-button-secondary" disabled={busy || !pageUrl} type="submit">
           {busy ? "Adapting…" : "Adapt it for my page"}
         </button>
       </form>
@@ -216,7 +228,8 @@ export default function AiFixesPanel({ reportId }) {
   const drafts = data.drafts || [];
   const shown = drafts.filter((draft) => draft.kind === kind);
   const waiting = shown.filter((draft) => draft.status === "draft");
-  const nothingToWrite = !data.pagesNeedingMeta && !data.imagesNeedingAlt && !drafts.length;
+  const state = aiFixesBlockState(data);
+  const nothingToWrite = state === "nothing";
   const onReview = (ids, status, value) => review.mutate({ ids, status, ...(value === undefined ? {} : { value }) });
   return (
     <div className="ai-fixes-panel">
@@ -225,22 +238,30 @@ export default function AiFixesPanel({ reportId }) {
         <h3>Titles, descriptions and alt text, written for you</h3>
         {!nothingToWrite && (
           <p>
-            {data.pagesNeedingMeta} page{data.pagesNeedingMeta === 1 ? " needs" : "s need"} a better title or
-            description and {data.imagesNeedingAlt} image{data.imagesNeedingAlt === 1 ? " has" : "s have"} no alt text.
-            We write each one in your brand’s voice, inside Google’s pixel limits, from what the page actually says.
-            Nothing changes on your site until you approve it and apply it below.
+            {sentences([
+              ...aiFixNeedSentences(data.onBoard),
+              "We write each one in your brand’s voice, inside Google’s pixel limits, from what the page actually says.",
+              "Nothing changes on your site until you approve it and apply it below."
+            ])}
           </p>
         )}
       </div>
       {nothingToWrite && (
         <EmptyState
           icon="check"
-          text="Every page checked has a clear title and description, and every image has alt text. Run a new audit after you change pages, and anything new to write shows up here."
+          text="No page in this report is flagged for a missing or weak title, description or alt text. Run a new audit after you change pages, and anything new to write shows up here."
           title="Nothing to write"
           tone="good"
         />
       )}
-      {nothingToWrite ? null : data.configured ? (
+      {state === "nothing" ? null : state === "off" ? (
+        <p className="cms-note">AI-written fixes are switching on soon.</p>
+      ) : state === "rerun" ? (
+        <p className="cms-note">
+          This report was saved without the page text the AI writes from. Run a new audit to get AI-written titles,
+          descriptions and alt text for these pages.
+        </p>
+      ) : (
         <button
           className={drafts.length ? "app-button-secondary" : "app-button"}
           disabled={generate.isPending}
@@ -249,8 +270,6 @@ export default function AiFixesPanel({ reportId }) {
         >
           {generate.isPending ? "Writing… this takes a minute" : drafts.length ? "Write again" : "Write fixes with AI"}
         </button>
-      ) : (
-        <p className="cms-note">AI-written fixes are switching on soon.</p>
       )}
       {data.configured && (
         <GoldenPages

@@ -118,7 +118,7 @@ function PostCard({ post, busy, onRecord, account, onPublish }) {
             />
           </label>
           {checks.errorFor(urlId)}
-          <button type="submit" className="app-button-secondary" disabled={busy || !url || url === post.postUrl}>
+          <button type="submit" className="app-button-secondary" disabled={busy || url === post.postUrl}>
             Save link
           </button>
         </form>
@@ -187,7 +187,7 @@ function PublishAccounts({ accounts, busy, onSaveGist, onDisconnect }) {
                 />
               </label>
               {gistChecks.errorFor(tokenId)}
-              <button type="submit" className="app-button-secondary" disabled={busy || !token}>
+              <button type="submit" className="app-button-secondary" disabled={busy}>
                 Connect
               </button>
             </form>

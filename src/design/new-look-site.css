@@ -1703,30 +1703,6 @@
   white-space: nowrap;
 }
 
-:root[data-look="new"] body[data-site-header] main .tools-check {
-  background: var(--surface-well);
-  border-radius: 12px;
-  margin: 8px 0 24px;
-  padding: 24px;
-}
-
-:root[data-look="new"] body[data-site-header] main .tools-check label {
-  color: var(--ink);
-  display: block;
-  font-weight: var(--weight-semibold);
-  margin: 0 0 10px;
-}
-
-:root[data-look="new"] body[data-site-header] main .tools-check-row {
-  display: flex;
-  gap: 8px;
-}
-
-:root[data-look="new"] body[data-site-header] main .tools-check-row input {
-  flex: 1;
-  min-width: 0;
-}
-
 :root[data-look="new"] body[data-site-header] main .list-filter {
   margin: 0 0 8px;
 }
@@ -1857,17 +1833,34 @@
   }
 }
 
+/* From 1024px three cards to a row on a six-column track, and every row is full: with one card over, the last four
+   sit two to a row; with two over, the last two share the row. A list of one card spans the row. */
 @media (min-width: 1024px) {
   :root[data-look="new"] body[data-site-header] main .compare-blocks {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
-  :root[data-look="new"] body[data-site-header] main .compare-blocks > li:nth-child(3n + 1):last-child {
+  :root[data-look="new"] body[data-site-header] main .compare-blocks > li {
+    grid-column: span 2;
+  }
+
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    .compare-blocks
+    > li:is(
+      :nth-last-child(1):nth-child(3n + 2),
+      :nth-last-child(2):nth-child(3n + 1),
+      :nth-last-child(1):nth-child(3n + 1),
+      :nth-last-child(2):nth-child(3n),
+      :nth-last-child(3):nth-child(3n + 2),
+      :nth-last-child(4):nth-child(3n + 1)
+    ) {
+    grid-column: span 3;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .compare-blocks > li:only-child {
     grid-column: 1 / -1;
-  }
-
-  :root[data-look="new"] body[data-site-header] main .compare-blocks > li:nth-child(3n + 1):last-child dl {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2028,10 +2021,6 @@
 }
 
 @media (max-width: 600px) {
-  :root[data-look="new"] body[data-site-header] main .tools-check-row {
-    flex-direction: column;
-  }
-
   :root[data-look="new"] body[data-site-header] main .post-row > a {
     font-size: 19px;
   }
@@ -2849,7 +2838,7 @@
 }
 
 :root[data-look="new"] body[data-site-header] main .changelog-week li {
-  font-weight: var(--weight-regular, 400);
+  font-weight: 400;
 }
 
 /* Each change starts with a short tag (New, Changed or Fixed), and the changes in a day sit apart. */
@@ -3998,12 +3987,14 @@
   margin: -8px 0 24px;
 }
 
-:root[data-look="new"] body[data-site-header] main.nl-article > .band {
+:root[data-look="new"] body[data-site-header] main.nl-article > .band,
+:root[data-look="new"] body[data-site-header] main.nl-article .legal-body > .band {
   border-top: 0;
   padding-block: 16px;
 }
 
-:root[data-look="new"] body[data-site-header] main.nl-article > .hero + .band {
+:root[data-look="new"] body[data-site-header] main.nl-article > .hero + .band,
+:root[data-look="new"] body[data-site-header] main.nl-article .legal-body > .hero + .band {
   padding-top: 40px;
 }
 
@@ -6348,7 +6339,7 @@
   font-weight: var(--weight-semibold);
 }
 
-:root[data-look="new"] main :is(.art-rows, .art-tally, .art-files, .art-steps) {
+:root[data-look="new"] main :is(.art-rows, .art-tally, .art-files, .art-answer, .art-picks, .art-swatches) {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -6455,47 +6446,6 @@
   white-space: nowrap;
 }
 
-:root[data-look="new"] main .art-score {
-  align-items: center;
-  display: grid;
-  gap: 14px;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  margin: 12px 0 6px;
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-score strong {
-  color: var(--ink);
-  font-size: 40px;
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-semibold);
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
-:root[data-look="new"] main .art-score > span {
-  color: var(--ink-3);
-}
-
-:root[data-look="new"] main .art-score small {
-  color: var(--ink-2);
-  display: block;
-  white-space: nowrap;
-}
-
-:root[data-look="new"] main .art-trend {
-  display: block;
-  height: 36px;
-  width: 100%;
-}
-
-:root[data-look="new"] main .art-trend polyline {
-  fill: none;
-  stroke: var(--accent-line);
-  stroke-linejoin: round;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
 :root[data-look="new"] main .art-evidence {
   background: var(--surface-well);
   border-radius: 6px;
@@ -6570,12 +6520,6 @@
 :root[data-look="new"] main .art-doc {
   color: var(--ink-2);
   margin-top: 12px;
-}
-
-:root[data-look="new"] main .art-md {
-  color: var(--navy-ink-2);
-  max-height: 9.5em;
-  overflow: hidden;
 }
 
 :root[data-look="new"] main .art-chips {
@@ -6685,6 +6629,107 @@
   height: 2px;
 }
 
+:root[data-look="new"] main .art-groups .art-map i {
+  background: var(--square-fine);
+}
+
+:root[data-look="new"] main .art-groups .art-map .sq-bad {
+  background: var(--bad);
+}
+
+:root[data-look="new"] main .art-groups .art-map .sq-warn {
+  background: var(--warn);
+}
+
+:root[data-look="new"] main .art-groups .art-map .sq-fixed {
+  background: var(--accent-line);
+}
+
+/* A group row is a count like a tally row, so its squares keep the tally's spacing on the wide use-case card too. */
+:root[data-look="new"] body[data-site-header] main .hero-art .art-card .art-tally.art-groups .art-map {
+  line-height: 0;
+  margin: 0 0 -3px;
+}
+
+:root[data-look="new"] main .art-groups + .art-legend {
+  margin-top: 10px;
+}
+
+:root[data-look="new"] main .art-checks-map {
+  grid-template-columns: repeat(auto-fill, 12px);
+}
+
+:root[data-look="new"] main .art-checks-map + .art-legend {
+  margin-bottom: 6px;
+}
+
+:root[data-look="new"] main .art-picks li {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+:root[data-look="new"] main .art-picks li + li {
+  border-top: 1px solid var(--line-2);
+}
+
+:root[data-look="new"] main .art-picks .art-tile {
+  border: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] main .art-picks .is-ours .art-tile {
+  color: var(--accent);
+}
+
+:root[data-look="new"] main .hero-art .art-picks p {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] main .art-logo {
+  margin: 18px 0 14px;
+}
+
+:root[data-look="new"] main .art-logo img {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  width: 220px;
+}
+
+:root[data-look="new"] main .art-swatches {
+  border-top: 1px solid var(--line-2);
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-top: 12px;
+}
+
+:root[data-look="new"] main .art-swatches li {
+  display: grid;
+  gap: 2px;
+}
+
+:root[data-look="new"] main .art-swatches i {
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(15, 27, 45, 0.08);
+  height: 32px;
+  margin-bottom: 4px;
+}
+
+:root[data-look="new"] main .hero-art .art-swatches span {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] main .hero-art .art-swatches b {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
 :root[data-look="new"] main .art-sheet {
   border-collapse: collapse;
   margin-top: 8px;
@@ -6733,61 +6778,6 @@
 
 :root[data-look="new"] main .art-files span {
   color: var(--ink-2);
-}
-
-:root[data-look="new"] main .art-steps {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 8px;
-}
-
-:root[data-look="new"] main .art-steps li {
-  background: var(--surface-well);
-  border-radius: 6px;
-  padding: 10px 12px;
-}
-
-:root[data-look="new"] main .art-steps :is(span, small) {
-  color: var(--ink-3);
-  display: block;
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-steps strong {
-  color: var(--ink);
-  display: block;
-  font-size: 20px;
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-semibold);
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-title {
-  color: var(--ink);
-  font-size: 17px;
-  font-weight: var(--weight-bold);
-  margin: 12px 0 4px;
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-text {
-  color: var(--ink-2);
-  font-size: 14px;
-  margin: 0 0 8px;
-}
-
-:root[data-look="new"] main .art-step {
-  display: flex;
-  gap: 8px;
-  padding-bottom: 12px;
-}
-
-:root[data-look="new"] main .art-step b {
-  background: var(--accent-soft);
-  border-radius: 999px;
-  color: var(--accent);
-  flex: none;
-  height: 20px;
-  text-align: center;
-  width: 20px;
 }
 
 :root[data-look="new"] main .art-result > * {
@@ -6875,22 +6865,16 @@
       .art-layer,
       .art-chips,
       .art-evidence,
-      .art-trend,
       .art-files li:nth-child(n + 3),
       .art-rows > li:nth-child(n + 3),
-      .art-tally li:nth-child(n + 4):not(.art-more),
+      .art-tally:not(.art-groups) li:nth-child(n + 4):not(.art-more),
       .art-sheet tr:nth-child(n + 4),
       .art-sheet :is(th, td):first-child
     ) {
     display: none;
   }
 
-  :root[data-look="new"] main .art-score {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  :root[data-look="new"] main .art-head span + span,
-  :root[data-look="new"] main .art-is-report .art-foot {
+  :root[data-look="new"] main .art-head span + span {
     display: none;
   }
 
@@ -6911,8 +6895,21 @@
     grid-template-columns: 6.5em minmax(0, 1fr) 2em;
   }
 
-  :root[data-look="new"] main .art-is-guide .art-text:not(.art-step) {
+  :root[data-look="new"] main .art-groups li {
+    padding-block: 5px;
+  }
+
+  :root[data-look="new"] main :is(.art-is-groups, .art-is-checks) .art-foot {
     display: none;
+  }
+
+  :root[data-look="new"] main .art-picks li {
+    gap: 6px;
+    padding-block: 8px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .hero-art .art-picks p {
+    font-size: 13px;
   }
 
   :root[data-look="new"] main .art-sheet :is(th, td):last-child {
@@ -6927,28 +6924,55 @@
   :root[data-look="new"] main .art-is-headers .art-line:nth-child(n + 4) {
     display: none;
   }
+}
 
-  /* Pricing shows its plans and their sign-up buttons first on phones, and the picture after them. */
-  :root[data-look="new"] body[data-site-header] main.nl-plans-first {
+/* Up to the two-column width, pages whose own form or plans are the main action show it first and the picture after
+   it: pricing shows its plans and their sign-up buttons, the live tools their address field and Check button. */
+@media (max-width: 1023px) {
+  :root[data-look="new"] body[data-site-header] main:is(.nl-plans-first, .nl-form-first) {
     display: flex;
     flex-direction: column;
   }
 
-  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .has-art {
+  :root[data-look="new"] body[data-site-header] main:is(.nl-plans-first, .nl-form-first) > .has-art {
     display: contents;
   }
 
-  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .plans {
+  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .plans,
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .tool-workspace {
     order: 1;
   }
 
-  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .has-art > .hero-art {
+  :root[data-look="new"] body[data-site-header] main:is(.nl-plans-first, .nl-form-first) > .has-art > .hero-art {
     margin-block: 24px;
     order: 2;
   }
 
-  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .plans ~ * {
+  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .plans ~ *,
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .tool-workspace ~ * {
     order: 3;
+  }
+}
+
+/* Where the lead would still push that action below the first screen (pricing on phones, a live tool on a 320px
+   phone), the lead follows it too: the headline already names the offer or the tool. */
+@media (max-width: 760px) {
+  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .has-art > .hero-text {
+    display: contents;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-plans-first > .has-art > .hero-text > .lead {
+    order: 2;
+  }
+}
+
+@media (max-width: 360px) {
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-text {
+    display: contents;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-text > .lead {
+    order: 2;
   }
 }
 
@@ -7309,69 +7333,7 @@
   }
 }
 
-/* Reference-page pictures: the audit loop (crawl map before and after a rerun), myths swapped for real checks, the
-   skill tally, an assistant's answer and the check catalogue by severity and area. */
-:root[data-look="new"] body[data-site-header] main .art-loop-step {
-  margin-top: 12px;
-}
-
-:root[data-look="new"] body[data-site-header] main .art-loop-step .art-map {
-  margin-block: 8px 8px;
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-loop-label {
-  align-items: baseline;
-  display: flex;
-  gap: 8px;
-  margin: 0;
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-loop-label b {
-  color: var(--ink);
-  font-weight: var(--weight-semibold);
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-loop-label span {
-  color: var(--ink-3);
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-loop-kept {
-  border-left: 2px solid var(--accent-line);
-  color: var(--ink-2);
-  margin: 14px 0 0;
-  padding-left: 10px;
-}
-
-:root[data-look="new"] body[data-site-header] main :is(.art-swaps, .art-answer, .art-areas) {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-:root[data-look="new"] body[data-site-header] main .art-swaps li {
-  display: grid;
-  gap: 2px;
-  padding: 10px 0;
-}
-
-:root[data-look="new"] body[data-site-header] main .art-swaps li + li {
-  border-top: 1px solid var(--line-2);
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-swaps s {
-  color: var(--ink-3);
-  text-decoration-color: var(--ink-3);
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-swaps li > span {
-  align-items: baseline;
-  color: var(--ink);
-  display: grid;
-  font-weight: var(--weight-semibold);
-  gap: 8px;
-  grid-template-columns: 10px minmax(0, 1fr);
-}
-
+/* Reference-page pictures: the skill tally and an assistant's answer. */
 :root[data-look="new"] body[data-site-header] main .hero-art .art-ask {
   background: var(--surface-well);
   border-radius: 8px;
@@ -7391,79 +7353,250 @@
   padding: 8px 0;
 }
 
-:root[data-look="new"] body[data-site-header] main .art-bar {
-  display: block;
-  height: 8px;
-  width: 100%;
-}
-
-:root[data-look="new"] body[data-site-header] main .art-card > .art-bar {
-  border-radius: 4px;
-  margin: 14px 0 10px;
-  overflow: hidden;
-}
-
-:root[data-look="new"] body[data-site-header] main .art-bar .bar-bad {
-  fill: var(--bad);
-}
-
-:root[data-look="new"] body[data-site-header] main .art-bar .bar-warn {
-  fill: var(--warn);
-}
-
-:root[data-look="new"] body[data-site-header] main .art-bar .bar-notice {
-  fill: var(--square-notice);
-}
-
-:root[data-look="new"] body[data-site-header] main .art-areas {
-  border-top: 1px solid var(--line-2);
-  margin-top: 12px;
-  padding-top: 6px;
-}
-
-:root[data-look="new"] body[data-site-header] main .art-areas li {
-  align-items: center;
-  display: grid;
-  gap: 10px;
-  grid-template-columns: minmax(0, 13em) minmax(0, 1fr) 2.2em;
-  padding: 5px 0;
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-areas li > span {
-  color: var(--ink-2);
-}
-
-:root[data-look="new"] body[data-site-header] main .art-areas .art-bar {
-  fill: var(--ink-2);
-  height: 6px;
-}
-
-:root[data-look="new"] body[data-site-header] main .hero-art .art-areas b {
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-semibold);
-  text-align: right;
-}
-
-/* Phones: each reference picture keeps a crop whose numbers still add up, and an example keeps its "Example" note.
-   The catalogue shows its areas there, since the severity totals sit right under the hero. Where the page's main
-   action (the install line, the first prompt to copy) would drop out of the first screen, the picture waits for a
-   wider screen. */
+/* Phones: where the page's main action (the install line, the first prompt to copy) would drop out of the first
+   screen, the picture waits for a wider screen. */
 @media (max-width: 760px) {
-  :root[data-look="new"] body[data-site-header] main > .has-art > .hero-art:is(.art-is-skills, .art-is-chat),
-  :root[data-look="new"] body[data-site-header] main .hero-art.art-is-catalogue :is(.art-card > .art-bar, .art-legend),
-  :root[data-look="new"] body[data-site-header] main .hero-art :is(.art-loop-kept, .art-loop-rerun),
-  :root[data-look="new"] body[data-site-header] main .hero-art .art-swaps li:nth-child(n + 3) {
+  :root[data-look="new"] body[data-site-header] main > .has-art > .hero-art:is(.art-is-skills, .art-is-chat) {
     display: none;
   }
+}
 
-  :root[data-look="new"] body[data-site-header] main .hero-art.art-is-catalogue .art-areas {
-    border-top: 0;
-    margin-top: 4px;
-    padding-top: 0;
+/* Blog posts: the reading column on the left, a sticky "On this page" list built from the post's own headings on the
+   right edge, and the closing check box no wider than the article. */
+:root[data-look="new"] body[data-site-header] main.nl-article {
+  --article-column: 720px;
+}
+
+@media (min-width: 901px) {
+  :root[data-look="new"] body[data-site-header] main.nl-article .legal-layout {
+    grid-template-columns: minmax(0, var(--article-column)) 232px;
+    justify-content: space-between;
   }
 
-  :root[data-look="new"] body[data-site-header] main .hero-art.art-is-loop > .art-note {
+  :root[data-look="new"] body[data-site-header] main.nl-article .legal-toc {
+    padding-top: 8px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-article > .site-cta {
+    max-width: var(--article-column);
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-article > .nl-end-form {
     display: block;
   }
+
+  :root[data-look="new"] body[data-site-header] main.nl-article > .nl-end-form .nl-end-check {
+    margin-top: 24px;
+  }
+}
+
+/* API reference: "Start here" follows the endpoints' layout on a wide screen, its text on the left and the SDK
+   install snippet in the sticky code column on the right. Narrower screens keep one column. */
+@media (min-width: 1200px) {
+  :root[data-look="new"] body[data-site-header] main .side-api + .side-body > #start {
+    align-items: start;
+    column-gap: 32px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api + .side-body > #start > * {
+    grid-column: 1;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api + .side-body > #start > .code-wrap {
+    grid-column: 2;
+    grid-row: 2 / span 6;
+    position: sticky;
+    top: calc(var(--header-height) + 16px);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api + .side-body > #start > .code-wrap > .api-code {
+    margin: 0;
+  }
+}
+
+/* Help center on phones: the section links sit in one row that scrolls sideways, as the integration chips do, with
+   the right edge fading while more links lie past it, instead of stacking six or seven rows above the articles. */
+@media (max-width: 600px) {
+  :root[data-look="new"] body[data-site-header] main .help-sections ul {
+    display: flex;
+    flex-wrap: nowrap;
+    line-height: normal;
+    margin-inline: -16px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    overflow-x: auto;
+    padding: 0 40px 4px 16px;
+    scrollbar-width: none;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .help-sections ul > li {
+    display: block;
+    flex: none;
+    margin: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .help-sections a {
+    white-space: nowrap;
+  }
+}
+
+/* Blog index on tablets (761px to 1023px): three cards to a row are too narrow to read, so the posts after the
+   featured one stack as one list of wide cards, each with its "In this guide" list on the left and its date, title and
+   summary on the right. */
+@media (min-width: 761px) and (max-width: 1023.98px) {
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    .post-grid
+    > .post-row:not(:first-child):nth-child(n of :not(:first-child)):nth-last-child(n of :not(:first-child)) {
+    align-items: start;
+    column-gap: 32px;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .post-grid > .post-row:not(:first-child) > * {
+    grid-column: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .post-grid > .post-row:not(:first-child) > .post-cover {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    margin: 0;
+  }
+}
+
+/* Long reading pages built from bands (security, methodology): running text at the legal pages' reading size, 17px in
+   the page's ink, so every long read on the site sets its prose the same way. Cards keep their own smaller text. */
+:root[data-look="new"] body[data-site-header] main.nl-long-read :is(.band, .legal-body, details.fold) > p:not([class]),
+:root[data-look="new"]
+  body[data-site-header]
+  main.nl-long-read
+  :is(.band, .legal-body, details.fold)
+  > :is(ul, ol)
+  > li {
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+/* Blog posts: the reading column on the left, a sticky "On this page" list built from the post's own headings on the
+   right edge, and the closing check box no wider than the article. */
+:root[data-look="new"] body[data-site-header] main.nl-article {
+  --article-column: 720px;
+}
+
+@media (min-width: 901px) {
+  :root[data-look="new"] body[data-site-header] main.nl-article .legal-layout {
+    grid-template-columns: minmax(0, var(--article-column)) 232px;
+    justify-content: space-between;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-article .legal-toc {
+    padding-top: 8px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-article > .site-cta {
+    max-width: var(--article-column);
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-article > .nl-end-form {
+    display: block;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-article > .nl-end-form .nl-end-check {
+    margin-top: 24px;
+  }
+}
+
+/* API reference: "Start here" follows the endpoints' layout on a wide screen, its text on the left and the SDK
+   install snippet in the sticky code column on the right. Narrower screens keep one column. */
+@media (min-width: 1200px) {
+  :root[data-look="new"] body[data-site-header] main .side-api + .side-body > #start {
+    align-items: start;
+    column-gap: 32px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api + .side-body > #start > * {
+    grid-column: 1;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api + .side-body > #start > .code-wrap {
+    grid-column: 2;
+    grid-row: 2 / span 6;
+    position: sticky;
+    top: calc(var(--header-height) + 16px);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api + .side-body > #start > .code-wrap > .api-code {
+    margin: 0;
+  }
+}
+
+/* Help center on phones: the section links sit in one row that scrolls sideways, as the integration chips do, with
+   the right edge fading while more links lie past it, instead of stacking six or seven rows above the articles. */
+@media (max-width: 600px) {
+  :root[data-look="new"] body[data-site-header] main .help-sections ul {
+    display: flex;
+    flex-wrap: nowrap;
+    line-height: normal;
+    margin-inline: -16px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    overflow-x: auto;
+    padding: 0 40px 4px 16px;
+    scrollbar-width: none;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .help-sections ul > li {
+    display: block;
+    flex: none;
+    margin: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .help-sections a {
+    white-space: nowrap;
+  }
+}
+
+/* Blog index on tablets (761px to 1023px): three cards to a row are too narrow to read, so the posts after the
+   featured one stack as one list of wide cards, each with its "In this guide" list on the left and its date, title and
+   summary on the right. */
+@media (min-width: 761px) and (max-width: 1023.98px) {
+  :root[data-look="new"]
+    body[data-site-header]
+    main
+    .post-grid
+    > .post-row:not(:first-child):nth-child(n of :not(:first-child)):nth-last-child(n of :not(:first-child)) {
+    align-items: start;
+    column-gap: 32px;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .post-grid > .post-row:not(:first-child) > * {
+    grid-column: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .post-grid > .post-row:not(:first-child) > .post-cover {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    margin: 0;
+  }
+}
+
+/* Long reading pages built from bands (security, methodology): running text at the legal pages' reading size, 17px in
+   the page's ink, so every long read on the site sets its prose the same way. Cards keep their own smaller text. */
+:root[data-look="new"] body[data-site-header] main.nl-long-read :is(.band, .legal-body, details.fold) > p:not([class]),
+:root[data-look="new"]
+  body[data-site-header]
+  main.nl-long-read
+  :is(.band, .legal-body, details.fold)
+  > :is(ul, ol)
+  > li {
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.65;
 }

@@ -1,15 +1,13 @@
 import { escapeHtml as esc } from "../../shared/html.js";
 import { ISSUE_AREAS, ISSUE_LIBRARY } from "../../shared/issue-library.js";
 import { GLOSSARY, GLOSSARY_BY_SLUG, GLOSSARY_CATEGORIES } from "../../shared/glossary.js";
-import { CHANGELOG } from "../../shared/acquisition-pages.js";
+import { CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { INTEGRATIONS } from "../../shared/integrations-catalog.js";
 import { TEMPLATES } from "../../shared/templates.js";
-import { HELP_ARTICLES } from "../../shared/help-articles.js";
-import { BLOG_POSTS } from "../../shared/blog-posts.js";
 import { FREE_TOOLS, defaultValues } from "../../shared/free-tools/catalog.js";
 import { renderOutput } from "../../shared/free-tools/render.js";
-import { CHECK_CATALOGUE, checkCatalogueSummary } from "../../shared/check-catalogue.js";
-import { SEO_MYTHS } from "../../shared/seo-myths.js";
+import { CHECK_CATALOGUE } from "../../shared/check-catalogue.js";
+import { issueSlugFor } from "../../shared/issue-match.js";
 import { AGENT_SKILL_GROUPS, AGENT_SKILLS } from "../../shared/agent-skills.js";
 import { PROMPT_LIBRARY } from "../../shared/mcp-prompts.js";
 
@@ -36,18 +34,6 @@ export const squareCounts = (pattern) => ({
 
 const crawlMap = (pattern) =>
   `<span class="art-map">${[...pattern].map((code) => (SQUARE[code] ? `<i class="${SQUARE[code]}"></i>` : "<i></i>")).join("")}</span>`;
-
-const trendLine = (points, width = 120, height = 32) => {
-  const low = Math.min(...points);
-  const span = Math.max(...points) - low || 1;
-  const step = width / (points.length - 1);
-  const coords = points
-    .map(
-      (value, index) => `${Math.round(index * step)},${Math.round(height - 2 - ((value - low) / span) * (height - 4))}`
-    )
-    .join(" ");
-  return `<svg class="art-trend" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><polyline points="${coords}" /></svg>`;
-};
 
 const problemRow = ({ tone, name, meta, end = "" }) =>
   `<li class="art-row"><i class="art-sev sq-${tone}"></i><span><strong>${esc(name)}</strong>${meta ? `<small>${esc(meta)}</small>` : ""}</span>${end ? `<em>${esc(end)}</em>` : ""}</li>`;
@@ -81,38 +67,59 @@ const toFix = site.problems.reduce((sum, problem) => sum + problem.pages, 0);
 const after = site.score + site.problems.reduce((sum, problem) => sum + problem.points, 0);
 const MADE_UP = "Example with made-up numbers";
 
+const SEVERITY_TONE = { critical: "bad", warning: "warn", notice: "notice" };
+
+const counted = (count, word) => (word === "critical" ? `${count} critical` : plural(count, word));
+
+const SEVERITIES = [
+  ["critical", "bad", "critical"],
+  ["warning", "warn", "warning"],
+  ["notice", "notice", "notice"]
+];
+
+export const issueChecks = (entry) => {
+  const checks = CHECK_CATALOGUE.filter((check) => issueSlugFor(check.title) === entry.slug);
+  return SEVERITIES.flatMap(([severity]) => checks.filter((check) => check.severity === severity));
+};
+
+const SHOWN_CHECKS = 2;
+
 const issueArt = (entry) => {
-  const area = ISSUE_AREAS.find((item) => item.id === entry.area)?.title || "Issue";
+  const checks = issueChecks(entry);
+  if (!checks.length) return "";
+  const counts = SEVERITIES.map(([severity, tone, word]) => ({
+    tone,
+    word,
+    count: checks.filter((check) => check.severity === severity).length
+  })).filter((item) => item.count);
+  const shown = checks.slice(0, SHOWN_CHECKS);
+  const rest = checks.length - shown.length;
   return figure({
-    kind: "problem",
-    label: `Example: how a report shows ${entry.name}, with its evidence and the first fix step`,
-    head: `<span>${site.host}</span><span>Report</span>`,
-    body: `<ul class="art-rows">${problemRow({ tone: "bad", name: entry.name, meta: area, end: "To fix" })}</ul><p class="art-evidence"><span>Evidence</span><code>${esc(entry.example)}</code></p>`,
-    layer: navyLayer("Fix", entry.fix[0]),
-    note: "Example of a report entry"
+    kind: "checks",
+    label: `The ${plural(checks.length, "audit check")} that report ${entry.name.toLowerCase()}: ${counts.map((item) => counted(item.count, item.word)).join(", ")}`,
+    head: `<span>${plural(checks.length, "check")} in the audit</span><span>One square per check</span>`,
+    body: `<span class="art-map art-checks-map">${checks.map((check) => `<i class="sq-${SEVERITY_TONE[check.severity]}"></i>`).join("")}</span><p class="art-legend">${counts.map((item) => `<span><i class="sq-${item.tone}"></i>${counted(item.count, item.word)}</span>`).join("")}</p><ul class="art-rows">${shown
+      .map((check) => problemRow({ tone: SEVERITY_TONE[check.severity], name: check.title }))
+      .join(
+        ""
+      )}</ul>${rest ? `<p class="art-foot"><span>More checks for this issue</span><strong>+${rest}</strong></p>` : ""}`
   });
 };
 
-const reportRows = () =>
-  `<ul class="art-rows">${site.problems
-    .map((problem) =>
-      problemRow({
-        tone: problem.tone,
-        name: problem.name,
-        meta: plural(problem.pages, "page"),
-        end: `+${problem.points} pts`
-      })
-    )
-    .join("")}</ul>`;
-
-const issuesIndexArt = () =>
-  figure({
-    kind: "report",
-    label: `Example: ${site.problems.length} problems on ${site.host}, ranked by the points each fix is worth`,
-    head: `<span>${site.host}</span><span>${plural(toFix, "page")} to fix</span>`,
-    body: `${reportRows()}<p class="art-foot"><span>Fix all three</span><strong>${site.score} → ${after}</strong></p>`,
-    note: MADE_UP
+const issuesIndexArt = () => {
+  const rows = ISSUE_AREAS.map((area) => ({
+    label: area.title,
+    count: ISSUE_LIBRARY.filter((entry) => entry.area === area.id).length
+  }))
+    .filter((row) => row.count)
+    .sort((one, two) => two.count - one.count);
+  return figure({
+    kind: "tally",
+    label: `${plural(ISSUE_LIBRARY.length, "issue guide")} in ${rows.length} areas, one square per guide: ${rows.map((row) => `${row.label} ${row.count}`).join(", ")}`,
+    head: `<span>${plural(ISSUE_LIBRARY.length, "issue guide")}</span><span>One square per guide</span>`,
+    body: tallyList(rows)
   });
+};
 
 const termArt = (entry) => {
   const category = GLOSSARY_CATEGORIES.find((item) => item.id === entry.category)?.label || "SEO glossary";
@@ -144,22 +151,120 @@ const glossaryIndexArt = () => {
   });
 };
 
-const reportArt = (label) =>
-  figure({
-    kind: "report",
-    label,
-    head: `<span>${site.host}</span><span>${pageCount} pages</span>`,
-    body: `<div class="art-score"><strong>${site.score}</strong><span>Score<small>+${site.score - site.trend[0]} in 12 weeks</small></span>${trendLine(site.trend)}</div>${reportRows()}<p class="art-foot"><span>Fix files ready</span><strong>${site.score} → ${after}</strong></p>`,
-    note: MADE_UP
-  });
+const sentences = (text) =>
+  String(text)
+    .match(/[^.!?]+[.!?]+/g)
+    ?.map((part) => part.trim()) || [String(text)];
 
-const mapArt = () => {
-  const counts = squareCounts(site.pages);
+const pickArt = (comparison) => {
+  const [theirs, ours] = sentences(comparison.bestFor);
+  if (!theirs || !ours) return "";
+  const row = (name, text, brand) =>
+    `<li class="art-pick${brand ? " is-ours" : ""}"><span class="art-tile${brand ? " art-tile-brand" : ""}">${brand ? "<i></i>" : `<b>${esc(name.charAt(0))}</b>`}${esc(name)}</span><p>${esc(text)}</p></li>`;
   return figure({
-    kind: "map",
-    label: `Example crawl map of ${site.host}: ${pageCount} pages, ${counts.bad} losing points, ${counts.warn} with warnings, ${counts.fine} fine`,
-    head: `<span>${site.host}</span><span>One square per page</span>`,
-    body: `${crawlMap(site.pages)}<p class="art-legend"><span><i class="sq-bad"></i>${counts.bad} losing points</span><span><i class="sq-warn"></i>${counts.warn} warnings</span><span><i></i>${counts.fine} fine</span></p><p class="art-foot"><span>Score ${site.score}. Fix three problems</span><strong>${site.score} → ${after}</strong></p>`,
+    kind: "pick",
+    label: `Which to pick: ${theirs} ${ours}`,
+    head: `<span>Which to pick</span><span>${esc(comparison.rival)} or SEO Fix Kit</span>`,
+    body: `<ul class="art-picks">${row(comparison.rival, theirs, false)}${row("SEO Fix Kit", ours, true)}</ul>`
+  });
+};
+
+const AUDIENCE_MAPS = {
+  "/shopify-seo-audit": {
+    host: site.host,
+    groups: [
+      ["Products", "B".repeat(14) + "F".repeat(14)],
+      ["Collections", "WWWWWW"],
+      ["Pages", "W" + "F".repeat(7)],
+      ["Blog posts", "FFFFFF"]
+    ],
+    foot: ["Score 71. Fix three problems", `${site.score} → ${after}`]
+  },
+  "/small-business-seo-audit": {
+    host: "harbourplumbing.example",
+    groups: [
+      ["Home", "W"],
+      ["Services", "BBFFFFFF"],
+      ["Service areas", "WWWWWW"],
+      ["About, contact", "FFB"]
+    ]
+  },
+  "/wordpress-seo-audit": {
+    host: "northtrailjournal.example",
+    groups: [
+      ["Posts", "BBBB" + "F".repeat(20)],
+      ["Pages", "FFFFFFFF"],
+      ["Categories", "WWFFFF"],
+      ["Tag pages", "W".repeat(10)]
+    ]
+  },
+  "/webflow-seo-audit": {
+    host: "lumenstudio.example",
+    groups: [
+      ["Static pages", "WFFFFFFFF"],
+      ["CMS: Blog", "BBBBBB" + "F".repeat(12)],
+      ["CMS: Team", "FFFFF"],
+      ["Utility pages", "WFF"]
+    ]
+  },
+  "/rendered-vs-static-seo-audit": {
+    host: "orbitapp.example",
+    legend: { fixed: "raw-HTML warnings ruled out" },
+    groups: [
+      ["Product pages", "GGGGGGGGBBFF"],
+      ["Docs", "GGGGFFFF"],
+      ["Blog", "GGWF"]
+    ]
+  },
+  "/ai-answer-readiness": {
+    host: site.host,
+    unit: "One square per page, per crawler",
+    legend: { bad: "blocked", warn: "raw HTML only", fine: "readable" },
+    groups: [
+      ["GPTBot", "BBBBBBBBBBBB"],
+      ["ClaudeBot", "WWWWFFFFFFFF"],
+      ["PerplexityBot", "WWWWFFFFFFFF"],
+      ["Googlebot", "FFFFFFFFFFFF"]
+    ]
+  },
+  "/best-seo-tools-for-agencies": {
+    host: "4 client sites",
+    unit: "One square per page",
+    groups: [
+      ["Bakery", "WBFFFFFFFF"],
+      ["Dental clinic", "BBBWWFFFFFFF"],
+      ["Online store", "BBBBBBWWWW" + "F".repeat(14)],
+      ["Law firm", "WFFFFFFFFFFFFF"]
+    ]
+  }
+};
+
+const LEGEND = { bad: "losing points", warn: "warnings", fixed: "fixed", fine: "fine" };
+const LEGEND_TONE = { bad: "sq-bad", warn: "sq-warn", fixed: "sq-fixed", fine: "" };
+
+export const audienceMap = (path) => AUDIENCE_MAPS[path] || null;
+
+const audienceMapArt = (path) => {
+  const map = AUDIENCE_MAPS[path];
+  if (!map) return "";
+  const all = map.groups.map(([, pattern]) => pattern).join("");
+  const counts = squareCounts(all);
+  const words = { ...LEGEND, ...map.legend };
+  const legend = Object.keys(LEGEND)
+    .filter((key) => counts[key])
+    .map((key) => ({ key, text: `${counts[key]} ${words[key]}` }));
+  const toFixHere = counts.bad + counts.warn;
+  return figure({
+    kind: "groups",
+    label: `Example crawl map of ${map.host}, ${map.groups.map(([name, pattern]) => `${name} ${pattern.length}`).join(", ")}: ${legend.map((item) => item.text).join(", ")}`,
+    head: `<span>${esc(map.host)}</span><span>${esc(map.unit || "One square per page")}</span>`,
+    body: `<ul class="art-tally art-groups">${map.groups
+      .map(([name, pattern]) => `<li><span>${esc(name)}</span>${crawlMap(pattern)}<b>${pattern.length}</b></li>`)
+      .join("")}</ul><p class="art-legend">${legend
+      .map((item) => `<span><i class="${LEGEND_TONE[item.key]}"></i>${esc(item.text)}</span>`)
+      .join(
+        ""
+      )}</p><p class="art-foot"><span>${esc(map.foot?.[0] || "To fix")}</span><strong>${esc(map.foot?.[1] || `${toFixHere} of ${all.length}`)}</strong></p>`,
     note: MADE_UP
   });
 };
@@ -229,6 +334,8 @@ const LIVE_EXAMPLES = {
   }
 };
 
+export const LIVE_TOOL_SLUGS = Object.keys(LIVE_EXAMPLES);
+
 const cropResult = (result) => {
   const preview = result.preview;
   if (preview?.kind === "verdict") return { ...result, preview: { ...preview, details: preview.details.slice(0, 2) } };
@@ -264,11 +371,14 @@ const toolsIndexArt = () => {
   return toolResultArt(tool, values, undefined, "/robots.txt");
 };
 
+const setupLine = (item) =>
+  `${plural(item.steps?.length || 1, "step")}. ${firstSentence(item.plan || "Free with any account.")}`;
+
 const integrationArt = (item, others = []) =>
   figure({
     kind: "connect",
     label: item
-      ? `${item.name} connected to SEO Fix Kit: ${firstSentence(item.does?.[0] || item.summary)}`
+      ? `${item.name} connected to SEO Fix Kit. Setup: ${setupLine(item)}`
       : `Data sources connected to SEO Fix Kit: ${others.map((other) => other.name).join(", ")}`,
     head: `<span>${site.host}</span><span>Connected</span>`,
     body: `<div class="art-connect"><span class="art-tile art-tile-brand"><i></i>SEO Fix Kit</span><span class="art-wire"></span><span class="art-tiles">${(item
@@ -278,7 +388,7 @@ const integrationArt = (item, others = []) =>
       .map((one) => `<span class="art-tile"><b>${esc(one.name.charAt(0))}</b>${esc(one.name)}</span>`)
       .join("")}</span></div>${
       item
-        ? `<p class="art-evidence"><span>In the report</span>${esc(firstSentence(item.does?.[0] || item.summary))}</p>`
+        ? `<p class="art-evidence"><span>Setup</span>${esc(setupLine(item))}</p>`
         : `<p class="art-evidence"><span>In the report</span>Clicks, visits and edits sit beside the fix they belong to.</p>`
     }`,
     note: item ? "" : "Three of the integrations"
@@ -311,33 +421,6 @@ const templateArt = (template) => {
     label: `The first lines of ${template.filename}`,
     head: `<span>${esc(template.filename)}</span><span>${esc(template.format)}</span>`,
     body
-  });
-};
-
-const docsArt = () => {
-  const article = HELP_ARTICLES[0];
-  const step = String(article.steps?.[0] || "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
-  const markdown = `# ${article.title}\n\n${article.summary}\n\n1. ${String(article.steps?.[0] || "")}`;
-  return figure({
-    kind: "docs",
-    label: `The help article ${article.title}, and the same article as plain Markdown`,
-    head: `<span>Help center</span><span>/docs/${article.slug}</span>`,
-    body: `<p class="art-title">${esc(article.title)}</p><p class="art-text">${esc(article.summary)}</p><p class="art-text art-step"><b>1</b>${esc(step)}</p>`,
-    layer: `<div class="art-layer art-code art-md">${esc(markdown)}</div>`
-  });
-};
-
-const blogArt = () => {
-  const post = [...BLOG_POSTS].sort((a, b) => b.date.localeCompare(a.date))[0];
-  if (!post) return "";
-  const headings = post.sections.slice(0, 2).map((section) => section.heading.replace(/^\d+\.\s*/, ""));
-  return figure({
-    kind: "guide",
-    label: `The newest guide, ${post.title}, with its first ${plural(headings.length, "section")}`,
-    head: `<span>Blog</span><span>Newest guide</span>`,
-    body: `<p class="art-title">${esc(post.title)}</p><p class="art-text">${esc(post.description)}</p>${headings
-      .map((heading, index) => `<p class="art-text art-step"><b>${index + 1}</b>${esc(heading)}</p>`)
-      .join("")}`
   });
 };
 
@@ -394,6 +477,22 @@ const findingArt = () =>
     note: MADE_UP
   });
 
+export const BRAND_COLOURS = [
+  ["Green", "#0f7a56"],
+  ["Mint", "#d3ebdf"],
+  ["Ink", "#0b1210"]
+];
+
+const pressArt = () =>
+  figure({
+    kind: "brand",
+    label: `The SEO Fix Kit logo: a mark of nine squares, one per page of a crawl map, beside the name. Brand colours ${BRAND_COLOURS.map(([name, hex]) => `${name} ${hex}`).join(", ")}`,
+    head: "<span>Logo</span><span>Brand colours</span>",
+    body: `<p class="art-logo"><img src="/brand/logo.svg" alt="" width="282" height="64"></p><ul class="art-swatches">${BRAND_COLOURS.map(
+      ([name, hex]) => `<li><i style="background:${hex}"></i><span>${esc(name)}</span><b>${hex}</b></li>`
+    ).join("")}</ul>`
+  });
+
 const codeTokens = (text) =>
   text
     .trim()
@@ -420,19 +519,34 @@ const securityArt = () =>
     }).join("")}</div>`
   });
 
-const ACCESSIBILITY_CHECKS = [
-  ["axe-core in a real browser", "No serious or critical issue merges"],
-  ["Text contrast", "Checked against WCAG AA"],
-  ["Small phones", "Layouts reflow"],
-  ["Reduced motion", "Animation stops when asked"]
+const luminance = (hex) => {
+  const [red, green, blue] = [1, 3, 5].map((at) => {
+    const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+};
+
+export const contrastRatio = (one, two) => {
+  const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a);
+  return Math.floor(((light + 0.05) / (dark + 0.05)) * 10) / 10;
+};
+
+export const SITE_COLOURS = [
+  ["Body text on white", "#1a2b42", "#ffffff"],
+  ["Quiet text on white", "#5b6a82", "#ffffff"],
+  ["Quiet text on the grey well", "#5b6a82", "#f5f7fa"],
+  ["Button text on green", "#ffffff", "#007a50"]
 ];
 
 const accessibilityArt = () =>
   figure({
-    kind: "checks",
-    label: "The accessibility checks every change goes through before it merges",
-    head: "<span>Every pull request</span><span>Checks</span>",
-    body: `<ul class="art-rows">${ACCESSIBILITY_CHECKS.map(([name, meta]) => problemRow({ tone: "fixed", name, meta })).join("")}</ul>`
+    kind: "contrast",
+    label: `Text contrast measured on this site's colours, against the WCAG AA minimum of 4.5 to 1: ${SITE_COLOURS.map(([name, ink, ground]) => `${name} ${contrastRatio(ink, ground)} to 1`).join(", ")}`,
+    head: "<span>This site’s colours</span><span>AA needs 4.5:1</span>",
+    body: `<ul class="art-rows">${SITE_COLOURS.map(([name, ink, ground]) =>
+      problemRow({ tone: "fixed", name, meta: `${ink} on ${ground}`, end: `${contrastRatio(ink, ground)}:1` })
+    ).join("")}</ul>`
   });
 
 const FIX_FILES = [
@@ -453,26 +567,6 @@ const pricingArt = () =>
     note: MADE_UP
   });
 
-const PROOF_STEPS = [
-  ["Before", 85, 7],
-  ["Fix 1", 99, 2],
-  ["Fix 2", 100, 0]
-];
-
-const proofArt = () =>
-  figure({
-    kind: "proof",
-    label: "tinystudio.in scores: 85 with 7 problems, 99 with 2 after fix 1, 100 with none after fix 2",
-    head: "<span>tinystudio.in</span><span>Same audit, same host</span>",
-    body: `<div class="art-score"><strong>100</strong><span>Score<small>85 → 99 → 100</small></span>${trendLine(
-      PROOF_STEPS.map(([, score]) => score)
-    )}</div><p class="art-foot"><span>Problems found</span><strong>${PROOF_STEPS.map(([, , problems]) => problems).join(" → ")}</strong></p>`,
-    note: "Real audits from the case study"
-  });
-
-const USE_CASES =
-  /^\/(shopify|small-business|wordpress|webflow|rendered-vs-static)-seo-audit$|^\/ai-answer-readiness$|^\/best-seo-tools-for-agencies$/;
-
 export function heroArtFor(path) {
   let match;
   if ((match = /^\/issues\/([\w-]+)$/.exec(path))) {
@@ -485,11 +579,11 @@ export function heroArtFor(path) {
     return entry ? termArt(entry) : "";
   }
   if (path === "/glossary") return glossaryIndexArt();
-  if (/^\/vs(\/[\w-]+)?$/.test(path))
-    return reportArt(
-      `Example SEO Fix Kit report for ${site.host}: score ${site.score}, ${site.problems.length} problems ranked by points, fix files ready`
-    );
-  if (USE_CASES.test(path)) return mapArt();
+  if ((match = /^\/vs\/([\w-]+)$/.exec(path))) {
+    const comparison = COMPARISONS.find((item) => item.slug === match[1]);
+    return comparison ? pickArt(comparison) : "";
+  }
+  if (AUDIENCE_MAPS[path]) return audienceMapArt(path);
   if ((match = /^\/integrations\/([\w-]+)$/.exec(path))) {
     const item = INTEGRATIONS.find((one) => one.slug === match[1]);
     return item ? integrationArt(item) : "";
@@ -501,76 +595,26 @@ export function heroArtFor(path) {
         .map((slug) => INTEGRATIONS.find((one) => one.slug === slug))
         .filter(Boolean)
     );
-  if ((match = /^\/templates(?:\/([\w-]+))?$/.exec(path))) {
-    const template = match[1]
-      ? TEMPLATES.find((one) => one.slug === match[1])
-      : TEMPLATES.find((one) => one.format === "CSV");
+  if (path === "/templates") {
+    const template = TEMPLATES.find((one) => one.format === "CSV");
     return template ? templateArt(template) : "";
   }
   if ((match = /^\/tools\/([\w-]+)$/.exec(path))) return toolArt(match[1]);
   if (path === "/tools") return toolsIndexArt();
-  if (path === "/docs") return docsArt();
-  if (path === "/blog") return blogArt();
   if (path === "/changelog") return changelogArt();
-  if (path === "/about" || path === "/press") return findingArt();
+  if (path === "/about") return findingArt();
+  if (path === "/press") return pressArt();
   if (path === "/security") return securityArt();
   if (path === "/accessibility") return accessibilityArt();
   if (path === "/pricing") return pricingArt();
-  if (path === "/proof") return proofArt();
   return referenceArtFor(path);
 }
-
-const fixedPattern = (pattern) => pattern.replace(/[BW]/g, "G");
-
-const loopArt = () => {
-  const counts = squareCounts(site.pages);
-  const fixed = squareCounts(fixedPattern(site.pages));
-  return figure({
-    kind: "loop",
-    label: `Example audit loop for ${site.host}: ${pageCount} pages loaded in a real browser, ${counts.bad} losing points and ${counts.warn} with warnings; ${plural(site.problems.length, "problem")} kept with evidence and a false alarm ruled out; the rerun after the fixes shows ${fixed.fixed} pages fixed and the score going from ${site.score} to ${after}`,
-    head: `<span>${site.host}</span><span>One square per page</span>`,
-    body: `<div class="art-loop-step"><p class="art-loop-label"><b>Audit</b><span>${pageCount} pages in a real browser</span></p>${crawlMap(site.pages)}<p class="art-legend"><span><i class="sq-bad"></i>${counts.bad} losing points</span><span><i class="sq-warn"></i>${counts.warn} warnings</span><span><i></i>${counts.fine} fine</span></p></div><p class="art-loop-kept">${plural(site.problems.length, "problem")} kept, each with evidence. 1 false alarm ruled out.</p><div class="art-loop-step art-loop-rerun"><p class="art-loop-label"><b>Rerun</b><span>after the fixes</span></p>${crawlMap(fixedPattern(site.pages))}<p class="art-legend"><span><i class="sq-fixed"></i>${fixed.fixed} fixed</span><span><i></i>${fixed.fine} fine</span></p></div><p class="art-foot"><span>Score after the rerun</span><strong>${site.score} → ${after}</strong></p>`,
-    note: MADE_UP
-  });
-};
-
-const MYTH_SWAPS = [
-  ["keyword-density", "Keyword density", "Title and H1 name different topics"],
-  ["text-to-html-ratio", "Text-to-HTML ratio", "Large HTML response"],
-  ["sitemap-priority", "Sitemap priority", "Sitemap can't be read"],
-  ["toxic-links", "Toxic link score", "Hidden links to spam sites, a sign the site was hacked"]
-];
-
-const SEVERITY_TONE = { critical: "bad", warning: "warn", notice: "notice" };
-
-export const mythSwaps = () =>
-  MYTH_SWAPS.map(([id, label, title]) => {
-    const myth = SEO_MYTHS.find((item) => item.id === id);
-    const check = CHECK_CATALOGUE.find((item) => item.title === title);
-    return myth && check && myth.checks.includes(title) ? { label, title, tone: SEVERITY_TONE[check.severity] } : null;
-  }).filter(Boolean);
-
-const mythsArt = () => {
-  const swaps = mythSwaps();
-  if (!swaps.length) return "";
-  return figure({
-    kind: "myths",
-    label: `${plural(swaps.length, "SEO myth")} the audit does not flag, each with the check it runs instead: ${swaps.map((swap) => `${swap.label}, instead ${swap.title}`).join("; ")}`,
-    head: "<span>Not flagged</span><span>Checked instead</span>",
-    body: `<ul class="art-swaps">${swaps
-      .map(
-        (swap) =>
-          `<li><s>${esc(swap.label)}</s><span><i class="art-sev sq-${swap.tone}"></i>${esc(swap.title)}</span></li>`
-      )
-      .join("")}</ul><p class="art-foot"><span>Checks in the audit</span><strong>${CHECK_CATALOGUE.length}</strong></p>`
-  });
-};
 
 const skillsArt = () =>
   figure({
     kind: "skills",
     label: `${AGENT_SKILLS.length} agent skills in ${AGENT_SKILL_GROUPS.length} groups, one square per skill: ${AGENT_SKILL_GROUPS.map((group) => `${group.title} ${group.skills.length}`).join(", ")}`,
-    head: `<span>npx skills add seofixkit.com</span><span>One square per skill</span>`,
+    head: `<span>${plural(AGENT_SKILLS.length, "agent skill")}</span><span>One square per skill</span>`,
     body: `<ul class="art-tally">${AGENT_SKILL_GROUPS.map(
       (group) =>
         `<li><span>${esc(group.title)}</span><span class="art-map">${"<i></i>".repeat(group.skills.length)}</span><b>${group.skills.length}</b></li>`
@@ -601,64 +645,9 @@ const chatArt = () => {
   });
 };
 
-const barSvg = (parts, total) => {
-  let x = 0;
-  return `<svg class="art-bar" viewBox="0 0 ${total} 8" preserveAspectRatio="none">${parts
-    .map(([tone, value]) => {
-      const rect = `<rect class="bar-${tone}" x="${x}" y="0" width="${value}" height="8" />`;
-      x += value;
-      return rect;
-    })
-    .join("")}</svg>`;
-};
-
-export const catalogueAreas = (summary = checkCatalogueSummary(), shown = 4) => {
-  const areas = [...summary.areas].sort((one, two) => two.count - one.count);
-  const rest = areas.slice(shown);
-  return [
-    ...areas.slice(0, shown).map((area) => ({ label: area.title, count: area.count })),
-    ...(rest.length
-      ? [
-          {
-            label: plural(rest.length, "more area"),
-            count: rest.reduce((sum, area) => sum + area.count, 0),
-            rest: true
-          }
-        ]
-      : [])
-  ];
-};
-
-const catalogueArt = () => {
-  const summary = checkCatalogueSummary();
-  const rows = catalogueAreas(summary);
-  const top = Math.max(...rows.filter((row) => !row.rest).map((row) => row.count));
-  return figure({
-    kind: "catalogue",
-    label: `${summary.total} checks: ${summary.critical} critical, ${summary.warning} warnings and ${summary.notice} notices, across ${plural(summary.areas.length, "area")}. Largest: ${rows.map((row) => `${row.label} ${row.count}`).join(", ")}`,
-    head: `<span>${summary.total} checks</span><span>${plural(summary.areas.length, "area")}</span>`,
-    body: `${barSvg(
-      [
-        ["bad", summary.critical],
-        ["warn", summary.warning],
-        ["notice", summary.notice]
-      ],
-      summary.total
-    )}<p class="art-legend"><span><i class="sq-bad"></i>${summary.critical} critical</span><span><i class="sq-warn"></i>${summary.warning} warnings</span><span><i class="sq-notice"></i>${summary.notice} notices</span></p><ul class="art-areas">${rows
-      .map(
-        (row) =>
-          `<li><span>${esc(row.label)}</span>${row.rest ? "<i></i>" : `<svg class="art-bar" viewBox="0 0 ${top} 6" preserveAspectRatio="none"><rect x="0" y="0" width="${row.count}" height="6" /></svg>`}<b>${row.count}</b></li>`
-      )
-      .join("")}</ul>`
-  });
-};
-
 const REFERENCE_ART = {
-  "/methodology": loopArt,
-  "/seo-myths": mythsArt,
   "/agent-skills": skillsArt,
-  "/ai-prompts": chatArt,
-  "/checks": catalogueArt
+  "/ai-prompts": chatArt
 };
 
 export const referenceArtFor = (path) => REFERENCE_ART[path]?.() || "";

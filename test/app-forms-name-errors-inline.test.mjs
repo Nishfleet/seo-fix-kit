@@ -7,8 +7,7 @@ import { fileURLToPath } from "node:url";
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
 const NOT_CHECKED = {
   "pages/admin/": "staff tools, never in the new look",
-  "pages/LandingPage.jsx": "the old public landing page, outside the app",
-  "pages/report/CmsFixPanel.jsx": "its connect form moves onto useFieldErrors in its own change"
+  "pages/LandingPage.jsx": "the old public landing page, outside the app"
 };
 
 /** @param {string} dir @returns {string[]} */
@@ -23,7 +22,10 @@ const jsxFiles = (dir) =>
           : []
     );
 
-test("every app form with a required field names its errors inline instead of leaving them to the browser's bubble", () => {
+const CONSTRAINT =
+  /\brequired\b(?![-\w])|\btype="(?:email|url|number|date)"|\bpattern=|\bminLength=|\bmin=|\bmax=|\bstep=/;
+
+test("every app form with a field the browser checks names its errors inline instead of leaving them to the browser's bubble", () => {
   const bubbles = [];
   for (const file of jsxFiles(SRC)) {
     const relative = path.relative(SRC, file).split(path.sep).join("/");
@@ -31,7 +33,7 @@ test("every app form with a required field names its errors inline instead of le
     const source = fs.readFileSync(file, "utf8");
     for (const match of source.matchAll(/<form\b([\s\S]*?)>([\s\S]*?)<\/form>/g)) {
       const [, opening, body] = match;
-      if (!/\brequired\b(?![-\w])/.test(body)) continue;
+      if (!CONSTRAINT.test(body)) continue;
       if (/\bnoValidate\b|\.formProps\b/.test(opening)) continue;
       bubbles.push(`${relative}:${source.slice(0, match.index).split("\n").length}`);
     }
