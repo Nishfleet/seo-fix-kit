@@ -24,16 +24,25 @@ import { filterVisible } from "../../lib/team-sites.js";
 import { cmsFixSession } from "./common.js";
 import { setQueueStatus, finishApplication } from "./apply.js";
 
+/** @typedef {import("./common.js").LoadedConnection} LoadedConnection */
+/** @typedef {import("./common.js").ReportAccess} ReportAccess */
+
+/** @param {Request} request @param {Env} env */
 export async function listFixConnections(request, env) {
   const base = await cmsFixSession(request, env);
   if (base.response) return base.response;
   return jsonNoStore({
     ok: true,
     providers: providerAvailability(env),
-    connections: filterVisible(base.access, await listConnections(env, base.access.ownerEmail), (row) => row.siteHost)
+    connections: filterVisible(
+      /** @type {import("../../lib/team-sites.js").SiteScopedAccess} */ (base.access),
+      await listConnections(env, base.access.ownerEmail),
+      (row) => row.siteHost
+    )
   });
 }
 
+/** @type {Record<string, string>} */
 const UNINSTALL_NOTES = {
   wordpress:
     "Deleting the SEO Fix Kit Connector plugin removes its saved check, the fields it kept itself and the app passwords it was given. Fields written into your SEO plugin stay unless you undo them here first.",
@@ -42,7 +51,9 @@ const UNINSTALL_NOTES = {
   webflow: "Removing access in Webflow keeps the fields we wrote unless you undo them here first."
 };
 
+/** @param {Env} env @param {string} ownerEmail @param {string} connectionId */
 async function appliedForConnection(env, ownerEmail, connectionId) {
+  /** @type {D1Result<import("./apply.js").ApplicationRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM fix_applications WHERE owner_email = ? AND connection_id = ? AND status IN ('applied', 'partially_applied', 'partially_rolled_back')
       ORDER BY created_at DESC LIMIT 200`
@@ -52,6 +63,11 @@ async function appliedForConnection(env, ownerEmail, connectionId) {
   return rows.results || [];
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {Record<string, string>} params
+ * @returns {Promise<{ response: Response, access?: undefined, connection?: undefined } |
+ *   { response?: undefined, access: ReportAccess, connection: LoadedConnection }>} */
 async function ownedConnection(request, env, params) {
   const base = await cmsFixSession(request, env);
   if (base.response) return base;
@@ -59,24 +75,32 @@ async function ownedConnection(request, env, params) {
   try {
     connection = await loadConnection(env, base.access.ownerEmail, params.id);
   } catch (error) {
-    return { response: jsonNoStore({ error: String(error?.message || error).slice(0, 300) }, 409) };
+    return {
+      response: jsonNoStore(
+        { error: String(/** @type {Error | undefined} */ (error)?.message || error).slice(0, 300) },
+        409
+      )
+    };
   }
   if (!connection) return { response: jsonNoStore({ error: "Connection not found." }, 404) };
   return { access: base.access, connection };
 }
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function getUninstallCheck(request, env, params) {
   const owned = await ownedConnection(request, env, params);
   if (owned.response) return owned.response;
   const rows = await appliedForConnection(env, owned.access.ownerEmail, owned.connection.id);
   const changes = rows.flatMap((row) =>
-    parseJson(row.changes_json, []).map((change) => ({
-      pageUrl: change.pageUrl,
-      key: change.key,
-      before: change.before ?? "",
-      after: change.after ?? "",
-      appliedAt: row.applied_at
-    }))
+    /** @type {import("../../../shared/fix-apply/types").FixChange[]} */ (parseJson(row.changes_json, [])).map(
+      (change) => ({
+        pageUrl: change.pageUrl,
+        key: change.key,
+        before: change.before ?? "",
+        after: change.after ?? "",
+        appliedAt: row.applied_at
+      })
+    )
   );
   return jsonNoStore({
     ok: true,
@@ -88,6 +112,7 @@ export async function getUninstallCheck(request, env, params) {
   });
 }
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function revertAllFixes(request, env, params) {
   const owned = await ownedConnection(request, env, params);
   if (owned.response) return owned.response;
@@ -102,7 +127,10 @@ export async function revertAllFixes(request, env, params) {
       });
     } catch (error) {
       return jsonNoStore(
-        { ...totals, error: `Your CMS could not be reached: ${String(error?.message || error).slice(0, 300)}` },
+        {
+          ...totals,
+          error: `Your CMS could not be reached: ${String(/** @type {Error | undefined} */ (error)?.message || error).slice(0, 300)}`
+        },
         502
       );
     }
@@ -132,6 +160,7 @@ export async function revertAllFixes(request, env, params) {
   return jsonNoStore({ ok: totals.failed === 0, ...totals });
 }
 
+/** @param {Request} request @param {Env} env @param {Record<string, string>} params */
 export async function deleteFixConnection(request, env, params) {
   const base = await cmsFixSession(request, env);
   if (base.response) return base.response;
@@ -147,6 +176,7 @@ export async function deleteFixConnection(request, env, params) {
   return jsonNoStore({ ok: true, revoked });
 }
 
+/** @param {Env} env @param {LoadedConnection} connection */
 async function revokeAccess(env, connection) {
   try {
     if (connection.provider === "wordpress")
@@ -182,12 +212,13 @@ async function revokeAccess(env, connection) {
   } catch (error) {
     console.error("CMS access revoke failed", {
       provider: connection.provider,
-      error: error?.message || String(error)
+      error: /** @type {Error | undefined} */ (error)?.message || String(error)
     });
   }
   return false;
 }
 
+/** @param {Request} request @param {Env} env */
 export async function shopifyWebhook(request, env) {
   if (!env.SHOPIFY_API_SECRET) return json({ error: "Not configured." }, 503);
   const raw = await request.text();

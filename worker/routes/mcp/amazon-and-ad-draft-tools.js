@@ -4,6 +4,7 @@ import { apiPublishAdDraft } from "../developer-api.js";
 import { checkAmazonSearch, getAmazonSearch, saveAmazonSearch } from "../amazon-search.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {{ call: import("./tool-kit.js").ToolCall }} forward */
 export function registerAmazonAndAdDraftTools(server, { call }) {
   server.registerTool(
     "get_amazon_search",

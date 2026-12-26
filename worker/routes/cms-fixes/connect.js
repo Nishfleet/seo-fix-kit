@@ -32,6 +32,14 @@ import { PROVIDER_LABELS, appOrigin, STATE_COOKIE, redirectTo, reportPath, unloc
 
 const StartBody = body({ reportId: text(120), siteUrl: text(500), shop: text(200), region: text(10) });
 
+/** @typedef {import("./common.js").FixContext & { body: { reportId: string, siteUrl: string, shop: string, region: string } }} StartContext */
+/** @typedef {{ o: string, p: string, r: string, h: string, n?: string, root?: string, shop?: string, w?: string }} ConnectState
+ * The signed state a connection starts with; root is WordPress, shop is Shopify and w is Webflow */
+
+/** @param {Env} env
+ * @param {Record<string, unknown>} payload
+ * @param {(state: string) => string} authorizeUrl
+ * @param {Record<string, unknown>} [extra] */
 export async function connectStart(env, payload, authorizeUrl, extra = {}) {
   const nonce = crypto.randomUUID();
   const state = await signState(env, { ...payload, n: nonce });
@@ -43,6 +51,10 @@ export async function connectStart(env, payload, authorizeUrl, extra = {}) {
   return response;
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {keyof typeof PROVIDER_LABELS} provider
+ * @returns {Promise<import("./common.js").FixRefusal | StartContext>} */
 async function startContext(request, env, provider) {
   if (!providerAvailability(env)[provider]) {
     return {
@@ -56,6 +68,7 @@ async function startContext(request, env, provider) {
   return { ...context, body: parsed.data };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function startWordPressConnection(request, env) {
   const context = await startContext(request, env, "wordpress");
   if (context.response) return context.response;
@@ -112,6 +125,11 @@ export async function startWordPressConnection(request, env) {
   );
 }
 
+/** @param {Request} request
+ * @param {Env} env
+ * @param {string} provider
+ * @returns {Promise<{ response: Response, url?: undefined, state?: undefined } |
+ *   { response?: undefined, url: URL, state: ConnectState }>} */
 export async function callbackState(request, env, provider) {
   const url = new URL(request.url);
   const state = await verifyState(env, url.searchParams.get("state") || "");
@@ -123,6 +141,7 @@ export async function callbackState(request, env, provider) {
   return { url, state };
 }
 
+/** @param {Request} request @param {Env} env */
 export async function finishWordPressConnection(request, env) {
   const context = await callbackState(request, env, "wordpress");
   if (context.response) return context.response;
@@ -136,12 +155,13 @@ export async function finishWordPressConnection(request, env) {
   if (!userLogin || !appPassword || comparableHost(siteUrl) !== state.h) {
     return redirectTo(reportPath(state.r, { cms_error: "WordPress did not send back a usable login." }));
   }
-  const received = { id: "pending", meta: { restRoot: state.root }, credentials: { userLogin, appPassword } };
+  const restRoot = /** @type {string} every WordPress state carries its REST root */ (state.root);
+  const received = { id: "pending", meta: { restRoot }, credentials: { userLogin, appPassword } };
   let user;
   let info;
   try {
     user = await wordpressCurrentUser(customerSiteRequest, received);
-    info = await wordpressSiteInfo(customerSiteRequest, state.root);
+    info = await wordpressSiteInfo(customerSiteRequest, restRoot);
   } catch {
     return redirectTo(reportPath(state.r, { cms_error: "WordPress rejected the new app password." }));
   }
@@ -205,6 +225,7 @@ async function discardWordPressPassword(connection) {
   }
 }
 
+/** @param {Request} request @param {Env} env */
 export async function startShopifyConnection(request, env) {
   const context = await startContext(request, env, "shopify");
   if (context.response) return context.response;
@@ -215,7 +236,10 @@ export async function startShopifyConnection(request, env) {
     { o: context.access.ownerEmail, p: "shopify", r: context.reportId, h: context.siteHost, shop },
     (state) => {
       const authorize = new URL(`https://${shop}/admin/oauth/authorize`);
-      authorize.searchParams.set("client_id", env.SHOPIFY_API_KEY);
+      authorize.searchParams.set(
+        "client_id",
+        /** @type {string} Shopify is only offered when the key is set */ (env.SHOPIFY_API_KEY)
+      );
       authorize.searchParams.set("scope", SHOPIFY_SCOPES.join(","));
       authorize.searchParams.set("redirect_uri", `${appOrigin(request)}/api/fix-connections/shopify/callback`);
       authorize.searchParams.set("state", state);
@@ -224,6 +248,7 @@ export async function startShopifyConnection(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 export async function finishShopifyConnection(request, env) {
   const context = await callbackState(request, env, "shopify");
   if (context.response) return context.response;
@@ -271,6 +296,7 @@ export async function finishShopifyConnection(request, env) {
   return redirectTo(reportPath(state.r, { cms: "shopify" }));
 }
 
+/** @param {Request} request @param {Env} env */
 export async function startWebflowConnection(request, env) {
   const context = await startContext(request, env, "webflow");
   if (context.response) return context.response;
@@ -295,6 +321,7 @@ export async function startWebflowConnection(request, env) {
   );
 }
 
+/** @param {Request} request @param {Env} env */
 export async function finishWebflowConnection(request, env) {
   const context = await callbackState(request, env, "webflow");
   if (context.response) return context.response;

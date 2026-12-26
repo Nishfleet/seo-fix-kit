@@ -18,13 +18,22 @@ import { readOwnedReport } from "../lib/report-store.js";
 const PASTED_LIMIT = 200_000;
 const SITEMAP_TIME_MS = 15_000;
 
+/** @typedef {import("../lib/report-data.js").ReportAccess} ReportAccess */
+/** @typedef {import("../../shared/audit/types").AuditFetcher} AuditFetcher */
+/** @typedef {{ fetcher?: AuditFetcher, privateAddressResolver?: import("../../shared/audit/types").PrivateDnsGuard,
+ *   archiveFetcher?: (url: string, init?: RequestInit) => Promise<Response>,
+ *   shopifyRequest?: typeof vendorRequest }} MigrationOptions Network stand-ins for tests */
+
+/** @param {string} rawUrl */
 const reportIdFromPath = (rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\/migration$/)?.[1] || "");
 
+/** @param {Env} env @param {ReportAccess} access @param {string} reportId */
 async function ownedReport(env, access, reportId) {
   return (await readOwnedReport(env, access, reportId))?.report ?? null;
 }
 
+/** @param {string} value */
 const hostOf = (value) => {
   try {
     return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
@@ -33,6 +42,7 @@ const hostOf = (value) => {
   }
 };
 
+/** @param {{ url?: string }} report @param {MigrationOptions} options */
 async function oldSitemapUrls(report, options) {
   const deadline = Date.now() + SITEMAP_TIME_MS;
   const fetcher = options.fetcher;
@@ -57,6 +67,7 @@ const ARCHIVE_TIME_MS = 12_000;
 const SHOPIFY_PUSH_LIMIT = 500;
 const SHOPIFY_PUSH_PARALLEL = 4;
 
+/** @param {string} host @param {MigrationOptions} options */
 async function archivedUrls(host, options) {
   const fetcher = options.archiveFetcher || safeFetch;
   try {
@@ -70,6 +81,7 @@ async function archivedUrls(host, options) {
   }
 }
 
+/** @param {Request} request @param {Env} env @param {MigrationOptions} [options] */
 export async function buildSiteMigration(request, env, options = {}) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -120,6 +132,7 @@ export async function buildSiteMigration(request, env, options = {}) {
   });
 }
 
+/** @param {string} rawUrl */
 const reportIdForShopify = (rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\/migration\/shopify$/)?.[1] || "");
 
@@ -127,8 +140,10 @@ const REDIRECT_CREATE = `mutation($redirect: UrlRedirectInput!) {
   urlRedirectCreate(urlRedirect: $redirect) { urlRedirect { id } userErrors { field message } }
 }`;
 
+/** @param {unknown} rows */
 function cleanRedirects(rows) {
   const seen = new Set();
+  /** @type {{ from: string, to: string }[]} */
   const out = [];
   for (const row of Array.isArray(rows) ? rows : []) {
     const from = String(row?.from || "").trim();
@@ -142,6 +157,7 @@ function cleanRedirects(rows) {
   return out;
 }
 
+/** @param {Request} request @param {Env} env @param {MigrationOptions} [options] */
 export async function pushShopifyRedirects(request, env, options = {}) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -172,6 +188,7 @@ export async function pushShopifyRedirects(request, env, options = {}) {
       409
     );
   const request_ = options.shopifyRequest || vendorRequest;
+  /** @type {{ from: string, error: string }[]} */
   const failed = [];
   let created = 0;
   const queue = [...redirects];
@@ -194,7 +211,9 @@ export async function pushShopifyRedirects(request, env, options = {}) {
       } catch (error) {
         failed.push({
           from: row.from,
-          error: [401, 403].includes(error?.status)
+          error: [401, 403].includes(
+            /** @type {number} */ (/** @type {{ status?: unknown } | undefined} */ (error)?.status)
+          )
             ? "Reconnect Shopify to allow redirects (the store must grant URL redirect access)."
             : "Shopify didn’t accept this redirect. Try again, or import the Shopify CSV."
         });

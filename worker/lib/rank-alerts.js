@@ -6,6 +6,7 @@ import { updatesDuring, updateSummary } from "../../shared/google-updates.js";
 
 const CAP = 50;
 
+/** @param {Env} env @param {Date} [now] */
 export async function rankDropUpdates(env, now = new Date()) {
   const day = now.toISOString().slice(0, 10);
   const from = new Date(now.getTime() - 7 * 86_400_000).toISOString().slice(0, 10);
@@ -46,8 +47,8 @@ export async function deliverRankAlerts(
   if (improved.length) {
     await deliverApiWebhooks(env, ownerEmail, "rank.improved", {
       ...payload,
-      entered: (moves.entered || []).slice(0, CAP),
-      gained: (moves.gained || []).slice(0, CAP)
+      entered: (moves?.entered || []).slice(0, CAP),
+      gained: (moves?.gained || []).slice(0, CAP)
     });
   }
   if (pages.length) {

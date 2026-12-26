@@ -27,6 +27,10 @@ import { clientReportUnlocked } from "./passwords.js";
 
 const REPORT_PDF_RENDERS_PER_HOUR = 10;
 
+/** @typedef {import("../../../shared/white-label-report.js").WhiteLabelReportInput} WhiteLabelReportInput */
+/** @typedef {Required<Pick<WhiteLabelReportInput, "report" | "branding" | "share">>} PdfSubject */
+
+/** @param {Request} request @param {Env} env */
 export async function getPrivateReportPdf(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -55,6 +59,7 @@ export async function getPrivateReportPdf(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function getClientReportPdf(request, env) {
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname, ".pdf");
@@ -92,10 +97,14 @@ export async function getClientReportPdf(request, env) {
   });
 }
 
-const whiteLabelPdfVersionForHtml = async (html) => (await sha256Hex(`white-label-pdf:v1:${html}`)).slice(0, 32);
+const whiteLabelPdfVersionForHtml = async (/** @type {string} */ html) =>
+  (await sha256Hex(`white-label-pdf:v1:${html}`)).slice(0, 32);
 
+/** @param {WhiteLabelReportInput} args */
 export const whiteLabelPdfCacheVersion = async (args) => whiteLabelPdfVersionForHtml(buildWhiteLabelReportHtml(args));
 
+/** @param {BodyInit} body
+ * @param {PdfSubject} subject */
 function whiteLabelPdfResponse(body, { report, branding, share }) {
   const headers = secureHeaders();
   headers.set("cache-control", "no-store");
@@ -105,6 +114,8 @@ function whiteLabelPdfResponse(body, { report, branding, share }) {
   return new Response(body, { headers });
 }
 
+/** @param {Env} env
+ * @param {WhiteLabelReportInput & PdfSubject & { origin: string, cacheKey?: string, missQuota?: (() => ReturnType<typeof checkQuotaSet>) | null }} input */
 export async function renderWorkerWhiteLabelPdf(
   env,
   {
@@ -156,7 +167,12 @@ export async function renderWorkerWhiteLabelPdf(
   try {
     browser = await (await import("@cloudflare/puppeteer")).default.launch(env.BROWSER);
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
+    const untilIdle =
+      /** @type {import("@cloudflare/puppeteer").SetContentWaitForOptions} @description the package's types leave
+       * networkidle0 out of setContent, though its runtime accepts it */ (
+        /** @type {unknown} */ ({ waitUntil: "networkidle0" })
+      );
+    await page.setContent(html, untilIdle);
     const pdf = await page.pdf({
       format: "A4",
       printBackground: true,
@@ -185,6 +201,8 @@ export async function renderWorkerWhiteLabelPdf(
   }
 }
 
+/** @param {Env} env
+ * @param {string} bucketKey */
 async function reportPdfRenderQuotaStatus(env, bucketKey) {
   const hour = hourWindow(new Date());
   return checkQuotaSet(env, [

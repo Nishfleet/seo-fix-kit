@@ -253,6 +253,7 @@ async function paidMessagesWaiting(env, now) {
   );
 }
 
+/** @param {Env} env */
 export async function supportStats(env, now = new Date()) {
   const since = new Date(now.getTime() - 30 * DAY_MS).toISOString();
   const [waitingOverDay, paidWaiting, replies, csat, deflection] = await Promise.all([

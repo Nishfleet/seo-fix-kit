@@ -877,15 +877,17 @@ export function TeamRepairBoard({ report }) {
                 data-shortcut-scope=""
                 key={issue.issueId}
               >
-                <input
-                  aria-label={`Select ${issue.title}`}
-                  checked={selected.has(issue.issueId)}
-                  className="issue-board-check"
-                  data-shortcut-key="x"
-                  onChange={() => toggleSelected(issue.issueId)}
-                  ref={shownIssues.length === 1 ? selectionHome : undefined}
-                  type="checkbox"
-                />
+                <label className="issue-board-tick">
+                  <input
+                    aria-label={`Select ${issue.title}`}
+                    checked={selected.has(issue.issueId)}
+                    className="issue-board-check"
+                    data-shortcut-key="x"
+                    onChange={() => toggleSelected(issue.issueId)}
+                    ref={shownIssues.length === 1 ? selectionHome : undefined}
+                    type="checkbox"
+                  />
+                </label>
                 <details className={`issue-board-card ${issue.status}`} data-shortcut-row="">
                   <summary
                     className="issue-board-summary"

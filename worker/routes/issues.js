@@ -36,6 +36,7 @@ const card = (entry, origin) => `
 const fullList = (origin = "") =>
   `Looking for the full list? <a href="${origin}/checks">See all ${CHECK_CATALOGUE.length} checks, counted by area and severity</a>.`;
 
+/** @param {string} origin */
 export const issuesIndexHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,

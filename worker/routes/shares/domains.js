@@ -15,9 +15,13 @@ import { dnsRecordCheck } from "../access.js";
 import { ReportDomainBody } from "./bodies.js";
 import { reportDomainsEnabled } from "./common.js";
 
+/** @typedef {{ id: string, owner_email: string, domain: string, verification_token: string, status: string, created_at: string, updated_at: string, verified_at: string | null, last_checked_at: string | null, last_error: string | null, revoked_at: string | null }} ReportDomainRow A report_domains row */
+
+/** @param {Request} request @param {Env} env */
 export async function listReportDomains(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
+  /** @type {D1Result<ReportDomainRow>} */
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM report_domains WHERE owner_email = ? AND revoked_at IS NULL ORDER BY updated_at DESC LIMIT 20`
   )
@@ -30,6 +34,7 @@ export async function listReportDomains(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 export async function createReportDomain(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -47,6 +52,7 @@ export async function createReportDomain(request, env) {
     );
   }
 
+  /** @type {ReportDomainRow | null} */
   const existing = await env.WAITLIST_DB.prepare(
     `SELECT * FROM report_domains WHERE domain = ? AND revoked_at IS NULL LIMIT 1`
   )
@@ -116,6 +122,7 @@ export async function createReportDomain(request, env) {
   return jsonNoStore({ ok: true, domain: reportDomainResponse(row, env) }, 201);
 }
 
+/** @param {Request} request @param {Env} env */
 export async function verifyReportDomain(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -124,6 +131,7 @@ export async function verifyReportDomain(request, env) {
   const url = new URL(request.url);
   const id = decodeURIComponent(url.pathname.slice("/api/report-domains/".length, -"/verify".length));
   if (!isSafeUuid(id)) return json({ error: "Report domain not found." }, 404);
+  /** @type {ReportDomainRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT * FROM report_domains WHERE id = ? AND owner_email = ? AND revoked_at IS NULL LIMIT 1`
   )
@@ -187,6 +195,7 @@ export const revokeReportDomain = revokeOwnedRoute(
   }
 );
 
+/** @param {Request} request @param {Env} env */
 export async function getReportDomainChallenge(request, env) {
   const domain = await reportDomainForHost(env, new URL(request.url).host);
   if (!domain?.id) {
@@ -200,6 +209,8 @@ export async function getReportDomainChallenge(request, env) {
   });
 }
 
+/** @param {Partial<ReportDomainRow>} [row]
+ * @param {Partial<Env>} [env] */
 export function reportDomainResponse(row = {}, env = {}) {
   const dnsName = reportDomainDnsName(row.domain || "");
   const cnameTarget = cleanReportDomain(env.SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET || "") || "";
@@ -224,6 +235,8 @@ export function reportDomainResponse(row = {}, env = {}) {
   };
 }
 
+/** @param {Partial<ReportDomainRow>} [row]
+ * @param {Partial<Env>} [env] */
 export async function verifyReportDomainChallenge(row = {}, env = {}) {
   const ownership = await verifyReportDomainTxt(row.domain || "", row.verification_token || "");
   if (!ownership.ok) return ownership;
@@ -248,10 +261,13 @@ export function reportDomainDnsName(domain = "") {
   return clean ? `_seofixkit-report-domain.${clean}` : "";
 }
 
+/** @param {Env} env
+ * @param {string} hostValue */
 export async function reportDomainForHost(env, hostValue, { verifiedOnly = false } = {}) {
   const host = cleanReportDomain(hostValue);
   if (!host) return null;
   const statusClause = verifiedOnly ? "status = 'verified'" : "status IN ('pending', 'verified')";
+  /** @type {ReportDomainRow | null} */
   const row = await env.WAITLIST_DB.prepare(
     `SELECT * FROM report_domains WHERE domain = ? AND ${statusClause} AND revoked_at IS NULL LIMIT 1`
   )
@@ -260,6 +276,9 @@ export async function reportDomainForHost(env, hostValue, { verifiedOnly = false
   return row?.id ? row : null;
 }
 
+/** @param {Env} env
+ * @param {Request} request
+ * @param {{ owner_email?: unknown } | null} share */
 export async function clientReportHostAccess(env, request, share) {
   const host = cleanReportDomain(new URL(request.url).host);
   if (!host || workerAppHost(host, env)) return { ok: true };

@@ -2,6 +2,7 @@ import { READ_ONLY, auditId } from "./tool-kit.js";
 import { apiApplyAdsChanges, apiGetPaidAds, apiWriteAdCopy } from "../developer-api.js";
 import { z } from "zod";
 
+/** @param {import("./tool-kit.js").McpServer} server @param {{ call: import("./tool-kit.js").ToolCall }} forward */
 export function registerAdsTools(server, { call }) {
   server.registerTool(
     "get_paid_ads_audit",

@@ -17,8 +17,8 @@ const YOUTUBE_TERM_VIDEOS = 10;
 const ETSY_ATTRIBUTE_CHECKS = 30;
 const AMAZON_PAGE_SIZE = 20;
 
-/** @typedef {any} PinJson A Pinterest pin (vendor JSON) */
-/** @typedef {any} EtsyJson An Etsy listing (vendor JSON) */
+/** @typedef {{ pin_id?: string, metrics?: { IMPRESSION?: number, SAVE?: number, OUTBOUND_CLICK?: number } }} PinJson A Pinterest pin (vendor JSON) */
+/** @typedef {{ listing_id: number, title?: string, url?: string, tags?: string[], images?: unknown[], image_count?: number, videos?: unknown[], description?: string }} EtsyJson An Etsy listing (vendor JSON) */
 
 export function googleApiFetch(/** @type {string} */ url, init = {}) {
   const host = new URL(url).hostname;
@@ -231,6 +231,7 @@ export async function etsyListingAudit(
     headers,
     "Etsy"
   );
+  /** @type {EtsyJson[]} */
   const listings = (page.results || []).slice(0, ETSY_LISTING_LIMIT);
   const properties = new Map();
   await runBounded(listings.slice(0, ETSY_ATTRIBUTE_CHECKS), 4, async (listing) => {

@@ -78,7 +78,7 @@ export interface FixChange<Target = FixTarget> {
 }
 
 export interface ApplyOptions extends PublishOptions {
-  expectedBefore?: import("./ops.js").ExpectedRow[];
+  expectedBefore?: import("./ops.js").ExpectedRow[] | Record<string, unknown>;
   saveSnapshot?: (changes: FixChange[]) => unknown;
   sleep?: (ms: number) => Promise<unknown>;
 }
