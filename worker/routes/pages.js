@@ -52,7 +52,6 @@ export {
   siteFooter,
   siteHeader,
   SOCIAL_IMAGE_HEIGHT,
-  SOCIAL_IMAGE_PATH,
   SOCIAL_IMAGE_WIDTH,
   socialImageMeta
 } from "./pages/layout.js";

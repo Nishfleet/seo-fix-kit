@@ -34,8 +34,6 @@ import { isLocalBusinessType } from "./local-business-types.js";
 const HQ_NAME = /\b(head\s*office|headquarters|head quarters|hq|main office|registered office)\b/i;
 
 const DAY_MS = 86_400_000;
-/** @type {Record<string, number>} */
-const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 /** @type {Record<string, string>} */
 const STREET_WORDS = {
   street: "st",
@@ -493,14 +491,6 @@ export function reviewGatingFindings(pages = []) {
     });
   }
   return findings;
-}
-
-/** @template {{ replied?: boolean, id?: string, starRating?: string }} R @param {R[]} [reviews] */
-export function unansweredReviews(reviews = [], limit = 10) {
-  return reviews
-    .filter((review) => !review.replied && review.id)
-    .sort((a, b) => (STARS[String(a.starRating)] || 5) - (STARS[String(b.starRating)] || 5))
-    .slice(0, limit);
 }
 
 /** @param {unknown[]} [keywords] */

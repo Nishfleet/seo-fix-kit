@@ -2,7 +2,7 @@ import { zipFiles } from "../zip.js";
 import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "./wordpress-uninstall.js";
 
 export const WORDPRESS_PLUGIN_VERSION = "1.16.0";
-export const WORDPRESS_PLUGIN_UPDATE_URL = "https://seofixkit.com/downloads/seo-fix-kit-connector.json";
+
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php

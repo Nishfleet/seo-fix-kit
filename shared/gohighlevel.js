@@ -2,7 +2,7 @@ export const GHL_API = "https://services.leadconnectorhq.com";
 export const GHL_API_VERSION = "2021-07-28";
 export const GHL_AUTHORIZE_URL = "https://marketplace.gohighlevel.com/oauth/chooselocation";
 export const GHL_CALLBACK_PATH = "/api/gohighlevel/callback";
-export const GHL_WEBHOOK_PATH = "/api/webhooks/gohighlevel";
+
 export const GHL_SCOPES = [
   "contacts.readonly",
   "contacts.write",

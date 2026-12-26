@@ -19,7 +19,7 @@ import { cleanText } from "./text.js";
 
 export const LEAD_MODES = ["agency", "dogfood"];
 export const LEAD_STATUSES = ["new", "replied", "dismissed"];
-export const LEAD_SOURCES = ["reddit", "x", "manual"];
+
 export const SEARCH_SOURCES = ["reddit", "x"];
 export const MAX_KEYWORDS = 10;
 export const MAX_SUBREDDITS = 10;
