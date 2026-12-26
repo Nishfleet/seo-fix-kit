@@ -2,9 +2,11 @@ import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test.use({ allowFailedRequests: true });
 
-/** @description Answers every request for `path` with a 500 until `heal` is called, and counts them.
+/** @description Answers every request for `path` with a 500 until `heal` is called, and counts them. It leaves the
+ * page first: Home, where signing in lands, reads some of these paths too and may still be asking.
  * @param {import("@playwright/test").Page} page @param {string} path */
 async function failRequests(page, path) {
+  await page.goto("/api/health");
   const seen = { count: 0, broken: true, heal: () => (seen.broken = false) };
   await page.route(
     (url) => url.pathname === path,
