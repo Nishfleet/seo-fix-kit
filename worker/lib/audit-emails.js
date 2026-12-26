@@ -190,7 +190,7 @@ function topFixes(report) {
     }));
 }
 
-/** @param {(text: string) => string} t */
+/** @param {{ area: string, critical: number, warning: number, notice: number }} row @param {(text: string) => string} t */
 function lockedAreaLine({ area, critical, warning, notice }, t) {
   const count = critical + warning + notice;
   if (count === 1) return critical ? t(`${area}: 1 problem (1 critical)`) : t(`${area}: 1 problem`);

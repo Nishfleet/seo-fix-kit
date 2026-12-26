@@ -10,8 +10,13 @@ const SKIP_TAGS = new Set(["script", "style", "code", "pre", "textarea", "svg", 
 const TEXT_ATTRIBUTES = ["placeholder", "aria-label", "title", "alt"];
 const META_NAMES = /^(description|og:title|og:description|twitter:title|twitter:description)$/i;
 
+/** @typedef {{ text: string, tag?: undefined } | { tag: string, text?: undefined }} HtmlToken */
+/** @typedef {(tag: string, context: { name: string, skipping: boolean }) => string} OnTag */
+
+/** @param {string} lang @param {string} path @returns {string} */
 export const localizedPath = (lang, path) => (lang === "en" ? path : `/${lang}${path === "/" ? "/" : path}`);
 
+/** @param {string} pathname @returns {{ lang: string, path: string } | null} */
 export function parseLocalizedPath(pathname) {
   const match = pathname.match(/^\/([a-z]{2})(\/.*)?$/);
   if (!match || !LOCALES.includes(match[1])) return null;
@@ -19,7 +24,9 @@ export function parseLocalizedPath(pathname) {
   return LOCALIZED_PATHS.includes(path) ? { lang: match[1], path } : null;
 }
 
+/** @param {string} html @returns {HtmlToken[]} */
 function tokens(html) {
+  /** @type {HtmlToken[]} */
   const out = [];
   const pattern = /<!--[\s\S]*?-->|<[^>]+>/g;
   let last = 0;
@@ -32,10 +39,14 @@ function tokens(html) {
   return out;
 }
 
+/** @param {string} tag */
 const tagName = (tag) => tag.match(/^<\/?([a-zA-Z][\w-]*)/)?.[1]?.toLowerCase() || "";
+/** @param {string} tag */
 const isClosing = (tag) => tag.startsWith("</");
+/** @param {string} tag */
 const isNoTranslate = (tag) => /\stranslate\s*=\s*["']?no\b/i.test(tag);
 
+/** @param {string} value */
 const decode = (value) =>
   value
     .replace(/&quot;/g, '"')
@@ -44,10 +55,14 @@ const decode = (value) =>
     .replace(/&gt;/g, ">")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&");
+/** @param {string} value */
 const encodeText = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** @param {string} value */
 const encodeAttr = (value) => encodeText(value).replace(/"/g, "&quot;");
 
+/** @param {string} html @param {{ onText: (text: string) => string, onTag: OnTag }} handlers @returns {string} */
 function walk(html, { onText, onTag }) {
+  /** @type {string[]} */
   const skip = [];
   let inHead = false;
   let inTitle = false;
@@ -65,17 +80,21 @@ function walk(html, { onText, onTag }) {
         }
         return onTag(token.tag, { name, skipping: skip.length > 0 });
       }
-      if (skip.length || (inHead && !inTitle)) return token.text;
-      return onText(token.text);
+      /** @description tokens() gives every token either a non-empty tag or its text, so a token without a tag has text */
+      const text = /** @type {string} */ (token.text);
+      if (skip.length || (inHead && !inTitle)) return text;
+      return onText(text);
     })
     .join("");
 }
 
+/** @param {string} tag @param {string} name */
 function attrValue(tag, name) {
   const match = tag.match(new RegExp(`\\s${name}="([^"]*)"`, "i"));
   return match ? decode(match[1]) : null;
 }
 
+/** @param {string} tag @param {string} name @param {(value: string) => string} translate */
 function mapAttrs(tag, name, translate) {
   if (name === "meta") {
     const key = attrValue(tag, "name") || attrValue(tag, "property") || "";
@@ -94,8 +113,11 @@ function mapAttrs(tag, name, translate) {
   return out;
 }
 
+/** @param {string} html @returns {string[]} */
 export function pageStrings(html) {
+  /** @type {Set<string>} */
   const found = new Set();
+  /** @param {string} value */
   const add = (value) => {
     const text = uiStringOf(decode(value));
     if (text) found.add(text);
@@ -111,11 +133,13 @@ export function pageStrings(html) {
   return [...found];
 }
 
+/** @param {string[]} strings @param {Record<string, string>} [dictionary] */
 export function coverage(strings, dictionary = {}) {
   if (!strings.length) return 0;
   return strings.filter((text) => Object.hasOwn(dictionary, text)).length / strings.length;
 }
 
+/** @param {string} origin @param {string} path @param {string[]} langs */
 export function hreflangLinks(origin, path, langs) {
   if (!langs.length) return "";
   const all = ["en", ...langs.filter((lang) => lang !== "en")];
@@ -125,18 +149,24 @@ export function hreflangLinks(origin, path, langs) {
   ].join("\n    ");
 }
 
+/** @param {string} html @param {string} origin @param {string} path @param {string[]} langs */
 export function withHreflang(html, origin, path, langs) {
   const links = hreflangLinks(origin, path, langs);
   return links ? html.replace(/<\/head>/i, `    ${links}\n  </head>`) : html;
 }
 
+/** @param {string} html
+ * @param {{ lang: string, path: string, origin: string, dictionary: Record<string, string>, ready: Record<string, string[]> }} options */
 export function localizeHtml(html, { lang, path, origin, dictionary, ready }) {
+  /** @param {string} page */
   const readyIn = (page) => ready[page] || [];
   const readyLangs = readyIn(path);
+  /** @param {string} value */
   const translate = (value) => {
     const key = collapse(value);
     return key && dictionary[key] ? translateText(value, dictionary) : value;
   };
+  /** @param {string} href */
   const localHref = (href) => {
     const local = LOCALIZED_PATHS.find((candidate) => href === `${origin}${candidate}` || href === candidate);
     if (!local || !readyIn(local).includes(lang)) return href;
