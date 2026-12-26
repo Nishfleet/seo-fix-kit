@@ -255,6 +255,7 @@ export interface RenderedPageFacts extends PageView {
     jsErrors?: string[];
   };
   phoneHrefs?: string[];
+  phoneFirstScreen?: { width: number; fold: number; call: string; book: string; proof: string };
   firstScreen?: FirstScreen;
   assetHeaders?: AssetHeader[];
   fontsWithoutDisplay?: string[];
@@ -574,6 +575,8 @@ export interface BrowserTab {
   waitForNetworkIdle?(options: { idleTime: number; timeout: number }): Promise<void>;
   setUserAgent?(userAgent: string): Promise<void>;
   authenticate?(credentials: { username: string; password: string }): Promise<void>;
+  setViewport?(viewport: { width: number; height: number }): Promise<void>;
+  setViewportSize?(viewport: { width: number; height: number }): Promise<void>;
 }
 
 /** @description A browser that can open tabs. */

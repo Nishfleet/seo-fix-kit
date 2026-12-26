@@ -43,7 +43,7 @@ describe("the audit engine keeps browser code in its own module", () => {
 
   test("each in-page function's own source names nothing beyond browser globals and its locals", () => {
     const functions = Object.entries(browserCode);
-    assert.deepEqual(functions.map(([name]) => name).sort(), ["pageFacts", "waitForQuietDom"]);
+    assert.deepEqual(functions.map(([name]) => name).sort(), ["pageFacts", "phoneFirstScreenFacts", "waitForQuietDom"]);
     const linter = new Linter();
     for (const [name, fn] of functions) {
       assert.equal(typeof fn, "function", `${name} is a function`);
