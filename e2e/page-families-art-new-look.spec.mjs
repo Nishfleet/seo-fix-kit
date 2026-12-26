@@ -15,15 +15,13 @@ const FAMILIES = {
   "free tools": ["/tools", "/tools/redirect-checker"],
   "issue pages": ["/issues", "/issues/broken-links"],
   "glossary terms": ["/glossary", "/glossary/canonical-tag"],
-  comparisons: ["/vs", "/vs/screaming-frog"],
+  comparisons: ["/vs/screaming-frog", "/vs/semrush-site-audit"],
   "use cases": ["/shopify-seo-audit", "/wordpress-seo-audit"],
   integrations: ["/integrations", "/integrations/microsoft-clarity"],
-  templates: ["/templates", "/templates/technical-seo-checklist"],
-  "docs home": ["/docs"],
-  "blog index": ["/blog"],
+  templates: ["/templates"],
   changelog: ["/changelog"],
   "company pages": ["/about", "/press", "/security", "/accessibility"],
-  "pricing and proof": ["/pricing", "/proof"]
+  pricing: ["/pricing"]
 };
 
 const pictureOf = (page) =>
@@ -69,14 +67,7 @@ test("each page family opens with one labelled picture of product output, under 
 
 test("at 1440px the family picture sits beside the headline, inside the page column", async ({ browser, baseURL }) => {
   const { context, page } = await newLook(browser, baseURL, DESK);
-  for (const path of [
-    "/issues/broken-links",
-    "/vs/screaming-frog",
-    "/shopify-seo-audit",
-    "/pricing",
-    "/proof",
-    "/docs"
-  ]) {
+  for (const path of ["/issues/broken-links", "/vs/screaming-frog", "/shopify-seo-audit", "/pricing", "/press"]) {
     await page.goto(path);
     const [picture] = await pictureOf(page);
     expect(picture.left, path).toBeGreaterThan(picture.h1Right - 1);

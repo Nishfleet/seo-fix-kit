@@ -153,3 +153,25 @@ test("an agent on Pro starts AI visibility tracking for a site and changes its q
   assert.equal((await call(`/v1/ai-visibility/sites/${site.id}`, key, { method: "DELETE" })).status, 200);
   assert.equal(db.rows("SELECT COUNT(*) AS n FROM ai_visibility_sites")[0].n, 0);
 });
+
+test("an agent verifying a site that is deleted mid-request gets 404, not a crash", async () => {
+  const { db, call } = world();
+  const key = seedKey(db, "owner@acme.dev");
+  const id = crypto.randomUUID();
+  db.seed("site_claims", {
+    id,
+    owner_email: "owner@acme.dev",
+    host: "acme.dev",
+    status: "verified",
+    verification_token: "tok123"
+  });
+  db.beforeStatement = (sql) => {
+    if (sql !== "SELECT * FROM site_claims WHERE id = ? LIMIT 1") return;
+    db.beforeStatement = null;
+    db.sqlite.prepare("DELETE FROM site_claims WHERE id = ?").run(id);
+  };
+  const response = await call(`/v1/projects/${id}/verify`, key, { method: "POST", body: {} });
+  db.beforeStatement = null;
+  assert.equal(response.status, 404, "the site went away after it was checked");
+  assert.deepEqual(await response.json(), { error: "Site not found." });
+});

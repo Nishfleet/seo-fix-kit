@@ -10,6 +10,7 @@ import {
 } from "../../repair-action-requests.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { Metric } from "../../components/Metric.jsx";
+import { StatusLabel } from "../../components/look/Look.jsx";
 import { formatCount, formatDate, safeUrlLabel } from "../../lib/format.js";
 import {
   repairStatusLabel,
@@ -51,6 +52,17 @@ import { rememberBoardShape, rememberedBoardShape, useRepairBoard } from "./repa
 import { TableExport } from "../../components/TableExport.jsx";
 import { preloadableLazy } from "../../lib/preloadable-lazy.js";
 
+/** @type {Record<string, "good" | "warning" | "bad" | "neutral">} the tone of each repair status: in hand is amber,
+ *   applied or fixed is green, regressed is red, and open or ignored stays neutral */
+const STATUS_TONES = {
+  in_progress: "warning",
+  drafted: "warning",
+  approved: "warning",
+  applied: "good",
+  fixed: "good",
+  regressed: "bad"
+};
+
 const NO_ITEMS = [];
 const { Component: BulkBar, preload: preloadBulkBar } = preloadableLazy(() => import("./BulkBar.jsx"));
 const IssueComments = lazy(() => import("./IssueComments.jsx"));
@@ -89,6 +101,16 @@ function titleWithoutPath(issue) {
   return path && title.endsWith(` on ${path}`) ? title.slice(0, -` on ${path}`.length) : title;
 }
 
+/** @param {{ status: string }} props a row's repair status in the new look; the loading rows draw the same element, so
+ *   a row arriving keeps the height its loading shape held */
+function RowStatus({ status }) {
+  return (
+    <StatusLabel className={`status-pill ${status}`} tone={STATUS_TONES[status]}>
+      {repairStatusLabel(status)}
+    </StatusLabel>
+  );
+}
+
 /** @param {{ rows: number, more: boolean }} props */
 function QueueRowsLoading({ rows, more }) {
   return (
@@ -113,7 +135,7 @@ function QueueRowsLoading({ rows, more }) {
                 <small>/page</small>
               </span>
               <span className="issue-board-meta">
-                <span className="status-pill">Open</span>
+                <RowStatus status="open" />
               </span>
             </div>
           </div>
@@ -754,9 +776,9 @@ export function TeamRepairBoard({ report }) {
             value={formatCount(reportCounts.problems)}
           />
         )}
-        <Metric label="Drafted" value={metricValue(boardCounts.drafted)} />
-        <Metric label="Approved" value={metricValue(boardCounts.approved)} />
-        {newLook && <Metric label="Applied" value={metricValue(boardCounts.applied)} />}
+        <Metric label="Drafted" tone={newLook ? "warning" : undefined} value={metricValue(boardCounts.drafted)} />
+        <Metric label="Approved" tone={newLook ? "warning" : undefined} value={metricValue(boardCounts.approved)} />
+        {newLook && <Metric label="Applied" tone="good" value={metricValue(boardCounts.applied)} />}
         <Metric label="Fixed" tone="good" value={metricValue(boardCounts.fixed)} />
       </div>
       {!newLook && reportCounts.pageFixes > 0 && (
@@ -860,7 +882,11 @@ export function TeamRepairBoard({ report }) {
                           {members.find((member) => member.email === issue.assigneeEmail)?.name || issue.assigneeEmail}
                         </small>
                       )}
-                      <span className={`status-pill ${issue.status}`}>{repairStatusLabel(issue.status)}</span>
+                      {newLook ? (
+                        <RowStatus status={issue.status} />
+                      ) : (
+                        <span className={`status-pill ${issue.status}`}>{repairStatusLabel(issue.status)}</span>
+                      )}
                     </span>
                   </summary>
                   <div className="issue-board-body">

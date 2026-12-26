@@ -1,15 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { calendarIcs, calendarRows, decodeCsvBytes, scheduleCalendar } from "../../../shared/competitor-playbook.js";
 import { Metric } from "../../components/Metric.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount } from "../../lib/format.js";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
-
-const fetchCompetitorPlaybook = async (reportId) =>
-  apiFetch(`/api/reports/${encodeURIComponent(reportId)}/competitor-playbook`, {
-    fallbackError: "The competitor playbook didn’t load. Try again."
-  });
+import { competitorPlaybookQuery } from "./report-view-queries.js";
 
 async function uploadTopPagesExport(reportId, file) {
   const text = decodeCsvBytes(new Uint8Array(await file.arrayBuffer()));
@@ -82,20 +79,12 @@ function PatternTable({ entry }) {
 }
 
 export default function CompetitorPlaybookPanel({ reportId, fromAudit }) {
-  const [uploaded, setUploaded] = useState(null);
+  const queryClient = useQueryClient();
+  const query = competitorPlaybookQuery(reportId);
+  const uploaded = useQuery(query).data;
   const [state, setState] = useState({ status: "idle", error: "" });
   const [perWeek, setPerWeek] = useState(3);
   const [today] = useState(() => Date.now());
-
-  useEffect(() => {
-    let live = true;
-    fetchCompetitorPlaybook(reportId)
-      .then((payload) => live && payload.playbook && setUploaded(payload.playbook))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
 
   const playbook = uploaded || fromAudit || null;
   const calendar = useMemo(
@@ -109,7 +98,7 @@ export default function CompetitorPlaybookPanel({ reportId, fromAudit }) {
     setState({ status: "loading", error: "" });
     try {
       const payload = await uploadTopPagesExport(reportId, file);
-      setUploaded(payload.playbook);
+      queryClient.setQueryData(query.queryKey, payload.playbook ?? null);
       setState({ status: "idle", error: "" });
     } catch (error) {
       setState({ status: "error", error: error.message });

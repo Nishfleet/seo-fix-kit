@@ -1,32 +1,22 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { TableExport } from "../../components/TableExport.jsx";
+import { contentPolicyQuery } from "./report-view-queries.js";
 
 const EXAMPLE = `ban: guaranteed results
 require /blog/: This post contains affiliate links
 brand: SEO Fix Kit`;
 
 export default function ContentPolicyPanel({ reportId, lastRun }) {
-  const [rules, setRules] = useState("");
-  const [saved, setSaved] = useState("");
-  const [state, setState] = useState({ loading: true, busy: false, error: "", note: "" });
+  const queryClient = useQueryClient();
+  const query = contentPolicyQuery(reportId);
+  const loaded = useQuery(query);
+  const saved = loaded.data ?? "";
+  const [typed, setTyped] = useState(/** @type {string | null} */ (null));
+  const rules = typed ?? saved;
+  const [state, setState] = useState({ busy: false, error: "", note: "" });
   const path = `/api/reports/${encodeURIComponent(reportId)}/content-policy`;
-
-  useEffect(() => {
-    let live = true;
-    apiRequest(path)
-      .then(({ ok, payload }) => {
-        if (!live) return;
-        const text = ok && payload.ok ? payload.rules || "" : "";
-        setRules(text);
-        setSaved(text);
-        setState((current) => ({ ...current, loading: false }));
-      })
-      .catch(() => live && setState((current) => ({ ...current, loading: false })));
-    return () => {
-      live = false;
-    };
-  }, [path]);
 
   async function save(event) {
     event.preventDefault();
@@ -43,8 +33,8 @@ export default function ContentPolicyPanel({ reportId, lastRun }) {
       }));
       return;
     }
-    setRules(payload.rules);
-    setSaved(payload.rules);
+    queryClient.setQueryData(query.queryKey, payload.rules || "");
+    setTyped(null);
     setState((current) => ({
       ...current,
       busy: false,
@@ -100,8 +90,8 @@ export default function ContentPolicyPanel({ reportId, lastRun }) {
         <label>
           Rules
           <textarea
-            disabled={state.loading}
-            onChange={(event) => setRules(event.target.value)}
+            disabled={loaded.isPending}
+            onChange={(event) => setTyped(event.target.value)}
             placeholder={EXAMPLE}
             rows={5}
             spellCheck={false}
