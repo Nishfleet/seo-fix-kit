@@ -193,3 +193,25 @@ test("Autopilot says it couldn't finish, instead of 'Didn't run', when a limit l
   assert.equal(db.rows("SELECT status FROM fix_applications")[0].status, "partially_applied");
   assert.equal((await runAutopilot(env)).length, 0, "the report is handled; the owner decides about Undo");
 });
+
+test("Autopilot waits while site changes are paused, and skips fix kinds not yet released to the site", async (t) => {
+  const { wp, env } = await autopilotSite(t);
+  const pause = (controls) =>
+    env.WAITLIST_DB.prepare(
+      `INSERT INTO fix_apply_controls (id, controls_json, updated_at) VALUES (1, ?, '2026-12-26T00:00:00Z')
+        ON CONFLICT(id) DO UPDATE SET controls_json = excluded.controls_json`
+    )
+      .bind(JSON.stringify(controls))
+      .run();
+
+  await pause({ paused: true });
+  const [held] = await runAutopilot(env);
+  assert.equal(held.status, "paused");
+  assert.equal(wp.posts[11].fields.description, undefined, "nothing is written while paused");
+
+  await pause({ rollouts: { description: { sites: [], percent: 0 } } });
+  const [skipped] = await runAutopilot(env);
+  assert.notEqual(skipped.status, "paused");
+  assert.equal(wp.posts[11].fields.description, undefined, "a held fix kind is left out");
+  assert.equal(wp.posts[12].fields.description, "Old about text");
+});

@@ -44,12 +44,14 @@ async function person(request, env, write = false) {
   return { email: access.userEmail || access.ownerEmail, sessionHash: access.sessionHash || "" };
 }
 
+/** @param {Request} request @param {Env} env */
 async function getAccountRecovery(request, env) {
   const who = await person(request, env);
   if ("response" in who) return who.response;
   return jsonNoStore({ ok: true, waitDays: RECOVERY_WAIT_DAYS, ...(await recoveryState(env, who.email)) });
 }
 
+/** @param {Request} request @param {Env} env */
 async function saveRecoveryContact(request, env) {
   const who = await person(request, env, true);
   if ("response" in who) return who.response;
@@ -80,6 +82,7 @@ async function saveRecoveryContact(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function deleteRecoveryContact(request, env) {
   const who = await person(request, env, true);
   if ("response" in who) return who.response;
@@ -87,6 +90,7 @@ async function deleteRecoveryContact(request, env) {
   return jsonNoStore({ ok: true, ...(await recoveryState(env, who.email)) });
 }
 
+/** @param {Request} request @param {Env} env */
 async function cancelAccountRecovery(request, env) {
   const who = await person(request, env, true);
   if ("response" in who) return who.response;
@@ -94,15 +98,21 @@ async function cancelAccountRecovery(request, env) {
   return jsonNoStore({ ok: true, cancelled: result.cancelled, ...(await recoveryState(env, who.email)) });
 }
 
+/** @param {URL} url */
 const tokenFrom = (url) => String(url.searchParams.get("token") || "");
+/** @param {URL} url @param {import("./email-preferences.js").PageParts} parts @param {number} [status] */
 const page = (url, parts, status = 200) => htmlResponse(unsubscribePageHtml(url.origin, parts), status);
+/** @param {string} path @param {string} token @param {string} label */
 const tokenForm = (path, token, label) =>
   `<form method="post" action="${path}"><input type="hidden" name="token" value="${escapeHtml(token)}" /><button class="btn btn-primary" type="submit">${escapeHtml(label)}</button></form>`;
+/** @param {Request} request */
 const formToken = async (request) => {
   const form = await request.formData().catch(() => null);
   return String(form?.get("token") || "");
 };
+/** @param {string} iso */
 const when = (iso) => recoveryTime(iso, same);
+/** @param {URL} url */
 const deadLink = (url) =>
   page(
     url,
@@ -114,6 +124,7 @@ const deadLink = (url) =>
     404
   );
 
+/** @param {Request} request @param {Env} env */
 async function showRecoveryInvite(request, env) {
   const url = new URL(request.url);
   const invite = await recoveryInviteFor(env, tokenFrom(url));
@@ -125,6 +136,7 @@ async function showRecoveryInvite(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function finishRecoveryInvite(request, env) {
   const url = new URL(request.url);
   const result = await acceptRecoveryInvite(env, await formToken(request), request);
@@ -137,6 +149,7 @@ async function finishRecoveryInvite(request, env) {
 
 const ASKS_PER_NETWORK_HOUR = 10;
 
+/** @param {URL} url @param {string} [error] */
 const askForm = (url, error = "") =>
   `${error ? `<p role="alert">${escapeHtml(error)}</p>` : ""}<form method="post" action="/account/recovery" style="display:grid;gap:12px">
   <label for="recovery-account">The account’s email</label>
@@ -146,6 +159,7 @@ const askForm = (url, error = "") =>
   <button class="btn btn-primary" type="submit">Email me a link</button>
 </form>`;
 
+/** @param {Request} request */
 async function showRecoveryStart(request) {
   const url = new URL(request.url);
   return page(url, {
@@ -155,6 +169,7 @@ async function showRecoveryStart(request) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function askRecovery(request, env) {
   const url = new URL(request.url);
   const form = await request.formData().catch(() => null);
@@ -183,6 +198,7 @@ async function askRecovery(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function showRecoveryContinue(request, env) {
   const url = new URL(request.url);
   const token = tokenFrom(url);
@@ -209,6 +225,7 @@ async function showRecoveryContinue(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function beginRecovery(request, env) {
   const url = new URL(request.url);
   const result = await startRecovery(env, { token: await formToken(request), origin: url.origin, request });
@@ -219,6 +236,7 @@ async function beginRecovery(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function completeRecovery(request, env) {
   const url = new URL(request.url);
   const result = await finishRecovery(env, { token: await formToken(request), request });
@@ -230,6 +248,7 @@ async function completeRecovery(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function showRecoveryCancel(request, env) {
   const url = new URL(request.url);
   const row = await recoveryForCancel(env, tokenFrom(url));
@@ -241,6 +260,7 @@ async function showRecoveryCancel(request, env) {
   });
 }
 
+/** @param {Request} request @param {Env} env */
 async function finishRecoveryCancel(request, env) {
   const url = new URL(request.url);
   const row = await recoveryForCancel(env, await formToken(request));

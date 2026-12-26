@@ -1,4 +1,5 @@
 import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
+import { pausedWriteResponse } from "../lib/fix-apply-controls.js";
 import { opsFromRepairItems } from "../../shared/fix-apply/ops.js";
 import { loadAiDrafts } from "../lib/ai-page-fixes.js";
 import { MAX_TEMPLATE_BYTES, templatePathsToRead } from "../../shared/fix-apply/repo-templates.js";
@@ -41,12 +42,16 @@ export async function createGitLabMergeRequest(request, env, params, options = {
       { error: "Fix merge requests come with the Fix Pack for this report.", code: "FIX_KIT_LOCKED" },
       402
     );
+  const paused = await pausedWriteResponse(env, "gitlab", "GitLab");
+  if (paused) return paused;
   const { access } = context;
   let config;
   try {
     config = await loadGitLabConfig(env, access.ownerEmail);
   } catch (error) {
-    return jsonNoStore({ error: error.message, code: "GITLAB_RECONNECT" }, 409);
+    if (!(error instanceof GitLabError)) console.error("GitLab settings didn't load", error);
+    const message = error instanceof GitLabError ? error.message : "Reconnect GitLab. Its saved details can’t be read.";
+    return jsonNoStore({ error: message, code: "GITLAB_RECONNECT" }, 409);
   }
   if (!config)
     return jsonNoStore(

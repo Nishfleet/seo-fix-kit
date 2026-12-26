@@ -41,8 +41,11 @@ function fieldControl(field, value, id) {
 
 export function webmcpFormAttributes(tool) {
   const name = tool.slug.replace(/[^a-z0-9]+/gi, "_");
-  const sample = tool.fields.find((field) => field.placeholder)?.placeholder;
-  const description = `${tool.description} Use it when someone asks for ${tool.title.toLowerCase()} and doesn't need an account. Returns the result on the page; nothing is saved or sent anywhere${tool.live ? " except the public URL it checks" : ""}. Example: ${sample ? `fill in ${sample}` : "start from the built-in example"}.`;
+  const field = tool.fields.find((item) =>
+    tool.live ? item.name === "url" : item.placeholder && !/^https?:\/\/$/.test(item.placeholder)
+  );
+  const sample = tool.live ? "https://example.com/page" : field?.placeholder;
+  const description = `${tool.description} Use it when someone asks for ${tool.title.toLowerCase()} and doesn't need an account. Returns the result on the page; nothing is saved or sent anywhere${tool.live ? " except the public URL it checks" : ""}. Example: ${field && sample ? `fill in ${field.label} with ${sample}` : "start from the built-in example"}.`;
   return `toolname="${esc(name)}" tooldescription="${esc(description)}"`;
 }
 

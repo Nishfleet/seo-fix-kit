@@ -76,6 +76,7 @@ function wireTool(root, tool) {
   const output = root.querySelector("[data-tool-output]");
   const live = root.querySelector("[data-tool-live]");
   const measure = canvasMeasure();
+  const newLook = document.documentElement.dataset.look === "new";
   let timer = 0;
   let lastCode = "";
   let lastFilename = "";
@@ -222,17 +223,25 @@ function wireTool(root, tool) {
     lastHtml = "";
     update();
     revealResult();
+    if (newLook) announceResult();
     return agentResult();
   }
 
   function revealResult() {
     const status = output.querySelector(".tool-status");
     if (!status) return;
-    const { top } = status.getBoundingClientRect();
+    const target = (newLook && output.closest(".tool-output-panel")) || status;
+    const { top } = target.getBoundingClientRect();
     const floor = Math.max(0, document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0);
     if (top >= floor && top <= window.innerHeight / 3) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    status.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    target.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+  }
+
+  function announceResult() {
+    const status = String(output.querySelector(".tool-status")?.textContent || "").trim();
+    const errors = output.querySelectorAll(".note-error").length;
+    if (status) live.textContent = `${status}.${errors ? ` ${errors} thing${errors === 1 ? "" : "s"} to fix.` : ""}`;
   }
 
   function agentResult() {

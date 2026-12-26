@@ -252,11 +252,13 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
   const queryClient = useQueryClient();
   const [url, setUrl] = useState("");
   const [competitors, setCompetitors] = useState("");
+  const [focus, setFocus] = useState("");
   const add = useMutation({
     mutationFn: addAiVisibilitySite,
     onSuccess: () => {
       setUrl("");
       setCompetitors("");
+      setFocus("");
       queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
       onAdded();
     }
@@ -264,7 +266,11 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
   const checks = useFieldErrors();
   const submit = (event) => {
     event.preventDefault();
-    add.mutate({ url, ...(competitors.trim() ? { competitors: competitorsFromText(competitors) } : {}) });
+    add.mutate({
+      url,
+      ...(competitors.trim() ? { competitors: competitorsFromText(competitors) } : {}),
+      ...(focus.trim() ? { focus: focus.trim() } : {})
+    });
   };
   return (
     <form {...checks.formProps} className="aiv-form" onSubmit={checks.guard(submit)}>
@@ -289,6 +295,19 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
         spellCheck={false}
         value={competitors}
       />
+      <label htmlFor="aiv-focus">Focus topic (optional)</label>
+      <input
+        aria-describedby="aiv-focus-hint"
+        id="aiv-focus"
+        maxLength={60}
+        onChange={(event) => setFocus(event.target.value)}
+        placeholder="standing desks"
+        value={focus}
+      />
+      <p className="aiv-form-hint" id="aiv-focus-hint">
+        Questions about one product or service tell you more than questions about everything. Leave empty to cover the
+        whole site.
+      </p>
       <button className="app-button" disabled={add.isPending || full} type="submit">
         {full ? "Site limit reached" : add.isPending ? "Adding…" : "Start tracking"}
       </button>

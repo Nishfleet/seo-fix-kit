@@ -24,6 +24,16 @@ import {
 import { parseJsonBody } from "../../lib/validation.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, apiRepairQueueOverlay, teaserLock } from "./common.js";
 
+/** @typedef {import("../../lib/auth.js").ApiAccess} ApiAccess */
+/** @typedef {Awaited<ReturnType<typeof resolveApiAuditReport>>} ResolvedAudit */
+/** @typedef {Extract<ResolvedAudit, { report: unknown }>} FoundAudit */
+
+/** @typedef {import("../../../shared/repair-types").RepairActionInput} RepairActionInput A repair_agent_actions row (SELECT *), which carries no camelCase fields, as the repair documents read it */
+/** @typedef {{ error?: string, status?: number }} RepairFailure What a repair action call that is not ok carries */
+/** @typedef {{ ok: boolean, error?: string, status?: number, [field: string]: unknown }} MarkdownDoc */
+/** @typedef {{ env: Env, access: ApiAccess, item: NonNullable<ReturnType<typeof repairImplementationItemForAction>>, action: RepairActionInput, report: FoundAudit["report"] }} DocumentInput */
+
+/** @param {Request} request @param {Env} env */
 export async function apiGetRepairQueue(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -34,6 +44,7 @@ export async function apiGetRepairQueue(request, env) {
   return jsonNoStore(apiRepairQueueResponseBody(resolved, { items }));
 }
 
+/** @param {Request} request @param {Env} env */
 export async function apiSaveRepairQueue(request, env) {
   const parsed = await parseJsonBody(request, RepairQueuePatchBody);
   const access = await apiAccessStatus(request, env);
@@ -46,12 +57,17 @@ export async function apiSaveRepairQueue(request, env) {
 
   const reportId = resolved.report.id;
   const saved = await saveRepairQueueItems(env, access, reportId, resolved.report, body);
-  if (!saved.ok) return jsonNoStore({ error: saved.error }, saved.status || 400);
+  if (!saved.ok)
+    return jsonNoStore(
+      { error: /** @type {RepairFailure} */ (saved).error },
+      /** @type {RepairFailure} */ (saved).status || 400
+    );
 
   const queue = await apiRepairQueueOverlay(env, access, reportId, resolved.report);
   return jsonNoStore(apiRepairQueueResponseBody(resolved, queue));
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext | null} [ctx] */
 export async function apiCreateRepairAction(request, env, ctx = null) {
   const parsed = await parseJsonBody(request, RepairActionCreateBody);
   const access = await apiAccessStatus(request, env);
@@ -64,20 +80,26 @@ export async function apiCreateRepairAction(request, env, ctx = null) {
 
   const reportId = resolved.report.id;
   const created = await createRepairActionRecord(env, access, reportId, resolved.report, body);
-  if (!created.ok) return jsonNoStore({ error: created.error }, created.status || 400);
-  for (const eventType of created.events || []) scheduleWebhook(env, access, ctx, resolved, eventType, created.action);
+  if (!created.ok)
+    return jsonNoStore(
+      { error: /** @type {RepairFailure} */ (created).error },
+      /** @type {RepairFailure} */ (created).status || 400
+    );
+  const done = /** @type {Extract<typeof created, { action: unknown }>} ok was checked above */ (created);
+  for (const eventType of done.events || []) scheduleWebhook(env, access, ctx, resolved, eventType, done.action);
 
   const queue = await apiRepairQueueOverlay(env, access, reportId, resolved.report);
   return jsonNoStore(
     {
       ok: true,
-      action: repairActionDetailResponse(created.action),
+      action: repairActionDetailResponse(done.action),
       queue: { items: queue.items.map(repairQueueItemDetailResponse), summary: apiRepairQueueSummary(queue.items) }
     },
     created.status || 201
   );
 }
 
+/** @param {Request} request @param {Env} env @param {ExecutionContext | null} [ctx] */
 export async function apiUpdateRepairAction(request, env, ctx = null) {
   const parsed = await parseJsonBody(request, RepairActionPatchBody);
   const access = await apiAccessStatus(request, env);
@@ -92,18 +114,21 @@ export async function apiUpdateRepairAction(request, env, ctx = null) {
 
   const updated = await updateRepairActionRecord(env, access, reportId, resolved.report, actionId, body);
   if (!updated.ok) {
-    const respond = updated.status === 404 ? json : jsonNoStore;
-    return respond({ error: updated.error }, updated.status || 400);
+    const failure = /** @type {RepairFailure} */ (updated);
+    const respond = failure.status === 404 ? json : jsonNoStore;
+    return respond({ error: failure.error }, failure.status || 400);
   }
-  for (const eventType of updated.events || []) scheduleWebhook(env, access, ctx, resolved, eventType, updated.action);
+  const done = /** @type {Extract<typeof updated, { action: unknown }>} ok was checked above */ (updated);
+  for (const eventType of done.events || []) scheduleWebhook(env, access, ctx, resolved, eventType, done.action);
   const queue = await apiRepairQueueOverlay(env, access, reportId, resolved.report);
   return jsonNoStore({
     ok: true,
-    action: repairActionDetailResponse(updated.action),
+    action: repairActionDetailResponse(done.action),
     queue: { items: queue.items.map(repairQueueItemDetailResponse), summary: apiRepairQueueSummary(queue.items) }
   });
 }
 
+/** @param {Request} request @param {Env} env @param {string} suffix @param {(input: DocumentInput) => MarkdownDoc | Response | Promise<MarkdownDoc | Response>} build */
 async function apiRepairActionDocument(request, env, suffix, build) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -113,6 +138,7 @@ async function apiRepairActionDocument(request, env, suffix, build) {
   if (!resolved.ok) return resolvedError(request, resolved);
   const reportId = resolved.report.id;
 
+  /** @type {RepairActionInput | null} */
   const action = await env.WAITLIST_DB.prepare(
     `SELECT * FROM repair_agent_actions WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`
   )
@@ -130,9 +156,11 @@ async function apiRepairActionDocument(request, env, suffix, build) {
   return markdownDownload(doc);
 }
 
+/** @param {Request} request @param {Env} env */
 export const apiGetRepairActionImplementationPack = (request, env) =>
   apiRepairActionDocument(request, env, "/implementation.md", buildRepairImplementationPack);
 
+/** @param {Request} request @param {Env} env */
 export const apiGetRepairActionProofReceipt = (request, env) =>
   apiRepairActionDocument(request, env, "/proof.md", async ({ env, access, item, action, report }) => {
     if (!action.rerun_report_id) {
@@ -143,6 +171,7 @@ export const apiGetRepairActionProofReceipt = (request, env) =>
     return buildRepairProofReceipt({ report, item, action, rerunReport: rerun.report });
   });
 
+/** @param {{ job?: { id?: string } | null, report?: { id?: string } }} [resolved] @param {{ items?: any[] }} [queue] items are repair queue items (shared/repair-queue.js builds them untyped) */
 const apiRepairQueueResponseBody = (resolved = {}, queue = {}) => ({
   ok: true,
   audit_id: resolved.job?.id || "",
@@ -152,6 +181,7 @@ const apiRepairQueueResponseBody = (resolved = {}, queue = {}) => ({
   unavailable: false
 });
 
+/** @param {string} rawUrl */
 function apiRepairActionPathParts(rawUrl) {
   const pathname = new URL(rawUrl).pathname;
   const prefix = "/v1/audits/";
@@ -164,9 +194,11 @@ function apiRepairActionPathParts(rawUrl) {
   );
 }
 
+/** @param {Request} request @param {ResolvedAudit} resolved an answer that is not ok */
 const resolvedError = (request, resolved) =>
   jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
 
+/** @param {Env} env @param {ApiAccess} access @param {ExecutionContext | null} ctx @param {ResolvedAudit} resolved an ok answer @param {string} eventType @param {object} action */
 const scheduleWebhook = (env, access, ctx, resolved, eventType, action) =>
   scheduleRepairActionWebhook(
     {

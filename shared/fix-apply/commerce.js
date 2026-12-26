@@ -441,9 +441,16 @@ export function createMagentoAdapter({ request }) {
         ["page", `/cmsPage/search?${search("identifier", slug)}`, (row) => row.id]
       ];
       for (const [kind, path, idOf] of attempts) {
-        const row = /** @type {MagentoRecord | null} @description search paths answer a record with items. */ (
-          await magentoJson(request, connection, "GET", path)
-        )?.items?.[0];
+        const items =
+          /** @type {MagentoRecord | null} @description search paths answer a record with items. */ (
+            await magentoJson(request, connection, "GET", path)
+          )?.items || [];
+        if (items.length > 1)
+          return {
+            ok: false,
+            reason: `More than one Magento ${kind === "page" ? "CMS page" : kind} has the URL key "${slug}", so it isn't clear which one this page is. Change it in the Magento admin.`
+          };
+        const row = items[0];
         if (row)
           return {
             ok: true,

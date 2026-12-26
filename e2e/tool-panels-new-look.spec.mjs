@@ -49,18 +49,17 @@ test("buttons that sit together in a tool's bar rest alike: Download as Copy, Cl
   expect([...new Set([...exampleStyle, ...(await resting(clearTicks))])]).toHaveLength(1);
 });
 
-test("at 320 px the Example and Clear labels line up with the panel heading", async ({ page }) => {
+test("at 320 px the bordered Example and Clear buttons line up with the panel heading by their edge", async ({
+  page
+}) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/?look=new");
   await page.goto("/tools/utm-builder");
   const gap = await page.evaluate(() => {
     const head = document.querySelector(".tool-panel-head");
     const heading = head.querySelector("h2").getBoundingClientRect();
-    const button = head.querySelector("[data-tool-example]");
-    const style = getComputedStyle(button);
-    const text =
-      button.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
-    return { offset: text - heading.left, below: button.getBoundingClientRect().top >= heading.bottom - 1 };
+    const button = head.querySelector("[data-tool-example]").getBoundingClientRect();
+    return { offset: button.left - heading.left, below: button.top >= heading.bottom - 1 };
   });
   expect(gap.below, "the buttons wrap under the heading at this width").toBe(true);
   expect(Math.abs(gap.offset)).toBeLessThanOrEqual(1);

@@ -2,6 +2,11 @@ import { cleanBody, isEmail } from "./outreach-mail.js";
 import { reviewPolicyProblems } from "./review-requests.js";
 import { cleanText } from "./text.js";
 
+/** @typedef {`${string}.`} SettingsError @description A sentence shown to the customer. Never empty, so a truthy check
+ * on `error` tells an error result from a good one. */
+/** @typedef {{ name: string, email: string, phone: string }} Customer */
+/** @typedef {{ subject: string, body: string, sms: string, remindDays: number }} RequestSettings */
+
 export const REVIEW_REQUEST_BATCH_MAX = 500;
 export const REVIEW_REQUEST_DAILY_CAP = Object.freeze({ email: 100, sms: 200 });
 export const REMIND_DAY_CHOICES = Object.freeze([0, 3, 5, 7, 10]);
@@ -9,6 +14,7 @@ export const REASK_DAYS = 90;
 const NAME_MAX = 80;
 const SMS_MAX = 320;
 
+/** @param {unknown} value */
 export function normalizePhone(value) {
   const text = String(value || "").trim();
   if (!/^\+?[0-9 ().-]{7,24}$/.test(text)) return "";
@@ -17,6 +23,7 @@ export function normalizePhone(value) {
   return text.startsWith("+") ? `+${digits}` : digits.startsWith("00") ? `+${digits.slice(2)}` : "";
 }
 
+/** @param {string} line */
 function cells(line) {
   const out = [];
   let cell = "";
@@ -32,10 +39,14 @@ function cells(line) {
   return out.filter(Boolean);
 }
 
+/** @param {unknown} input pasted lines, or rows of { name, email, phone } */
 export function parseCustomers(input) {
   const lines = Array.isArray(input)
-    ? input.map((row) => [row?.name, row?.email, row?.phone].filter(Boolean).join(","))
+    ? /** @type {({ name?: unknown, email?: unknown, phone?: unknown } | null | undefined)[]} */ (input).map((row) =>
+        [row?.name, row?.email, row?.phone].filter(Boolean).join(",")
+      )
     : String(input || "").split(/\r?\n/);
+  /** @type {Customer[]} */
   const customers = [];
   const seen = new Set();
   let skipped = 0;
@@ -60,18 +71,22 @@ export function parseCustomers(input) {
   return { customers, skipped };
 }
 
+/** @param {unknown} name */
 export const firstName = (name) => cleanText(String(name || "").split(/\s+/)[0] || "", 40);
 
+/** @param {unknown} template @param {unknown} name */
 function fill(template, name) {
   return String(template || "").replace(/\{first[ _]name\}/gi, firstName(name) || "there");
 }
 
+/** @param {string} text @param {string | null | undefined} reviewLink @param {string} tracked */
 function withLink(text, reviewLink, tracked) {
   if (reviewLink && text.includes(reviewLink)) return text.split(reviewLink).join(tracked);
   if (text.includes("{review link}")) return text.replace(/\{review link\}/gi, tracked);
   return `${text}\n\n${tracked}`;
 }
 
+/** @param {{ subject: string, body: string, name: unknown, reviewLink?: string | null, tracked: string, unsubscribe: string, reminder?: boolean }} message */
 export function reviewEmail({ subject, body, name, reviewLink, tracked, unsubscribe, reminder = false }) {
   const filled = withLink(fill(body, name), reviewLink, tracked);
   const intro = reminder
@@ -83,6 +98,7 @@ export function reviewEmail({ subject, body, name, reviewLink, tracked, unsubscr
   };
 }
 
+/** @param {{ sms: string, name: unknown, reviewLink?: string | null, tracked: string, reminder?: boolean }} message */
 export function reviewSms({ sms, name, reviewLink, tracked, reminder = false }) {
   const base = reminder
     ? `Reminder: if you have a minute, we'd value your honest review: ${tracked}`
@@ -90,6 +106,9 @@ export function reviewSms({ sms, name, reviewLink, tracked, reminder = false }) 
   return /\bstop\b/i.test(base) ? base : `${base} Reply STOP to opt out.`;
 }
 
+/** @param {{ subject?: unknown, body?: unknown, sms?: unknown, remindDays?: unknown }} [input]
+ * @returns {{ error: SettingsError, settings?: undefined } | { settings: RequestSettings, error?: undefined }}
+ * @description Every review policy message is a full sentence ending in a full stop. */
 export function cleanRequestSettings(input = {}) {
   const subject = cleanText(input.subject || "", 160);
   const body = cleanBody(input.body, 3000);
@@ -98,7 +117,7 @@ export function cleanRequestSettings(input = {}) {
   if (!REMIND_DAY_CHOICES.includes(remindDays)) return { error: "Pick when the reminder goes out." };
   for (const text of [subject, body, sms]) {
     const [problem] = reviewPolicyProblems(text);
-    if (problem) return { error: problem.message };
+    if (problem) return { error: /** @type {SettingsError} */ (problem.message) };
   }
   return { settings: { subject, body, sms, remindDays } };
 }
