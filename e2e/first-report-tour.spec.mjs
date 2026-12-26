@@ -35,8 +35,7 @@ test("the first report shows a short tour once, and it can be skipped @old-look"
   await page.getByRole("button", { name: "Skip tour" }).click();
   await expect(page.locator(".coach-card")).toHaveCount(0);
 
-  const seen = await (await page.request.get("/api/tours")).json();
-  expect(seen.seen).toContain("first-report");
+  await expect.poll(async () => (await (await page.request.get("/api/tours")).json()).seen).toContain("first-report");
 
   await page.evaluate(() => localStorage.clear());
   await page.reload();

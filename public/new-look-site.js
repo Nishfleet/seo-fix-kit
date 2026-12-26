@@ -23,6 +23,16 @@
     const say = (text) => {
       liveText.nodeValue = text;
     };
+    const main = input.closest("main");
+    const inHero = Boolean(box.closest(".hero, .enter"));
+    const showResults = (shown) => {
+      const first = shown ? items.find((item) => !item.hidden && item.getClientRects().length) : empty;
+      const height = window.visualViewport?.height || window.innerHeight;
+      if (!first || first.getBoundingClientRect().bottom <= height) return;
+      const head = document.querySelector(".site-header")?.getBoundingClientRect().bottom || 0;
+      const by = input.getBoundingClientRect().top - head - 12;
+      if (by > 0) window.scrollBy({ top: by, behavior: "instant" });
+    };
     const pick = (id) => {
       for (const section of sections) section.classList.toggle("is-off", Boolean(id) && section.id !== id);
       for (const chip of chips?.children || []) chip.setAttribute("aria-pressed", String(chip.dataset.target === id));
@@ -49,6 +59,10 @@
       empty.hidden = shown > 0;
       if (chips) chips.hidden = !shown;
       say(!query ? "" : shown ? `${shown} ${shown === 1 ? "match" : "matches"}` : "Nothing matches");
+      if (!inHero) return;
+      main.classList.toggle("is-filtering", Boolean(query));
+      live.classList.toggle("sr-only", !query || !shown);
+      if (query) showResults(shown);
     });
     empty.querySelector("[data-filter-clear]")?.addEventListener("click", () => {
       input.value = "";

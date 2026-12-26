@@ -1,7 +1,7 @@
 import { SHOPIFY_AUDIT_SAMPLE } from "../../../shared/shopify-audit-sample.js";
 import { escapeHtml } from "../../../shared/html.js";
 import { trackedEnginesText } from "../../lib/ai-answer-engines.js";
-import { previewFold, publicProductPageHtml } from "./layout.js";
+import { longDate, previewFold, publicProductPageHtml } from "./layout.js";
 
 /** @param {string} attrs @param {string} label @returns {string} */
 const nextLinkItem = (attrs, label) =>
@@ -410,10 +410,7 @@ const storeChartBody = (body, stores) =>
   );
 
 /** @param {string} lead @returns {string} */
-const storeChartLead = (lead) =>
-  lead
-    .replace("On 2026-11-12", "On 12 Nov 2026")
-    .replace(" and the fix — no store is named,", " and the fix. No store is named,");
+const storeChartLead = (lead) => lead.replace(" and the fix — no store is named,", " and the fix. No store is named,");
 
 /** @param {string} body @param {number} stores @returns {string} */
 const storeChart = (body, stores) => {
@@ -430,14 +427,15 @@ const storeChart = (body, stores) => {
         ).join("")}</span><span class="store-count">${count} of ${stores}</span></li>`
     )
     .join("");
-  return `<section class="store-chart" aria-label="How many of ${stores} stores had each problem"><p class="check-example-label">${stores} public Shopify stores, audited 12 Nov 2026</p><h2>How many stores had each problem</h2><ol>${rows}</ol><p class="check-example-note">One square per store. Each count, with the evidence and the fix, is further down this page.</p></section>`;
+  return `<section class="store-chart" aria-label="How many of ${stores} stores had each problem"><p class="check-example-label">${stores} public Shopify stores, audited ${longDate(SHOPIFY_AUDIT_SAMPLE.auditDate)}</p><h2>How many stores had each problem</h2><ol>${rows}</ol><p class="check-example-note">One square per store. Each count, with the evidence and the fix, is further down this page.</p></section>`;
 };
 
 /** @param {string} origin @param {{ newLook?: boolean }} [options] */
 export function shopifySeoAuditHtml(origin, { newLook = false } = {}) {
   const s = SHOPIFY_AUDIT_SAMPLE;
+  const auditDate = newLook ? longDate(s.auditDate) : s.auditDate;
   const lead =
-    `On ${s.auditDate} we audited ${s.completed} public Shopify stores with SEO Fix Kit and counted what the audit found. ` +
+    `On ${auditDate} we audited ${s.completed} public Shopify stores with SEO Fix Kit and counted what the audit found. ` +
     `This page lists the problems that came up most often, each with the evidence the audit recorded and the fix — no store is named, and the free check is one paste away.`;
   const body = `
       <section class="grid three" aria-label="How to start">
@@ -494,7 +492,7 @@ export function shopifySeoAuditHtml(origin, { newLook = false } = {}) {
       </section>
       <section class="band">
         <h2>What this page does not claim</h2>
-        <p>The page does not claim to predict your store: the counts come from ${s.completed} public Shopify stores at one moment (${s.auditDate}), ${s.pagesAudited} pages in total. They are not a prediction for any particular store: a store that audited cleanly on most checks can still fail a check not in this list, and a store with none of these problems still isn’t guaranteed anything. The sample is small, and every store is treated anonymously. The audit reads public pages and files only: it does not log into Shopify admin, does not change themes, apps or settings, and does not guarantee rankings, traffic, indexing or revenue. Results are evidence at the time of the audit.</p>
+        <p>The page does not claim to predict your store: the counts come from ${s.completed} public Shopify stores at one moment (${auditDate}), ${s.pagesAudited} pages in total. They are not a prediction for any particular store: a store that audited cleanly on most checks can still fail a check not in this list, and a store with none of these problems still isn’t guaranteed anything. The sample is small, and every store is treated anonymously. The audit reads public pages and files only: it does not log into Shopify admin, does not change themes, apps or settings, and does not guarantee rankings, traffic, indexing or revenue. Results are evidence at the time of the audit.</p>
       </section>${startBand(origin, "Check a Shopify page", newLook)}
     `;
   const chart = newLook ? storeChart(body, s.completed) : "";
@@ -517,7 +515,7 @@ export function shopifySeoAuditHtml(origin, { newLook = false } = {}) {
     faq: [
       {
         q: "How many stores were audited, and how?",
-        a: `On ${s.auditDate}, ${s.completed} public Shopify stores (from ${s.attempted} attempted), ${s.pagesPerStore} pages each — home page, one product page, one collection page — ${s.pagesAudited} pages in total. Every page was rendered in a real browser and audited with SEO Fix Kit’s engine v${s.engineVersion}. Only counts are published; no store is named.`
+        a: `On ${auditDate}, ${s.completed} public Shopify stores (from ${s.attempted} attempted), ${s.pagesPerStore} pages each — home page, one product page, one collection page — ${s.pagesAudited} pages in total. Every page was rendered in a real browser and audited with SEO Fix Kit’s engine v${s.engineVersion}. Only counts are published; no store is named.`
       },
       {
         q: "Why aren’t the stores named?",

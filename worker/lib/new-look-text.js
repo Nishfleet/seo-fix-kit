@@ -47,7 +47,10 @@ const withClass = (attrs, name) =>
 const LINK_THEN_DOT = /(<a\b[^>]*>(?:(?!<\/a>)[\s\S])*<\/a>)(?: (?:·|&middot;)(?= )|(\.)$)?/g;
 
 /** @param {string} inner */
-const linkItems = (inner) => inner.replace(LINK_THEN_DOT, (whole, link) => `<span class="dot-item">${link}</span>`);
+const linkItems = (inner) =>
+  inner
+    .replace(LINK_THEN_DOT, (whole, link) => `<span class="dot-item">${link}</span>`)
+    .replace(/^\s*([^<]*\S:)\s*/, '<span class="dot-label">$1</span> ');
 
 /** @param {string} html */
 const markDotLinks = (html) =>
