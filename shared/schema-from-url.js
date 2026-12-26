@@ -1,5 +1,5 @@
 import { metaFacts } from "./ai-page-fixes.js";
-import { canonicalJsonLd } from "./fix-apply/ops.js";
+import { canonicalJsonLd, comparableHost } from "./fix-apply/ops.js";
 import { microdataItems } from "./inline-markup.js";
 import { RICH_RESULT_RULES, describeSchemaProblem, structuredDataProblems } from "./site-audit-rules.js";
 
@@ -71,11 +71,19 @@ export function schemaRemixPrompt(template, report, pageUrl) {
   ].join("\n");
 }
 
+/** @param {string} text @param {string} host a lower-case host name without www.
+ * @description True when the text names the host or one of its subdomains, in any letter case. */
+const mentionsHost = (text, host) =>
+  new RegExp(`(^|[^a-z0-9-])${host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9-]|\\.[a-z0-9])`).test(
+    text.toLowerCase()
+  );
+
 export function checkRemixedSchema(payload, { pageUrl, sourceUrl }) {
   const value = canonicalJsonLd(String(payload?.json_ld || ""));
   if (!value) return { ok: false, error: "The rewritten structured data isn't valid JSON." };
   const sourceHost = new URL(sourceUrl).host;
-  if (sourceHost !== new URL(pageUrl).host && value.includes(sourceHost))
+  const sourceSite = comparableHost(sourceUrl);
+  if (sourceSite !== comparableHost(pageUrl) && mentionsHost(value, sourceSite))
     return { ok: false, error: `The rewritten structured data still points at ${sourceHost}.` };
   const problems = structuredDataProblems([value]);
   return {

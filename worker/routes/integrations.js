@@ -13,7 +13,7 @@ import {
   trackerResult
 } from "../../shared/trackers.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
-import { freshGitLabConfig, guardedGitLabFetcher } from "../lib/gitlab.js";
+import { GitLabError, freshGitLabConfig, guardedGitLabFetcher } from "../lib/gitlab.js";
 import { vendorConfigured } from "../lib/vendor-oauth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ignoreRulesFor } from "../lib/ignored-issues.js";
@@ -153,7 +153,8 @@ export async function pushToTracker(request, env, params, options = {}) {
     try {
       config = await freshGitLabConfig(env, request, loaded.access.ownerEmail, config, options.fetcher);
     } catch (error) {
-      return jsonNoStore({ error: String(error?.message || "Reconnect GitLab.") }, 400);
+      if (!(error instanceof GitLabError)) console.error("GitLab sign-in refresh failed", error);
+      return jsonNoStore({ error: error instanceof GitLabError ? error.message : "Reconnect GitLab." }, 400);
     }
   }
   const created = [];

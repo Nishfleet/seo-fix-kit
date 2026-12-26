@@ -148,7 +148,8 @@ async function askDataForSeo(env, keyword, market, hl, fetcher, device = "deskto
         device,
         ...(device === "mobile" ? { os: "android" } : {}),
         depth: 10,
-        load_async_ai_overview: true
+        load_async_ai_overview: true,
+        resolve_poisoned_results: false
       }
     ]),
     signal: AbortSignal.timeout(DATAFORSEO_TIMEOUT_MS)
