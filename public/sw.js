@@ -4,7 +4,7 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 // Built files under /assets/ carry a content hash in their name and never change. Safari revalidates them on
 // every reload (one round trip per file, and module imports chain), so they are served from this cache first.
 const ASSET_CACHE = "sfk-assets-v1";
-const ASSET_PATH = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|svg|png|webp|avif)$/;
+const ASSET_PATH = /^\/assets\/[^/]+-[A-Za-z0-9_-]{7,}\.(?:js|css|woff2?|svg|png|webp|avif)$/;
 const ASSET_LIMIT = 200;
 
 const ASSET_MAX_AGE_MS = 30 * 86_400_000;

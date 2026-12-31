@@ -76,6 +76,24 @@ function workerPageScripts() {
   };
 }
 
+const PRELOAD_HELPER = "\0vite/preload-helper.js";
+const PLAIN_IMPORT = "\0seofixkit-plain-import";
+
+function plainToolImports() {
+  return {
+    name: "seofixkit-plain-tool-imports",
+    apply: "build",
+    enforce: "pre",
+    applyToEnvironment: isClient,
+    resolveId(id, importer) {
+      if (id === PRELOAD_HELPER && importer?.includes("/shared/free-tools/")) return PLAIN_IMPORT;
+    },
+    load(id) {
+      if (id === PLAIN_IMPORT) return "export const __vitePreload = (load) => load();";
+    }
+  };
+}
+
 // Only the live checkers need ./live.js, so the script fetches it on their
 // pages alone, through ./live-lazy.js.
 // The browser's free-tools script never reads a tool's page copy (the Worker
@@ -236,9 +254,11 @@ export default defineConfig({
     cloudflare(),
     siteStylesheet(),
     workerPageScripts(),
+    plainToolImports(),
     slimToolCatalog(),
     prerenderHomepage(),
     workspaceEarlyStart(),
     newHomeEarlyStart()
-  ]
+  ],
+  environments: { client: { build: { rolldownOptions: { output: { chunkFileNames: "assets/[name]-[hash:7].js" } } } } }
 });
