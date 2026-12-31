@@ -1,3 +1,5 @@
+import { pathAndQuery as pathOf } from "./url.js";
+
 /** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {ReturnType<typeof carouselFacts>} CarouselFacts */
@@ -46,15 +48,6 @@ const typesOf = (node) =>
     String(type).replace(/^https?:\/\/schema\.org\//i, "")
   );
 
-/** @param {string | undefined} value */
-const pathOf = (value) => {
-  try {
-    const url = new URL(String(value));
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return String(value || "");
-  }
-};
 /** @param {string[]} items @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");

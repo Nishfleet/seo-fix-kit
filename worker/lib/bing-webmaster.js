@@ -6,6 +6,7 @@ import { openSecret, sealingConfigured, sealSecret } from "./google.js";
 import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { cleanText } from "./text.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { sha256Hex as sha256HexOf } from "../../shared/hash.js";
 
 /** @typedef {{ owner_email: string, api_key_enc: string, key_hint?: string | null, status: string, last_error?: string | null, created_at?: string, updated_at?: string, last_used_at?: string | null }} BingConnection A bing_webmaster_connections row */
 /** @typedef {{ siteUrl: string, verified: boolean }} BingSite */
@@ -350,12 +351,6 @@ const BING_HISTORY_TABLE = { table: "bing_search_history" };
 const BING_ORGANIC_PREFIX = "bing-organic/";
 const BING_ORGANIC_KEEP_MS = 2 * 24 * 60 * 60 * 1000;
 const BING_ORGANIC_PRUNE_PAGES = 5;
-
-/** @param {string} value */
-async function sha256HexOf(value) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 /** @param {string} ownerEmail */
 async function bingOrganicOwnerPrefix(ownerEmail) {

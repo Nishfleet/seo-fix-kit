@@ -1,3 +1,5 @@
+import { pathAndQuery as pathOf } from "./url.js";
+
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
 /** @typedef {ReturnType<typeof presenceFacts>} PresenceFacts */
@@ -23,15 +25,6 @@ const PRO_TYPES =
   /^(?:LegalService|Attorney|Notary|FinancialService|AccountingService|InsuranceAgency|BankOrCreditUnion|AutoInsurance)$/i;
 const PERSON_TYPES = /^(?:Person|Attorney)$/i;
 
-/** @param {string | undefined} value */
-const pathOf = (value) => {
-  try {
-    const url = new URL(String(value));
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return String(value || "");
-  }
-};
 /** @param {string[]} items
  * @param {number} [limit] */
 const listed = (items, limit = LIST) =>

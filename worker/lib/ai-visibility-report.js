@@ -1,14 +1,9 @@
 import { clientAiVisibility } from "../../shared/ai-visibility-report.js";
 import { siteFromRow } from "./ai-visibility.js";
 import { parseJson } from "./text.js";
+import { stripWww as bare } from "../../shared/url.js";
 
 const RUNS = 12;
-
-/** @param {string} host */
-const bare = (host) =>
-  String(host || "")
-    .toLowerCase()
-    .replace(/^www\./, "");
 
 /** @param {Env} env
  * @param {string} owner

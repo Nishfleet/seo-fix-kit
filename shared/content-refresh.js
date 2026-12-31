@@ -1,4 +1,5 @@
 import { pageKey } from "./search-data.js";
+import { pathOnly as pathOf } from "./url.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -159,15 +160,6 @@ export function buildContentRefresh({ pages = [], searchPerformance = null, find
     pageTypes
   };
 }
-
-/** @param {string} url */
-const pathOf = (url) => {
-  try {
-    return new URL(url).pathname || "/";
-  } catch {
-    return String(url || "");
-  }
-};
 
 /** @param {Pick<ReturnType<typeof buildContentRefresh>, "refreshQueue"> | null | undefined} refresh */
 export function contentRefreshRepairs(refresh) {

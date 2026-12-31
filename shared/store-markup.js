@@ -1,4 +1,5 @@
 import { cleanText } from "./text.js";
+import { shortPath as pathOf } from "./url.js";
 
 /** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
 /** @typedef {import("./vertical-rules.js").JsonValue} JsonValue */
@@ -64,15 +65,6 @@ const listed = (items) =>
   items.slice(0, LIST).join(", ") + (items.length > LIST ? ` and ${items.length - LIST} more` : "");
 /** @param {number} count @param {string} word */
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-/** @param {string} [value] */
-const pathOf = (value = "") => {
-  try {
-    const url = new URL(value);
-    return `${url.pathname}${url.search}`.slice(0, 80) || "/";
-  } catch {
-    return String(value).slice(0, 80);
-  }
-};
 /** @param {string} [value] */
 const urlKey = (value = "") => {
   try {

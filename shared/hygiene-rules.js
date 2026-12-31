@@ -8,6 +8,7 @@ import { technicalFacts } from "./technical-rules.js";
 import { complianceFacts } from "./compliance-rules.js";
 import { aiActFacts } from "./ai-act-rules.js";
 import { isFlashcardQuiz } from "./site-audit-rules.js";
+import { verifiedIssue as finding } from "./finding.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").StaticPageFacts} StaticPageFacts */
@@ -275,11 +276,6 @@ export function snippetRestriction(value = "") {
   if (/\bnosnippet\b/.test(text)) return "nosnippet";
   if (/max-snippet\s*:\s*0\b/.test(text)) return "max-snippet:0";
   return "";
-}
-
-/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
-function finding(severity, title, why, evidence, fix, extra = {}) {
-  return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
 }
 
 /** @param {{ pages?: AuditPage[] }} [input] */

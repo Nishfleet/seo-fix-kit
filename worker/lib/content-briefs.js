@@ -1,5 +1,6 @@
 import { cleanBriefOverrides, customiseBrief } from "../../shared/brief-overrides.js";
 import { currentAccountEmail } from "./email-change.js";
+import { sha256Hex } from "../../shared/hash.js";
 
 /** @typedef {{ token: string, mode: string, createdAt: string }} BriefShare */
 /** @typedef {{ id: string, keyword: string, market?: unknown, site?: string | null, checkedAt?: string | null, status?: string, score?: number | null, updatedAt?: string, draftAt?: string, from?: string, reportId?: string, customised?: boolean, share?: BriefShare | null }} BriefEntry A brief in the owner's index */
@@ -19,12 +20,6 @@ const HISTORY_GAP_MS = 10 * 60000;
 const CUT_GAP_MS = 2 * 60000;
 const SHRINK_SHARE = 0.3;
 const SHRINK_MIN_WORDS = 20;
-
-/** @param {string} text */
-export async function sha256Hex(text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 /** @param {unknown} ownerEmail */
 export const briefFolder = async (ownerEmail) =>
@@ -562,3 +557,5 @@ export async function deleteOwnerBriefs(env, ownerEmail) {
   for (let at = 0; at < keys.length; at += 1000) await env.REPORTS.delete(keys.slice(at, at + 1000));
   return keys.length;
 }
+
+export { sha256Hex };

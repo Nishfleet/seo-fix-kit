@@ -7,6 +7,7 @@ import {
   intentMismatches,
   passageCitability
 } from "./content-signals.js";
+import { pathOnly as pathOf } from "./url.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -31,14 +32,6 @@ const CREDENTIALS =
   /\b(ph\.?d|m\.?d\.?|d\.?o\.?|rn|np|pharm\.?d|cpa|cfa|cfp|j\.?d\.?|esq\.?|mba|msc|bsc|p\.?eng|chartered|certified|licensed|accredited|board[- ]certified|\d+\+? years? (of )?(experience|in the field)|former [a-z]+ (at|for)|(senior|lead|head of|principal) [a-z]+)\b/i;
 const NOT_CHECKOUT = /\/(checkout|cart|basket|account|my-account|billing|payment)(\/|$)/i;
 
-/** @param {string} url */
-const pathOf = (url) => {
-  try {
-    return new URL(url).pathname || "/";
-  } catch {
-    return String(url || "");
-  }
-};
 /** @param {string[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];

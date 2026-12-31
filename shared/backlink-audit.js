@@ -1,7 +1,7 @@
 import { isAssetUrl } from "./backlinks.js";
 import { fetchPublicUrl, isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
 import { cleanText, splitDelimitedLine } from "./text.js";
-import { absoluteUrl, bareHost, safeOrigin, stripHash } from "./url.js";
+import { absoluteUrl, bareHost, safeOrigin, stripHash, bareHost as comparableHost } from "./url.js";
 
 const MAX_BACKLINK_ROWS = 100;
 const FETCH_TIMEOUT_MS = 7000;
@@ -432,15 +432,6 @@ export function normalizeUrlForComparison(value = "") {
     return String(value || "");
   }
 }
-
-/** @param {string} value */
-const comparableHost = (value) => {
-  try {
-    return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-};
 
 /** @param {string} href
  * @param {{ targetUrl: string, anyPage?: boolean }} row */

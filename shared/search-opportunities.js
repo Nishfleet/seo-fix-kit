@@ -2,6 +2,7 @@ import { hasNoindex } from "./robots-directives.js";
 // upstream: analyses and thresholds adapted from the google-search-console skill in github.com/Illyism/seo-skills (MIT License, Copyright (c) 2026 Ilias Ism).
 import { goldenPages } from "./golden-pages.js";
 import { hostKey, pageKey } from "./search-data.js";
+import { pathOnly as path } from "./url.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").RepairPlanItem} RepairPlanItem */
@@ -621,15 +622,6 @@ export function unseenCrawledPages(pages = [], seenKeys = null) {
 const pct = (value) => `${Math.round(value * 1000) / 10}%`;
 /** @param {number | undefined} value */
 const count = (value) => new Intl.NumberFormat("en-US").format(Math.round(value || 0));
-/** @param {string | undefined} url */
-const path = (url) => {
-  try {
-    return new URL(String(url)).pathname || "/";
-  } catch {
-    return String(url || "");
-  }
-};
-
 const PLAIN_CANNIBALIZATION_FIX =
   "Pick one page per search. Merge overlapping pages with a single 301, fix canonicals and URL variants, or retitle the pages so each targets a clearly different search.";
 

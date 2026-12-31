@@ -1,3 +1,6 @@
+import { pathAndQuery as pathOf } from "./url.js";
+import { verifiedIssue as finding } from "./finding.js";
+
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").EmailDns} EmailDns */
 /** @typedef {import("./audit/types").SiteSignals} SiteSignals */
@@ -12,21 +15,6 @@ const MAX_APPS = 3;
 /** @param {string[]} items @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
-
-/** @param {string | undefined} value */
-const pathOf = (value) => {
-  try {
-    const url = new URL(String(value));
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return String(value || "");
-  }
-};
-
-/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
-function finding(severity, title, why, evidence, fix, extra = {}) {
-  return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
-}
 
 /** @param {AuditPage} page @returns {Partial<SiteSignals>} */
 const signals = (page) => page.static?.hygiene?.technical?.signals || {};

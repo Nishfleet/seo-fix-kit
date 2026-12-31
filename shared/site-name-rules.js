@@ -1,3 +1,5 @@
+import { pathAndQueryOrRoot as pathOf } from "./url.js";
+
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {{ kind?: string, url?: string, ok?: boolean, meta?: { width: number, height: number } }} ImageProbe */
 
@@ -22,16 +24,6 @@ const comparable = (value) =>
   clean(value)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "");
-/** @param {string} url */
-const pathOf = (url) => {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.pathname}${parsed.search}` || "/";
-  } catch {
-    return String(url || "");
-  }
-};
-
 /** @param {unknown} value the logo property of an Organization node
  * @param {string} [base] */
 function logoUrl(value, base) {

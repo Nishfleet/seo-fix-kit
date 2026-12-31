@@ -1,6 +1,7 @@
 import { hasNoindex } from "./robots-directives.js";
 import { AD_PIXELS, APPOINTMENT_PATH } from "./vertical-rules.js";
 import { inlineSchemaJson } from "./inline-markup.js";
+import { verifiedIssue as finding } from "./finding.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
@@ -57,11 +58,6 @@ const number = (value) => {
   const parsed = Number(String(value ?? "").replace(/[^\d.]/g, ""));
   return Number.isFinite(parsed) && String(value ?? "").trim() !== "" ? parsed : null;
 };
-
-/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
-function finding(severity, title, why, evidence, fix, extra = {}) {
-  return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
-}
 
 /** @param {string} html */
 function schemaFacts(html) {

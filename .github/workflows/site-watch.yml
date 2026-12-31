@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: production
+      deployment: false
     timeout-minutes: 200
     env:
       BACKLINKS_EXTRA_TARGETS: ${{ vars.BACKLINKS_EXTRA_TARGETS }}
@@ -34,6 +35,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+      - name: Check R2 access
+        id: access
+        run: node server/build-backlinks.js access
       - run: npm ci --omit=dev --ignore-scripts
+        if: steps.access.outputs.ready == 'true'
       - name: Read sitemaps and feeds
+        if: steps.access.outputs.ready == 'true'
         run: node --max-old-space-size=4096 server/watch-sites.js --minutes 180

@@ -1,3 +1,5 @@
+import { pathAndQuery as pathOf } from "./url.js";
+
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {ReturnType<typeof aiActFacts>} AiActFacts */
 
@@ -39,16 +41,6 @@ const AI_LABEL =
   /\b(?:ai[- ]generated|generated (?:by|with|using) (?:ai|artificial intelligence|a language model)|(?:written|produced|created|drafted) (?:by|with|using) (?:the help of )?(?:ai|artificial intelligence|chatgpt|a language model)|ai[- ]assisted|ai[- ]written|this (?:article|story|summary) (?:was|is) (?:generated|written|produced) (?:by|with) ai)\b/i;
 const NEWS_TYPE =
   /^(?:NewsArticle|ReportageNewsArticle|AnalysisNewsArticle|OpinionNewsArticle|BackgroundNewsArticle|ReviewNewsArticle|LiveBlogPosting)$/;
-
-/** @param {string | undefined} value */
-const pathOf = (value) => {
-  try {
-    const url = new URL(String(value));
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return String(value || "");
-  }
-};
 
 /** @param {string[]} items
  * @param {number} [limit] */
