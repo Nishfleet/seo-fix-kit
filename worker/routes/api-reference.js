@@ -419,7 +419,7 @@ const foldedOperationHtml = (operation, origin, common) => {
   return `
 <article class="api-op" id="${operation.operationId}">${operationHeading(operation)}<p><strong>${text(operation.summary)}.</strong> ${prose(lead)}</p><details class="api-fold api-more"><summary>${foldLabel(count)}</summary>${
     rest ? `<p>${prose(rest)}</p>` : ""
-  }${rows ? `<h4>Parameters</h4><ul class="api-param-list">${rows}</ul>` : ""}${responsesHtml(operation, common)}${sdkLine(operation)}</details><details class="api-fold api-examples" open><summary>${response ? "Examples" : "Example"}</summary><h4>Request</h4>${requestBlock(operation, request, breakable)}${
+  }${rows ? `<h4>Parameters</h4><ul class="api-param-list">${rows}</ul>` : ""}${responsesHtml(operation, common)}${sdkLine(operation).replace(" · ", "&nbsp;· ")}</details><details class="api-fold api-examples" open><summary>${response ? "Examples" : "Example"}</summary><h4>Request</h4>${requestBlock(operation, request, breakable)}${
     response
       ? `<h4 class="api-response-title">Response <code>${response.status}</code></h4><details class="api-fold api-response"><summary><span>Response <code>${response.status}</code></span></summary>${codeBlock(`${operation.summary} response example`, exampleJson(response.example))}</details>`
       : ""

@@ -63,7 +63,7 @@ export const FEATURE_PAGES = [
       src: "/features/ai-answer-tracking.webp",
       width: 913,
       height: 742,
-      small: { width: 592, height: 1539 },
+      small: { width: 592, height: 1554 },
       phone: { width: 780, height: 1499 },
       alt: "AI visibility in SEO Fix Kit for fernwaysupply.example: named in 13 of 32 answers, the share of mentions for each brand, and each question per engine",
       caption: EXAMPLE

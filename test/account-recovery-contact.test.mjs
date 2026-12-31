@@ -777,3 +777,17 @@ test("one network can ask to recover 10 times an hour", async () => {
   assert.equal(blocked.status, 429);
   assert.match(blocked.text, /Too many recovery requests from this network/);
 });
+
+test("a refused recovery request keeps both addresses and marks the one that is wrong", async () => {
+  const { env } = world();
+  const refused = await call(env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: "a@b" } });
+  assert.equal(refused.status, 400);
+  const input = (id) => refused.text.match(new RegExp(`<input id="${id}"[^>]*>`))[0];
+  assert.match(
+    input("recovery-contact"),
+    /value="a@b" aria-invalid="true" aria-describedby="recovery-error" autofocus/
+  );
+  assert.match(input("recovery-account"), new RegExp(`value="${OWNER}"`));
+  assert.doesNotMatch(input("recovery-account"), /aria-invalid/);
+  assert.match(refused.text, /<p role="alert" id="recovery-error">/);
+});

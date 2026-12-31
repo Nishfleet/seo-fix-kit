@@ -16,7 +16,7 @@ const SENTENCE_PAGES = [
   "/vs/screaming-frog"
 ];
 const SENTENCE_LINKS =
-  "main :is(.check-list li:not(:has(> .check-sev)), .link-line, .skill-grid li > p:last-child, .pick-list + p, p.dot-links + p, td[data-label='Starting price'], .feature-see) > a:not(.btn)";
+  "main :is(.check-list li:not(:has(> .check-sev)), .link-line, .pick-list + p, p.dot-links + p, td[data-label='Starting price'], .feature-see) > a:not(.btn)";
 
 async function open(page, path, width, height = 900) {
   await page.setViewportSize({ width, height });

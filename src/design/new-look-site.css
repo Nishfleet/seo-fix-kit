@@ -1012,6 +1012,12 @@
   padding: 16px 0 0;
 }
 
+@media (max-width: 999px) {
+  :root[data-look="new"] body[data-site-header] main .check-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 760px) {
   :root[data-look="new"] body[data-site-header] main .check-facts {
     grid-template-columns: minmax(0, 1fr);
@@ -1728,7 +1734,7 @@
 
 :root[data-look="new"] body[data-site-header] main .row-list span {
   font-size: 14px;
-  grid-column: 1;
+  grid-column: 1 / -1;
 }
 
 :root[data-look="new"] body[data-site-header] main .row-list em {
@@ -3789,6 +3795,13 @@
   row-gap: 8px;
 }
 
+/* The skill's name and its link sit one above the other, so no line starts with a separator. */
+:root[data-look="new"] body[data-site-header] main .skill-grid > li > .skill-foot {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+}
+
 :root[data-look="new"] body[data-site-header] main .skill-grid > li > p:last-child > a::after {
   border-radius: var(--radius-lg);
   content: "";
@@ -4610,6 +4623,12 @@
   main
   :is(.check-list > li, .demo-issue-body, .demo-score-fold, .check-example-note, .split-note) {
   max-width: 68ch;
+}
+
+/* A long heading over such a list wraps before it runs past the list's rules. */
+:root[data-look="new"] body[data-site-header] main .band > h2.list-heading {
+  max-width: 640px;
+  text-wrap: balance;
 }
 
 /* What is on screen when the page loads paints at full strength from the HTML, so the largest paint never waits for
@@ -5668,6 +5687,16 @@
     grid-column: 2;
     max-width: 68ch;
   }
+
+  /* On its tinted panel the card fills the column, so the panel's two side paddings match. */
+  :root[data-look="new"] body[data-site-header] main .changelog-week[data-band] > :not(h2) {
+    max-width: none;
+  }
+}
+
+/* A week heading breaks before its date, never inside it. */
+:root[data-look="new"] body[data-site-header] main .changelog-week > h2 time {
+  white-space: nowrap;
 }
 
 /* Blog: the brand name in the byline never breaks across lines. */

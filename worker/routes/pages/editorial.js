@@ -84,7 +84,7 @@ export const comparisonHtml = (origin, slug, { newLook = false } = {}, prices = 
         ${strengths}
       </section>
       <section class="band" id="switching">
-        <h2>Why teams look for ${articleFor(page.rival)} ${escapeHtml(page.rival)} alternative</h2>
+        <h2${newLook ? ' class="list-heading"' : ""}>Why teams look for ${articleFor(page.rival)} ${escapeHtml(page.rival)} alternative</h2>
         <ul class="check-list">${listItems(page.whySwitch)}</ul>
       </section>${comparisonCosts(origin, page, prices)}
       <section class="band">
