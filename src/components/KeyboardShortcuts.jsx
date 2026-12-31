@@ -12,6 +12,7 @@ import {
 
 const CommandMenu = lazy(() => import("./CommandMenu.jsx"));
 
+const HELD_BY_DIALOG = ["pending", "go", "move", "row"];
 const TYPING = "input, textarea, select, [contenteditable='true'], [contenteditable='']";
 
 function visible(element) {
@@ -85,6 +86,7 @@ export function KeyboardShortcuts() {
         return;
       }
       if (action.type === "cancel") return;
+      if (HELD_BY_DIALOG.includes(action.type) && document.querySelector("dialog:modal")) return;
       event.preventDefault();
       if (action.type === "jump") setMenu((open) => (open === "jump" ? "" : "jump"));
       else if (action.type === "help") setMenu("help");
