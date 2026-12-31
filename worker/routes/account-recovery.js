@@ -14,6 +14,7 @@ import {
   startRecovery
 } from "../lib/account-recovery.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { cleanNewEmail } from "../lib/email-change.js";
 import { jsonNoStore } from "../lib/http.js";
 import { checkQuotaSet, requestNetworkHash } from "../lib/security.js";
 import { hourWindow } from "../lib/text.js";
@@ -149,15 +150,26 @@ async function finishRecoveryInvite(request, env) {
 
 const ASKS_PER_NETWORK_HOUR = 10;
 
-/** @param {URL} url @param {string} [error] */
-const askForm = (url, error = "") =>
-  `${error ? `<p role="alert">${escapeHtml(error)}</p>` : ""}<form method="post" action="/account/recovery" style="display:grid;gap:12px">
+/** @param {{ name: string, value: string }} input @param {string} first */
+const refusedAttrs = ({ name, value }, first) =>
+  cleanNewEmail(value)
+    ? ""
+    : ` aria-invalid="true" aria-describedby="recovery-error"${name === first ? " autofocus" : ""}`;
+
+/** @param {URL} url @param {string} [error] @param {{ account: string, contact: string }} [typed] the addresses a refused send carried */
+const askForm = (url, error = "", typed) => {
+  const fields = typed ? Object.entries(typed).map(([name, value]) => ({ name, value })) : [];
+  const first = fields.find(({ value }) => !cleanNewEmail(value))?.name || "";
+  const attrs = (/** @type {"account" | "contact"} */ name) =>
+    typed ? ` value="${escapeHtml(typed[name])}"${refusedAttrs({ name, value: typed[name] }, first)}` : "";
+  return `${error ? `<p role="alert" id="recovery-error">${escapeHtml(error)}</p>` : ""}<form method="post" action="/account/recovery" style="display:grid;gap:12px">
   <label for="recovery-account">The account’s email</label>
-  <input id="recovery-account" name="account" type="email" autocomplete="off" required />
+  <input id="recovery-account" name="account" type="email" autocomplete="off" required${attrs("account")} />
   <label for="recovery-contact">Your email</label>
-  <input id="recovery-contact" name="contact" type="email" autocomplete="email" required />
+  <input id="recovery-contact" name="contact" type="email" autocomplete="email" required${attrs("contact")} />
   <button class="btn btn-primary" type="submit">Email me a link</button>
 </form>`;
+};
 
 /** @param {Request} request */
 async function showRecoveryStart(request) {
@@ -185,13 +197,18 @@ async function askRecovery(request, env) {
     }
   ]);
   if (!quota.ok) return page(url, { title: "Recover an account", message: "", action: askForm(url, quota.error) }, 429);
+  const account = String(form?.get("account") || "").trim();
   const result = await askToRecover(env, {
-    accountEmail: String(form?.get("account") || ""),
+    accountEmail: account,
     contactEmail: contact,
     origin: url.origin
   });
   if (!result.ok)
-    return page(url, { title: "Recover an account", message: "", action: askForm(url, result.error || "") }, 400);
+    return page(
+      url,
+      { title: "Recover an account", message: "", action: askForm(url, result.error || "", { account, contact }) },
+      400
+    );
   return page(url, {
     title: "Check your email",
     message: `If ${escapeHtml(contact)} is the recovery contact for that account, we’ve emailed it a link. Nothing happens until you open it.`

@@ -85,7 +85,7 @@ function typesetMain(html) {
       let next = text.includes("'") ? curlyApostrophes(text) : text;
       if (headings) next = next.replace(/SEO Fix Kit/g, "SEO\u00a0Fix\u00a0Kit");
       const parent = open.at(-1);
-      if (parent?.name === "p" && parent.dotLinks) next = next.replace(/ · /g, "\u00a0· ");
+      if (parent?.name === "p") next = next.replace(/ · /g, "\u00a0· ");
       out.push(next === text ? token : encode(next));
       continue;
     }

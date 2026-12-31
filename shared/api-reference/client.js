@@ -158,6 +158,7 @@ function followSections() {
   nav.addEventListener("focusout", ({ relatedTarget }) => {
     if (relatedTarget && !nav.contains(relatedTarget)) close();
   });
+  onpointerup = ({ target }) => nav.contains(target) || close();
   let opened;
   const arrive = () => {
     const link = pairs.find(([, target]) => target.id === hashId(location.hash))?.[0];
@@ -221,7 +222,7 @@ function followSections() {
 function examplesBeside() {
   const folds = document.querySelectorAll("main details.api-examples");
   if (!folds.length) return;
-  const wide = window.matchMedia(CODE_BESIDE);
+  const wide = matchMedia(CODE_BESIDE);
   const fit = () => {
     for (const fold of folds) fold.open = wide.matches;
   };
@@ -238,7 +239,7 @@ function enhance() {
     language = next;
     saveLanguage(next);
     for (const view of views) view(next);
-    if (from && top !== undefined) window.scrollBy(0, from.getBoundingClientRect().top - top);
+    if (from && top !== undefined) scrollBy(0, from.getBoundingClientRect().top - top);
   };
   document.querySelectorAll("main .code-wrap[data-request]").forEach((wrap, index) => {
     const view = requestTabs(wrap, index, select);
@@ -246,7 +247,7 @@ function enhance() {
   });
   for (const view of views) view(language);
   document.querySelectorAll("main .code-wrap").forEach(addCopyButton);
-  if (window.matchMedia(PHONE).matches)
+  if (matchMedia(PHONE).matches)
     for (const fold of document.querySelectorAll("main details.api-fold")) fold.open = false;
   examplesBeside();
   followHash();
