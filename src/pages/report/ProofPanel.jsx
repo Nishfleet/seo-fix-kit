@@ -142,7 +142,8 @@ function GoalForm({ reportId, onSaved }) {
         event.preventDefault();
         const day = parseDay(by);
         setBadDate(day === null);
-        if (day === null) return;
+        if (day === null) return document.getElementById("goal-by")?.focus();
+        if (day) setBy(dayLabel(day));
         save.mutate(day);
       })}
     >
@@ -189,7 +190,12 @@ function GoalForm({ reportId, onSaved }) {
           {`Write the date like ${exampleDay()}.`}
         </p>
       )}
-      <BusyButton className="app-button" disabled={save.isPending} type="submit">
+      <BusyButton
+        className="app-button"
+        disabled={save.isPending}
+        onMouseDown={(event) => event.preventDefault()}
+        type="submit"
+      >
         Save goal
       </BusyButton>
       {save.error && (

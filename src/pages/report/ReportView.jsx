@@ -1723,6 +1723,15 @@ function InsightsReady({ report, panels, children }) {
   return children;
 }
 
+/** @param {() => void} move
+ * @description Runs a focus move at once, or once every modal dialog has closed: the page behind one is inert, and a
+ *   drawer whose panel a switch just hid closes only after that switch is drawn. */
+function onceNoModal(move) {
+  const modal = document.querySelector("dialog:modal");
+  if (modal) modal.addEventListener("close", () => onceNoModal(move), { once: true });
+  else move();
+}
+
 /** @description One report view. Views that aren't open draw at idle priority with their effects paused, so the open
  *   view draws first and a view you open next is ready and keeps its state. The open view comes from the tabs above
  *   by context, so a switch changes only which view shows, and leaves each view's own tree as it was. The tab row
@@ -1840,20 +1849,24 @@ function ReportTabs({
     window.scrollTo(0, isView(shownView) && location.type !== "POP" ? 0 : kept);
     if (isView(shownView) || (focusNext.current !== shownView && location.type !== "POP")) return;
     focusNext.current = "";
-    focusTab(shownView, byShortcut.current);
+    const shortcut = byShortcut.current;
+    onceNoModal(() => focusTab(shownView, shortcut));
   });
 
   useEffect(() => {
     const target = focusNext.current;
     if (!target || target !== active) return;
+    const shortcut = byShortcut.current;
     if (isView(target)) {
       if (shownView !== target) return;
       focusNext.current = "";
-      if (!document.getElementById(`report-panel-${target}`)?.contains(document.activeElement))
-        focusArrival(viewRef.current, byShortcut.current);
+      onceNoModal(() => {
+        if (!document.getElementById(`report-panel-${target}`)?.contains(document.activeElement))
+          focusArrival(viewRef.current, shortcut);
+      });
     } else if (!isView(shownView)) {
       focusNext.current = "";
-      focusTab(target, byShortcut.current);
+      onceNoModal(() => focusTab(target, shortcut));
     }
   });
 

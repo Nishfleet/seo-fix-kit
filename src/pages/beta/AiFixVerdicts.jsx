@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { EmptyState } from "../../components/look/Look.jsx";
 import { shortDate } from "../../lib/look-date.js";
@@ -58,6 +58,7 @@ export function AiFixVerdicts({ host }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState("");
   const [wrong, setWrong] = useState(false);
+  const dayField = useRef(/** @type {HTMLInputElement | null} */ (null));
   const day = parseDay(text);
   const query = useQuery({
     queryKey: queryKeys.aiFixVerdicts(host, picked),
@@ -76,6 +77,7 @@ export function AiFixVerdicts({ host }) {
           event.preventDefault();
           setWrong(Boolean(text.trim()) && !day);
           if (day || !text.trim()) setPicked(day);
+          else dayField.current?.focus();
         }}
       >
         <label htmlFor={`aiv-verdict-day-${host}`}>Or judge a day</label>
@@ -90,6 +92,7 @@ export function AiFixVerdicts({ host }) {
             setWrong(false);
           }}
           placeholder={`e.g. ${exampleDay()}`}
+          ref={dayField}
           spellCheck={false}
           type="text"
           value={text}
