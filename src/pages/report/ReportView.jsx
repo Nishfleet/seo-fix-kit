@@ -53,6 +53,7 @@ import { CrawlInventoryPanel, RenderedCrawlScalePanel, CrawlIntelligencePanel } 
 import { FindingItem, PageProof, ProblemBody, ProblemRow } from "./FindingItems.jsx";
 import { PageSummaryTable } from "./PageTable.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
+import { publishReportTabs } from "../../lib/report-tabs.js";
 import { DeltaIssueColumn, ReportDeltaPanel, RemediationBriefPanel } from "./HistoryPanels.jsx";
 import { ReportLanguagePicker } from "./ReportLanguagePicker.jsx";
 import {
@@ -1905,6 +1906,9 @@ function ReportTabs({
     openedFirst.current = true;
     if (!location.hash) select(openFirst);
   });
+
+  const listed = JSON.stringify(tabs.map((tab) => ({ key: tab.key, label: (newLook && tab.title) || tab.label })));
+  useEffect(() => publishReportTabs(JSON.parse(listed)), [listed]);
 
   useEffect(() => {
     function onTab(event) {
