@@ -1,6 +1,7 @@
 import { Link } from "../../lib/router.jsx";
 import { openJumpMenu } from "../../lib/shortcuts.js";
 import "../../design/problem-page-new.css";
+import { retryKeepingFocus, takeRetryFocus } from "../../lib/focus-revealed.js";
 
 const KINDS = {
   notFound: {
@@ -55,7 +56,12 @@ export function ProblemPage({ kind = "notFound", detail = "", onRetry = null, ba
         <div className="nl-problem-actions">
           {onRetry ? (
             <>
-              <button className="app-button" onClick={onRetry} type="button">
+              <button
+                className="app-button"
+                onClick={(event) => retryKeepingFocus(event.currentTarget, onRetry)}
+                ref={takeRetryFocus}
+                type="button"
+              >
                 Try again
               </button>
               <Link className="app-button-secondary" to={target.to}>

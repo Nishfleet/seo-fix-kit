@@ -3771,7 +3771,22 @@
 
 :root[data-look="new"]
   .nl-ghost
-  :is(h2, h3, p, legend, label, a, button, summary, select, .app-switch, td > span, .agency-nl-muted, th) {
+  :is(
+    h2,
+    h3,
+    p,
+    legend,
+    label,
+    a,
+    button,
+    input:not([type="checkbox"], [type="radio"]),
+    summary,
+    select,
+    .app-switch,
+    td > span,
+    .agency-nl-muted,
+    th
+  ) {
   background: var(--surface-strong) !important;
   border-radius: 4px;
   box-shadow: none;
@@ -3782,8 +3797,23 @@
   border-radius: 4px;
 }
 
-:root[data-look="new"] .nl-ghost :is(input, svg, .app-switch > span, p > span, label > span) {
+:root[data-look="new"]
+  .nl-ghost
+  :is(
+    input:is([type="checkbox"], [type="radio"]),
+    svg,
+    .help-link,
+    .settings-title-row summary,
+    .app-switch > span,
+    p > span,
+    label > span
+  ) {
   visibility: hidden;
+}
+
+/* A control inside a paragraph is part of the paragraph's bar, not a second bar over it. */
+:root[data-look="new"] .nl-ghost p :is(a, button):not([hidden]) {
+  background: none !important;
 }
 
 :root[data-look="new"] .nl-ghost .audit-widget-preview-box {

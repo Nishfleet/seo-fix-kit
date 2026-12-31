@@ -1,0 +1,78 @@
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+
+test.use({ allowFailedRequests: true });
+
+/** @param {import("@playwright/test").Page} page @param {string | RegExp} url @param {string} method */
+const refuse = (page, url, method) =>
+  page.route(url, (route) =>
+    route.request().method() === method
+      ? route.fulfill({ status: 409, json: { ok: false, error: "That was refused." } })
+      : route.fallback()
+  );
+
+/** @description The refusal is shown under the control that was pressed, close enough to be seen with it.
+ * @param {import("@playwright/test").Page} page @param {import("@playwright/test").Locator} control */
+async function expectAnswerUnder(page, control) {
+  const answer = page.getByRole("alert").filter({ hasText: "That was refused." });
+  await expect(answer).toHaveCount(1);
+  await expect
+    .poll(async () => {
+      const [from, to] = [await control.boundingBox(), await answer.boundingBox()];
+      const gap = (to?.y ?? 0) - ((from?.y ?? 0) + (from?.height ?? 0));
+      return gap >= 0 && gap <= 40;
+    })
+    .toBe(true);
+}
+
+/** @param {import("@playwright/test").Page} page @param {import("@playwright/test").APIRequestContext} request
+ * @param {import("@playwright/test").TestInfo} testInfo */
+async function ownerWithSite(page, request, testInfo) {
+  const email = uniqueEmail(testInfo, "refused");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  await request.post("/__e2e/site", { data: { ownerEmail: email } });
+  return email;
+}
+
+test("a refused pause or removal of a site is answered under the button that was pressed", async ({
+  page,
+  request
+}, testInfo) => {
+  await ownerWithSite(page, request, testInfo);
+  await page.goto("/beta/sites/acme-widgets.example?look=new#settings");
+  const pause = page.getByRole("button", { name: "Pause weekly checks" });
+  await expect(pause).toBeVisible();
+
+  await refuse(page, /\/api\/audit\/schedules\//, "DELETE");
+  await pause.click();
+  await expectAnswerUnder(page, pause);
+
+  await page.reload();
+  await refuse(page, /\/api\/sites\//, "DELETE");
+  const remove = page.locator(".site-remove");
+  await remove.getByRole("button", { name: "Remove", exact: true }).click();
+  await remove.getByRole("button", { name: /stop its tracking/ }).click();
+  await expectAnswerUnder(page, remove.getByRole("button", { name: "Remove", exact: true }));
+  await expect(page).toHaveURL(/\/beta\/sites\/acme-widgets\.example/);
+});
+
+test("a refused switch off of the audit widget is answered under its button", async ({ page, request }, testInfo) => {
+  await ownerWithSite(page, request, testInfo);
+  await page.goto("/beta/developers/widget?look=new");
+  await page.getByRole("button", { name: "Get the widget" }).click();
+  const off = page.getByRole("button", { name: "Turn off widget" });
+  await expect(off).toBeVisible();
+  await refuse(page, /\/api\/widget$/, "DELETE");
+  await off.click();
+  await expectAnswerUnder(page, off);
+});
+
+test("a refused sign out of a device is answered under the list of devices", async ({ page, request }, testInfo) => {
+  await ownerWithSite(page, request, testInfo);
+  await refuse(page, /\/api\/account\/sessions\/revoke$/, "POST");
+  await page.goto("/beta/settings/security?look=new");
+  const devices = page.getByRole("table", { name: "Active sessions" });
+  await devices.getByRole("button", { name: "Sign out here" }).click();
+  await devices.getByRole("button", { name: "Confirm sign out" }).click();
+  await expectAnswerUnder(page, devices);
+});
