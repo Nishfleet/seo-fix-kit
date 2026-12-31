@@ -112,11 +112,6 @@ export function pricingPackaging(env = {}) {
 
 export const VAT_INVOICE_LINE = "VAT/GST invoices with your tax ID; reverse charge where it applies.";
 
-/** @param {string} email */
-export function invoiceBillingLine(email) {
-  return email ? `Prefer to pay yearly by invoice or bank transfer? Email ${email}.` : "";
-}
-
 /** @param {unknown} email */
 export function nonprofitEmailDomain(email) {
   const domain =

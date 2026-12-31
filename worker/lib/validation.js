@@ -26,12 +26,6 @@ const flag = () =>
     z.boolean().nullish().transform(Boolean)
   );
 
-const record = () =>
-  z
-    .record(z.string(), z.unknown())
-    .nullish()
-    .transform((value) => value || {});
-
 const EMAIL_MAX_LENGTH = 254;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
@@ -178,7 +172,6 @@ export {
   optionalEmail,
   parseJsonBody,
   parsedOrEmpty,
-  record,
   reportIdSchema,
   multilineText,
   text,

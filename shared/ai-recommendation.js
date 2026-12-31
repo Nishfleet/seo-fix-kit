@@ -1,5 +1,3 @@
-export const STRENGTH_LABELS = Object.freeze(["Not named", "Mentioned", "Recommended", "Top pick"]);
-
 const STRONG =
   /\b(best|top (pick|choice)|number one|#1|we recommend|i recommend|i'd recommend|my pick|stands out|go-to|winner|first choice|best overall)\b/i;
 const RECOMMEND =

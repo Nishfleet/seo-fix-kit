@@ -152,11 +152,6 @@ export async function alertRules(env, ownerEmail, siteDomain) {
   };
 }
 
-/** @param {Partial<Env> | null | undefined} env @param {string} ownerEmail @param {string} siteDomain */
-export async function dropThreshold(env, ownerEmail, siteDomain) {
-  return (await alertRules(env, ownerEmail, siteDomain)).dropBy;
-}
-
 /** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {AlertRulesInput} input @param {string} [now] */
 export async function saveAlertRules(env, ownerEmail, siteDomain, input, now = new Date().toISOString()) {
   const current = await alertRules(env, ownerEmail, siteDomain);
@@ -190,11 +185,6 @@ export async function saveAlertRules(env, ownerEmail, siteDomain, input, now = n
     .bind(ownerEmail, siteDomain, next.dropBy, next.gains ? 1 : 0, next.bands.join(","), next.pages ? 1 : 0, now)
     .run();
   return { ok: true, dropBy: next.dropBy, rules: { ...next, gainBy: next.dropBy } };
-}
-
-/** @param {Env} env @param {string} ownerEmail @param {string} siteDomain @param {unknown} value @param {string} [now] */
-export async function saveDropThreshold(env, ownerEmail, siteDomain, value, now = new Date().toISOString()) {
-  return saveAlertRules(env, ownerEmail, siteDomain, { dropBy: value }, now);
 }
 
 const TAG_PAGE = 2000;

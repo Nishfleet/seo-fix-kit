@@ -102,8 +102,6 @@ export function stampRuleIds(findings = []) {
   return findings;
 }
 
-export const RULE_IDS = INDEX.ids;
-
 /** @description The score group of a finding or a plan item, resolving its rule from the title when it carries no
  * stamp: what server code uses to match plan items to the findings they fix. Same groups as scoreFindingKey on
  * stamped findings. @param {{ ruleId?: unknown, title?: unknown }} item @returns {string} */

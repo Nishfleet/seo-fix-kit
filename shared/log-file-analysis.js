@@ -157,13 +157,6 @@ export function classifyCrawler(userAgent = "") {
   return CRAWLERS.find((crawler) => crawler.pattern.test(userAgent)) || null;
 }
 
-export const BOT_PURPOSES = Object.freeze({
-  search: "Search engines",
-  training: "AI training",
-  "ai-search": "AI search index",
-  user: "Fetched for a person's question"
-});
-
 const PURPOSE_OF = new Map(CRAWLERS.map((crawler) => [crawler.name, crawler.purpose || "search"]));
 
 /** @param {string} [crawlerName] */

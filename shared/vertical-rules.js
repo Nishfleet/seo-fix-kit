@@ -27,7 +27,7 @@ import { shortPath as pathOf } from "./url.js";
 /** @typedef {ImageProbe & { meta: ImageMetadata }} ReadImageProbe */
 /** @typedef {ReturnType<typeof verticalPages>[number]} VerticalRow */
 /** @typedef {ReturnType<typeof siteVerticals>} VerticalKinds */
-/** @typedef {ReturnType<typeof verticalPageMemory>[number]} VerticalPageMemory */
+/** @typedef {{ url: string | undefined, dateModified: VerticalFacts["dateModified"], fingerprint: VerticalFacts["fingerprint"] }} VerticalPageMemory */
 /** @typedef {{ keys?: string[], clicks?: number, impressions?: number }} SurfaceRow */
 /** @typedef {{ current?: SurfaceRow[], previous?: SurfaceRow[] }} SurfaceData */
 /** @typedef {{ discover?: SurfaceData | null, googleNews?: SurfaceData | null, range?: unknown }} DiscoverNewsFeed */
@@ -1880,18 +1880,6 @@ export function verticalFindings({
     ...imageChecks({ rows, imageProbes }),
     ...forumChecks({ rows, kinds })
   ];
-}
-
-/** @param {AuditPage[]} [pages] */
-export function verticalPageMemory(pages = []) {
-  return pages
-    .filter((page) => page.verticalFacts?.fingerprint && page.verticalFacts?.dateModified)
-    .slice(0, 500)
-    .map((page) => ({
-      url: page.finalUrl || page.url,
-      dateModified: /** @type {VerticalFacts} */ (page.verticalFacts).dateModified,
-      fingerprint: /** @type {VerticalFacts} */ (page.verticalFacts).fingerprint
-    }));
 }
 
 /** @param {AuditPage[]} [pages] @param {number} [now] */

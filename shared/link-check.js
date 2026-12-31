@@ -155,14 +155,6 @@ export function verifyPage(result, domain, source = "") {
   return { status: "live", target: followed.target, anchor: followed.anchor, nofollow: followed.nofollow };
 }
 
-export const LOST_REASONS = Object.freeze({
-  "page-gone": "The linking page was deleted (404 or 410).",
-  redirected: "The linking page now redirects to another page without your link.",
-  noindex: "The linking page is still up, but noindexed, so Google drops it.",
-  "link-removed": "The page is still up, but your link was taken out.",
-  "now-nofollow": "The link is still there, but now nofollow, so it passes no ranking credit."
-});
-
 /** @param {{ domain: string, crawl: unknown, checkedAt: string, known: { source: string }[], previous?: LiveFileLike | null, results: Map<string, PageCheck> }} input */
 export function liveFile({ domain, crawl, checkedAt, known, previous, results }) {
   /** @type {Record<string, LivePage>} */

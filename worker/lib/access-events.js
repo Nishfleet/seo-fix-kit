@@ -30,12 +30,6 @@ const isFunnelStep = (value) => typeof value === "string" && KNOWN_FUNNEL_STEPS.
 /** @param {unknown} value true for the steps a browser may report through the public beacon */
 const isBeaconStep = (value) => typeof value === "string" && BEACON_STEPS.includes(value);
 
-/** @param {string} step */
-function stepIndex(step) {
-  const index = FUNNEL_STEPS.indexOf(step);
-  return index === -1 ? null : index;
-}
-
 /** @param {unknown} value */
 function normalizeOwnerEmail(value) {
   const text = cleanText(value || "", 254);
@@ -178,4 +172,4 @@ async function summarizeAccessEvents(env, options = {}) {
   return { ok: true, steps: counts, conversionPct: conversions, totals, order: FUNNEL_STEPS.slice() };
 }
 
-export { BEACON_STEPS, FUNNEL_STEPS, isBeaconStep, isFunnelStep, stepIndex, recordAccessEvent, summarizeAccessEvents };
+export { BEACON_STEPS, FUNNEL_STEPS, isBeaconStep, isFunnelStep, recordAccessEvent, summarizeAccessEvents };
