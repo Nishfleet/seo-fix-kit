@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
 import fc from "fast-check";
-import { mergeBacklinkParts, scanWatFiles, shareOf } from "../server/build-backlinks.js";
+import { mergeBacklinkParts, scanWatFiles, shareOf, r2Ready } from "../server/build-backlinks.js";
 import {
   BACKLINKS_POINTER_KEY,
   BACKLINKS_TARGETS_KEY,
@@ -347,4 +347,16 @@ test("DataForSEO backlinks are paid per call, cached a week, and merged by sourc
   );
   assert.equal(await vendorBacklinksFor({ ...env, PAID_BACKLINKS: "false" }, paid, "x.com", { fetcher, now }), null);
   assert.equal(calls.length, 1);
+});
+
+test("data runs skip when the token has no R2 access, and fail on anything else", async () => {
+  const refused = (status) => ({
+    get: async () => {
+      throw Object.assign(new Error(`HTTP ${status}`), { status });
+    }
+  });
+  assert.equal(await r2Ready({ get: async () => null }), true);
+  assert.equal(await r2Ready(refused(403)), false);
+  await assert.rejects(r2Ready(refused(401)), /HTTP 401/);
+  await assert.rejects(r2Ready(refused(500)), /HTTP 500/);
 });
