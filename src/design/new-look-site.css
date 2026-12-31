@@ -2241,9 +2241,8 @@
 @media (max-width: 600px) {
   :root[data-look="new"] body[data-site-header] main .group-chips {
     flex-wrap: nowrap;
-    margin: 0 -16px;
     overflow-x: auto;
-    padding: 0 16px 4px;
+    padding: 4px;
     scrollbar-width: none;
   }
 
@@ -5339,11 +5338,11 @@
 /* API reference: below the sidebar's width the endpoint list folds into a closed "All endpoints" menu at the top, the
    way help articles fold theirs, so the reference starts on the first screen. Wider screens show the list beside the
    page whether the fold is open or not, and hide the toggle. */
-:root[data-look="new"] body[data-site-header] main .side-api details.api-jump {
-  border-top: 0;
-}
-
 @media (min-width: 1001px) {
+  :root[data-look="new"] body[data-site-header] main .side-api details.api-jump {
+    border-top: 0;
+  }
+
   :root[data-look="new"] body[data-site-header] main .side-api .api-jump > summary {
     display: none;
   }
@@ -5513,6 +5512,7 @@
 @media (max-width: 400px) {
   :root[data-look="new"] body[data-site-header] .btn {
     padding-block: 8px;
+    text-wrap-style: balance;
   }
 }
 
@@ -7113,9 +7113,15 @@
   }
 }
 
+/* A live tool's page carries its lead twice, under the headline and after the form, and shows one, so what is read
+   matches what is seen at every width. */
+:root[data-look="new"] body[data-site-header] main > .lead-after {
+  display: none;
+}
+
 /* Where the lead would still push that action below the first screen (pricing on phones, a live tool on a 320px
    phone), the lead follows it too: the headline already names the offer or the tool. Pricing keeps its one-sentence
-   lead under the headline and moves only the rest. */
+   lead under the headline and moves only the rest; a live tool shows the copy of its lead that follows the form. */
 @media (max-width: 760px) {
   :root[data-look="new"] body[data-site-header] main.nl-plans-first > .has-art > .hero-text {
     display: contents;
@@ -7128,12 +7134,22 @@
 }
 
 @media (max-width: 360px) {
-  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-text {
-    display: contents;
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-text > .lead {
+    display: none;
   }
 
-  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-text > .lead {
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .lead-after {
+    display: block;
+    margin: 0;
     order: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-art {
+    order: 3;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .tool-workspace ~ :not(.lead-after) {
+    order: 4;
   }
 }
 
@@ -7413,6 +7429,24 @@
     "title title"
     "summary summary"
     "cover cover";
+}
+
+/* The narrowest phones give the latest post's read time its own line, under its date. */
+@media (max-width: 360px) {
+  :root[data-look="new"] body[data-site-header] main .post-grid > .post-row:first-child {
+    grid-template-areas:
+      "label"
+      "date"
+      "read"
+      "title"
+      "summary"
+      "cover";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .post-grid > .post-row:first-child > .post-read::before {
+    content: none;
+  }
 }
 
 :root[data-look="new"] body[data-site-header] main .post-grid > .post-row:first-child > a {
@@ -7747,6 +7781,33 @@
 
 :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter) .list-tools > :is(.list-filter, .group-chips) {
   margin: 0;
+}
+
+/* The phone chip scroller lines its first chip up with the search box and keeps room for the focus ring. */
+@media (max-width: 600px) {
+  :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter) .list-tools > .group-chips {
+    margin: -4px;
+  }
+}
+
+/* On the narrowest phones a scroller shows one chip and a half, so the chips wrap and every filter is in view. */
+@media (max-width: 360px) {
+  :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter) .list-tools > .group-chips {
+    display: block;
+    line-height: 0;
+    margin: 0;
+    mask-image: none;
+    overflow: visible;
+    padding: 0;
+    text-wrap: balance;
+  }
+
+  :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter) .list-tools > .group-chips > button {
+    display: inline-block;
+    line-height: 1.4;
+    margin: 0 6px 6px 0;
+    vertical-align: top;
+  }
 }
 
 /* In the hero's narrower column the chips wrap to two rows, so they take their wired layout from the start and the

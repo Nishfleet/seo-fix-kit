@@ -62,7 +62,7 @@ test("starting an audit with Enter focuses the run heading without drawing a foc
 });
 
 for (const [look, path, formatLabel, saveLabel] of [["old", "/beta/settings/appearance", "Date format", "Save"]])
-  test(`in the ${look} look saving Settings with Enter focuses the Saved status without drawing a focus ring around it`, async ({
+  test(`in the ${look} look saving Settings with Enter focuses the Saved status without drawing a focus ring around it @old-look`, async ({
     page,
     request
   }, testInfo) => {

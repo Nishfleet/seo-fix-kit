@@ -108,6 +108,21 @@ export function sendFailureIsRetryable(error) {
   return true;
 }
 
+/** @param {unknown} error
+ * @returns {"retry" | "failed" | "unknown"} "unknown" when the provider may have accepted the message, so it must not be sent again */
+export function sendOutcomeFor(error) {
+  const code = emailErrorCode(error);
+  if (code !== "E_INTERNAL_SERVER_ERROR" && Object.hasOwn(EMAIL_FAILURE_CLASS, code))
+    return EMAIL_FAILURE_CLASS[code] === "permanent" ? "failed" : "retry";
+  const record = /** @type {{ status?: unknown, statusCode?: unknown, providerCalled?: unknown }} */ (
+    error && typeof error === "object" ? error : {}
+  );
+  const status = Number(record.status || record.statusCode || 0);
+  if (status === 429) return "retry";
+  if (status >= 400 && status < 500 && status !== 408) return "failed";
+  return record.providerCalled ? "unknown" : "retry";
+}
+
 /** @description Whether to try the same send again straight away, inside one request or run. A "next-run" quota is
  * left for a following scheduled run.
  * @param {unknown} error

@@ -291,7 +291,7 @@ function toolPageHtml(/** @type {string} */ origin, /** @type {FreeTool} */ tool
     heading: tool.title,
     lead: tool.lead,
     body: `
-      ${workspace}
+      ${workspace}${newLook && tool.live ? `\n      <p class="lead lead-after">${esc(tool.lead)}</p>` : ""}
       <section class="band" aria-labelledby="how-title">
         <h2 id="how-title">How to use the ${esc(lowerFirst(tool.name))}</h2>
         <p>${esc(`The ${lowerFirst(tool.name)} is free, needs no account and takes ${tool.howTo.length} steps:`)}</p>

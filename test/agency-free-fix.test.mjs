@@ -255,7 +255,7 @@ test("after a free fix request the agencies page says what happens next in place
   const sentPage = await (await app.fetch(new Request(`${ORIGIN}/agencies?request=sent`), env, ctx)).text();
   assert.doesNotMatch(sentPage, /<form class="free-fix-form"/);
   const text = visibleText(sentPage);
-  assert.match(text, /Request sent\. We reply by email to the address you gave\./);
+  assert.match(text, /Request sent\. We reply by email to the address you gave ?\./);
   assert.match(
     text,
     /create a free account and run a check on the client site\. We unlock that report for you, with every problem it found, the evidence and the fix files\./

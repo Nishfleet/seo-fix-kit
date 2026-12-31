@@ -59,7 +59,7 @@ test.describe("keyboard focus while the home preview mounts", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-held-tab", /.*/);
   });
 
-  test("four Tabs pressed before the home falls back to today's page land on that page's fourth stop", async ({
+  test("four Tabs pressed before the home falls back to today's page land on that page's fourth stop @old-look", async ({
     page
   }) => {
     await page.goto("/?look=old");

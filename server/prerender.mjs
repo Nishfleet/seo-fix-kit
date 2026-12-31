@@ -36,7 +36,10 @@ export function signInPage(template, html, styles = [], { newLook = false } = {}
 export function homePage(template, html, { newLook = false, homeStyles = [] } = {}) {
   const links = newLook ? homeStyles.map((href) => `<link rel="stylesheet" crossorigin href="${href}">`).join("") : "";
   return template
-    .replace('<html lang="en">', `<html lang="en" data-theme="light"${newLook ? ' data-home="new"' : ""}>`)
+    .replace(
+      '<html lang="en">',
+      `<html lang="en" data-theme="light"${newLook ? ' data-home="new" data-look="new"' : ""}>`
+    )
     .replace("</head>", `${links}</head>`)
     .replace("<body>", html.includes('class="site-header"') ? "<body data-site-header>" : "<body>")
     .replace(EMPTY_ROOT, `<div id="root">${html}</div>`);
