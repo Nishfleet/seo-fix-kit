@@ -185,7 +185,7 @@ test("taking a pressed control away never scrolls the pressed spot off screen", 
     extra.querySelector("button")?.addEventListener("click", (event) => /** @type {Element} */ (event.target).remove());
     const after = document.createElement("div");
     after.style.height = "200vh";
-    document.querySelector("main")?.append(extra, after);
+    document.querySelector("main")?.prepend(extra, after);
   });
   const panel = page.getByRole("region", { name: "Any panel" });
   await panel.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top + 200));
