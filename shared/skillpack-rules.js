@@ -1,4 +1,5 @@
 import { contentSignalGroups, rslLicenseOf } from "./robots-access.js";
+import { pathAndQuery as pathOf } from "./url.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -42,15 +43,6 @@ const CURRENCY = {
 for (const region of "AT BE BG HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES".split(" "))
   CURRENCY[region] = "EUR";
 
-/** @param {string | undefined} value */
-const pathOf = (value) => {
-  try {
-    const url = new URL(String(value));
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return String(value || "");
-  }
-};
 /** @param {string[]} items
  * @param {number} [limit] */
 const listed = (items, limit = LIST) =>

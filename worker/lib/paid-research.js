@@ -76,6 +76,7 @@ import { freshKeywordFacts, saveKeywordFacts, searchKeywordLibrary } from "./key
 import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank-tracking.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { sha256Hex as sha256 } from "../../shared/hash.js";
 
 /** @typedef {any} DataForSeoPayload A DataForSEO API answer (vendor JSON) */
 /** @typedef {(input: string, init?: RequestInit) => Promise<Response>} ResearchFetcher */
@@ -112,12 +113,6 @@ export class ResearchError extends Error {
     super(message);
     this.status = status;
   }
-}
-
-/** @param {string} text */
-async function sha256(text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /** @param {Env} env @param {string} path @param {Record<string, unknown>} task @param {ResearchFetcher} fetcher

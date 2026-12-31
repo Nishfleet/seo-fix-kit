@@ -53,3 +53,48 @@ export function pathLabel(value = "") {
   if (!url) return value || "page";
   return url.pathname === "/" ? "home" : url.pathname;
 }
+
+/** @param {unknown} value */
+export const pathAndQuery = (value) => {
+  try {
+    const url = new URL(String(value));
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return String(value || "");
+  }
+};
+
+/** @param {string | URL | null | undefined} url */
+export const pathAndQueryOrRoot = (url) => {
+  try {
+    const parsed = new URL(String(url));
+    return `${parsed.pathname}${parsed.search}` || "/";
+  } catch {
+    return String(url || "");
+  }
+};
+
+/** @param {string | null | undefined} value */
+export const pathOnly = (value) => {
+  try {
+    return new URL(String(value)).pathname || "/";
+  } catch {
+    return String(value || "");
+  }
+};
+
+/** @param {string} [value] */
+export const shortPath = (value = "") => {
+  try {
+    const url = new URL(value);
+    return `${url.pathname}${url.search}`.slice(0, 80) || "/";
+  } catch {
+    return String(value).slice(0, 80);
+  }
+};
+
+/** @param {unknown} host */
+export const stripWww = (host) =>
+  String(host || "")
+    .toLowerCase()
+    .replace(/^www\./, "");

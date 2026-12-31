@@ -1,3 +1,5 @@
+import { sha256Hex as sha256 } from "./hash.js";
+
 export const PAYWALL_SURFACES = Object.freeze(["pricing"]);
 export const MIN_PAID_PER_VARIANT = 30;
 
@@ -50,12 +52,6 @@ export function variantForBucket(experiment, bucket) {
     if (bucket < edge) return variant;
   }
   return variants[variants.length - 1];
-}
-
-/** @param {string} text */
-async function sha256(text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /** @param {PaywallExperiment | null | undefined} experiment @param {unknown} stableId */

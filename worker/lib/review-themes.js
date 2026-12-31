@@ -16,6 +16,7 @@ import * as googleApi from "./google.js";
 import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { stripWww as bare } from "../../shared/url.js";
 
 const REVIEWS_URL = "https://google.serper.dev/reviews";
 const RIVAL_PAGES = 2;
@@ -32,12 +33,6 @@ export class ReviewThemesError extends Error {
     this.code = code;
   }
 }
-
-/** @param {string} site */
-const bare = (site) =>
-  String(site || "")
-    .toLowerCase()
-    .replace(/^www\./, "");
 
 /** @param {Env} env
  * @param {{ cid?: string, name?: string }} rival

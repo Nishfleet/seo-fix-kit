@@ -1,5 +1,7 @@
 import { frameworkFindings, hasSpeculationRules, hashRoutesIn } from "./framework-rules.js";
 import { siteSignalFacts } from "./site-signal-rules.js";
+import { pathAndQueryOrRoot as pathOf } from "./url.js";
+import { verifiedIssue as finding } from "./finding.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").TechnicalFacts} TechnicalFacts */
@@ -84,15 +86,6 @@ const listed = (items) => {
   const shown = unique.slice(0, LIST).join(", ");
   return unique.length > LIST ? `${shown} and ${unique.length - LIST} more` : shown;
 };
-/** @param {string | undefined} url */
-const pathOf = (url) => {
-  try {
-    const parsed = new URL(String(url));
-    return `${parsed.pathname}${parsed.search}` || "/";
-  } catch {
-    return String(url || "");
-  }
-};
 /** @param {string} tag
  * @param {string} name
  * @returns {string | null}
@@ -131,17 +124,6 @@ const withoutHash = (value) => {
  * @param {string} word
  */
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
-/** @param {"critical" | "warning" | "notice"} severity
- * @param {string} title
- * @param {string} why
- * @param {string} evidence
- * @param {string} fix
- * @param {Record<string, unknown>} [extra]
- */
-function finding(severity, title, why, evidence, fix, extra = {}) {
-  return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
-}
 
 /** @param {string} [html] */
 export function jsonLdEscapeProblems(html = "") {

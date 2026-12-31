@@ -12,7 +12,9 @@ jobs:
   drill:
     if: ${{ github.event_name == 'workflow_dispatch' || vars.RESTORE_DRILL_ENABLED == 'true' }}
     runs-on: ubuntu-latest
-    environment: production
+    environment:
+      name: production
+      deployment: false
     timeout-minutes: 30
     defaults:
       run:

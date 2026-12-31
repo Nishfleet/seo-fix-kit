@@ -3,6 +3,7 @@
 import { detectLanguage } from "./coverage-rules.js";
 import { MISSPELLINGS_BY_LANGUAGE } from "./misspellings.js";
 import { READABILITY, readability } from "./readability.js";
+import { pathAndQueryOrRoot as pathOf } from "./url.js";
 
 const LIST = 4;
 const MIN_WORDS = 200;
@@ -39,15 +40,6 @@ const MISSPELLINGS = Object.fromEntries(
 const AN_BEFORE = /(?<![\w-])a ([aeioAEIO][a-z]+)\b/g;
 const A_EXCEPTIONS = /^(one|once|eu|ufo|uni|use|usu|uti|ure)/i;
 
-/** @param {string} [url] */
-const pathOf = (url) => {
-  try {
-    const parsed = new URL(String(url));
-    return `${parsed.pathname}${parsed.search}` || "/";
-  } catch {
-    return String(url || "");
-  }
-};
 /** @param {string[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];

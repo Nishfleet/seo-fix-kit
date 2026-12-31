@@ -4,6 +4,7 @@ import { escapeHtml } from "../../shared/html.js";
 import { businessProfileStatuses } from "./google.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 import { deliverAlertEmail } from "./alert-delivery.js";
+import { stripWww as bareSite } from "../../shared/url.js";
 
 /** @typedef {import("../../shared/gbp-status.js").ListingStatusRow} ListingStatusRow */
 /** @typedef {(env: Env, ownerEmail: string, host: string) => Promise<{ connected: boolean, statuses: ListingStatusRow[] }>} StatusReader */
@@ -11,12 +12,6 @@ import { deliverAlertEmail } from "./alert-delivery.js";
 const INK = "#0b0f0d";
 const MUTED = "#6b6f6c";
 const BAD = "#b42318";
-
-/** @param {unknown} site */
-const bareSite = (site) =>
-  String(site || "")
-    .toLowerCase()
-    .replace(/^www\./, "");
 
 /** @param {Env} env @param {string} ownerEmail @param {unknown} site */
 export async function storedListingStatuses(env, ownerEmail, site) {

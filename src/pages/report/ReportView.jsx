@@ -1155,6 +1155,7 @@ function ReportPage({
                 tabsRef.current?.("share");
                 setClientLinkFocus((count) => count + 1);
               }}
+              projected={report.projectedScore}
               steps={topSteps}
             />
           </ReportOnly>

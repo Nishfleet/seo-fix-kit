@@ -17,9 +17,10 @@ import { monitoringCheckoutErrorOutcome, monitoringCheckoutOutcome } from "../..
 import { usePricingPreview } from "../../hooks/usePricingPreview.js";
 import { FixKitIncludes } from "./FixKitPanel.jsx";
 import { beforeAfterText, formatDate } from "../../lib/format.js";
-import { proposalStatusLabel, checkoutHeading, checkoutMessage, repairStatusLabel } from "../../lib/labels.js";
+import { proposalStatusLabel, checkoutHeading, checkoutMessage } from "../../lib/labels.js";
 import { proposalChoices, proposalStatuses } from "../../lib/repair-board.js";
 import { useRepairBoard } from "./repair-board-data.js";
+import { RowStatus } from "./RowStatus.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { loadRepairQueue, requestFixQuote, patchRepairProposalApproval } from "../../lib/requests.js";
 import Sentence from "../../components/Sentence.jsx";
@@ -298,9 +299,7 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
                     <span className="proposal-row-title">{proposal.issueTitle || proposal.generatedTitle}</span>
                     <span className="proposal-row-pills">
                       <span className="status-pill">{proposal.executionModeLabel || proposal.executionMode}</span>
-                      {problem !== "open" && (
-                        <span className={`status-pill ${problem}`}>{repairStatusLabel(problem)}</span>
-                      )}
+                      {problem !== "open" && <RowStatus status={problem} />}
                       {proposal.deliveryStatus && proposal.deliveryStatus !== "draft" && (
                         <span className="status-pill">{proposalStatusLabel(proposal.deliveryStatus)}</span>
                       )}

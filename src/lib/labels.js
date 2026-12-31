@@ -206,3 +206,9 @@ export function keyPageDetail(schedule = {}, watch = {}) {
     return `Key pages: ${pages.pages} watched, nothing broken. Last checked ${formatDate(pages.checkedAt)}, again ${cadence}.`;
   return `We’ll check up to 10 key pages ${cadence} for noindex, errors, lost titles and robots blocks.`;
 }
+
+/** @param {{ name?: string | null, email?: string }} member
+ * @param {...(string | false | null | undefined)} details
+ * @returns {string} the line under a teammate's title: the email only when the title is their name */
+export const teammateDetails = (member, ...details) =>
+  [member.name && member.email, ...details].filter(Boolean).join(" · ");

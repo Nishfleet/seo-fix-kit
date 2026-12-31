@@ -53,6 +53,7 @@ export {
 
 import { BudgetSpentError, routeCall } from "./provider-router.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { sha256Hex as sha256 } from "../../shared/hash.js";
 
 /** @typedef {import("./rank-queue.js").RankFetcher} RankFetcher */
 /** @typedef {import("./rank-queue.js").RankAllowance} RankAllowance */
@@ -108,12 +109,6 @@ export function serpCost(provider) {
 }
 
 export { BudgetSpentError };
-
-/** @param {string} text */
-async function sha256(text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 /** @param {Env} env @param {string} keyword @param {string} gl @param {string} hl @param {RankFetcher} fetcher @returns {Promise<SerpLookup>} */
 async function askSerper(env, keyword, gl, hl, fetcher) {

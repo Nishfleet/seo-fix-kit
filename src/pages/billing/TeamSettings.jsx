@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { GhostView } from "../../components/GhostView.jsx";
+import { rememberEmptyList, rememberedEmptyList } from "../../lib/report-shape.js";
+import { teammateDetails } from "../../lib/labels.js";
 import { createTeamMember, loadTeam, revokeTeamMember } from "../../lib/requests.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { toast } from "../../lib/toast.js";
@@ -13,6 +16,12 @@ import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 
 const TEAM_KEY = ["settings-team"];
 const ROLES = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
+
+const noTeammates = (
+  <EmptyState art="team" icon="people">
+    No teammates yet.
+  </EmptyState>
+);
 
 function AddTeammate({ onDone }) {
   const newLook = useNewLook();
@@ -113,6 +122,12 @@ export default function TeamSettings() {
     }
   });
   const members = team.data?.members || [];
+  const newLook = useNewLook();
+  const [wasEmpty] = useState(() => rememberedEmptyList("team"));
+  const loaded = team.data?.members;
+  useEffect(() => {
+    if (loaded) rememberEmptyList("team", !loaded.length);
+  }, [loaded]);
   const teamTitle = useRef(null);
   const memberRemoval = useRemovalFocus(
     members.map((member) => member.id),
@@ -128,7 +143,15 @@ export default function TeamSettings() {
           <p className="app-card-subtle">People who can open this workspace and work on its fixes.</p>
         </div>
       </div>
-      {team.isPending && <SkeletonRows rows={2} label="Loading teammates" />}
+      {team.isPending &&
+        (newLook && wasEmpty ? (
+          <GhostView label="Loading teammates">
+            {noTeammates}
+            <AddTeammate onDone={refresh} />
+          </GhostView>
+        ) : (
+          <SkeletonRows rows={2} label="Loading teammates" />
+        ))}
       {team.isError && <LoadError error={team.error} onRetry={() => team.refetch()} />}
       {team.isSuccess && (
         <>
@@ -139,12 +162,15 @@ export default function TeamSettings() {
                   <span>
                     <strong>{member.name || member.email}</strong>
                     <small>
-                      {member.email} · {ROLES[member.role] || member.role}
-                      {member.hosts?.length
-                        ? ` · ${member.hosts.length} site${member.hosts.length === 1 ? "" : "s"}`
-                        : " · All sites"}
-                      {member.status === "invited" ? " · Invited, not joined yet" : ""}
-                      {member.overLimit ? " · No seat on your plan" : ""}
+                      {teammateDetails(
+                        member,
+                        ROLES[member.role] || member.role,
+                        member.hosts?.length
+                          ? `${member.hosts.length} site${member.hosts.length === 1 ? "" : "s"}`
+                          : "All sites",
+                        member.status === "invited" && "Invited, not joined yet",
+                        member.overLimit && "No seat on your plan"
+                      )}
                     </small>
                   </span>
                   <ConfirmButton
@@ -162,9 +188,7 @@ export default function TeamSettings() {
               ))}
             </ul>
           ) : (
-            <EmptyState art="team" icon="people">
-              No teammates yet.
-            </EmptyState>
+            noTeammates
           )}
           <AddTeammate onDone={refresh} />
           {remove.isError && <StatusMessage tone="error">{remove.error.message}</StatusMessage>}

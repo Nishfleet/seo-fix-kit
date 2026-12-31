@@ -53,7 +53,7 @@ export async function checkLiveLag({ fetcher, env = {}, now = new Date() }) {
     if (!response.ok) fail(`${label} answered HTTP ${response.status}`);
     return readJson(response, label);
   };
-  const deployments = await get("/deployments?environment=production&per_page=20", "deployments");
+  const deployments = await get("/deployments?environment=production&per_page=100", "deployments");
   let live = null;
   for (const deployment of deployments) {
     const [latest] = await get(`/deployments/${deployment.id}/statuses?per_page=1`, "deployment statuses");
@@ -62,7 +62,7 @@ export async function checkLiveLag({ fetcher, env = {}, now = new Date() }) {
       break;
     }
   }
-  if (!live) fail("no successful production deployment among the last 20");
+  if (!live) fail("no successful production deployment among the last 100");
   const compare = await get(`/compare/${live}...main`, "compare");
   const waiting = compare.commits || [];
   if (!compare.ahead_by || !waiting.length) return `live is main (${live.slice(0, 7)})`;
