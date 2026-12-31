@@ -76,6 +76,14 @@ test("/docs/api fits a 320px screen in the new look, request language tabs inclu
   await expectFitsOnScreen(page);
 });
 
+test("an integration page with a long source name fits a 320px screen in the new look", async ({ page }) => {
+  const response = await page.goto("/integrations/server-logs?look=new");
+  expect(response.status()).toBe(200);
+  await expect(page.locator("html")).toHaveAttribute("data-look", "new");
+  await expect(page.locator(".art-connect")).toBeVisible();
+  await expectFitsOnScreen(page);
+});
+
 test("every signed-in section and a report fit a 320px screen", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "narrow");
   await signIn(page, request, email);

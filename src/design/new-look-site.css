@@ -6755,6 +6755,8 @@
 :root[data-look="new"] main .art-tiles {
   display: grid;
   gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
 :root[data-look="new"] main .art-tile {
@@ -6766,6 +6768,11 @@
   font-weight: var(--weight-semibold);
   gap: 8px;
   padding: 8px 12px;
+}
+
+/* A source whose name is longer than the card wraps rather than running off a narrow phone. */
+:root[data-look="new"] main .art-connect .art-tiles .art-tile {
+  white-space: normal;
 }
 
 :root[data-look="new"] main .art-tile :is(b, i) {
