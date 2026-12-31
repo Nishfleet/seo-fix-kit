@@ -174,11 +174,14 @@ const escapeAttr = (value) =>
 /** @param {unknown} value */
 const escapeXml = (value) => escapeAttr(value).replace(/'/g, "&apos;");
 
-/** @param {string | URL} value */
+const WEB_ADDRESS =
+  /^https?:\/\/(?:[^/?#\\]*@)?(?:\[[^\]]+\]|(?!\.)(?![^/?#:\\]*\.\.)[^\s%!"#$&'()*+,/:;<=>?@[\\\]^`{|}~]+)(?::\d+)?(?:[/?#\\]|$)/i;
+
+/** @param {string} value */
 export function isAbsoluteUrl(value) {
+  if (!WEB_ADDRESS.test(value.trim())) return false;
   try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:";
+    return Boolean(new URL(value));
   } catch {
     return false;
   }
@@ -223,10 +226,15 @@ function lengthNotes(label, value, { min, max }) {
 /** @param {unknown} value */
 const absoluteOnly = (value) => (isAbsoluteUrl(clean(value)) ? clean(value) : "");
 
+/** @param {string} typed @param {string} otherwise */
+const addressFault = (typed, otherwise) =>
+  /^https?:\/\/[^/?#]/i.test(typed) ? "has a space or typo in its website name" : otherwise;
+
 /** @param {string} label @param {unknown} value */
 function urlNote(label, value) {
   const url = clean(value);
-  if (url && !isAbsoluteUrl(url)) return [error(`The ${label} must be a full address starting with https://.`)];
+  if (url && !isAbsoluteUrl(url))
+    return [error(`The ${label} ${addressFault(url, "must be a full address starting with https://")}.`)];
   return [];
 }
 
@@ -326,7 +334,7 @@ export function serpPreview(values, measure = estimateTextWidth) {
       kind: "serp",
       title,
       description,
-      url,
+      url: absoluteOnly(url),
       measurements: [
         { label: "Title", value: `${charCount(title)} characters · ~${titleWidth}px of ${SERP_LIMITS.titlePx}px` },
         {
@@ -638,7 +646,7 @@ export function schemaMarkup(values) {
                 : "A line has no name or URL. Write: Name | https://example.com/page"
             )
           );
-        if (item && !isAbsoluteUrl(item)) notes.push(error(`"${item}" must be a full URL.`));
+        if (item && !isAbsoluteUrl(item)) notes.push(error(`"${item}" ${addressFault(item, "must be a full URL")}.`));
       });
       break;
     }
@@ -717,7 +725,7 @@ export function schemaMarkup(values) {
   ])
     notes.push(...urlNote(label, value));
   for (const link of profiles)
-    if (!isAbsoluteUrl(link)) notes.push(error(`Profile link "${link}" must be a full URL.`));
+    if (!isAbsoluteUrl(link)) notes.push(error(`Profile link "${link}" ${addressFault(link, "must be a full URL")}.`));
   for (const key of ["datePublished", "dateModified", "startDate", "endDate"]) {
     const value = clean(values[key]);
     if (value && !schemaDate(value))
@@ -767,8 +775,12 @@ export function robotsTxt(values) {
   });
   /** @param {unknown} text */
   const paths = (text) =>
-    lines(text).map((line) => {
+    lines(text).flatMap((line) => {
       const typed = line.replace(/^(?:dis)?allow\s*:\s*/i, "");
+      if (/^https?:\/\//i.test(typed) && !isAbsoluteUrl(typed)) {
+        notes.push(error(`"${typed}" ${addressFault(typed, "must be a full URL")}, so it was left out.`));
+        return [];
+      }
       let path = isAbsoluteUrl(typed) ? pathAndQuery(typed) : typed;
       if (path && !/^[/*]/.test(path)) {
         notes.push(warn(`"${typed}" was written as "/${path}".`));
@@ -799,7 +811,8 @@ export function robotsTxt(values) {
     groups.push(`${[...new Set(blocked)].map((bot) => `User-agent: ${bot}`).join("\n")}\nDisallow: /`);
   if (blockAll) notes.push(error("This blocks every search engine from the whole site. Use it only on staging sites."));
   for (const sitemap of sitemaps)
-    if (!isAbsoluteUrl(sitemap)) notes.push(error(`Sitemap "${sitemap}" must be a full URL.`));
+    if (!isAbsoluteUrl(sitemap))
+      notes.push(error(`Sitemap "${sitemap}" ${addressFault(sitemap, "must be a full URL")}.`));
   if (!sitemaps.length) notes.push(info("Add your sitemap URL so crawlers find every page."));
   if (values.aiSearch === "block")
     notes.push(warn("Blocking AI search crawlers can keep your pages out of ChatGPT, Claude and Perplexity answers."));
@@ -913,10 +926,23 @@ export function agentDecision(groups, agent, path) {
   return usage.matchedAgent === TRAINING_USAGE_TOKEN && !usage.allowed ? { ...usage, usageToken: true } : own;
 }
 
+const FILE_NAME = /\.(?:html?|php|aspx?|jsp|xml|txt|json|css|js|pdf|png|jpe?g|gif|svg|webp|ico|csv)$/i;
+const HOST_NAME = /^(?:www\..+|localhost|[\d.]+\.\d+|(?:[^.\s:@]+\.)+(?:\p{L}{2,}|xn--[\w-]+))$/iu;
+
+/** @param {string} typed */
+function startsWithHost(typed) {
+  const first = typed
+    .replace(/^\/\//, "")
+    .split(/[/?#\\]/)[0]
+    .replace(/\.?(:\d+)?$/, "");
+  return HOST_NAME.test(first) && !FILE_NAME.test(first);
+}
+
 /** @param {string} typed */
 function testedPath(typed) {
   if (!typed) return "/";
   if (isAbsoluteUrl(typed)) return pathAndQuery(typed);
+  if (startsWithHost(typed) || /^https?\/\//i.test(typed)) return "";
   if (typed.startsWith("/")) return typed;
   if (/\s/.test(typed) || /^[a-z][a-z\d+.-]*:/i.test(typed)) return "";
   return `/${typed}`;
@@ -1091,25 +1117,37 @@ export function normalizeHreflang(code) {
     .join("-");
 }
 
+const CODE_THEN_ADDRESS = /^([a-z]+(?:[-_]\w+)*)[\s,;=:>–—-]+(\S*[./]\S*)$/i;
+
+/** @param {string} line */
+function missingBar(line) {
+  const match = !/\||^(?:https?:|www\.)/i.test(line) && CODE_THEN_ADDRESS.exec(line);
+  return match ? `${match[1]} | ${match[2]}` : "";
+}
+
 /** @param {string} typed @param {string} url */
-function hreflangEntry(typed, url) {
+function hreflangEntry(typed, url, barred = "") {
   const normal = normalizeHreflang(typed);
   const valid = HREFLANG_PATTERN.test(normal);
-  return { typed: clean(typed), code: valid ? normal : clean(typed), valid, url };
+  return { typed: clean(typed), code: valid ? normal : clean(typed), valid, url, barred };
 }
 
 /** @param {ToolValues} values */
 export function hreflang(values) {
   const entries = lines(values.entries).map((line) => {
     const [code, url] = splitPair(line);
-    return hreflangEntry(code, url);
+    return hreflangEntry(code, url, missingBar(line));
   });
   const xDefault = clean(values.xDefault);
   if (xDefault) entries.push(hreflangEntry("x-default", xDefault));
   const notes = [];
   const seen = new Set();
   const kept = [];
-  for (const { typed, code, valid, url } of entries) {
+  for (const { typed, code, valid, url, barred } of entries) {
+    if (barred) {
+      notes.push(error(`Put | between the code and the URL: ${barred}`));
+      continue;
+    }
     const before = notes.length;
     const problem = valid && code !== "x-default" ? unknownSubtag(code, typed) : "";
     if (!typed) notes.push(error("A line has no language code. Write: en-GB | https://example.com/page"));
@@ -1122,7 +1160,7 @@ export function hreflang(values) {
       notes.push(
         error(`"${typed}" should be ${code.replace("UK", "GB")}. The region code for the United Kingdom is GB.`)
       );
-    if (!isAbsoluteUrl(url)) notes.push(error(`The URL for ${typed} must be a full address.`));
+    if (!isAbsoluteUrl(url)) notes.push(error(`The URL for ${typed} ${addressFault(url, "must be a full address")}.`));
     if (seen.has(code)) notes.push(error(`${typed} is listed twice. Each language needs exactly one URL.`));
     if (notes.length > before) continue;
     seen.add(code);
@@ -1545,7 +1583,8 @@ export function sitemapXml(values) {
     notes.push(
       warn(`Removed ${locs.length - unique.length} duplicate URL${locs.length - unique.length === 1 ? "" : "s"}.`)
     );
-  for (const url of skipped.slice(0, 5)) notes.push(error(`"${url}" must be a full URL, so it was left out.`));
+  for (const url of skipped.slice(0, 5))
+    notes.push(error(`"${url}" ${addressFault(url, "must be a full URL")}, so it was left out.`));
   if (skipped.length)
     notes.push(
       warn(
@@ -1603,7 +1642,8 @@ export function utmLink(values) {
     ["utm_content", values.content]
   ]).map(([key, value]) => [key, values.lowercase === false ? clean(value) : clean(value).toLowerCase()]);
   if (!isAbsoluteUrl(base)) {
-    notes.push(error("Add the full page address, starting with https://."));
+    const fault = addressFault(base, "");
+    notes.push(error(fault ? `The page address ${fault}.` : "Add the full page address, starting with https://."));
     return result({ notes });
   }
   const url = new URL(base);

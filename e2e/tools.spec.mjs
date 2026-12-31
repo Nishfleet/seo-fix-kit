@@ -140,3 +140,24 @@ test("the indexability checker calls a PDF an indexable file and takes its canon
   await expect(output.getByText("https://shop.example/guide.pdf").first()).toBeVisible();
   await expect(output.getByText(/No canonical tag|has no title/)).toHaveCount(0);
 });
+
+test("a website name with a space in it is refused and kept out of the generated code", async ({ page }) => {
+  await page.goto("/tools/meta-tags");
+  await page.getByLabel("Canonical URL").fill("https://exa mple.com/x");
+  const output = page.locator("[data-tool-output]");
+  await expect(output).toContainText("The canonical URL has a space or typo in its website name.");
+  await expect(output.locator("[data-code]")).not.toContainText("mple.com");
+  await page.goto("/tools/hreflang");
+  await page.getByRole("textbox").first().fill("en | https://exa mple.com/x");
+  await expect(output).toContainText("The URL for en has a space or typo in its website name.");
+  await expect(output).not.toContainText("exa%20mple.com");
+});
+
+test("the robots.txt tester asks for a path when a website name has no scheme", async ({ page }) => {
+  await page.goto("/tools/robots-txt-tester");
+  await page.getByLabel("URL or path").fill("www.example.com/checkout");
+  await expect(page.locator("#tool-path-error")).toContainText(
+    "Enter a path starting with / or a full http or https URL."
+  );
+  await expect(page.locator(".verdict")).toHaveCount(0);
+});
