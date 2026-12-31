@@ -3682,7 +3682,7 @@
   background: var(--surface-strong) !important;
 }
 
-:root[data-look="new"] .nl-ghost .app-empty-visual {
+:root[data-look="new"] .nl-ghost .app-empty-state .app-empty-visual {
   background: var(--surface-strong);
   border-radius: 8px;
 }
@@ -4286,30 +4286,6 @@
 :root[data-look="new"] .nl-status[data-tone="bad"] > i {
   background: var(--bad);
   box-shadow: none;
-}
-
-/* A one-line empty note (the repair board's Teammates card) gets the same small picture as the empty states: two
-   ghost teammates in front of the words. */
-:root[data-look="new"] .quiet-note[data-tone="empty"] {
-  align-items: center;
-  display: flex;
-  gap: 12px;
-}
-
-:root[data-look="new"] .quiet-note[data-tone="empty"]::before {
-  background:
-    radial-gradient(circle at 12px 50%, var(--tone-empty) 0 5px, transparent 5.5px),
-    radial-gradient(
-      circle at 24px 50%,
-      color-mix(in srgb, var(--tone-empty) 45%, transparent) 0 5px,
-      transparent 5.5px
-    ),
-    var(--surface-well);
-  border-radius: 8px;
-  content: "";
-  flex: none;
-  height: 32px;
-  width: 36px;
 }
 
 /* Integrations: each row leads with the partner's mark (its initials on a tile in its brand colour, ringed so a dark

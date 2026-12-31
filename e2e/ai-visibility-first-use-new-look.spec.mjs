@@ -45,6 +45,34 @@ for (const [length, keep] of /** @type {const} */ ([
   });
 }
 
+test("the first-use loading shape blocks in the drawing and every line of the intro", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "aiv-first-use-ghost");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/ai-visibility/subscribe", { data: { ownerEmail: email } });
+  let release = () => {};
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route("**/api/ai-visibility", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/beta/ai-visibility");
+  const loading = page.getByRole("status", { name: "Loading AI visibility" });
+  await expect(loading.locator(".app-empty-art")).toBeAttached();
+  const painted = await loading.locator(".app-empty-visual").evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(painted, "the drawing's place is a block").not.toBe("rgba(0, 0, 0, 0)");
+  const intro = page.locator(".aiv-nl-loading-lede");
+  const before = await intro.evaluate((node) => node.parentElement.getBoundingClientRect().height);
+  release();
+  const lede = page.getByText(/See how often .+ name your brand/);
+  await expect(loading).toHaveCount(0);
+  await expect(lede).toBeVisible();
+  const after = await lede.evaluate((node) => node.getBoundingClientRect().height);
+  expect(Math.abs(after - before), `intro: loading ${before}, drawn ${after}`).toBeLessThanOrEqual(2);
+});
+
 test("switching the tracked site leaves focus on that site's button, not the page", async ({
   page,
   request
