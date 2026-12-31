@@ -167,3 +167,6 @@ export function dueText(dueOn, today = localDay()) {
   const label = new Date(`${dueOn}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   return dueOn < today ? `Overdue · ${label}` : `Due ${label}`;
 }
+
+/** @param {{ all: boolean, hosts: string[] }} value @returns {string[]} the sites to send, none meaning every site */
+export const hostsPayload = (value) => (value.all ? [] : value.hosts);

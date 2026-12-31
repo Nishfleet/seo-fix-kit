@@ -89,3 +89,14 @@ test("Site Settings holds its place while the client email controls load", async
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   expect((await remove.boundingBox()).y).toBe(before);
 });
+
+test("Home's next check counts the sites that have not been audited yet", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "next-check-count");
+  await signIn(page, request, email, { look: "new" });
+  for (const name of ["a", "b"]) await seedSite(request, email, `${name}.example`);
+  for (const name of ["c", "d", "e", "f"])
+    await request.post("/__e2e/site", { data: { ownerEmail: email, host: `${name}.example` } });
+
+  await page.goto("/beta");
+  await expect(page.locator(".nl-home-next")).toContainText("for 5 sites · 1 site paused, over your plan’s limit");
+});

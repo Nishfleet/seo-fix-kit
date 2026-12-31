@@ -625,6 +625,28 @@
   }
 }
 
+/* Connections while loading: the same rows, with the mark and the words as bars. */
+:root[data-look="new"] .app-site .nl-ghost .site-connection-row {
+  background: transparent !important;
+}
+
+:root[data-look="new"]
+  .app-site
+  .nl-ghost
+  :is(.site-connection-row strong, .site-source-detail, .integrations-mark, .site-connection-action) {
+  background: var(--surface-strong) !important;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+:root[data-look="new"] .app-site .nl-ghost .site-connection-text > * {
+  justify-self: start;
+}
+
+:root[data-look="new"] .app-site .nl-ghost .site-connection-group h2 {
+  width: fit-content;
+}
+
 /* Round 4. Over the plan's weekly check limit: one amber note above the list that names the sites the worker skips,
    and those rows' check cell in the same tone. */
 :root[data-look="new"] .nl-sites-over {

@@ -36,7 +36,11 @@ const GROWTH_STYLE = `
 
 const crumbs = (/** @type {string} */ origin, /** @type {string[][]} */ trail) =>
   `<nav class="growth-crumbs" aria-label="Breadcrumb">${trail
-    .map(([href, label]) => (href ? `<a href="${origin}${href}">${esc(label)}</a>` : `<span>${esc(label)}</span>`))
+    .map(([href, label], index) =>
+      index === trail.length - 1
+        ? `<span aria-current="page">${esc(label)}</span>`
+        : `<a href="${origin}${href}">${esc(label)}</a>`
+    )
     .join(" › ")}</nav>`;
 
 const breadcrumbLd = (/** @type {string} */ origin, /** @type {string[][]} */ trail) => ({

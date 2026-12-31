@@ -259,3 +259,15 @@ test("on a phone the Sites list shows ordinary hostnames whole and keeps its fig
     }
   }
 });
+
+test("in the new look an empty Sites page says to verify a site before turning on weekly checks", async ({
+  page,
+  request
+}, testInfo) => {
+  await signIn(page, request, testInfo, "no-sites-yet");
+  await page.goto("/beta/sites?look=new");
+  await expect(
+    page.getByText("Add your first site above. Then verify it, and you can turn on weekly checks.")
+  ).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("runs straight away");
+});

@@ -30,12 +30,14 @@ import {
   actionTypeForMode,
   boardIssues,
   dueText,
+  hostsPayload,
   localDay,
   reportProblemCounts,
   sameSiteIssues,
   withProblemStatus
 } from "../../lib/repair-board.js";
 import { useNewLook } from "../../lib/new-look.js";
+import { rememberReportShape, rememberedReportShape } from "../../lib/report-shape.js";
 import { queryKeys } from "../../lib/queries.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
 import { useFocusRequest, useFocusResult } from "../../lib/use-focus-result.js";
@@ -55,6 +57,7 @@ import { rememberBoardShape, rememberedBoardShape, useRepairBoard } from "./repa
 import { TableExport } from "../../components/TableExport.jsx";
 import { preloadableLazy } from "../../lib/preloadable-lazy.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { InviteTeammateForm, SeatTags, SitesPicker } from "../../components/TeammateInvite.jsx";
 import { focusIfLost, focusRevealed, handOnFocus } from "../../lib/focus-revealed.js";
 
 const NO_ITEMS = [];
@@ -62,14 +65,6 @@ const { Component: BulkBar, preload: preloadBulkBar } = preloadableLazy(() => im
 const IssueComments = lazy(() => import("./IssueComments.jsx"));
 const NEW_MEMBER = { email: "", name: "", role: "editor", all: true, hosts: [] };
 const BOARD_PAGE = 12;
-
-/** @param {string} email @returns {string} what is wrong with an invite's email, or "" when it will do */
-const inviteEmailError = (email) =>
-  !email.trim()
-    ? "Email is required."
-    : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-      ? ""
-      : "Enter a full email address, like name@example.com.";
 
 const fixes = (count) => `${formatCount(count)} ${count === 1 ? "page fix" : "page fixes"}`;
 
@@ -149,63 +144,8 @@ function ExportLoading() {
   );
 }
 
-function SitesPicker({ id, sites, value, onChange }) {
-  const pickedAll = value.all || !sites.length;
-  function toggle(host) {
-    const hosts = value.hosts.includes(host) ? value.hosts.filter((item) => item !== host) : [...value.hosts, host];
-    onChange({ all: false, hosts });
-  }
-  return (
-    <fieldset className="team-sites" aria-describedby={`${id}-hint`}>
-      <legend>Sites</legend>
-      <div className="team-sites-toggle" role="radiogroup" aria-label="Site access">
-        <button
-          aria-checked={pickedAll}
-          className={pickedAll ? "active" : ""}
-          onClick={() => onChange({ all: true, hosts: [] })}
-          role="radio"
-          type="button"
-        >
-          All sites
-        </button>
-        <BusyButton
-          aria-checked={!pickedAll}
-          className={pickedAll ? "" : "active"}
-          disabled={!sites.length}
-          onClick={() => onChange({ all: false, hosts: value.hosts })}
-          role="radio"
-          type="button"
-        >
-          Choose sites
-        </BusyButton>
-      </div>
-      {!pickedAll && (
-        <div className="team-sites-list">
-          {sites.map((host) => (
-            <label className="team-site-option" key={host}>
-              <input checked={value.hosts.includes(host)} onChange={() => toggle(host)} type="checkbox" />
-              <span>{host}</span>
-            </label>
-          ))}
-        </div>
-      )}
-      <small className="team-sites-hint" id={`${id}-hint`}>
-        {pickedAll ? (
-          "Includes sites you add later."
-        ) : value.hosts.length ? (
-          <>Sees {value.hosts.length === 1 ? "1 site" : <>{value.hosts.length} sites</>} only.</>
-        ) : (
-          "Pick at least one site."
-        )}
-      </small>
-    </fieldset>
-  );
-}
-
 const sitesSummary = (hosts = []) =>
   !hosts.length ? "All sites" : hosts.length === 1 ? hosts[0] : `${hosts.length} sites`;
-
-const hostsPayload = (value) => (value.all ? [] : value.hosts);
 
 export function TeamRepairBoard({ report }) {
   const queryClient = useQueryClient();
@@ -244,12 +184,7 @@ export function TeamRepairBoard({ report }) {
   const selectionList = useRef(/** @type {HTMLDivElement | null} */ (null));
   const selectionHome = useFocusResult(selectionCleared, selectionList);
   const [inviting, setInviting] = useState(false);
-  const [emailError, setEmailError] = useState("");
-  const closeInvite = useCallback(() => {
-    setInviting(false);
-    setEmailError("");
-    setDraftMember(NEW_MEMBER);
-  }, []);
+  const closeInvite = useCallback(() => setInviting(false), []);
   const {
     openerProps: inviteOpener,
     field: emailRef,
@@ -290,10 +225,15 @@ export function TeamRepairBoard({ report }) {
   }
 
   const boardCounts = useMemo(() => repairBoardCounts(issues), [issues]);
+  const [wasMoving] = useState(() => rememberedReportShape(report.id).moving);
   const nothingMoving =
     newLook &&
-    !board.isPending &&
-    ["in_progress", "drafted", "approved", "applied", "fixed"].every((key) => boardCounts[key] === 0);
+    (board.isPending
+      ? !wasMoving
+      : ["in_progress", "drafted", "approved", "applied", "fixed"].every((key) => boardCounts[key] === 0));
+  useEffect(() => {
+    if (newLook && board.isSuccess) rememberReportShape(report.id, { moving: !nothingMoving });
+  }, [newLook, board.isSuccess, nothingMoving, report.id]);
   const assigneeFilter = boardFilters.assignee;
   const visibleIssues = useMemo(
     () => boardIssues(issues, { status: statusFilter, assignee: assigneeFilter, me: myEmail }),
@@ -378,19 +318,12 @@ export function TeamRepairBoard({ report }) {
 
   async function onMemberCreate(event) {
     event.preventDefault();
-    const invalidEmail = newLook && inviteEmailError(draftMember.email);
-    if (invalidEmail) {
-      setEmailError(invalidEmail);
-      emailRef.current?.focus();
-      return;
-    }
     showResult("loading", "Adding teammate…");
     try {
       const { all, hosts, ...member } = draftMember;
       await createTeamMember({ ...member, hosts: hostsPayload({ all, hosts }) });
       setDraftMember(NEW_MEMBER);
-      await reloadBoard(newLook ? "Invite sent." : "Teammate added.");
-      closeInvite();
+      await reloadBoard("Teammate added.");
     } catch (error) {
       showResult("error", error.message || "The teammate wasn’t added. Check the email and try again.");
     }
@@ -550,40 +483,38 @@ export function TeamRepairBoard({ report }) {
           )}
         </div>
       )}
-      {(!newLook || inviting) && (
-        <form className="team-member-form" noValidate={newLook} onSubmit={onMemberCreate} ref={inviteForm}>
-          {!newLook && (
-            <div className="client-report-card-head">
-              <strong>Teammates</strong>
-              <BusyButton
-                disabled={status === "loading" || (!draftMember.all && !draftMember.hosts.length)}
-                type="submit"
-              >
-                Add
-              </BusyButton>
-            </div>
-          )}
+      {newLook && inviting && (
+        <InviteTeammateForm
+          className="team-member-form"
+          fieldRef={emailRef}
+          formRef={inviteForm}
+          idPrefix="team"
+          onClose={closeInvite}
+          onSent={() => reloadBoard("")}
+          sites={sites}
+        />
+      )}
+      {!newLook && (
+        <form className="team-member-form" noValidate={newLook} onSubmit={onMemberCreate}>
+          <div className="client-report-card-head">
+            <strong>Teammates</strong>
+            <BusyButton
+              disabled={status === "loading" || (!draftMember.all && !draftMember.hosts.length)}
+              type="submit"
+            >
+              Add
+            </BusyButton>
+          </div>
           <label htmlFor="team-email">Email</label>
           <input
-            aria-describedby={emailError ? "team-email-error" : undefined}
-            aria-invalid={emailError ? true : undefined}
             id="team-email"
             inputMode="email"
-            onChange={(event) => {
-              setDraftMember((current) => ({ ...current, email: event.target.value }));
-              if (emailError && !inviteEmailError(event.target.value)) setEmailError("");
-            }}
+            onChange={(event) => setDraftMember((current) => ({ ...current, email: event.target.value }))}
             placeholder="teammate@example.com"
-            ref={emailRef}
             required
             type="email"
             value={draftMember.email}
           />
-          {emailError && (
-            <p className="connect-field-error" id="team-email-error">
-              {emailError}
-            </p>
-          )}
           <label htmlFor="team-name">Name</label>
           <input
             id="team-name"
@@ -607,20 +538,6 @@ export function TeamRepairBoard({ report }) {
             sites={sites}
             value={draftMember}
           />
-          {newLook && (
-            <div className="team-member-edit-actions">
-              <button className="text-button" onClick={() => closeInvite()} type="button">
-                Cancel
-              </button>
-              <BusyButton
-                className="action-link paid-action"
-                disabled={status === "loading" || (!draftMember.all && !draftMember.hosts.length)}
-                type="submit"
-              >
-                Send invite
-              </BusyButton>
-            </div>
-          )}
         </form>
       )}
 
@@ -680,8 +597,7 @@ export function TeamRepairBoard({ report }) {
               <div>
                 <strong>
                   {member.name || member.email}
-                  {member.overLimit && <em className="team-seat-tag">No seat</em>}
-                  {member.status === "invited" && <em className="team-seat-tag">Invited, not joined yet</em>}
+                  <SeatTags member={member} />
                 </strong>
                 <span>{teammateDetails(member, teamRoleLabel(member.role), sitesSummary(member.hosts))}</span>
               </div>
@@ -775,7 +691,11 @@ export function TeamRepairBoard({ report }) {
 
       <div className="team-board-summary" data-empty={nothingMoving || undefined}>
         {nothingMoving && (
-          <p className="team-board-zero">
+          <p
+            aria-hidden={board.isPending || undefined}
+            className="team-board-zero"
+            data-loading={board.isPending || undefined}
+          >
             <StatusLabel>Nothing in progress yet</StatusLabel>
             <span>Approve a fix below to start the counts.</span>
           </p>

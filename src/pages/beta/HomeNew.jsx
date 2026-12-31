@@ -11,6 +11,7 @@ import { SiteRows } from "../../components/look/SiteRows.jsx";
 import { CrawlBandRows } from "../../components/look/CrawlBand.jsx";
 import { bandFromCounts, sitePagesPerSquare } from "../../lib/crawl-band.js";
 import { shortDate } from "../../lib/look-date.js";
+import { nextCheckDates } from "../../lib/site-entries.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAccountSummary } from "../../lib/requests.js";
 import {
@@ -364,7 +365,7 @@ export function HomeNew({
   const points = series.map((point) => ({ label: shortDate(point.at), value: point.value }));
   const compare = before.map((point) => ({ label: shortDate(point.at), value: point.value }));
   const paused = (accountData?.schedules || []).filter((schedule) => schedule.overLimit).length;
-  const nextCheck = nextCheckLine(progress, shortDate, paused);
+  const nextCheck = nextCheckLine(nextCheckDates(accountData), shortDate, paused);
   const losers = progress
     .flatMap((site) => site.topLosers || [])
     .filter((page, index, all) => all.findIndex((other) => other.url === page.url) === index)

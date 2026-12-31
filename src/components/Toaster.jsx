@@ -34,7 +34,7 @@ function ToastItem({ item, first, onEnter, onLeave }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const paused = hovered || focused;
-  const left = useRef(item.undo ? ACTION_TOAST_MS : TOAST_MS);
+  const left = useRef(item.undo || item.tone === "error" ? ACTION_TOAST_MS : TOAST_MS);
   useEffect(() => {
     if (paused) return undefined;
     const started = Date.now();

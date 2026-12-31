@@ -23,6 +23,7 @@ import {
   monitoringCheckoutOutcome
 } from "../../monitoring-checkout.js";
 import { PageHeader } from "../../components/AppShell.jsx";
+import { GhostView } from "../../components/GhostView.jsx";
 import { Badge, CardSkeletons, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatDay } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
@@ -341,7 +342,9 @@ function DeleteAccountRow({ ownerEmail, onDeleted }) {
   );
 }
 
-function PrivacyTab({ ownerEmail, onDeleted }) {
+/** @param {{ ownerEmail?: string, onDeleted?: () => void, ghost?: boolean }} props `ghost` draws the card as its own
+ * loading shape */
+function PrivacyTab({ ownerEmail = "", onDeleted = () => {}, ghost = false }) {
   const newLook = useNewLook();
   if (!newLook) {
     return (
@@ -359,7 +362,7 @@ function PrivacyTab({ ownerEmail, onDeleted }) {
           <p className="app-card-subtle">What we share, and how to take your data with you or delete it.</p>
         </div>
       </div>
-      <SearchTermSharingCard asRow />
+      <SearchTermSharingCard asRow ghost={ghost} />
       <DownloadDataRow />
       <DeleteAccountRow ownerEmail={ownerEmail} onDeleted={onDeleted} />
     </section>
@@ -532,7 +535,25 @@ const TAB_SKELETONS = {
 /** @param {{ tab: string, newLook: boolean }} props */
 function TabSkeleton({ tab, newLook }) {
   const { cards, label } = TAB_SKELETONS[tab];
-  return newLook ? <CardSkeletons cards={cards} label={label} /> : <SkeletonRows rows={2} label={label} />;
+  if (!newLook) return <SkeletonRows rows={2} label={label} />;
+  return (
+    <Suspense fallback={<CardSkeletons cards={cards} label={label} />}>
+      {tab !== "privacy" && <span aria-label={label} className="nl-visually-hidden" role="status" />}
+      {tab === "privacy" ? (
+        <GhostView label={label}>
+          <PrivacyTab ghost />
+        </GhostView>
+      ) : tab === "notifications" ? (
+        <EmailUpdatesCard ghost />
+      ) : (
+        <>
+          <SecurityCard ghost />
+          <RecoveryContactCard ghost />
+          <ActivityCard ghost />
+        </>
+      )}
+    </Suspense>
+  );
 }
 
 export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, onSignedOut = () => {} }) {
@@ -702,7 +723,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
         {tab === "billing" &&
           (billingQuery.isPending || cardDataPending) &&
           (newLook ? (
-            <CardSkeletons cards={[3, 2, 2]} label="Loading billing" />
+            <CardSkeletons cards={[3, 2, 2, 2, 2]} label="Loading billing" />
           ) : (
             <section className="app-card" aria-label="Loading billing">
               <SkeletonRows rows={4} label="Loading billing" />

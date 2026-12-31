@@ -32,7 +32,12 @@ export async function fetchSession() {
   storageSet(BETA_SESSION_KEY, "1");
   storageSet(BETA_EMAIL_KEY, payload.ownerEmail || "");
   if (payload.integrations) rememberIntegrationRows(payload.integrations);
-  return { ownerEmail: payload.ownerEmail || "", userEmail: payload.userEmail || payload.ownerEmail || "" };
+  return {
+    ownerEmail: payload.ownerEmail || "",
+    userEmail: payload.userEmail || payload.ownerEmail || "",
+    aiSites: payload.aiSites,
+    aiIncluded: payload.aiIncluded
+  };
 }
 
 export const saveEmailLanguage = (language, replace = false) =>

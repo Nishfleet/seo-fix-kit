@@ -18,11 +18,11 @@ export function Panel({ title, actions, className = "", children, label }) {
   );
 }
 
-/** @param {{ title?: import("react").ReactNode, action?: import("react").ReactNode, className?: string, children?: import("react").ReactNode, fill?: boolean }} props
+/** @param {{ title?: import("react").ReactNode, action?: import("react").ReactNode, className?: string, children?: import("react").ReactNode, fill?: boolean, ref?: import("react").Ref<HTMLDivElement> }} props
  */
-export function Card({ title, action, className = "", children, fill = false }) {
+export function Card({ title, action, className = "", children, fill = false, ref }) {
   return (
-    <div className={`nl-card${fill ? " nl-card-fill" : ""} ${className}`.trim()}>
+    <div className={`nl-card${fill ? " nl-card-fill" : ""} ${className}`.trim()} ref={ref}>
       {(title || action) && (
         <div className="nl-card-head">
           {title && <h2 className="nl-card-title">{title}</h2>}

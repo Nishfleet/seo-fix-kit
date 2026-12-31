@@ -361,6 +361,12 @@
     border-bottom: 0;
   }
 
+  .js .site-nav a[aria-current="page"] {
+    box-shadow:
+      -10px 0 0 var(--surface),
+      10px 0 0 var(--surface);
+  }
+
   .js .site-nav a:hover,
   .js .site-nav-trigger:hover,
   .js .site-nav-group[data-open] > .site-nav-trigger {
