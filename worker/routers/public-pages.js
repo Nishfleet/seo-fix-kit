@@ -297,7 +297,7 @@ export function register(app) {
   });
   previewFinalRoute("/press", async (c, look) => pressHtml(originOf(c), await listedPrices(c.env), look));
   previewFinalRoute("/ai-prompts", (c, look) => aiPromptsHtml(originOf(c), look));
-  previewFinalRoute("/agent-skills", (c) => agentSkillsHtml(originOf(c)));
+  previewFinalRoute("/agent-skills", (c, look) => agentSkillsHtml(originOf(c), look));
   previewFinalRoute("/status", (c, look) => status.statusPage(originOf(c), c.env, look), {
     "cache-control": "no-store"
   });

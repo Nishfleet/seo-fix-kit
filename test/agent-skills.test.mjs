@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { readOnlyKeyAllows } from "../worker/lib/auth.js";
 import { mcpToolBlocks, mcpToolSource } from "./support/mcp-source.mjs";
+import { agentSkillsHtml } from "../worker/routes/agent-skills-page.js";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -169,7 +170,9 @@ test("installing the skills from the GitHub repo gets the product skills only, a
   const verify = readFileSync(".claude/skills/verify/SKILL.md", "utf8");
   const frontmatter = verify.split("---")[1];
   assert.match(frontmatter, /metadata:\n\s+internal: true/);
-  const page = readFileSync("worker/routes/agent-skills-page.js", "utf8");
-  assert.match(page, /npx skills add seofixkit\.com/);
-  assert.match(page, /npx skills add Nishfleet\/seo-fix-kit/);
+  for (const newLook of [false, true]) {
+    const page = agentSkillsHtml("https://seofixkit.com", { newLook }).replace(/<[^>]+>/g, "");
+    assert.match(page, /npx skills add seofixkit\.com/);
+    assert.match(page, /npx skills add Nishfleet\/seo-fix-kit/);
+  }
 });
