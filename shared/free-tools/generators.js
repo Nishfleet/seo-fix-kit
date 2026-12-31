@@ -110,7 +110,7 @@ const unwrap = (text) => text.replace(/[\s,;]+$/, "").replace(/^(["'`“‘])(.*
 const WRAPPED = /^(\*\*\*|\*\*|___|__|_|`|\*(?=[\p{L}\p{N}]))((?:(?!\1(?![\p{L}\p{N}])).)+)\1(?=[,;]*$)/u;
 const CSV_CELL = /( *"(?:[^"]|"")*" *|[^,]*)(?:,|$)/g;
 const COLUMN =
-  /^((old|new|from|to|source|target|destination|redirect|page|profile|sitemap|language|status|link(ing)?|crawler|bot|user|agent|url|address|path|code|name|title|lang|locale|hreflang|notes?|description|domain|question|answer|last|mod(ified)?|(dis)?allow)s?[ _-]?)+$/i;
+  /^((old|new|from|to|source|target|destination|redirect|page|profile|sitemap|language|status|link(ing)?|crawler|bot|user|agent|url|address|path|code|name|title|lang|locale|hreflang|note|description|domain|question|answer|last|mod(ified)?|(dis)?allow)s?[ _-]?)+$/i;
 const NAME_THEN_URL = /^(?![*_`]*https?:)((?:"[^"]*"|[^,|"])+),(?=[*_`"]*https?:)/i;
 
 /** @param {string} cell */
