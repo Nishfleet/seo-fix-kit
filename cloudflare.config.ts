@@ -59,9 +59,8 @@ export default defineConfig(({ isPreview }) => ({
       notFoundHandling: "404-page",
       runWorkerFirst: true
     },
-    // seofixkit.com and www are attached outside this file: as the Worker's own custom domains, or to the
-    // Pages front door in edge/ (server/front-door-cutover.mjs moves them either way). An empty list
-    // leaves whatever is attached alone on deploy; listing them here would pull them back off Pages.
+    // seofixkit.com and www are attached outside this file, as the Worker's own custom domains. An empty
+    // list leaves whatever is attached alone on deploy.
     domains: [],
     exports: {
       ...(isPreview
