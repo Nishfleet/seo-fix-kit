@@ -11,13 +11,16 @@ import {
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { StatusLabel } from "../../components/look/Look.jsx";
+import { EmptyState } from "../../components/AppStates.jsx";
+import { RowStatus } from "./RowStatus.jsx";
 import { formatCount, formatDate, safeUrlLabel } from "../../lib/format.js";
 import {
   repairStatusLabel,
   repairApprovalLabel,
   repairExecutionLabel,
   repairActionModeLabel,
-  teamRoleLabel
+  teamRoleLabel,
+  teammateDetails
 } from "../../lib/labels.js";
 import {
   mergeRepairQueueWithCollaboration,
@@ -53,17 +56,6 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { preloadableLazy } from "../../lib/preloadable-lazy.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { focusIfLost, focusRevealed, handOnFocus } from "../../lib/focus-revealed.js";
-
-/** @type {Record<string, "good" | "warning" | "bad" | "neutral">} the tone of each repair status: in hand is amber,
- *   applied or fixed is green, regressed is red, and open or ignored stays neutral */
-const STATUS_TONES = {
-  in_progress: "warning",
-  drafted: "warning",
-  approved: "warning",
-  applied: "good",
-  fixed: "good",
-  regressed: "bad"
-};
 
 const NO_ITEMS = [];
 const { Component: BulkBar, preload: preloadBulkBar } = preloadableLazy(() => import("./BulkBar.jsx"));
@@ -101,16 +93,6 @@ function titleWithoutPath(issue) {
   const path = issue.pageLabel || safeUrlLabel(issue.pageUrl);
   const title = String(issue.title || "");
   return path && title.endsWith(` on ${path}`) ? title.slice(0, -` on ${path}`.length) : title;
-}
-
-/** @param {{ status: string }} props a row's repair status in the new look; the loading rows draw the same element, so
- *   a row arriving keeps the height its loading shape held */
-function RowStatus({ status }) {
-  return (
-    <StatusLabel className={`status-pill ${status}`} tone={STATUS_TONES[status]}>
-      {repairStatusLabel(status)}
-    </StatusLabel>
-  );
 }
 
 /** @param {{ rows: number, more: boolean }} props */
@@ -701,9 +683,7 @@ export function TeamRepairBoard({ report }) {
                   {member.overLimit && <em className="team-seat-tag">No seat</em>}
                   {member.status === "invited" && <em className="team-seat-tag">Invited, not joined yet</em>}
                 </strong>
-                <span>
-                  {member.email} · {teamRoleLabel(member.role)} · {sitesSummary(member.hosts)}
-                </span>
+                <span>{teammateDetails(member, teamRoleLabel(member.role), sitesSummary(member.hosts))}</span>
               </div>
               <span className="team-member-actions">
                 <BusyButton
@@ -727,17 +707,22 @@ export function TeamRepairBoard({ report }) {
             </div>
           )
         )}
-        {!team.length && (
-          <p
-            aria-hidden={board.isPending || undefined}
-            className={board.isPending ? "quiet-note rb-loading-text" : "quiet-note"}
-            data-tone="empty"
-          >
-            {newLook
-              ? "No teammates yet. Invite one to assign problems."
-              : "No teammates yet. Add one to assign problems."}
-          </p>
-        )}
+        {!team.length &&
+          (newLook ? (
+            <div aria-hidden={board.isPending || undefined} className={board.isPending ? "rb-loading-text" : undefined}>
+              <EmptyState art="team" icon="people">
+                No teammates yet. Invite one to assign problems.
+              </EmptyState>
+            </div>
+          ) : (
+            <p
+              aria-hidden={board.isPending || undefined}
+              className={board.isPending ? "quiet-note rb-loading-text" : "quiet-note"}
+              data-tone="empty"
+            >
+              No teammates yet. Add one to assign problems.
+            </p>
+          ))}
       </div>
     </div>
   );

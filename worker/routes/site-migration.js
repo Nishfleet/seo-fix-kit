@@ -14,6 +14,7 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { hasFullReportAccess, planRequiredResponse } from "../lib/plan-access.js";
 import { readOwnedReport } from "../lib/report-store.js";
+import { bareHost as hostOf } from "../../shared/url.js";
 
 const PASTED_LIMIT = 200_000;
 const SITEMAP_TIME_MS = 15_000;
@@ -32,15 +33,6 @@ const reportIdFromPath = (rawUrl) =>
 async function ownedReport(env, access, reportId) {
   return (await readOwnedReport(env, access, reportId))?.report ?? null;
 }
-
-/** @param {string} value */
-const hostOf = (value) => {
-  try {
-    return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-};
 
 /** @param {{ url?: string }} report @param {MigrationOptions} options */
 async function oldSitemapUrls(report, options) {

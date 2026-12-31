@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 /** @description Each CI job's `if` and `needs`, read from the top level of ci.yml's jobs. @returns {Map<string, {when: string, needs: string[]}>} */
@@ -123,4 +123,25 @@ test("the full e2e suite runs in the merge queue and on main, and a pull request
     true
   );
   assert.equal(checkPasses({ EVENT: "pull_request", E2E: "skipped", RESULTS: "success skipped success" }), false);
+});
+
+test("only the deploy jobs record a production deployment, so live-lag reads real deploys", () => {
+  const folder = new URL("../.github/workflows/", import.meta.url);
+  const recording = [];
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".yml"))) {
+    const text = readFileSync(new URL(file, folder), "utf8");
+    for (const block of text
+      .slice(text.indexOf("\njobs:\n"))
+      .split(/\n(?= {2}[a-z][\w-]*:\n)/)
+      .slice(1)) {
+      const production = /\n {4}environment:(?: production\n|\n {6}name: production\n)/.test(block);
+      if (production && !block.includes("\n      deployment: false\n")) {
+        recording.push(`${file}:${block.match(/^ {2}([\w-]+):/)[1]}`);
+      }
+    }
+  }
+  assert.deepEqual(
+    recording.filter((job) => !job.startsWith("front-door") && !job.startsWith("pages-edge")),
+    ["ci.yml:deploy", "ci.yml:deploy-watchdog"]
+  );
 });

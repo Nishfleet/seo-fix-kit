@@ -8,6 +8,7 @@ import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { sha256Hex as sha256 } from "../../shared/hash.js";
 
 /** @typedef {{ link?: string, title?: string, snippet?: string } | null} SerperJson A serper.dev organic result (vendor JSON) */
 
@@ -22,11 +23,6 @@ const CACHE_MS = 14 * 86_400_000;
 const CONCURRENCY = 5;
 const SEARCH_COST_USD = 0.001;
 export const CITATION_CAPS = Object.freeze({ founder: 40, agency_workspace: 30, proof_monitoring: 30, fix_pack: 15 });
-
-async function sha256(/** @type {string} */ text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 async function search(
   /** @type {Env} */ env,

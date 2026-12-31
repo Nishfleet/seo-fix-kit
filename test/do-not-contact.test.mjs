@@ -23,7 +23,10 @@ const DAY = 86_400_000;
 const iso = (ms) => new Date(ms).toISOString();
 
 const label = fc.stringMatching(/^[a-z0-9]([a-z0-9-]{0,8}[a-z0-9])?$/).filter((part) => part.slice(2, 4) !== "--");
-const domain = fc.tuple(label, fc.constantFrom("com", "org", "dev", "net")).map(([name, tld]) => `${name}.${tld}`);
+const domain = fc
+  .tuple(label, fc.constantFrom("com", "org", "dev", "net"))
+  .map(([name, tld]) => `${name}.${tld}`)
+  .filter((host) => !PUBLIC_EMAIL_DOMAINS.has(host));
 const local = fc.stringMatching(/^[a-z0-9]([a-z0-9._+-]{0,10}[a-z0-9])?$/);
 const email = fc
   .tuple(local, fc.option(label, { nil: null }), domain)

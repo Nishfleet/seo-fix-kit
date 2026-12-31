@@ -15,6 +15,7 @@
 /** @typedef {ReturnType<typeof summarizeConsentProbe>} ConsentProbe */
 
 import { clickStoredReject, snapshotPage } from "./audit/consent-snapshot.browser.js";
+import { hostname as hostOf } from "./url.js";
 
 const SETTLE_MS = 3000;
 const NAVIGATION_TIMEOUT_MS = 20_000;
@@ -247,15 +248,6 @@ const PUBLISHER_AD_HOSTS = [
   "adservice.google.com"
 ];
 const PUBLISHER_AD_PATH = /adsbygoogle|\/gpt\.js|\/gampad\//;
-
-/** @param {string} url */
-const hostOf = (url) => {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
-};
 
 /** @param {string} host */
 const siteOf = (host) => host.split(".").slice(-2).join(".");

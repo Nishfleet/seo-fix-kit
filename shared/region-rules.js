@@ -1,3 +1,5 @@
+import { pathAndQuery as pathOf } from "./url.js";
+
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {ReturnType<typeof regionFacts>} RegionFacts */
 
@@ -25,16 +27,6 @@ const COPYRIGHT = [
   /(?:©|&copy;|\(c\)|copyright)\s*(?:\d{4}\s*(?:-|–|—|to)\s*)?((?:19|20)\d{2})\b/gi,
   /\b((?:19|20)\d{2})\s*(?:©|&copy;)/gi
 ];
-
-/** @param {string | undefined} value */
-const pathOf = (value) => {
-  try {
-    const url = new URL(String(value));
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return String(value || "");
-  }
-};
 
 /** @param {string[]} items
  * @param {number} [limit] */

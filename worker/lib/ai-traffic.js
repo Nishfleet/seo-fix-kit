@@ -1,4 +1,5 @@
 import { CRAWLER_ENGINES, crawlToVisit } from "../../shared/crawl-referral.js";
+import { stripWww as bare } from "../../shared/url.js";
 
 const DAY_MS = 86_400_000;
 const ANSWER_WINDOW_DAYS = 28;
@@ -9,11 +10,6 @@ export const AI_ANSWER_ENGINES = Object.freeze({ google: "Google AI Overviews", 
 /** @typedef {{ source: string, day: string, impressions: number | null, clicks: number | null, citations: number | null, estimated: number | null, hours: number | null }} AnswerRow A gsc_ai_history row */
 /** @param {number} ms */
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
-/** @param {unknown} host */
-const bare = (host) =>
-  String(host || "")
-    .toLowerCase()
-    .replace(/^www\./, "");
 /** @param {unknown[]} list */
 const marks = (list) => list.map(() => "?").join(", ");
 /** @param {unknown} value */

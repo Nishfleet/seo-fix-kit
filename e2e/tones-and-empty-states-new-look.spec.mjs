@@ -40,14 +40,9 @@ test("the Repair board's zero counts are quiet and its empty Teammates card show
     await expect(value).toHaveCSS("color", muted);
     await expect(value).toHaveCSS("font-weight", "400");
   }
-  const note = page.locator(".team-member-card .quiet-note[data-tone='empty']");
-  await expect(note).toContainText("No teammates yet");
-  const picture = await note.evaluate((element) => {
-    const style = getComputedStyle(element, "::before");
-    return { content: style.content, width: parseFloat(style.width) };
-  });
-  expect(picture.content).not.toBe("none");
-  expect(picture.width).toBeGreaterThan(20);
+  const card = page.locator(".team-member-card .app-empty-state");
+  await expect(card).toContainText("No teammates yet");
+  await expect(card.locator('.app-empty-art[data-kind="team"]')).toBeVisible();
 });
 
 test("the overview colours each problem area's bar by its worst problem", async ({ page, request }, testInfo) => {

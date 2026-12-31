@@ -1,5 +1,6 @@
 import { isLocalBusinessType } from "./local-business-types.js";
 import { stripRawTextBlocks } from "./html.js";
+import { pathOnly as pathOf } from "./url.js";
 
 const PRICING_SEGMENT =
   /^(pricing|plans|prices|price|plans-and-pricing|plans-pricing|pricing-plans|tarifs|preise|precios|prezzi|prijzen)$/i;
@@ -129,14 +130,6 @@ const textOf = (markup) =>
 const attrOf = (tag, name) => {
   const match = String(tag).match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
   return match ? (match[1] ?? match[2] ?? match[3] ?? "") : null;
-};
-/** @param {string} url */
-const pathOf = (url) => {
-  try {
-    return new URL(url).pathname || "/";
-  } catch {
-    return String(url || "");
-  }
 };
 /** @param {string[]} items */
 const listed = (items) => {

@@ -11,6 +11,7 @@ import { cleanText } from "../../shared/text.js";
 import { openSecret, sealSecret } from "./google.js";
 import { parseJson } from "./text.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { stripWww as bare } from "../../shared/url.js";
 
 /** @typedef {Env & { META_APP_ID?: string, META_APP_SECRET?: string, TRIPADVISOR_API_KEY?: string, TRUSTPILOT_API_KEY?: string, TRUSTPILOT_API_SECRET?: string, FACEBOOK_DAILY_CALLS?: string, TRIPADVISOR_DAILY_CALLS?: string, TRUSTPILOT_DAILY_CALLS?: string }} ReviewEnv The bindings this file reads; the review site keys are secrets that Env does not list yet */
 /** @typedef {"facebook" | "tripadvisor" | "trustpilot"} ReviewSource */
@@ -62,12 +63,6 @@ export class ReviewSourceError extends Error {
     this.status = status;
   }
 }
-
-/** @param {unknown} site */
-const bare = (site) =>
-  String(site || "")
-    .toLowerCase()
-    .replace(/^www\./, "");
 
 /** @param {ReviewEnv} env @returns {Record<string, boolean>} */
 export function reviewSourcesOn(env) {

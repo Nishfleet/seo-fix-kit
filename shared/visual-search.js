@@ -1,3 +1,5 @@
+import { pathAndQueryOrRoot as pathOf } from "./url.js";
+
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./search-data.js").SearchConsoleRow} SearchConsoleRow */
 /** @typedef {import("./search-data.js").DateRange} DateRange */
@@ -6,16 +8,6 @@
 
 export const IMAGE_HEAVY_PER_PAGE = 6;
 const TOP_PAGES = 8;
-
-/** @param {string} [url] */
-const pathOf = (url) => {
-  try {
-    const parsed = new URL(String(url));
-    return `${parsed.pathname}${parsed.search}` || "/";
-  } catch {
-    return String(url || "");
-  }
-};
 
 /** @param {SearchConsoleRow[]} [rows] */
 const totals = (rows = []) =>

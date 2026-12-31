@@ -811,3 +811,15 @@
     display: none;
   }
 }
+
+/* Phone targets: the account summaries and a site's "Fix next" rows are at least 40px high. */
+@media (max-width: 860px), (pointer: coarse) {
+  :root[data-look="new"] .nl-sites .sites-accounts summary {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] .nl-site-fixes a {
+    align-content: center;
+    min-height: 40px;
+  }
+}

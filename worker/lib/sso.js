@@ -1,5 +1,6 @@
 import { PUBLIC_EMAIL_DOMAINS } from "../../shared/do-not-contact.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { base64url as base64Url } from "../../shared/base64.js";
 /** @typedef {{ name: string, clientId: (env: Partial<Env>) => string, clientSecret: (env: Partial<Env>) => string, authorizeUrl: (env: Partial<Env>) => string, tokenUrl: (env: Partial<Env>) => string, jwksUrl: (env: Partial<Env>) => string, scope: string, extraParams: Record<string, string> }} SsoProviderSpec */
 /** @typedef {SsoProviderSpec & { id: string }} SsoProvider */
 /** @typedef {{ iss?: unknown, aud?: unknown, azp?: unknown, exp?: unknown, iat?: unknown, nonce?: unknown, email?: unknown, email_verified?: unknown, hd?: unknown, sub?: unknown, tid?: unknown, oid?: unknown, xms_edov?: unknown }} IdTokenClaims The ID token claims this file reads */
@@ -52,13 +53,6 @@ function ssoProvider(env, id) {
 
 /** @param {Partial<Env>} env */
 const ssoProviders = (env) => Object.keys(SSO_PROVIDERS).filter((id) => ssoProvider(env, id));
-
-/** @param {Uint8Array} bytes */
-function base64Url(bytes) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 /** @param {unknown} value */
 function base64UrlBytes(value) {

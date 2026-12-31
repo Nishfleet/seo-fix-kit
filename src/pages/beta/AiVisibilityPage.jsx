@@ -160,7 +160,9 @@ const headLoading = (shape) =>
       <SiteLede line={rememberedLede()} />
     </span>
   ) : (
-    bar("90%")
+    <span aria-hidden="true" className="aiv-nl-loading-lede">
+      {firstSiteLede([])}
+    </span>
   );
 
 /** @description Holds the places of the header's "more" menu and primary button. */
@@ -366,14 +368,14 @@ function TrackFirstSite({ limit, ready }) {
   );
 }
 
+const firstSiteLede = (engines) =>
+  `See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`;
+
 function FirstSite({ engines, limit, ready }) {
   const newLook = useNewLook();
   return (
     <div className="app-page nl-page aiv-page aiv-nl aiv-first">
-      <Head
-        title="AI visibility"
-        description={`See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`}
-      />
+      <Head title="AI visibility" description={firstSiteLede(engines)} />
       {newLook ? (
         <TrackFirstSite limit={limit} ready={ready} />
       ) : (
@@ -1275,7 +1277,14 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen, focusField
       </>
     );
   if (!summary) return <p className="app-card-text">Results show here after the first check.</p>;
-  if (view === "insights")
+  if (view === "insights") {
+    /** @type {Record<string, string>} */
+    const figures = {
+      scores: summary.mentionRate == null ? "" : `${summary.mentionRate}%`,
+      competitors: brand && mentionTotal(summary.shareOfVoice) ? `${brand.share}%` : "",
+      sources: summary.citedSources?.length ? String(summary.citedSources.length) : "",
+      answers: site.answers?.length ? String(site.answers.length) : ""
+    };
     return (
       <ul className="aiv-insights">
         {Object.entries(INSIGHTS)
@@ -1285,11 +1294,16 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen, focusField
               <button onClick={() => onOpen(key)} type="button">
                 <strong>{VIEWS[key]}</strong>
                 <span>{text}</span>
+                <span aria-hidden="true" className="aiv-insight-end">
+                  {figures[key]}
+                  <Icon name="chevron" size={16} />
+                </span>
               </button>
             </li>
           ))}
       </ul>
     );
+  }
   if (view === "scores")
     return (
       <>

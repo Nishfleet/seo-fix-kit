@@ -11,6 +11,7 @@ import { checkedSourcesFor } from "./backlinks.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 import { buildLostLinkEmail, buildNewLinkEmail } from "./won-link-watch.js";
 import { deliverAlertEmail } from "./alert-delivery.js";
+import { stripWww as bare, bareHost as linkDomain } from "../../shared/url.js";
 
 /** @typedef {ReturnType<typeof profileNewLinks>["links"][number]} NewLinkGroup A new linking site and its pages */
 /** @typedef {NewLinkGroup["entries"][number]} NewLinkEntry */
@@ -20,22 +21,7 @@ import { deliverAlertEmail } from "./alert-delivery.js";
 /** @typedef {{ domain: string, source: string, target: string, anchor: string, nofollow: boolean, authority: number | null, pages: number, regained: true, reason: string }} RestoredLink */
 
 const WEEK_MS = 7 * 86_400_000;
-/** @param {unknown} site */
-const bare = (site) =>
-  String(site || "")
-    .toLowerCase()
-    .replace(/^www\./, "");
-
 const BASELINE = "";
-/** @param {string} url */
-const linkDomain = (url) => {
-  try {
-    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-};
-
 /** @template {{ source: string, reason: string }} L
  * @param {Env} env @param {string} table @param {string} ownerEmail @param {string} host @param {L[]} links @param {number} cap @param {number} now
  * @param {{ removed?: Set<string> | null, liveKeys?: Set<string> | null }} [state]

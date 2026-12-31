@@ -1,3 +1,5 @@
+import { pathAndQuery as pathOf } from "./url.js";
+
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
 /** @typedef {{ url?: string, lastmod?: string }} InventoryUrl */
@@ -14,16 +16,6 @@ const INFINITE_HINTS =
 const PAGE_LINK =
   /<a\b[^>]*href=["'][^"']*(?:[?&](?:page|p|pg|paged)=\d+|\/page\/\d+\/?)(?:["'&#])[^>]*>|<(?:a|link)\b(?=[^>]*rel=["']?next\b)[^>]*>/gi;
 const SHOPIFY = /cdn\.shopify\.com|\bShopify\.theme\b|\bshopify-section\b/i;
-
-/** @param {string | undefined} value */
-const pathOf = (value) => {
-  try {
-    const url = new URL(String(value));
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return String(value || "");
-  }
-};
 
 /** @param {string[]} items
  * @param {number} [limit] */

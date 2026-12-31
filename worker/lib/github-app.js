@@ -1,4 +1,5 @@
 import { safeFetch } from "../../shared/url-safety.js";
+import { base64url } from "../../shared/base64.js";
 /** @typedef {Env & { GITHUB_APP_SLUG: string, GITHUB_APP_CLIENT_ID: string, GITHUB_APP_CLIENT_SECRET: string, GITHUB_APP_PRIVATE_KEY: string }} GitHubAppEnv The Worker's bindings once githubAppConfigured says the app's four keys are set */
 /** @typedef {{ fullName: string, base: string, baseSha: string, baseTreeSha: string, paths: string[], modes: Map<string, string>, truncated: boolean, packageJson: unknown }} RepoSnapshot */
 /** @typedef {{ files: { path: string, mode?: string, content: string }[], commitMessage: string, title: string, body: string }} PullPlan */
@@ -25,13 +26,6 @@ export function githubAppConfigured(env) {
 /** @param {GitHubAppEnv} env @param {string} state */
 export function installUrl(env, state) {
   return `https://github.com/apps/${encodeURIComponent(env.GITHUB_APP_SLUG)}/installations/new?state=${encodeURIComponent(state)}`;
-}
-
-/** @param {Uint8Array} bytes */
-function base64url(bytes) {
-  let text = "";
-  for (const byte of bytes) text += String.fromCharCode(byte);
-  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 /** @param {number} length @returns {number[]} */

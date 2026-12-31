@@ -152,10 +152,15 @@ added this week and in 30 days, with the newest three, in the links panel.
 ## Switching it on
 
 1. The `production` environment's `CLOUDFLARE_API_TOKEN` already needs
-   **Workers R2 Storage: Edit** for the link graph; nothing new.
+   **Workers R2 Storage: Edit** for every data run.
 2. Deploy, then let paid audits fill `targets.json` (or set
    `BACKLINKS_EXTRA_TARGETS`), and run the Backlinks workflow once by hand; the Link check crawl runs
    after it on Thursday (or by hand) with the same secrets.
+
+Until the token has that permission, the scheduled data runs (backlinks, news
+links, link check, link graph, site watch) see HTTP 403, skip their work and
+finish with a "no R2 access" warning instead of failing. Any other answer, such
+as a rejected token (401), still fails the run.
 
 ## Cost and limits
 

@@ -1,3 +1,6 @@
+import { pathAndQueryOrRoot as pathOf, hostname as hostOf } from "./url.js";
+import { verifiedIssue as finding } from "./finding.js";
+
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").PageView} PageView */
 /** @typedef {import("./audit/types").TechnicalFacts} TechnicalFacts */
@@ -20,38 +23,8 @@ const listed = (items) => {
   return unique.length > LIST ? `${shown} and ${unique.length - LIST} more` : shown;
 };
 
-/** @param {string} url */
-const pathOf = (url) => {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.pathname}${parsed.search}` || "/";
-  } catch {
-    return String(url || "");
-  }
-};
-
-/** @param {string} url */
-const hostOf = (url) => {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
-};
-
 /** @param {string} host */
 const bareHost = (host) => host.replace(/^www\./, "");
-
-/** @param {"critical" | "warning" | "notice"} severity
- * @param {string} title
- * @param {string} why
- * @param {string} evidence
- * @param {string} fix
- * @param {Record<string, unknown>} [extra]
- */
-function finding(severity, title, why, evidence, fix, extra = {}) {
-  return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
-}
 
 /** @param {unknown[]} [anchors]
  * @param {string} [base]

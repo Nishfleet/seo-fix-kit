@@ -1,6 +1,7 @@
 import { isAffiliateLink } from "./technical-rules.js";
 import { imageDimensions } from "./image-size.js";
 import { cleanText } from "./text.js";
+import { shortPath as pathOf } from "./url.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -179,15 +180,6 @@ const listed = (items) =>
   items.slice(0, LIST).join(", ") + (items.length > LIST ? ` and ${items.length - LIST} more` : "");
 /** @param {number} count @param {string} word @param {string} [many] */
 const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
-/** @param {string} [value] */
-const pathOf = (value = "") => {
-  try {
-    const url = new URL(value);
-    return `${url.pathname}${url.search}`.slice(0, 80) || "/";
-  } catch {
-    return String(value).slice(0, 80);
-  }
-};
 /** @param {string} [value] */
 const urlKey = (value = "") => {
   try {

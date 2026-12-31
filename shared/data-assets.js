@@ -1,6 +1,7 @@
 import { classifyPage } from "./competitor-playbook.js";
 import { registrableDomain } from "./link-graph.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
+import { pathOnly as pathOf } from "./url.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").VerticalFacts} VerticalFacts */
@@ -129,15 +130,6 @@ const count = (value) => new Intl.NumberFormat("en-US").format(Math.round(value 
 const plural = (value, one, many) => `${count(value)} ${value === 1 ? one : many}`;
 /** @param {unknown} text */
 const capital = (text) => String(text || "").replace(/^\w/, (letter) => letter.toUpperCase());
-/** @param {string} url */
-const pathOf = (url) => {
-  try {
-    return new URL(url).pathname || "/";
-  } catch {
-    return String(url || "");
-  }
-};
-
 /** @param {unknown} query
  * @returns {DataAssetType | ""} */
 export function dataIntent(query) {

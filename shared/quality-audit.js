@@ -3,6 +3,7 @@ import { pageTypeOf } from "./content-refresh.js";
 import { slopHits } from "./page-content-rules.js";
 import { hostKey, pageKey } from "./search-data.js";
 import { buildQualityDepth } from "./quality-depth.js";
+import { pathOnly as pathOf } from "./url.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -74,14 +75,6 @@ const TRUST_PATHS = {
   authors: /\/(authors?|team|people|writers?|contributors?|experts?)\//i
 };
 
-/** @param {string | undefined} url */
-const pathOf = (url) => {
-  try {
-    return new URL(String(url)).pathname || "/";
-  } catch {
-    return String(url || "");
-  }
-};
 /** @param {string[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];
