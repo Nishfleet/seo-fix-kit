@@ -179,7 +179,7 @@
     scroll-padding-bottom: calc(var(--app-tabbar-h) + var(--space-8));
   }
 
-  :root:has(.app-tabbar):has(.bulk-bar) {
+  :root:has(.app-tabbar):has(.bulk-bar):not(:has(.bulk-bar :focus-within)) {
     scroll-padding-bottom: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
   }
 

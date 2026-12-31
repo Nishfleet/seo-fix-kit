@@ -113,7 +113,7 @@
   grid-template-columns: minmax(0, 450px) auto;
 }
 
-:root[data-look="new"] .nl-sites .sites-add .audit-row > input {
+:root[data-look="new"] .nl-sites .sites-add .audit-row input {
   border-radius: 6px;
   font-size: 14px;
   height: var(--control-h);
@@ -223,7 +223,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  :root[data-look="new"] .nl-sites .sites-add .audit-row > :is(input, button),
+  :root[data-look="new"] .nl-sites .sites-add .audit-row :is(input, button),
   :root[data-look="new"] .nl-sites .sites-accounts .app-card :is(input:not([type="checkbox"], [type="radio"]), select) {
     max-width: none;
   }

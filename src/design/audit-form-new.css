@@ -13,6 +13,21 @@
   gap: 8px;
 }
 
+/* A field's error sits under the field, above a button that stacks under them on a phone. */
+:root[data-look="new"] .audit-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:root[data-look="new"] .audit-field > .inline-field-error {
+  margin-top: 6px;
+}
+
+:root[data-look="new"] .audit-field ~ button {
+  align-self: start;
+}
+
 :root[data-look="new"] .audit-form :is(input, select, textarea) {
   background: var(--surface-card);
   border: 1px solid var(--line-1);

@@ -1,6 +1,6 @@
 import { escapeHtml as esc } from "../../shared/html.js";
 import { GLOSSARY_BY_SLUG } from "../../shared/glossary.js";
-import { ISSUE_LIBRARY } from "../../shared/issue-library.js";
+import { lowerFirst } from "../../shared/acquisition-pages.js";
 import { INTEGRATIONS } from "../../shared/integrations-catalog.js";
 import { CHECKLIST_SIZE } from "../../shared/templates.js";
 import { LIVE_TOOL_SLUGS, heroArtFor } from "./new-look-art.js";
@@ -132,12 +132,11 @@ const endFor = (path, html) => {
       text: "Each tool checks one thing. The free page check loads a whole page in a real browser and lists every problem it can prove, with the fix.",
       alt: { href: "/#get-started", label: "Or audit the whole site with a free account" }
     };
-  if ((match = /^\/issues\/([\w-]+)$/.exec(path))) {
-    const entry = ISSUE_LIBRARY.find((item) => item.slug === match[1]);
+  if (/^\/issues\/[\w-]+$/.test(path)) {
     return {
       kind: "form",
       title: "Is this on your site?",
-      text: `Paste a page address. The free check loads it in a real browser and shows whether ${entry ? entry.name.toLowerCase() : "this problem"} is there, with the evidence.`,
+      text: "Paste a page address. The free check loads it in a real browser and shows whether your page has this problem, with the evidence.",
       alt: { href: "/issues", label: "Browse the issue library" }
     };
   }
@@ -147,7 +146,7 @@ const endFor = (path, html) => {
     return {
       kind: "end",
       title: "See it on your own pages.",
-      text: `See it on your own pages with the free page check, which flags ${entry ? entry.term.toLowerCase() : "this"} and every related problem, with the fix.`,
+      text: `See it on your own pages with the free page check, which flags ${entry ? lowerFirst(entry.term) : "this"} and every related problem, with the fix.`,
       primary: CHECK,
       secondary: { href: "/glossary", label: "All glossary terms" }
     };

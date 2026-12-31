@@ -42,3 +42,28 @@ test("a bulk action that takes the rows off the Repair board keeps the page wher
   await expect(focused, "focus stays on a row, not the page body").toBeInViewport();
   expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(4);
 });
+
+test("moving focus into the bulk bar, opening its actions and closing them again keeps the board where it was", async ({
+  page,
+  request
+}, testInfo) => {
+  await busyReport(page, request, testInfo, "board-bulk-focus-place");
+  await reportMenu(page, "Repair board");
+  const rows = page.locator(".team-repair-panel .issue-board-row");
+  await expect(rows).toHaveCount(12);
+  await rows.nth(6).getByRole("checkbox").scrollIntoViewIfNeeded();
+  await rows.nth(5).getByRole("checkbox").check();
+  await rows.nth(6).getByRole("checkbox").check();
+  const bar = page.getByRole("toolbar", { name: "2 problems selected" });
+  await expect(bar).toBeInViewport();
+  const before = await page.evaluate(() => window.scrollY);
+  const moved = async () => Math.abs((await page.evaluate(() => window.scrollY)) - before);
+
+  if (testInfo.project.name === "mobile") await bar.getByRole("button", { name: "Actions" }).focus();
+  else await bar.getByRole("button", { name: "More actions" }).focus();
+  expect(await moved(), "focus arriving in the bar").toBeLessThan(4);
+  await page.keyboard.press("Enter");
+  expect(await moved(), "opening the actions").toBeLessThan(4);
+  await page.keyboard.press("Escape");
+  expect(await moved(), "closing the actions").toBeLessThan(4);
+});

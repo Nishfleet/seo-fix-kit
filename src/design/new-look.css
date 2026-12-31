@@ -981,14 +981,15 @@
 
 /* The line under a page title: one size, colour and gap on every screen (Sites, Clients, AI visibility, the report). */
 :root[data-look="new"] :is(.nl-lede, .app-page-header h1 + p, .aiv-nl .aiv-head h1 + p),
-:root[data-look="new"] .report-layout .report-header h1 + .report-header-meta {
+:root[data-look="new"] .report-layout .report-header h1 + .report-header-meta,
+:root[data-look="new"] .nl-skel-report-meta {
   color: var(--ink-2);
   font-size: 14px;
   line-height: 20px;
   margin: 4px 0 0;
 }
 
-:root[data-look="new"] :is(.aiv-nl .aiv-head-text, .report-layout .report-header-main) {
+:root[data-look="new"] :is(.aiv-nl .aiv-head-text, .report-layout .report-header-main, .nl-skel-report-main) {
   row-gap: 0;
 }
 
@@ -2443,7 +2444,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > input,
+:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row input,
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > select {
   min-height: var(--control-h);
 }
@@ -2990,7 +2991,7 @@
   max-width: 450px;
 }
 
-:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > input,
+:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row input,
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > select,
 :root[data-look="new"] .settings-panel .audit-row button {
   min-height: var(--control-h);
@@ -3509,43 +3510,6 @@
   width: 100%;
 }
 
-:root[data-look="new"] .nl-skel-report-head {
-  align-content: start;
-  display: grid;
-  gap: 12px;
-  grid-template-columns: minmax(0, 1fr) auto;
-  margin-bottom: 8px;
-}
-
-:root[data-look="new"] .nl-skel-report-head > .nl-loading-bar {
-  grid-column: 1;
-}
-
-:root[data-look="new"] .nl-skel-report-actions {
-  display: flex;
-  gap: 8px;
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-:root[data-look="new"] .nl-skel-report .nl-skel-action-main {
-  width: 145px;
-}
-
-:root[data-look="new"] .nl-skel-report .nl-skel-pages {
-  display: none;
-}
-
-:root[data-look="new"] .nl-skel-report .nl-skel-title {
-  height: 28px;
-  width: min(360px, 60%);
-}
-
-:root[data-look="new"] .nl-skel-report .nl-skel-meta {
-  margin-bottom: 12px;
-  width: 120px;
-}
-
 :root[data-look="new"] .nl-skel-cols {
   align-items: start;
 }
@@ -3679,29 +3643,6 @@
   }
 }
 
-/* A phone stacks the header: the name, its page count, the date, then the two buttons. */
-@media (max-width: 560px) {
-  :root[data-look="new"] .nl-skel-report-head {
-    gap: 8px;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  :root[data-look="new"] .nl-skel-report .nl-skel-pages {
-    display: block;
-    height: 14px;
-    width: 90px;
-  }
-
-  :root[data-look="new"] .nl-skel-report .nl-skel-meta {
-    margin-bottom: 13px;
-  }
-
-  :root[data-look="new"] .nl-skel-report-actions {
-    grid-column: 1;
-    grid-row: auto;
-  }
-}
-
 /* On a phone the report's first card is as tall as its words wrap, so its loading shape lays out those words unseen
    in place of bars. */
 :root[data-look="new"] .nl-skel-words {
@@ -3720,16 +3661,19 @@
   :root[data-look="new"] .nl-skel-words {
     display: contents;
   }
+}
 
-  :root[data-look="new"] .nl-skel-words * {
-    color: transparent;
-  }
+/* The one way a placeholder takes the room of the view it stands for: typical words laid out unseen, in boxes that take
+   the drawn view's own layout rules, so they wrap as the view's do at any width. */
+:root[data-look="new"] :is(.nl-unseen, .nl-unseen *) {
+  color: transparent !important;
+  user-select: none;
+}
 
-  :root[data-look="new"] .nl-skel-word {
-    background: var(--surface-strong);
-    border-radius: 4px;
-    box-decoration-break: clone;
-  }
+:root[data-look="new"] .nl-unseen-word {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  box-decoration-break: clone;
 }
 
 /* A list page's header buttons and search field while its list loads, at the sizes they draw. */

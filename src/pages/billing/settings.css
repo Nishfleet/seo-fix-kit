@@ -485,7 +485,7 @@
   max-width: 560px;
 }
 
-:root[data-look="new"] .settings-panel .settings-email-form .audit-row input {
+:root[data-look="new"] .settings-panel .settings-email-form .audit-field {
   flex: 1;
   min-width: 0;
 }

@@ -229,3 +229,47 @@ test.describe("a toast raised while a drawer is open", () => {
     await notices(page).getByRole("button", { name: "Dismiss" }).click();
   });
 });
+
+test.describe("a toast that is already showing when a drawer opens or closes", () => {
+  test.use({ allowFailedRequests: true });
+
+  test("stays put instead of blinking in again, and the drawer's close button still returns focus to its row", async ({
+    page,
+    request
+  }, testInfo) => {
+    const email = await signInTo(page, request, testInfo, "toast-holds-over-drawer");
+    await request.post("/__e2e/plan", {
+      data: { ownerEmail: email, offerKey: "agency_workspace", subscription: true }
+    });
+    const id = await seed(request, { ownerEmail: email });
+    await page.route("**/api/branding", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 500, json: { error: "Branding didn’t save." } })
+        : route.continue()
+    );
+    await page.goto(`/beta/reports/${id}?look=new#share`);
+    const row = page.locator(".share-nl-row", { hasText: "Branding" });
+    await row.click();
+    const drawer = page.getByRole("dialog", { name: "Branding" });
+    await drawer.getByLabel("Agency name").fill("North Studio");
+    await drawer.getByRole("button", { name: "Save branding" }).click();
+    const inDrawer = drawer.locator(".toast");
+    await expect(inDrawer).toContainText("Branding didn’t save.");
+    await settle(page);
+
+    /** @param {import("@playwright/test").Locator} toast */
+    const entrances = (toast) => toast.evaluate((element) => element.getAnimations().length);
+    await drawer.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(drawer).toHaveCount(0);
+    const onPage = notices(page).locator(".toast");
+    await expect(onPage).toBeVisible();
+    expect(await entrances(onPage), "no second entrance as the drawer closes").toBe(0);
+
+    await row.click();
+    await expect(inDrawer).toBeVisible();
+    expect(await entrances(inDrawer), "no second entrance as the drawer opens").toBe(0);
+    await drawer.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(row).toBeFocused();
+  });
+});

@@ -164,24 +164,26 @@ function AddSite({ isFounder, onClose, fieldRef, onSiteClaim, onSiteHostChange, 
           </p>
           <label htmlFor="site-host">Domain</label>
           <div className="audit-row">
-            <input
-              {...checks.fieldProps("site-host", "Domain")}
-              autoCapitalize="none"
-              autoComplete="off"
-              inputMode="url"
-              onChange={(event) => onSiteHostChange(event.target.value)}
-              placeholder="example.com"
-              ref={fieldRef}
-              required
-              spellCheck={false}
-              type="text"
-              value={siteHost}
-            />
+            <div className="audit-field">
+              <input
+                {...checks.fieldProps("site-host", "Domain")}
+                autoCapitalize="none"
+                autoComplete="off"
+                inputMode="url"
+                onChange={(event) => onSiteHostChange(event.target.value)}
+                placeholder="example.com"
+                ref={fieldRef}
+                required
+                spellCheck={false}
+                type="text"
+                value={siteHost}
+              />
+              {checks.errorFor("site-host")}
+            </div>
             <BusyButton busy={siteStatus === "loading"} type="submit">
               {siteStatus === "loading" ? "Adding…" : "Add site"}
             </BusyButton>
           </div>
-          {checks.errorFor("site-host")}
           <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>
         </form>
       ) : (

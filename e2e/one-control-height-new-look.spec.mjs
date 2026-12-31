@@ -30,7 +30,7 @@ test("phone buttons beside fields share one height: every field and button on a 
   const height = isMobile ? 40 : 32;
   const screens = [
     ["Reports", "/beta/reports", page.locator(".rl-search input")],
-    ["Sites, adding a site", "/beta/sites", page.locator(".sites-add .audit-row > input"), "Add a site"],
+    ["Sites, adding a site", "/beta/sites", page.locator(".sites-add .audit-row input"), "Add a site"],
     ["Share view", `/beta/reports/${id}#share`, page.getByRole("button", { name: "Create link" })],
     ["Repair board", `/beta/reports/${id}#repair`, page.getByRole("button", { name: "Show 12 more" })],
     ["Settings", "/beta/settings", page.getByRole("button", { name: "Save language and region" })],

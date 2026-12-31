@@ -48,7 +48,7 @@ test("Billing and Privacy load in as many groups and rows as they show", async (
   const releaseSharing = await hold(page, "**/api/account/search-term-sharing");
   await page.goto("/beta/settings/privacy?look=new");
   const loading = page.getByRole("status", { name: "Loading privacy and data" });
-  await expect(loading.locator(".email-updates-row")).toHaveCount(3);
+  await expect(page.locator("#settings-panel > .nl-skel-section .email-updates-row")).toHaveCount(3);
   releaseSharing();
   await expect(loading).toHaveCount(0);
 });

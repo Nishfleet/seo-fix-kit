@@ -195,3 +195,22 @@ test("connecting GitLab from the Repair board focuses its connected status inste
   await page.keyboard.press("Tab");
   await expect(section.getByRole("button", { name: "Open a GitLab merge request" })).toBeFocused();
 });
+
+test("undoing applied CMS changes focuses the entry's headline and drops the live check it no longer has", async ({
+  page,
+  request
+}, testInfo) => {
+  const panel = await wordPressReport(page, request, testInfo, "cms-undo-focus");
+  await panel.getByRole("button", { name: /^Preview \d+ fix/ }).click();
+  await panel.getByRole("button", { name: /^Apply \d+ change/ }).click();
+  await panel.getByRole("button", { name: "Check it worked" }).click();
+  await expect(panel.getByText(/fields show on the live page/)).toBeVisible();
+
+  await panel.getByRole("button", { name: "Undo" }).focus();
+  await page.keyboard.press("Enter");
+  const headline = panel.locator(".cms-application > p").first();
+  await expect(headline).toContainText("Undone");
+  await expect.soft(headline).toBeFocused();
+  await expect(panel.getByText(/fields show on the live page/)).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Run the check again" })).toHaveCount(0);
+});
