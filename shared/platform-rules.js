@@ -1,3 +1,6 @@
+import { pathAndQuery as pathOf } from "./url.js";
+import { verifiedIssue as finding } from "./finding.js";
+
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {{ host: string, status?: number | null, finalUrl?: string, canonical?: string, title?: string, robotsNoindex?: boolean }} PlatformHostProbe */
 /** @typedef {{ agent: string, status: number | null } & ReturnType<typeof headMetadata>} AiHeadProbe */
@@ -46,24 +49,9 @@ const hostOf = (value) => {
   }
 };
 
-/** @param {string | undefined} value */
-const pathOf = (value) => {
-  try {
-    const url = new URL(String(value));
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return String(value || "");
-  }
-};
-
 /** @param {string[]} items @param {number} [limit] */
 const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
-
-/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
-function finding(severity, title, why, evidence, fix, extra = {}) {
-  return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
-}
 
 /** @param {string | undefined} title */
 const titleParts = (title) =>

@@ -4,6 +4,7 @@ import robotsParser from "robots-parser";
 import { adsAccountTeaser } from "./google-ads-audit.js";
 import { openaiAccountTeaser } from "./openai-ads-audit.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
+import { shortPath as pathOf } from "./url.js";
 
 /** @typedef {import("./audit/types").AdFacts} AdFacts */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -120,15 +121,6 @@ const listed = (items) =>
   items.slice(0, LIST).join(", ") + (items.length > LIST ? ` and ${items.length - LIST} more` : "");
 /** @template T @param {T[]} items */
 const uniq = (items) => [...new Set(items)];
-/** @param {string} [value] */
-const pathOf = (value = "") => {
-  try {
-    const url = new URL(value);
-    return `${url.pathname}${url.search}`.slice(0, 80) || "/";
-  } catch {
-    return String(value).slice(0, 80);
-  }
-};
 /** @param {AuditPage | null | undefined} page @returns {AdsView} */
 const viewOf = (page) => (page?.renderMode === "rendered" ? page.rendered : page?.rendered || page?.static) || {};
 /** @param {string} value */

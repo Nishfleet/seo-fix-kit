@@ -14,6 +14,7 @@ import { cleanText, parseJson } from "./text.js";
 import { upcomingHolidays } from "../../shared/public-holidays.js";
 import { linkAttributeValues } from "../../shared/profile-actions.js";
 import { BUSINESS_PROFILE, pausedWriteHold } from "./fix-apply-controls.js";
+import { stripWww as bare } from "../../shared/url.js";
 
 /** @typedef {any} GbpLocation A Business Profile location as Google's Business Information API sends it (vendor JSON) */
 /** @typedef {{ hours?: number, minutes?: number }} GbpTime */
@@ -46,12 +47,6 @@ export class GbpEditError extends Error {
     this.status = status;
   }
 }
-
-/** @param {unknown} site */
-const bare = (site) =>
-  String(site || "")
-    .toLowerCase()
-    .replace(/^www\./, "");
 
 /** @param {GbpTime | undefined} part */
 const hhmm = (part) => `${String(part?.hours || 0).padStart(2, "0")}:${String(part?.minutes || 0).padStart(2, "0")}`;

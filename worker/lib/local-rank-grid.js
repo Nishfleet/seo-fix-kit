@@ -21,6 +21,7 @@ import { lookupDomain } from "./link-graph.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { sha256Hex as sha256 } from "../../shared/hash.js";
 
 /** @typedef {{ website?: string, authority?: unknown }} GridRival */
 
@@ -40,11 +41,6 @@ class BudgetSpent extends Error {}
 
 export function localRankGridOn(/** @type {Env} */ env) {
   return Boolean(String(env?.SERPER_API_KEY || "").trim());
-}
-
-async function sha256(/** @type {string} */ text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 async function serperPlaces(

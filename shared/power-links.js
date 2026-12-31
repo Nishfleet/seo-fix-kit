@@ -4,6 +4,7 @@ import { LINK_ISSUE_ID, linkMention } from "./fix-apply/content-links.js";
 import { LINK_PREFIX, comparableHost, decodeEntities, readLinks } from "./fix-apply/ops.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
 import { pageKey } from "./search-data.js";
+import { pathAndQueryOrRoot as pathOf } from "./url.js";
 
 export const POWER_LINK_LIMITS = {
   powerPages: 8,
@@ -20,16 +21,6 @@ export const DEFAULT_SENTENCE = (anchor) => `Read more about [${String(anchor).r
 
 const MIN_PARAGRAPH = 40;
 const SNIPPET = 240;
-
-/** @param {string} url */
-const pathOf = (url) => {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.pathname}${parsed.search}` || "/";
-  } catch {
-    return String(url || "");
-  }
-};
 
 /** @param {unknown} value */
 const number = (value) => {

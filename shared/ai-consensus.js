@@ -4,6 +4,7 @@ import { SKIP_DOMAINS } from "./citation-gap.js";
 import { factKey } from "./fact-coverage.js";
 import { registrableDomain } from "./link-graph.js";
 import { cleanText } from "./text.js";
+import { pathOnly as pathOf } from "./url.js";
 
 export const CONSENSUS_LIMITS = Object.freeze({
   claims: 12,
@@ -79,15 +80,6 @@ const words = (text) =>
   String(text || "")
     .split(/\s+/)
     .filter(Boolean);
-/** @param {string} value */
-const pathOf = (value) => {
-  try {
-    return new URL(value).pathname || "/";
-  } catch {
-    return String(value || "");
-  }
-};
-
 /** @param {ReportPage} page @returns {ClaimPage} */
 function pageFacts(page) {
   /** @type {PageFactsSource} */

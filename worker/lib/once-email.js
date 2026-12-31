@@ -2,6 +2,7 @@ import { EMAIL_PROVIDER, sendWorkerEmail } from "./email.js";
 import { canRetryNow, emailErrorCode, sendOutcomeFor } from "./email-guard.js";
 import { retryDelayMs } from "./email-claims.js";
 import { parseJson } from "./text.js";
+import { sha256Hex as contentKey } from "../../shared/hash.js";
 
 const NOW_DELAYS_MS = [400, 1600];
 const RETRIES_PER_TICK = 40;
@@ -12,12 +13,6 @@ const KEPT_MS = 90 * 86_400_000;
 
 /** @typedef {{ fixRequestId: string, event: string, recipientType: string }} OrderLog */
 /** @typedef {{ status: "sent" | "queued" | "failed" | "unknown" | "duplicate", messageId: string, error: string }} OnceOutcome */
-
-/** @param {string} text */
-export async function contentKey(text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 
 /** @param {unknown} error */
 const describe = (error) =>
@@ -176,3 +171,5 @@ export async function stuckEmailAlerts(env, now = Date.now()) {
     }
   ];
 }
+
+export { contentKey };

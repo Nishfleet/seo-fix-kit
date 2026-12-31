@@ -19,6 +19,7 @@ import { paidPlanKey } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 import { deliverAlertEmail } from "./alert-delivery.js";
+import { stripWww as bareSite } from "../../shared/url.js";
 
 /** @typedef {{ owner_email: string, site: string, mode: string, seen_json: string | null, checked_at: string | null, due_at: string, auto_day: string | null, auto_count: number | null, created_at: string, updated_at: string }} WatchRow A review_watch row */
 /** @typedef {{ id: string, source?: string, reviewer?: unknown, comment?: unknown, createTime?: string, starRating?: string, stars?: number, replyState?: string }} WatchedReview A review from Google or another review site */
@@ -33,12 +34,6 @@ const BAD = "#b42318";
 
 /** @param {Partial<Env>} env */
 const appOriginFor = (env) => String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
-/** @param {unknown} site */
-const bareSite = (site) =>
-  String(site || "")
-    .toLowerCase()
-    .replace(/^www\./, "");
-
 /** @param {Env} env @param {string} ownerEmail @param {unknown} site */
 export async function getReviewWatch(env, ownerEmail, site) {
   /** @type {WatchRow | null} */

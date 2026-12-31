@@ -1,3 +1,5 @@
+import { stripWww as bareHost, hostname as hostOf } from "./url.js";
+
 /** @typedef {{ name?: string, uriValues?: ({ uri?: string } | null)[] } | null} LinkAttribute */
 /** @typedef {{ name?: string, placeActionType?: string, uri?: string, isPreferred?: boolean, providerType?: string, isEditable?: boolean } | null} PlaceActionLink */
 /** @typedef {{ displayName?: string, name?: string } | null} ProfileCategory */
@@ -111,20 +113,6 @@ export function profileActions(listing) {
     needs: actionNeeds(listing.categories)
   };
 }
-
-/** @param {string} uri */
-const hostOf = (uri) => {
-  try {
-    return new URL(uri).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
-};
-/** @param {string} host */
-const bareHost = (host) =>
-  String(host || "")
-    .toLowerCase()
-    .replace(/^www\./, "");
 
 /** @param {{ whatsapp?: string, sms?: string }} message */
 const badMessageLink = ({ whatsapp, sms }) => {

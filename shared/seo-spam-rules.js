@@ -1,4 +1,5 @@
 import { stripRawTextBlocks } from "./html.js";
+import { pathAndQuery as pathOf } from "./url.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -61,16 +62,6 @@ const hostOf = (value) => {
     return new URL(String(value)).hostname.toLowerCase().replace(/^www\./, "");
   } catch {
     return "";
-  }
-};
-
-/** @param {string | undefined} value */
-const pathOf = (value) => {
-  try {
-    const url = new URL(String(value));
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return String(value || "");
   }
 };
 

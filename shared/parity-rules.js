@@ -1,4 +1,5 @@
 import { hasNoindex } from "./robots-directives.js";
+import { pathAndQueryOrRoot as pathOf } from "./url.js";
 
 /** @typedef {import("./audit/types").AddressedPage} AddressedPage */
 /** @typedef {import("./audit/types").StaticPageFacts} StaticPageFacts */
@@ -11,16 +12,6 @@ export const PARITY_AGENTS = {
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 };
 export const PARITY_SAMPLE = 3;
-
-/** @param {string} url */
-const pathOf = (url) => {
-  try {
-    const parsed = new URL(url);
-    return `${parsed.pathname}${parsed.search}` || "/";
-  } catch {
-    return String(url || "");
-  }
-};
 
 /** @param {AddressedPage[]} [pages] */
 export function paritySample(pages = []) {

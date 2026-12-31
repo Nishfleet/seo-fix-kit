@@ -1,16 +1,8 @@
+import { pathAndQuery as pathOf } from "./url.js";
+
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 
 const LIST = 4;
-
-/** @param {string} [value] */
-const pathOf = (value) => {
-  try {
-    const url = new URL(String(value));
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return String(value || "");
-  }
-};
 
 /** @param {{ pages?: AuditPage[] }} [report] */
 export function backgroundImageFindings({ pages = [] } = {}) {
