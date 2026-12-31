@@ -77,7 +77,7 @@ export const pathAndQueryOrRoot = (url) => {
 /** @param {string | null | undefined} value */
 export const pathOnly = (value) => {
   try {
-    return new URL(value).pathname || "/";
+    return new URL(String(value)).pathname || "/";
   } catch {
     return String(value || "");
   }
