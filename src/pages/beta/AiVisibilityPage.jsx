@@ -258,24 +258,19 @@ const NO_BRAND_TEXT = "When an answer names you or a competitor, each brand’s 
 const SEE_NEXT = "See what to do";
 const TYPICAL_BRANDS = ["Your brand (you)", "Rival one", "Rival two"];
 
-/** @description Words a hidden sizer takes its room from, drawn by CSS so the page holds no text nobody can see.
- * @param {string} words */
-const unread = (words) => <span className="aiv-nl-unread" data-words={words} />;
-
 /** @description The typical words of a placeholder.
  * @param {string} words */
 const unseen = (words) => <Unseen>{words}</Unseen>;
 
-/** @param {{ word: (words: string) => import("react").ReactNode }} props */
-const TypicalShares = ({ word }) => (
+const TypicalShares = () => (
   <>
-    <p className="nl-caption">{word(SHARES_NOTE)}</p>
+    <p className="nl-caption">{unseen(SHARES_NOTE)}</p>
     <ul>
       {TYPICAL_BRANDS.map((name) => (
         <li key={name}>
-          <span className="aiv-nl-brand">{word(name)}</span>
+          <span className="aiv-nl-brand">{unseen(name)}</span>
           <span />
-          <span className="aiv-nl-share">{word("00%")}</span>
+          <span className="aiv-nl-share">{unseen("00%")}</span>
         </li>
       ))}
     </ul>
@@ -290,20 +285,6 @@ const NoBrand = ({ word = (words) => words, action = null }) => (
     title={word(NO_BRAND_TITLE)}
     visual={<EmptyVisual kind="bars" />}
   />
-);
-
-const SIZER = { "aria-hidden": true, "data-sizer": true, inert: true };
-
-/** @description The body of "Who gets named": the shares and the no-brand-yet state laid on one another, the one not
- * shown hidden, so the card is as tall with either and its placeholder is as tall as both.
- * @param {{ shares?: import("react").ReactNode, none?: import("react").ReactNode }} props */
-const NamedBody = ({ shares = null, none = null }) => (
-  <div className="aiv-nl-named-body">
-    <div {...(shares ? {} : SIZER)}>{shares || <TypicalShares word={unread} />}</div>
-    <div {...(none ? {} : SIZER)}>
-      {none || <NoBrand action={<span className="text-button aiv-nl-link">{unread(SEE_NEXT)}</span>} word={unread} />}
-    </div>
-  </div>
 );
 
 /** @description The two summary cards with typical words unseen, in the drawn cards' own boxes, so they are as tall as
@@ -331,7 +312,11 @@ const SummaryLoading = ({ heights }) => (
             </div>
           }
         >
-          <NamedBody shares={<TypicalShares word={unseen} />} />
+          {storageGet(`${shapeKey()}:named`, "local") === "none" ? (
+            <NoBrand action={<span className="text-button aiv-nl-link">{unseen(SEE_NEXT)}</span>} word={unseen} />
+          ) : (
+            <TypicalShares />
+          )}
         </NamedSection>
       </div>
     </div>
@@ -408,9 +393,12 @@ export function AiVisibilityPage() {
   const shownSite = data?.sites.find((row) => row.host === siteHost) || data?.sites[0];
   const ask = shownSite?.latest?.summary && (shownSite.repeats || 1) <= 1 ? data.plan?.repeatLimit || 1 : 0;
   const checked = Boolean(shownSite?.latest?.summary);
+  const named = mentionTotal(shownSite?.latest?.summary?.shareOfVoice) ? "shares" : "none";
   useEffect(() => {
-    if (checked) storageSet(`${shapeKey()}:ask`, String(ask), "local");
-  }, [checked, ask]);
+    if (!checked) return;
+    storageSet(`${shapeKey()}:ask`, String(ask), "local");
+    storageSet(`${shapeKey()}:named`, named, "local");
+  }, [checked, ask, named]);
   if (!data)
     return (
       <div className={`app-page nl-page aiv-page aiv-nl${shape === "first" || !shape ? " aiv-first" : ""}`}>
@@ -859,6 +847,11 @@ function Sparkline({ values }) {
   );
 }
 
+const LONGEST_ASK = 3;
+
+/** @param {number} times @returns {string} */
+const askLabel = (times) => `Ask each question ${times === 2 ? "twice" : `up to ${times} times`}`;
+
 /** @description Says plainly when a result rests on asking each question once, because AI answers change from one
  * ask to the next, and opens the settings at the field that asks 2 or 3 times where the plan has it.
  * @param {{ site: any, repeatLimit: number, onOpen: (tab: string, field?: string) => void }} props */
@@ -868,15 +861,16 @@ function SingleRunNote({ site, repeatLimit, onOpen }) {
   const text =
     "Single run: each question was asked once per engine in this check. AI answers change from one ask to the next, so read these numbers as a rough guide.";
   const upsell = "Pro asks each question twice per check, and Agency Workspace up to 3 times.";
-  const label = `Ask each question ${repeatLimit === 2 ? "twice" : `up to ${repeatLimit} times`}`;
+  const label = askLabel(repeatLimit);
   const ask = () => onOpen("settings", "repeats");
   if (newLook)
     return (
       <InlineNotice
         action={
           repeatLimit > 1 && (
-            <button className="app-button-secondary" onClick={ask} type="button">
-              {label}
+            <button className="app-button-secondary aiv-ask" onClick={ask} type="button">
+              <span>{label}</span>
+              <span aria-hidden="true" className="aiv-ask-room" data-words={askLabel(LONGEST_ASK)} />
             </button>
           )
         }
@@ -1092,42 +1086,35 @@ function NewOverview({ site, summary, onOpen }) {
                 }
                 title={<h2 className="nl-card-title">Who gets named</h2>}
               >
-                <NamedBody
-                  none={
-                    voices ? null : (
-                      <NoBrand
-                        action={
-                          next ? (
-                            <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
-                              {SEE_NEXT}
-                            </button>
-                          ) : null
-                        }
-                      />
-                    )
-                  }
-                  shares={
-                    voices ? (
-                      <>
-                        <p className="nl-caption">{SHARES_NOTE}</p>
-                        <ul aria-label="Who gets named">
-                          {brands.map((row) => (
-                            <li data-brand={row.isBrand || undefined} key={row.name}>
-                              <span className="aiv-nl-brand">
-                                {row.name}
-                                {row.isBrand ? " (you)" : ""}
-                              </span>
-                              <span aria-hidden="true" className="aiv-nl-bar">
-                                <span style={{ width: `${row.share}%` }} />
-                              </span>
-                              <span className="aiv-nl-share">{shareText(row, voices)}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    ) : null
-                  }
-                />
+                {voices ? (
+                  <>
+                    <p className="nl-caption">{SHARES_NOTE}</p>
+                    <ul aria-label="Who gets named">
+                      {brands.map((row) => (
+                        <li data-brand={row.isBrand || undefined} key={row.name}>
+                          <span className="aiv-nl-brand">
+                            {row.name}
+                            {row.isBrand ? " (you)" : ""}
+                          </span>
+                          <span aria-hidden="true" className="aiv-nl-bar">
+                            <span style={{ width: `${row.share}%` }} />
+                          </span>
+                          <span className="aiv-nl-share">{shareText(row, voices)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <NoBrand
+                    action={
+                      next ? (
+                        <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
+                          {SEE_NEXT}
+                        </button>
+                      ) : null
+                    }
+                  />
+                )}
               </NamedSection>
             )}
           </Card>

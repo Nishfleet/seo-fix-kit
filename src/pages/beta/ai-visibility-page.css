@@ -688,23 +688,6 @@
   }
 }
 
-:root[data-look="new"] .aiv-nl-named-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-:root[data-look="new"] .aiv-nl-named-body > div {
-  grid-area: 1 / 1;
-}
-
-:root[data-look="new"] .aiv-nl-named-body > [data-sizer] {
-  visibility: hidden;
-}
-
-:root[data-look="new"] .aiv-nl-unread::before {
-  content: attr(data-words);
-}
-
 :root[data-look="new"] .aiv-nl-rate {
   align-items: baseline;
   color: var(--ink-2);
@@ -1557,6 +1540,24 @@
 /* The single-run note is the shared inline notice; it keeps the cards 24px below it, like the gap under the head. */
 :root[data-look="new"] .aiv-nl .aiv-single-run {
   margin: 0 0 16px;
+}
+
+/* The button keeps room for the longest plan's words, so the note wraps the same for every plan and while loading. */
+:root[data-look="new"] .aiv-nl .aiv-ask {
+  display: inline-grid;
+  place-items: center;
+}
+
+:root[data-look="new"] .aiv-ask > span {
+  grid-area: 1 / 1;
+}
+
+:root[data-look="new"] .aiv-ask-room {
+  visibility: hidden;
+}
+
+:root[data-look="new"] .aiv-ask-room::before {
+  content: attr(data-words);
 }
 
 @media (max-width: 359px) {
