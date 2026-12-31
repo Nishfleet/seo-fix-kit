@@ -435,6 +435,9 @@ const csvPreview = (/** @type {string} */ content) => {
   return `<div class="table-scroll csv-wrap"><table class="csv-table" data-trimmed="1"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${notes.length ? `<p class="csv-note">${notes.join(" ")}</p>` : ""}`;
 };
 
+const wholeCompounds = (/** @type {string} */ label) =>
+  `<span>${label.replace(/\S+-\S+/g, '<span class="keep-whole">$&</span>')}</span>`;
+
 export function templateHtml(/** @type {string} */ origin, /** @type {string} */ slug, { newLook = false } = {}) {
   const item = TEMPLATES.find((entry) => entry.slug === slug);
   if (!item) return null;
@@ -444,10 +447,11 @@ export function templateHtml(/** @type {string} */ origin, /** @type {string} */
   ];
   const others = TEMPLATES.filter((entry) => entry.slug !== item.slug).slice(0, 3);
   const csv = newLook ? csvPreview(item.content) : "";
+  const label = item.interactiveLabel || "Use the interactive version";
   const actions = `
       <div class="growth-actions">
         <a class="btn btn-primary" href="${origin}${templateDownloadPath(item)}" download="${esc(item.filename)}">Download the template</a>
-        ${item.interactive ? `<a class="btn btn-secondary" href="${origin}${item.interactive}">${item.interactiveLabel || "Use the interactive version"}</a>` : ""}
+        ${item.interactive ? `<a class="btn btn-secondary" href="${origin}${item.interactive}">${newLook ? wholeCompounds(label) : label}</a>` : ""}
       </div>`;
   return publicProductPageHtml({
     origin,
@@ -457,7 +461,7 @@ export function templateHtml(/** @type {string} */ origin, /** @type {string} */
     eyebrow: `Free template · ${item.format}`,
     heading: item.title,
     lead: item.summary,
-    breadcrumbs: crumbs(origin, trail),
+    breadcrumbs: crumbs(origin, newLook ? [trail[0], ["", `Free ${item.format} template`]] : trail),
     heroEnd: newLook ? actions : "",
     heroAside: newLook
       ? `<section class="hero-panel" aria-labelledby="use-when-title"><div class="hero-panel-card"><h2 class="hero-panel-head" id="use-when-title">Use it when</h2><ul class="check-list">${list(item.useWhen)}</ul></div></section>`
