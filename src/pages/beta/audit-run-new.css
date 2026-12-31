@@ -116,7 +116,7 @@
   transition: width 0.4s ease;
 }
 
-:root[data-look="new"] .ar-tick {
+:root[data-look="new"] :is(.ar-tick, .ar-warn) {
   align-items: center;
   background: var(--accent);
   border-radius: 999px;
@@ -126,6 +126,14 @@
   height: 20px;
   justify-content: center;
   width: 20px;
+}
+
+/* A run that failed is marked in the warning tone, as the other failure blocks are. */
+:root[data-look="new"] .ar-warn {
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface-card));
+  color: var(--warn-ink);
+  flex: none;
+  font-weight: 700;
 }
 
 :root[data-look="new"] .ar-failed .ar-title {
