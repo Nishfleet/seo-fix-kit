@@ -65,8 +65,8 @@ test.describe("public pages keep one layout across widths", () => {
 
   test("use-case pages share one headline size and keep long headlines short", async ({ page }) => {
     for (const [width, size, lines] of [
-      [1440, 46, 3],
-      [320, 29, 4]
+      [1440, 56, 3],
+      [320, 30, 4]
     ]) {
       for (const path of USE_CASES) {
         await open(page, path, width);

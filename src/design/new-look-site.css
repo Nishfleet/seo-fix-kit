@@ -2,6 +2,22 @@
    Loaded only while the new-look switch is on (worker pages add it from the head script in worker/routes/pages/layout.js,
    the new home page imports it), and every rule is scoped to :root[data-look="new"]. */
 
+/* Headline scale for every public page, in two tiers. Nothing else sets the size of a page's h1.
+   Marketing (--headline-marketing): the home page, product, pricing, tool, hub, use-case, comparison, company and error
+   pages. 30px at 320px, 38px on larger phones, then 5vw up to 56px.
+   Reading (--headline-reading): pages whose main is .legal-page, .aside-page, .nl-article or .nl-reading (legal,
+   support, security, accessibility, help centre, API reference, glossary, issue pages, blog posts). 32px to 40px.
+   A headline runs to at most three lines from 1180px up and four at 320px; when one doesn't fit, widen its column or
+   shorten it rather than adding a size. */
+:root[data-look="new"] {
+  --headline-marketing: clamp(30px, min(11.4vw - 6.48px, max(38px, 5vw)), 56px);
+  --headline-marketing-leading: 1.06;
+  --headline-marketing-tracking: -0.025em;
+  --headline-reading: clamp(32px, 3.65vw, 40px);
+  --headline-reading-leading: 1.15;
+  --headline-reading-tracking: -0.02em;
+}
+
 :root[data-look="new"] body[data-site-header] {
   --ink: #1a2b42;
   --ink-2: #45566d;
@@ -175,9 +191,9 @@
 }
 
 :root[data-look="new"] body[data-site-header] main h1 {
-  font-size: clamp(38px, 5vw, 56px);
-  letter-spacing: -0.025em;
-  line-height: 1.06;
+  font-size: var(--headline-marketing);
+  letter-spacing: var(--headline-marketing-tracking);
+  line-height: var(--headline-marketing-leading);
   max-width: 780px;
 }
 
@@ -3895,6 +3911,27 @@
   gap: 4px;
 }
 
+/* API reference: the common errors read as a two-column list of status and meaning, at body size with a rule between
+   rows. */
+:root[data-look="new"] body[data-site-header] main .api-errors {
+  gap: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .api-errors li {
+  border-top: 1px solid var(--line-2);
+  color: var(--ink-2);
+  font-size: 16px;
+  padding: 10px 0 10px 56px;
+  position: relative;
+}
+
+:root[data-look="new"] body[data-site-header] main .api-errors li > code:first-child {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  left: 0;
+  position: absolute;
+}
+
 :root[data-look="new"] body[data-site-header] main ol.growth-steps:has(> li:only-child) {
   list-style: none;
   padding-left: 0;
@@ -5415,7 +5452,8 @@
 }
 
 /* The label above a page's h1 reads the same on every template: 14px semibold in the accent colour. Detail pages keep
-   their breadcrumb there, because it is navigation, in the same slot and style: accent links, grey separators. */
+   their breadcrumb there, because it is navigation, in the same slot and style: underlined accent links, so a link is
+   never told from the plain crumb beside it by colour alone, and grey separators. */
 :root[data-look="new"] body[data-site-header] main :is(.hero-crumb, .hero .growth-crumbs) {
   color: var(--ink-3);
   font-size: 14px;
@@ -5425,13 +5463,7 @@
 
 :root[data-look="new"] body[data-site-header] main :is(.hero-crumb, .hero .growth-crumbs) a {
   color: var(--accent);
-  text-decoration: none;
-}
-
-@media (hover: hover) {
-  :root[data-look="new"] body[data-site-header] main :is(.hero-crumb, .hero .growth-crumbs) a:hover {
-    text-decoration: underline;
-  }
+  text-decoration: underline;
 }
 
 /* Template pages: two download buttons sit side by side at their own widths. Where the column can't hold both, they
@@ -5472,25 +5504,6 @@
 :root[data-look="new"] body[data-site-header] main .brand-previews a[href$="/og-image.png"] img {
   object-fit: cover;
   padding: 0;
-}
-
-/* A headline long enough to run to four or five lines at the usual size steps down to fit in three. */
-:root[data-look="new"] body[data-site-header] main h1.long-heading.long-heading {
-  font-size: clamp(27px, 1.6vw + 21px, 44px);
-}
-
-/* Beside a form, the wide column has room for a larger size, which also keeps the two columns ending close together. */
-@media (min-width: 1180px) {
-  :root[data-look="new"] body[data-site-header] main .hero-split h1.long-heading.long-heading {
-    font-size: 52px;
-  }
-}
-
-/* Narrow phones: a page heading drops to 36px so a two-word name like "Screaming Frog" keeps to one line. */
-@media (max-width: 359.98px) {
-  :root[data-look="new"] body[data-site-header] main h1 {
-    font-size: 36px;
-  }
 }
 
 /* Phones: body text in the sample report and the API reference is at least 14px; labels, badges and code keep their
@@ -5757,6 +5770,14 @@
   }
 }
 
+/* The agency headline needs the wider column to keep to three lines, so the free-fix form takes less beside it. */
+@media (min-width: 1180px) {
+  :root[data-look="new"] body[data-site-header] main.nl-agency > .hero-split {
+    column-gap: clamp(32px, 16vw - 157px, 48px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, clamp(320px, 60vw - 388px, 380px));
+  }
+}
+
 :root[data-look="new"] body[data-site-header] main .free-fix-offer {
   color: var(--ink);
   font-size: 18px;
@@ -5891,9 +5912,9 @@
 /* Reference pages (legal, support, help articles and the API reference, the glossary and blog posts) take a quieter
    headline than the marketing pages, as Stripe's do, so the page type shows in the hierarchy. */
 :root[data-look="new"] body[data-site-header] main:is(.legal-page, .aside-page, .nl-article, .nl-reading) h1 {
-  font-size: clamp(32px, 3.4vw, 40px);
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  font-size: var(--headline-reading);
+  letter-spacing: var(--headline-reading-tracking);
+  line-height: var(--headline-reading-leading);
 }
 
 /* Legal and help pages end with a plain next step under a hairline instead of the dark call-to-action band. */
@@ -6140,7 +6161,9 @@
 @media (max-width: 759px) {
   :root[data-look="new"] body[data-site-header] main .tool-index ol {
     flex-wrap: nowrap;
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
     overflow-x: auto;
+    padding-right: 40px;
     scrollbar-width: none;
   }
 
@@ -6374,12 +6397,6 @@
 
   :root[data-look="new"] body[data-site-header] main.aside-page > .site-cta {
     grid-area: end;
-  }
-}
-
-@media (min-width: 1100px) {
-  :root[data-look="new"] body[data-site-header] main.aside-page > .aside-page-head h1 {
-    font-size: 40px;
   }
 }
 
@@ -6779,6 +6796,17 @@
   font-weight: var(--weight-semibold);
   gap: 8px;
   padding: 8px 12px;
+}
+
+/* Several sources sit in one bracket, so the single wire reads as joining all of them, not the one it happens to meet. */
+:root[data-look="new"] main .art-connect .art-bracket {
+  border: 2px solid var(--accent-line);
+  border-radius: 12px;
+  padding: 2px;
+}
+
+:root[data-look="new"] main .art-connect .art-bracket .art-tile {
+  padding-inline: 8px;
 }
 
 /* A source whose name is longer than the card wraps rather than running off a narrow phone. */
@@ -7367,14 +7395,7 @@
   }
 }
 
-/* Index and hub pages carry a larger headline and section heads, as Stripe's do; reference pages keep their quieter
-   40px headline. The hub headline holds to three lines beside the picture, with a narrower picture column below 1180px,
-   and steps down to 32px on small phones. */
-:root[data-look="new"] body[data-site-header] main.nl-hub h1 {
-  font-size: clamp(32px, 4.45vw, 64px);
-  letter-spacing: -0.03em;
-  line-height: 1.04;
-}
+/* Index and hub pages carry larger section heads, as Stripe's do. */
 
 :root[data-look="new"] body[data-site-header] main.nl-hub :is(.band, .growth-section, .tools-category) > h2 {
   font-size: clamp(24px, 2.4vw, 30px);
@@ -7573,12 +7594,12 @@
   font-size: 13px;
 }
 
-/* Picture scale by family: use cases set a wide card (520px) on a full-bleed green-tinted field, the default stays
-   440px, and reference pages (methodology, myths, skills, prompts, checks) carry a compact 380px card so the reading
+/* Picture scale by family: use cases set their card on a full-bleed green-tinted field, narrow enough for their
+   headline to keep to three lines (400px, 360px below 1280px), the default stays 440px, and reference pages (methodology, myths, skills, prompts, checks) carry a compact 380px card so the reading
    column keeps the room. The field is light, so the page's one navy surface stays its closing band. */
 @media (min-width: 1024px) {
   :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter).has-art[data-art-size="wide"] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, clamp(360px, 40vw - 112px, 400px));
   }
 
   :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter).has-art[data-art-size="compact"] {
@@ -7586,7 +7607,7 @@
   }
 }
 
-/* Below 1180px the 520px picture would leave the headline a 350px column, so it goes under the text. */
+/* Below 1180px the wide picture goes under the text. */
 @media (min-width: 1024px) and (max-width: 1179px) {
   :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter).has-art[data-art-size="wide"] {
     grid-template-columns: minmax(0, 1fr);
@@ -7613,12 +7634,6 @@
   }
 }
 
-/* The use-case pages share one headline size whatever the headline's length: the longest keeps to three lines on a
-   wide screen and four on a narrow phone. */
-:root[data-look="new"] body[data-site-header] main[data-hero-field-page] .has-art h1 {
-  font-size: clamp(29px, 1.6vw + 23px, 46px);
-}
-
 :root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] > .hero-art {
   background: none;
   padding: 0;
@@ -7630,6 +7645,11 @@
     0 1px 2px rgba(15, 27, 45, 0.06),
     0 12px 32px -12px rgba(15, 27, 45, 0.16);
   padding: 22px 24px;
+}
+
+:root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] .art-head {
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 :root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] .art-note {

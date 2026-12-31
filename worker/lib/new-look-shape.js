@@ -333,7 +333,8 @@ const LIVE_TOOLS = new RegExp(`^/tools/(${LIVE_TOOL_SLUGS.join("|")})$`);
 const MAIN_CLASSES = [
   [HUBS, "nl-hub"],
   [/^\/pricing$/, "nl-plans-first"],
-  [LIVE_TOOLS, "nl-form-first"]
+  [LIVE_TOOLS, "nl-form-first"],
+  [/^\/agencies$/, "nl-agency"]
 ];
 
 export const withHubClass = (html, path) => {
