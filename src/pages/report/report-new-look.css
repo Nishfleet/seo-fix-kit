@@ -43,13 +43,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-:root[data-look="new"] .rnl-link {
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 500;
-  padding: 0;
-}
-
 :root[data-look="new"] .rnl-figure {
   align-items: baseline;
   color: var(--ink-2);
@@ -73,11 +66,6 @@
   color: var(--ink-3);
 }
 
-:root[data-look="new"] .rnl-change {
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
 :root[data-look="new"] .rnl-path-head {
   align-items: baseline;
   display: flex;
@@ -92,25 +80,6 @@
 
 :root[data-look="new"] .rnl-path-head .nl-caption {
   margin: 0;
-}
-
-:root[data-look="new"] .rnl-path-figure {
-  align-items: baseline;
-  color: var(--ink);
-  display: flex;
-  font-size: 28px;
-  font-variant-numeric: tabular-nums;
-  gap: 10px;
-  margin: 6px 0 16px;
-}
-
-:root[data-look="new"] .rnl-path-figure strong {
-  font-weight: 600;
-}
-
-:root[data-look="new"] .rnl-arrow {
-  color: var(--ink-3);
-  font-size: 22px;
 }
 
 :root[data-look="new"] .rnl-bar {
@@ -199,12 +168,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-:root[data-look="new"] .rnl-path-empty {
-  color: var(--ink-2);
-  font-size: 14px;
-  margin: 0;
 }
 
 :root[data-look="new"] .rnl-areas {
@@ -599,57 +562,6 @@
   }
 }
 
-:root[data-look="new"] .rnl-hero-head {
-  align-items: baseline;
-  display: flex;
-  gap: 16px;
-  justify-content: space-between;
-}
-
-:root[data-look="new"] .rnl-hero .rnl-fixes-phone {
-  display: none;
-}
-
-:root[data-look="new"] .rnl-hero-links {
-  display: flex;
-  gap: 16px;
-}
-
-:root[data-look="new"] .rnl-hero .rnl-path-figure {
-  font-size: 40px;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  margin: 4px 0 4px;
-}
-
-:root[data-look="new"] .rnl-hero .rnl-arrow {
-  font-size: 30px;
-}
-
-:root[data-look="new"] .rnl-out-of {
-  color: var(--ink-3);
-  font-size: 16px;
-}
-
-:root[data-look="new"] .rnl-hero-facts {
-  color: var(--ink-2);
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 14px;
-  gap: 4px 16px;
-  margin: 0 0 12px;
-}
-
-:root[data-look="new"] .rnl-hero-facts strong {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-:root[data-look="new"] .rnl-why {
-  margin: 10px 0 0;
-}
-
 :root[data-look="new"] .rnl-bands {
   border-top: 1px solid var(--line-2);
   display: grid;
@@ -823,10 +735,6 @@
 
   :root[data-look="new"] .rnl-search input {
     width: 100%;
-  }
-
-  :root[data-look="new"] .rnl-hero .rnl-path-figure {
-    font-size: 36px;
   }
 }
 
@@ -1214,15 +1122,6 @@
   }
 }
 
-:root[data-look="new"] .rnl-hero.nl-card {
-  padding: 24px 24px 20px;
-}
-
-/* The score card's title sits on the same line as the side card's title beside it. */
-:root[data-look="new"] .rnl-hero-head .nl-card-title {
-  line-height: 1.35;
-}
-
 /* The offer card fills its column, so Buy Fix Pack sits at the card's foot instead of over an empty gap. */
 :root[data-look="new"] .nl-card > .rnl-offer {
   display: flex;
@@ -1270,8 +1169,7 @@
   gap: 8px;
 }
 
-:root[data-look="new"] .rnl-band-meta,
-:root[data-look="new"] .rnl-hero-links .rnl-link {
+:root[data-look="new"] .rnl-band-meta {
   white-space: nowrap;
 }
 
@@ -1434,32 +1332,9 @@
 }
 
 @media (max-width: 720px) {
-  :root[data-look="new"] .rnl-hero-head {
-    flex-wrap: wrap;
-    gap: 4px 12px;
-  }
-
-  :root[data-look="new"] .rnl-hero .rnl-fixes-wide {
-    display: none;
-  }
-
-  :root[data-look="new"] .rnl-hero .rnl-fixes-phone {
-    display: inline;
-  }
-
-  :root[data-look="new"] .rnl-hero-links {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    margin-inline-start: auto;
-  }
-
   :root[data-look="new"] .rnl-hero .rnl-bar,
   :root[data-look="new"] .rnl-hero .rnl-steps {
     display: none;
-  }
-
-  :root[data-look="new"] .rnl-hero-facts {
-    margin-bottom: 0;
   }
 }
 

@@ -31,24 +31,24 @@ const unseen = (text) => <span className="nl-skel-word">{text}</span>;
  * @param {{ words: import("../lib/report-shape.js").HeroWords }} props */
 const ScoreWords = ({ words }) => (
   <div aria-hidden="true" className="nl-skel-words" inert>
-    <div className="rnl-hero-head">
+    <div className="nl-skel-score-head">
       <h2 className="nl-card-title">{unseen(words.title)}</h2>
-      <div className="rnl-hero-links">
-        <button className="text-button rnl-link" type="button">
+      <div className="nl-skel-score-links">
+        <button className="text-button nl-skel-score-link" type="button">
           {unseen("History")}
         </button>
         {words.share && (
-          <button className="text-button rnl-link" type="button">
+          <button className="text-button nl-skel-score-link" type="button">
             {unseen("Share this win")}
           </button>
         )}
       </div>
     </div>
-    <p className="rnl-path-figure">{unseen(words.path ? "00 → 00" : "00/100")}</p>
-    <p className="rnl-hero-facts">
-      {words.change && <span className="rnl-change">{unseen(words.change)}</span>}
+    <p className="nl-skel-score-figure">{unseen(words.path ? "00 → 00" : "00/100")}</p>
+    <p className="nl-skel-score-facts">
+      {words.change && <span className="nl-skel-score-change">{unseen(words.change)}</span>}
       {words.fixes && (
-        <button className="text-button rnl-link rnl-fixes-phone" type="button">
+        <button className="text-button nl-skel-score-link nl-skel-score-fixes" type="button">
           {unseen(words.fixes)}
         </button>
       )}
@@ -59,11 +59,11 @@ const ScoreWords = ({ words }) => (
       </span>
     </p>
     {words.empty && (
-      <p className="rnl-path-empty">
+      <p className="nl-skel-score-empty">
         {unseen("None of the open problems moves the score on its own. Work down the list below.")}
       </p>
     )}
-    {words.why && <p className="nl-caption rnl-why">{unseen(words.why)}</p>}
+    {words.why && <p className="nl-caption nl-skel-score-why">{unseen(words.why)}</p>}
   </div>
 );
 
@@ -83,7 +83,7 @@ function ReportSkeleton({ label, id = "" }) {
       {bar("nl-skel-title")}
       {bar("nl-skel-meta")}
       <div className="nl-cols nl-skel-cols">
-        <div className={`nl-card nl-skel-card ${offer ? "" : "nl-skel-hero rnl-hero"}`} data-offer={offer || undefined}>
+        <div className={`nl-card nl-skel-card ${offer ? "" : "nl-skel-hero"}`} data-offer={offer || undefined}>
           {bar("nl-skel-head")}
           {bar("nl-skel-big")}
           {bar("nl-skel-meter")}

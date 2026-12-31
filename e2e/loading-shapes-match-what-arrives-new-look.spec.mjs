@@ -70,13 +70,17 @@ for (const width of [412, 360, 320]) {
       ({ id } = await (await request.post("/__e2e/reports", { data: { ...data, ...busy } })).json());
     }
     await page.goto(`/beta/reports/${id}?look=new`);
+    await expect(page.getByRole("tablist", { name: "Report sections" })).toBeVisible();
     await expect(page.locator(".rnl-why")).toBeVisible();
     const drawn = await box(page.locator(".rnl-hero"));
     await hold(page, `**/api/reports/${id}`);
     await page.reload();
     const card = page.getByRole("status", { name: "Loading report" }).locator(".nl-skel-card").first();
     await expect(card).toBeVisible();
-    expect(Math.abs((await box(card)).height - drawn.height)).toBeLessThanOrEqual(3);
+    const held = await page.evaluate(
+      () => document.querySelector('[aria-label="Loading report"] .nl-skel-card').getBoundingClientRect().height
+    );
+    expect(Math.abs(held - drawn.height)).toBeLessThanOrEqual(3);
   });
 }
 
