@@ -280,3 +280,26 @@ test("the Repair board's Export is as tall as the filter selects beside it", asy
   await expect(exportButton).toBeVisible();
   expect(await height(exportButton)).toBe(await height(toolbar.getByLabel("View")));
 });
+
+test("the rows drawn by Show more stay drawn after a reload, and a new filter starts at 12 again", async ({
+  page,
+  request
+}, testInfo) => {
+  await busyReport(page, request, testInfo, "board-show-more-reload");
+  await reportMenu(page, "Repair board");
+  const rows = board(page).locator(".issue-board-row");
+  const more = board(page).getByRole("button", { name: "Show 12 more" });
+  await more.click();
+  await expect(rows).toHaveCount(24);
+  await more.click();
+  await expect(rows).toHaveCount(36);
+
+  await page.reload();
+  await expect(board(page).locator(".team-board-count")).toHaveText("Showing 1–36 of 100 page fixes");
+  await expect(rows).toHaveCount(36);
+
+  await board(page).getByRole("combobox", { name: "View" }).selectOption("all");
+  await expect(rows).toHaveCount(12);
+  await board(page).getByRole("combobox", { name: "View" }).selectOption("active");
+  await expect(rows).toHaveCount(12);
+});

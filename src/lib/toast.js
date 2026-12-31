@@ -1,5 +1,6 @@
 const listeners = new Set();
 let toasts = [];
+let hosts = [];
 let nextId = 1;
 
 /** @returns {HTMLElement | null} the element that has focus, or null when focus is on nothing or the page itself */
@@ -52,4 +53,21 @@ export function subscribeToasts(listener) {
 
 export function currentToasts() {
   return toasts;
+}
+
+/** @param {HTMLElement} host a dialog opened as modal, which leaves the rest of the page inert and under its scrim, so
+ * toasts are drawn inside it while it is open
+ * @returns {() => void} hands the toasts back to the dialog under it, or to the page */
+export function holdToasts(host) {
+  hosts = [...hosts, host];
+  emit();
+  return () => {
+    hosts = hosts.filter((each) => each !== host);
+    emit();
+  };
+}
+
+/** @returns {HTMLElement | null} */
+export function currentToastHost() {
+  return hosts.at(-1) || null;
 }

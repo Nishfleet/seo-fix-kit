@@ -1812,7 +1812,8 @@ function ReportTabs({
   const focusNext = useRef("");
   const byShortcut = useRef(false);
   const view = isView(shownView) ? tabs.find((tab) => tab.key === shownView) : null;
-  const ViewHeading = crumbSlot ? "h1" : "h2";
+  const inShell = crumbSlot !== undefined;
+  const ViewHeading = inShell ? "h1" : "h2";
 
   const offsets = useRef(/** @type {Record<string, number>} */ ({}));
   const lastShown = useRef(shownView);
@@ -1984,7 +1985,7 @@ function ReportTabs({
       {view && (
         <div className="rr5-view-head">
           <div className="rr5-view-title">
-            {!crumbSlot && (
+            {!inShell && (
               <button className="rr5-view-back" onClick={leaveView} type="button">
                 <span aria-hidden="true">←</span> Back to report
               </button>

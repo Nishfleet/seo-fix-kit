@@ -23,6 +23,9 @@ test("reopening the Repair board after Show more lands on its heading at the top
     expect(await page.evaluate(() => window.scrollY), "the board opens at its top").toBeLessThan(120);
   }
 
+  await page.reload();
+  await expect(rows, "a reload after reopening draws them too").toHaveCount(24);
+
   await crumb.click();
   await expect(page.getByRole("tab", { name: /To fix/, selected: true })).toBeVisible();
   await page.goForward();

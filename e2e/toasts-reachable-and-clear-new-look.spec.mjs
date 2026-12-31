@@ -1,6 +1,6 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 import { settle } from "./layout-shift.mjs";
-import { busyReport, reportMenu } from "./support/report-session.mjs";
+import { busyReport, reportMenu, seed, signIn as signInTo } from "./support/report-session.mjs";
 
 /** @param {import("@playwright/test").Page} page */
 const notices = (page) => page.getByRole("region", { name: "Notifications" });
@@ -174,4 +174,58 @@ test("removing a teammate moves focus to the next teammate's Remove, then to the
   await item(mates[1]).getByRole("button", { name: "Confirm remove", exact: true }).press("Enter");
   await expect(item(mates[1])).toHaveCount(0);
   await expect(card.getByRole("heading", { name: "Teammates", exact: true })).toBeFocused();
+});
+
+test.describe("a toast raised while a drawer is open", () => {
+  test.use({ allowFailedRequests: true });
+
+  test("sits above the drawer's scrim, is reached by its shortcut and closes without closing the drawer", async ({
+    page,
+    request
+  }, testInfo) => {
+    const email = await signInTo(page, request, testInfo, "toast-over-drawer");
+    await request.post("/__e2e/plan", {
+      data: { ownerEmail: email, offerKey: "agency_workspace", subscription: true }
+    });
+    const id = await seed(request, { ownerEmail: email });
+    await page.route("**/api/branding", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 500, json: { error: "Branding didn’t save." } })
+        : route.continue()
+    );
+    await page.goto(`/beta/reports/${id}?panel=branding#share`);
+    const drawer = page.getByRole("dialog", { name: "Branding" });
+    const region = drawer.getByRole("region", { name: "Notifications" });
+    await expect(region, "the live region is in the drawer before anything is said").toBeAttached();
+    await drawer.getByLabel("Agency name").fill("North Studio");
+    const save = drawer.getByRole("button", { name: "Save branding" });
+    await save.focus();
+    await page.keyboard.press("Enter");
+    await expect(region).toContainText("Branding didn’t save.");
+
+    await page.keyboard.press("Alt+T");
+    const dismiss = region.getByRole("button", { name: "Dismiss" });
+    await expect(dismiss).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dismiss).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+    await expect(save).toBeFocused();
+
+    const name = drawer.getByLabel("Agency name");
+    await name.fill("South Studio");
+    await save.click();
+    await dismiss.click({ timeout: 5_000 });
+    await expect(dismiss).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+
+    await name.fill("East Studio");
+    await save.click();
+    await expect(region).toContainText("Branding didn’t save.");
+    await drawer.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(notices(page), "the toast stays on the page when the drawer closes").toContainText(
+      "Branding didn’t save."
+    );
+    await notices(page).getByRole("button", { name: "Dismiss" }).click();
+  });
 });
