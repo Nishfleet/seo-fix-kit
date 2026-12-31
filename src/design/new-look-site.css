@@ -1784,8 +1784,14 @@
 }
 
 :root[data-look="new"] body[data-site-header] main input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+  background: var(--ink-2);
   cursor: pointer;
+  height: 16px;
   margin-left: 12px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 3.5l9 9m0-9l-9 9' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  width: 16px;
 }
 
 :root[data-look="new"] body[data-site-header] main .list-tools {
@@ -2993,6 +2999,16 @@
   content: "−";
 }
 
+/* Each area draws the rule above itself only when an area shows before it, so a search that hides the first areas
+   leaves one rule over the matches and not two. */
+:root[data-look="new"] body[data-site-header] main .check-area {
+  border-top: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .check-area:not([hidden]) ~ .check-area {
+  border-top: 1px solid var(--line);
+}
+
 :root[data-look="new"] body[data-site-header] main .check-list .check-sev {
   display: inline-block;
   font-size: 13px;
@@ -3538,6 +3554,13 @@
 @media (max-width: 1000px) {
   :root[data-look="new"]:has(.side-nav:not(.side-help, .side-api)) {
     scroll-padding-top: calc(var(--header-height) + 72px);
+  }
+}
+
+/* The side list, the text beside it and "On this page" start on one top edge. */
+@media (min-width: 1001px) {
+  :root[data-look="new"] body[data-site-header] main .side-nav {
+    padding-top: 0;
   }
 }
 
@@ -5466,8 +5489,8 @@
   text-decoration: underline;
 }
 
-/* Template pages: two download buttons sit side by side at their own widths. Where the column can't hold both, they
-   stack at one width. A hyphenated count in a label stays on one line. */
+/* Template pages: two download buttons sit side by side at their own widths. Where a narrow column can't hold both,
+   they stack at one width. A hyphenated count in a label stays on one line. */
 :root[data-look="new"] body[data-site-header] main .hero-copy > .growth-actions {
   width: fit-content;
 }
@@ -5477,7 +5500,7 @@
   max-width: 100%;
 }
 
-:root[data-look="new"] body[data-site-header] main .growth-actions .keep-whole {
+:root[data-look="new"] body[data-site-header] main .keep-whole {
   white-space: nowrap;
 }
 
@@ -5767,6 +5790,13 @@
 
   :root[data-look="new"] body[data-site-header] main > .hero-split .client-figure {
     font-size: 40px;
+  }
+}
+
+/* A template page's two buttons stay on one row: its short side panel gives the text column the room. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  :root[data-look="new"] body[data-site-header] main > .hero-split:has(> .hero-copy > .growth-actions) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 336px);
   }
 }
 
@@ -8235,7 +8265,6 @@
     display: block;
     grid-column: 2;
     grid-row: 1 / span 9;
-    padding-top: 8px;
   }
 }
 
@@ -8456,4 +8485,52 @@
   :root[data-look="new"] body[data-site-header] main [data-tool="word-counter"] .tool-stats dd {
     font-size: 15px;
   }
+}
+
+/* Narrow phones: a prompt takes the full width and its Copy button sits under it, so an address is not cut mid-word. */
+@media (max-width: 359px) {
+  :root[data-look="new"] body[data-site-header] main .prompt-list li {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .prompt-copy {
+    align-self: flex-start;
+  }
+}
+
+/* Phones: the raw HTML sample fits its pane, and wraps where it still cannot, so no tag is cut off. */
+@media (max-width: 480px) {
+  :root[data-look="new"] body[data-site-header] main .split-pane pre {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    padding-inline: 12px;
+    white-space: pre-wrap;
+  }
+}
+
+/* Install commands: Copy sits under its block and always shows, so it takes no width from the command. */
+:root[data-look="new"] body[data-site-header] main .install-steps .code-wrap {
+  margin-top: 12px;
+}
+
+:root[data-look="new"] body[data-site-header] main .install-steps .code-wrap pre.code-block {
+  margin: 0;
+  padding-right: 16px;
+}
+
+:root[data-look="new"] body[data-site-header] main .install-steps .code-copy {
+  box-shadow: none;
+  margin-top: 8px;
+  opacity: 1;
+  position: static;
+}
+
+:root[data-look="new"] body[data-site-header] main .install-steps .code-wrap + p {
+  margin-top: 12px;
+}
+
+/* The three install steps never ask for more width than the page has. */
+:root[data-look="new"] body[data-site-header] main .install-steps {
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
 }

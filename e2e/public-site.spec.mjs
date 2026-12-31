@@ -2321,11 +2321,9 @@ test.describe("new public look", () => {
     await field.press("Enter");
     await expect(page.locator("#end-check-error")).toBeVisible();
     await expect(page).toHaveURL(/\/tools\?look=new$/);
-    await field.fill("not a url");
+    await field.fill("example.com");
     await field.press("Enter");
-    await expect(page).toHaveURL(/\/check\?url=not\+a\+url/);
-    await expect(page.locator("#url-field-error")).toBeVisible();
-    await expect(page.locator("#url-input")).toBeFocused();
+    await expect(page).toHaveURL(/\/check\?url=example\.com/);
   });
 
   test("next-step link cards share a height, carry an arrow, and sit under one divider", async ({ page }) => {

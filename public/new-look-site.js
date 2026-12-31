@@ -51,6 +51,8 @@
         group.hidden = !matches;
         const count = group.querySelector(".side-count")?.firstChild;
         if (count && count.nodeValue !== String(matches)) count.nodeValue = String(matches);
+        const tally = group.querySelector(".group-count");
+        if (tally) tally.textContent = query ? `${matches} of ${tally.dataset.total}` : `${tally.dataset.total} checks`;
         if (group.tagName !== "DETAILS") continue;
         if (query && !("filterOpen" in group.dataset)) group.dataset.filterOpen = String(group.open);
         if (query) group.open = true;
@@ -149,10 +151,12 @@
     form.addEventListener(
       "submit",
       (event) => {
-        if (input.value.trim()) return clear();
+        const value = input.value.trim();
+        const problem = value ? window.sfkAddressError?.(value) : "Enter the address of a public page, like example.com/about.";
+        if (!problem) return clear();
         event.preventDefault();
         event.stopImmediatePropagation();
-        show("Enter the address of a public page, like example.com/about.");
+        show(problem);
         input.focus();
       },
       true
@@ -282,7 +286,7 @@
   };
 
   const roundSix = () => {
-    for (const pre of document.querySelectorAll("main pre:is(.help-code, .api-code)")) {
+    for (const pre of document.querySelectorAll("main :is(pre:is(.help-code, .api-code), .install-steps pre)")) {
       const served = pre.parentElement.classList.contains("code-wrap") && pre.nextElementSibling?.matches(".code-copy");
       if (served) copyButton(() => pre.textContent, pre.nextElementSibling.getAttribute("aria-label"), pre.nextElementSibling);
       if (pre.parentElement.classList.contains("code-wrap")) continue;

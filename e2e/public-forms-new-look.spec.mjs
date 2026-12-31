@@ -28,6 +28,31 @@ for (const path of ["/tools", "/blog", "/issues/broken-links", "/tools/meta-tags
   });
 }
 
+for (const path of ["/tools", "/tools/meta-tags", "/blog"]) {
+  test(`a mistyped address in the closing form on ${path} is explained there, without leaving the page`, async ({
+    page
+  }) => {
+    await look(page, path);
+    await page.waitForFunction(() => Boolean(window.sfkAddressError));
+    const form = page.locator("form.nl-end-check");
+    const field = form.locator("input");
+    for (const [value, message] of [
+      ["not a url", "Enter a valid public website URL."],
+      ["localhost:3000", "Private and local addresses can’t be checked. Enter a public website address."]
+    ]) {
+      await field.fill(value);
+      await field.press("Enter");
+      await expect(page.locator("#end-check-error")).toHaveText(message);
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(new URL(page.url()).pathname).toBe(path);
+    }
+    await page.route(/\/check\?url=/, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
+    await field.fill("example.com/about");
+    await field.press("Enter");
+    await expect(page).toHaveURL(/\/check\?url=example\.com%2Fabout/);
+  });
+}
+
 test("an empty page address on the check page's own link shows its error there", async ({ page }) => {
   await look(page, "/check?url=");
   await expect(page.locator("#url-field-error")).toHaveText(
