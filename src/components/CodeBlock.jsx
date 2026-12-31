@@ -4,7 +4,8 @@ import { newLookOn } from "../lib/new-look.js";
 
 const SHORT_LINES = 8;
 
-export function CodeBlock({ code }) {
+/** @param {{ code: string, copy?: boolean }} props `copy` false leaves the copying to a button the caller draws */
+export function CodeBlock({ code, copy = true }) {
   const newLook = newLookOn();
   const [all, setAll] = useState(false);
   const lines = String(code || "").split("\n");
@@ -14,9 +15,11 @@ export function CodeBlock({ code }) {
     <div className="code-block">
       <div className="code-block-bar">
         <span>Code</span>
-        <button type="button" onClick={() => copyText(code)}>
-          Copy code
-        </button>
+        {copy && (
+          <button type="button" onClick={() => copyText(code)}>
+            Copy code
+          </button>
+        )}
       </div>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <pre tabIndex={0}>{shown}</pre>

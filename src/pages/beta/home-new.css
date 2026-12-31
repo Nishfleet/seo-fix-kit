@@ -649,7 +649,7 @@
 }
 
 /* Setup checklist: one circle size, and only done or not done. A 40px gap above it as its own section. */
-:root[data-look="new"] .nl-home .home-setup {
+:root[data-look="new"] .nl-home :is(.home-setup, .nl-home-example) {
   margin-top: 40px;
 }
 

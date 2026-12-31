@@ -38,19 +38,16 @@ export function handOnFocus(node) {
   };
 }
 
-/** @param {Element[]} homes where a load that was tried again sat, nearest first
- * @description Focuses what replaced it: the heading of its section, else the page's heading. It waits two frames for
- *   the replacement to draw, and leaves focus alone if something else has taken it. */
-export function focusWhatReplaced(homes) {
-  window.requestAnimationFrame(() =>
-    window.requestAnimationFrame(() => {
-      if (document.activeElement && document.activeElement !== document.body) return;
-      const region = homes.find((home) => home.isConnected);
-      const own = region && !region.matches("main") ? region.querySelector("h1, h2, h3") : null;
-      const heading = /** @type {HTMLElement | null} */ (own || document.querySelector("main h1"));
-      if (!heading) return;
-      if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
-      focusInPlace(heading, { reveal: false });
-    })
+/** @param {HTMLButtonElement | null} node a retry button as it mounts, to take focus back if its load failed again */
+export function takeRetryFocus(node) {
+  if (node) import("./retry-focus.js").then((retry) => retry.take(node));
+}
+
+/** @param {HTMLButtonElement} button @param {() => unknown} onRetry runs the retry from a button without losing focus;
+ *   see retry-focus.js */
+export function retryKeepingFocus(button, onRetry) {
+  import("./retry-focus.js").then(
+    (retry) => retry.run(button, onRetry),
+    () => onRetry()
   );
 }
