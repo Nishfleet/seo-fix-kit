@@ -1,3 +1,4 @@
+import { Unseen } from "../../components/Unseen.jsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -188,12 +189,6 @@ const AiUnknownLoading = () => (
   </div>
 );
 
-const unseen = (text) => (
-  <span>
-    <span>{text}</span>
-  </span>
-);
-
 const LOADING_SHAPES = { sites: AiLoading, first: AiFirstLoading, locked: AiLockedLoading };
 
 /** @returns {keyof typeof LOADING_SHAPES | ""} what this browser last drew here, else what the session says the account
@@ -230,6 +225,80 @@ function AiLockedLoading() {
   );
 }
 
+/** @description The two summary cards with typical words unseen, in the drawn cards' own boxes, so they are as tall as
+ * those cards at any width before this browser has measured them.
+ * @param {{ heights: Record<string, number> }} props */
+const SummaryLoading = ({ heights }) => (
+  <div className="nl-cols nl-unseen" inert>
+    <div className="nl-cols-main">
+      <div className="nl-card aiv-nl-loading-card" style={heldAt(heights.named)}>
+        <div className="aiv-nl-figure">
+          <span className="nl-figure-label">
+            <Unseen>Named in AI answers</Unseen>
+          </span>
+          <span className="aiv-nl-rate">
+            <strong>
+              <Unseen>00%</Unseen>
+            </strong>
+            <span>
+              <Unseen>00 of 00 answers</Unseen>
+            </span>
+          </span>
+        </div>
+        <div className="aiv-nl-named">
+          <div className="nl-card-head">
+            <div className="nl-card-title">
+              <Unseen>Who gets named</Unseen>
+            </div>
+            <span className="text-button aiv-nl-link">
+              <Unseen>Competitors</Unseen>
+            </span>
+          </div>
+          <p className="nl-caption">
+            <Unseen>Each brand&apos;s share of all brand mentions in these answers.</Unseen>
+          </p>
+          <ul>
+            {["Your brand (you)", "Rival one", "Rival two"].map((name) => (
+              <li key={name}>
+                <span className="aiv-nl-brand">
+                  <Unseen>{name}</Unseen>
+                </span>
+                <span className="aiv-nl-bar" />
+                <span className="aiv-nl-share">
+                  <Unseen>00%</Unseen>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div className="nl-side">
+      <div className="nl-card aiv-nl-side-card aiv-nl-loading-card" style={heldAt(heights.side)}>
+        <div className="aiv-nl-side-part">
+          <div className="nl-card-title">
+            <Unseen>Cited as a source</Unseen>
+          </div>
+          <p className="aiv-nl-side-text">
+            <Unseen>00 of 00 answers link to your-site.example.</Unseen>
+          </p>
+        </div>
+        <div className="aiv-nl-side-part">
+          <div className="nl-card-title">
+            <Unseen>Next step</Unseen>
+          </div>
+          <p className="aiv-nl-side-text">
+            <Unseen>Answer “Which company makes the best product for a small business?” on your site</Unseen>
+          </p>
+          <span className="text-button aiv-nl-link">
+            <Unseen>See what to do</Unseen>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
 /** @description The cold-load placeholder in the new look: the summary cards and the Questions table in the places the loaded page puts them, so nothing jumps when the data lands. */
 function AiLoading() {
   const ask = rememberedAsk();
@@ -242,34 +311,7 @@ function AiLoading() {
             <SingleRunNote onOpen={() => {}} repeatLimit={ask} site={{ repeats: 1 }} />
           </div>
         )}
-        <div className="nl-cols">
-          <div className="nl-cols-main">
-            <div className="nl-card aiv-nl-loading-card" style={heldAt(heights.named)}>
-              <div className="aiv-nl-loading-figures">
-                {unseen("Named in AI answers")}
-                {unseen("00%")}
-              </div>
-              <div className="aiv-nl-loading-named">
-                {unseen("Who gets named")}
-                {unseen("Each brand’s share of all brand mentions in these answers.")}
-                {unseen("Your brand")}
-                {unseen("First competitor")}
-                {unseen("Second competitor")}
-              </div>
-            </div>
-          </div>
-          <div className="nl-card aiv-nl-loading-card aiv-nl-loading-side" style={heldAt(heights.side)}>
-            <div>
-              {unseen("Cited as a source")}
-              {unseen("00 of 00 answers link to your-site.example.")}
-            </div>
-            <div>
-              {unseen("Next step")}
-              {unseen("Get covered on the sites that AI answers quote for your questions")}
-              {unseen("See what to do")}
-            </div>
-          </div>
-        </div>
+        <SummaryLoading heights={heights} />
         <div className="aiv-nl-loading-questions">
           {bar("120px", "aiv-nl-loading-title")}
           {[62, 54, 70, 48, 58].map((width) => (

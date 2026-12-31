@@ -4,25 +4,6 @@
   gap: 20px;
 }
 
-:root[data-look="new"] .report-layout .report-header h1 {
-  overflow-wrap: break-word;
-  word-break: normal;
-  color: var(--ink);
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-:root[data-look="new"] .report-layout .rnl-h1-pages {
-  color: var(--ink-3);
-  font-weight: 400;
-}
-
-:root[data-look="new"] .report-layout .report-header-meta {
-  color: var(--ink-2);
-  font-size: 14px;
-}
-
 /* The "…" button: the same 16px dots as on Clients and AI visibility. */
 :root[data-look="new"] .report-menu-button svg {
   height: 16px;
@@ -517,10 +498,6 @@
   :root[data-look="new"] .rnl-path-figure {
     font-size: 24px;
   }
-
-  :root[data-look="new"] .report-layout .report-header h1 {
-    font-size: 24px;
-  }
 }
 
 :root[data-look="new"] .report-layout .findings-section {
@@ -996,15 +973,6 @@
 
 :root[data-look="new"] .report-layout .rnl-map {
   margin-bottom: 32px;
-}
-
-@media (max-width: 720px) {
-  :root[data-look="new"] .report-layout .rnl-h1-pages {
-    display: block;
-    font-size: 15px;
-    margin-top: 2px;
-    white-space: nowrap;
-  }
 }
 
 :root[data-look="new"] .rnl-checks tbody th {
@@ -1536,19 +1504,28 @@
   max-width: 65ch;
 }
 
-/* Below the board, applying the fixes in the CMS is the one primary block. The other ways to ship them (a pull
-   request, asking the report, handing it off) sit after it as quieter cards in one tight group, with smaller
-   titles and no rule under the heading, so the lower board is not a run of equal heading + paragraph stacks. */
+/* Every block the Repair board's column draws as a card (teammates, each CMS connection, AI titles, pull request,
+   questions, hand-off) has this one style. */
 :root[data-look="new"]
   .report-layout
   #report-panel-repair
-  > :is(.fix-kit-code-hosts, .assistant-panel, .remediation-brief-panel) {
+  :is(
+    .team-member-card,
+    .cms-connect-option,
+    .ai-fixes-panel,
+    .fix-kit-code-hosts,
+    .assistant-panel,
+    .remediation-brief-panel
+  ) {
   background: var(--surface-card);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-lg);
   padding: 24px;
 }
 
+/* Below the board, applying the fixes in the CMS is the one primary block. The other ways to ship them (a pull
+   request, asking the report, handing it off) sit after it as quieter cards in one tight group, with smaller
+   titles and no rule under the heading, so the lower board is not a run of equal heading + paragraph stacks. */
 :root[data-look="new"]
   .report-layout
   #report-panel-repair
@@ -1580,7 +1557,14 @@
   :root[data-look="new"]
     .report-layout
     #report-panel-repair
-    > :is(.fix-kit-code-hosts, .assistant-panel, .remediation-brief-panel) {
+    :is(
+      .team-member-card,
+      .cms-connect-option,
+      .ai-fixes-panel,
+      .fix-kit-code-hosts,
+      .assistant-panel,
+      .remediation-brief-panel
+    ) {
     padding: 16px;
   }
 }
@@ -2017,7 +2001,6 @@
   font-weight: 500;
 }
 
-:root[data-look="new"] .report-layout .team-member-card,
 :root[data-look="new"] .report-layout .remediation-next-actions {
   background: var(--surface-well);
   border: 0;
@@ -3201,13 +3184,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-:root[data-look="new"] .report-layout #report-panel-repair .ai-fixes-panel {
-  background: var(--surface-card);
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-lg);
-  padding: 24px;
-}
-
 :root[data-look="new"] .report-layout #report-panel-repair .ai-fixes-panel > .section-heading {
   border: 0;
   margin-block-end: 16px;
@@ -3216,12 +3192,6 @@
 
 :root[data-look="new"] .report-layout #report-panel-repair .ai-fixes-panel > .section-heading h3 {
   font-size: 16px;
-}
-
-@media (max-width: 720px) {
-  :root[data-look="new"] .report-layout #report-panel-repair .ai-fixes-panel {
-    padding: 16px;
-  }
 }
 
 /* A goal form's label sits by its own field, with more room between one field and the next label. */

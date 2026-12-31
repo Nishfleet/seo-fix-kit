@@ -4659,7 +4659,13 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
   margin: 0;
 }
 
+/* The content column takes focus from a click on blank space, and the next key press would ring the whole page, so it
+   is ringed only when the skip link sends focus there. */
 .app-main:focus-visible {
+  outline: none;
+}
+
+.app-main[data-skipped-to]:focus {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }

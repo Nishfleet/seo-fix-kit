@@ -6,7 +6,7 @@ import { formatDate, safeHostnameLabel } from "../lib/format.js";
 import { queryKeys } from "../lib/queries.js";
 import { fetchAccountSummary } from "../lib/requests.js";
 import { useLocation, useNavigate } from "../lib/router-hooks.js";
-import { SHORTCUT_GROUPS, filterJumpItems } from "../lib/shortcuts.js";
+import { filterJumpItems, shortcutGroups } from "../lib/shortcuts.js";
 import { groupJumpResults } from "../lib/command-groups.js";
 import { useNewLook } from "../lib/new-look.js";
 import { shortDate } from "../lib/look-date.js";
@@ -136,10 +136,11 @@ function jumpItems(account, onReport, clients, look = false) {
   return items;
 }
 
-function ShortcutSheet() {
+/** @param {{ onReport: boolean }} props */
+function ShortcutSheet({ onReport }) {
   return (
     <div className="command-sheet">
-      {SHORTCUT_GROUPS.map((group) => (
+      {shortcutGroups(onReport).map((group) => (
         <section key={group.title}>
           <h3>{group.title}</h3>
           <dl>
@@ -293,7 +294,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
               Close
             </button>
           </div>
-          <ShortcutSheet />
+          <ShortcutSheet onReport={onReport} />
         </>
       ) : (
         <>

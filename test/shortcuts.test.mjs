@@ -3,10 +3,10 @@ import test from "node:test";
 import {
   GO_TARGETS,
   ROW_KEYS,
-  SHORTCUT_GROUPS,
   filterJumpItems,
   nextIndex,
-  resolveShortcut
+  resolveShortcut,
+  shortcutGroups
 } from "../src/lib/shortcuts.js";
 
 const PRINTABLE = [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?!@#.,;'[]-="];
@@ -55,10 +55,19 @@ test("row keys, movement, help and search resolve outside fields", () => {
 });
 
 test("the help sheet lists every shortcut once and every key it names resolves", () => {
-  const labels = SHORTCUT_GROUPS.flatMap((group) => group.items.map((item) => item.label));
+  const groups = shortcutGroups(true);
+  const labels = groups.flatMap((group) => group.items.map((item) => item.label));
   assert.equal(new Set(labels).size, labels.length);
-  const goKeys = SHORTCUT_GROUPS.find((group) => group.title === "Go to").items.map((item) => item.keys[1]);
+  const goKeys = groups
+    .filter((group) => group.title === "Go to" || group.title === "On a report")
+    .flatMap((group) => group.items.map((item) => item.keys[1]));
   assert.deepEqual(goKeys.map((key) => key.toLowerCase()).sort(), Object.keys(GO_TARGETS).sort());
+});
+
+test("away from a report the help sheet offers no jump to a report's views", () => {
+  const listed = shortcutGroups(false).flatMap((group) => group.items.map((item) => item.keys.join(" ")));
+  for (const [key, target] of Object.entries(GO_TARGETS))
+    assert.equal(listed.includes(`G ${key.toUpperCase()}`), Boolean(target.path), target.label);
 });
 
 test("moving through a list never leaves it and starts at the right end", () => {

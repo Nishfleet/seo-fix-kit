@@ -1,0 +1,77 @@
+/* The report's header, and its loading shape, which lays out typical words unseen. Both take their layout from these
+   rules, loaded with the app, so the title and buttons wrap as the header's do before the report's code arrives. */
+:root[data-look="new"] :is(.report-layout .report-header, .nl-skel-report .nl-skel-report-head) {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  justify-content: space-between;
+}
+
+:root[data-look="new"] .nl-skel-report .nl-skel-report-head {
+  margin-bottom: 8px;
+}
+
+:root[data-look="new"] .nl-skel-report-main {
+  display: grid;
+  min-width: 0;
+}
+
+:root[data-look="new"] :is(.report-layout .report-header h1, .nl-skel-report .nl-skel-report-title) {
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  margin: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  word-break: normal;
+}
+
+:root[data-look="new"] :is(.report-layout .rnl-h1-pages, .nl-skel-report-pages) {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+:root[data-look="new"] .report-layout .report-header-meta {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+:root[data-look="new"] .nl-skel-report-meta {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+:root[data-look="new"] :is(.report-layout .report-header-actions, .nl-skel-report-actions) {
+  align-items: center;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-top: 0;
+}
+
+:root[data-look="new"] .nl-skel-report .nl-skel-action-main {
+  width: 145px;
+}
+
+@media (max-width: 560px) {
+  :root[data-look="new"] :is(.report-layout .report-header-main, .nl-skel-report-main) {
+    flex: 1 1 100%;
+  }
+
+  :root[data-look="new"] :is(.report-layout .report-header h1, .nl-skel-report .nl-skel-report-title) {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] :is(.report-layout .rnl-h1-pages, .nl-skel-report-pages) {
+    display: block;
+    font-size: 15px;
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+}

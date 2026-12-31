@@ -51,6 +51,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
   const [helpOpen, setHelpOpen] = useState(false);
   const moreButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const moreSheet = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const mainRef = useRef(/** @type {HTMLElement | null} */ (null));
   const closeHelp = useCallback(
     (returnFocus) => {
       setHelpOpen(false);
@@ -94,7 +95,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
   const moreActive = rest.some((item) => item.key === active);
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#app-main">
+      <a className="skip-link" href="#app-main" onClick={() => mainRef.current?.setAttribute("data-skipped-to", "")}>
         Skip to content
       </a>
       <aside className="app-sidebar">
@@ -147,7 +148,15 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
           </div>
         )}
       </aside>
-      <main className="app-main" id="app-main" tabIndex={-1}>
+      <main
+        className="app-main"
+        id="app-main"
+        onBlur={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.removeAttribute("data-skipped-to");
+        }}
+        ref={mainRef}
+        tabIndex={-1}
+      >
         {newLook && (
           <Suspense fallback={<div className="nl-topbar" />}>
             <TopBar onChat={openChat} />

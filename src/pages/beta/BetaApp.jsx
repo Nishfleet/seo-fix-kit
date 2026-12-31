@@ -59,6 +59,7 @@ import "../../design/new-look.css";
 import "../../design/new-look-print.css";
 import "../../design/new-look-feel.css";
 import "../../design/score-card-shape.css";
+import "../../design/report-head-shape.css";
 import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
