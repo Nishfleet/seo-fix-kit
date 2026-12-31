@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createReadStream, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, createReadStream, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Readable, pipeline } from "node:stream";
@@ -240,7 +240,7 @@ export function r2Api({ accountId, token, bucket }) {
     async get(key) {
       const response = await safeFetch(url(key), { headers });
       if (response.status === 404) return null;
-      if (!response.ok) throw new Error(r2ErrorText(key, response.status));
+      if (!response.ok) throw Object.assign(new Error(r2ErrorText(key, response.status)), { status: response.status });
       return Buffer.from(await response.arrayBuffer());
     },
     put: (key, body, type = "application/octet-stream") =>
@@ -279,6 +279,19 @@ export function r2FromEnv() {
   return r2Api({ accountId, token, bucket: process.env.BACKLINKS_BUCKET || "seofixkit-reports" });
 }
 
+export async function r2Ready(r2) {
+  try {
+    await r2.get(BACKLINKS_TARGETS_KEY);
+    return true;
+  } catch (error) {
+    if (error?.status === 403) return false;
+    throw error;
+  }
+}
+
+export const R2_SKIP_NOTICE =
+  '::warning title=Skipped, no R2 access::The CLOUDFLARE_API_TOKEN secret has no access to the R2 bucket, so this run did nothing. Give the token "Workers R2 Storage: Edit" and the next run starts working by itself.';
+
 async function latestCrawl() {
   const list = await (await fetchOk("https://index.commoncrawl.org/collinfo.json")).json();
   const id = list.map((row) => String(row?.id || "")).find((value) => /^CC-MAIN-\d{4}-\d{2}$/.test(value));
@@ -288,6 +301,12 @@ async function latestCrawl() {
 
 async function main(args) {
   const command = args[0];
+  if (command === "access") {
+    const ready = await r2Ready(r2FromEnv());
+    if (!ready) console.log(R2_SKIP_NOTICE);
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `ready=${ready}\n`);
+    return;
+  }
   if (command === "latest-crawl") {
     console.log(await latestCrawl());
     return;

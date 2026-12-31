@@ -25,6 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: production
+      deployment: false
     timeout-minutes: 300
     env:
       RELEASE: ${{ inputs.release || vars.LINK_GRAPH_RELEASE }}
@@ -37,6 +38,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+      - name: Check R2 access
+        id: access
+        run: node server/build-backlinks.js access
       - name: Build and publish ${{ env.RELEASE || 'latest' }}
+        if: steps.access.outputs.ready == 'true'
         run: |
           node --max-old-space-size=12288 server/build-link-graph.js --release "${RELEASE:-latest}" --out "$RUNNER_TEMP/link-graph" --upload
