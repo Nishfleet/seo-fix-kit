@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { EmptyState } from "../../components/look/Look.jsx";
 import { shortDate } from "../../lib/look-date.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAiFixVerdicts } from "../../lib/requests.js";
@@ -108,9 +109,9 @@ export function AiFixVerdicts({ host }) {
       {query.isPending && <SkeletonRows rows={2} label="Comparing answers" />}
       {query.isError && <LoadError error={query.error} onRetry={() => query.refetch()} />}
       {query.data && !verdicts.length && (
-        <p className="app-card-text">
+        <EmptyState art="answers" icon="sparkle">
           No fixes or notes in the last 180 days. Add a note on the day you ship a change.
-        </p>
+        </EmptyState>
       )}
       {verdicts.length > 0 && (
         <ul className="aiv-verdict-list">

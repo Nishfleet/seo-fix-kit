@@ -3617,6 +3617,36 @@
   }
 }
 
+/* On a phone the report's first card is as tall as its words wrap, so its loading shape lays out those words unseen
+   in place of bars. */
+:root[data-look="new"] .nl-skel-words {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .nl-skel-hero > .nl-loading-bar {
+    display: none;
+  }
+
+  :root[data-look="new"] .nl-skel-card.nl-skel-hero {
+    min-height: 0;
+  }
+
+  :root[data-look="new"] .nl-skel-words {
+    display: contents;
+  }
+
+  :root[data-look="new"] .nl-skel-words * {
+    color: transparent;
+  }
+
+  :root[data-look="new"] .nl-skel-word {
+    background: var(--surface-strong);
+    border-radius: 4px;
+    box-decoration-break: clone;
+  }
+}
+
 /* A list page's header buttons and search field while its list loads, at the sizes they draw. */
 :root[data-look="new"] :is(.nl-skel-action-menu, .nl-skel-action-main) {
   border-radius: 6px;
@@ -3748,6 +3778,24 @@
     column-gap: 8px;
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+}
+
+/* A board with nothing moving draws two lines of words in the room its counts keep. */
+:root[data-look="new"] .nl-skel-board-counts[data-empty] {
+  align-content: start;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  height: 49px;
+  padding-top: 3px;
+}
+
+:root[data-look="new"] .nl-skel-board-zero-line {
+  height: 14px;
+  width: 170px;
+}
+
+:root[data-look="new"] .nl-skel-board-zero-line:last-child {
+  width: 250px;
 }
 
 :root[data-look="new"] .nl-skel-board-line {

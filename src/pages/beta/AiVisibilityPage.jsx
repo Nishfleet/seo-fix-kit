@@ -173,6 +173,30 @@ const HeadActionsLoading = () => (
   </>
 );
 
+/** @description The cold-load placeholder while it isn't known whether the account tracks a site: it claims neither the first-use page nor the dashboard. */
+const AiUnknownLoading = () => (
+  <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
+    <div aria-hidden="true" className="nl-card aiv-nl-loading-unknown">
+      {bar("22%")}
+      {bar("58%")}
+      {bar("40%")}
+    </div>
+  </div>
+);
+
+const LOADING_SHAPES = { sites: AiLoading, first: AiFirstLoading, locked: AiFirstLoading };
+
+/** @returns {keyof typeof LOADING_SHAPES | ""} what this browser last drew here, else what the session says the account
+ *   tracks; "" while neither is known */
+function useLoadingShape() {
+  const [remembered] = useState(() => storageGet(shapeKey(), "local"));
+  const session = useQuery({ queryKey: queryKeys.session, enabled: false });
+  const { aiSites } = /** @type {{ aiSites?: boolean }} */ (session.data || {});
+  if (remembered) return /** @type {keyof typeof LOADING_SHAPES} */ (remembered);
+  if (aiSites === undefined) return "";
+  return aiSites ? "sites" : "first";
+}
+
 /** @description The cold-load placeholder for the first-use page: the page's own drawing and form, unseen. */
 function AiFirstLoading() {
   return (
@@ -233,7 +257,8 @@ export function AiVisibilityPage() {
   const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
   const [view, setView] = useUrlState("view", "", { values: Object.keys(VIEWS) });
   const [pressed, setPressed] = useState("");
-  const [shape] = useState(() => storageGet(shapeKey(), "local"));
+  const shape = useLoadingShape();
+  const Loading = LOADING_SHAPES[shape] || AiUnknownLoading;
   useEffect(() => {
     if (!data) return;
     const found = data.sites.length ? "sites" : "first";
@@ -248,22 +273,15 @@ export function AiVisibilityPage() {
   }, [checked, ask]);
   if (!data)
     return (
-      <div className={`app-page nl-page aiv-page aiv-nl${shape === "sites" ? "" : " aiv-first"}`}>
+      <div className={`app-page nl-page aiv-page aiv-nl${shape === "first" || shape === "locked" ? " aiv-first" : ""}`}>
         <Head
           actions={newLook && query.isPending && shape === "sites" ? <HeadActionsLoading /> : null}
-          description={newLook && query.isPending && shape !== "locked" ? headLoading(shape) : null}
+          description={
+            newLook && query.isPending && (shape === "sites" || shape === "first") ? headLoading(shape) : null
+          }
           title="AI visibility"
         />
-        {query.isPending &&
-          (newLook ? (
-            shape === "sites" ? (
-              <AiLoading />
-            ) : (
-              <AiFirstLoading />
-            )
-          ) : (
-            <SkeletonRows rows={3} label="Loading AI visibility" />
-          ))}
+        {query.isPending && (newLook ? <Loading /> : <SkeletonRows rows={3} label="Loading AI visibility" />)}
         {query.isError && <LoadError error={query.error} onRetry={() => query.refetch()} what="AI visibility" />}
       </div>
     );

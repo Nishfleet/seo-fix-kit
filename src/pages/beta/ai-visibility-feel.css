@@ -111,6 +111,13 @@
   }
 }
 
+/* The narrowest phones can't hold every intent on one line, so that filter wraps instead of scrolling. */
+@media (max-width: 359px) {
+  :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter[aria-label="Intent"] {
+    flex-wrap: wrap;
+  }
+}
+
 :root[data-look="new"] .aiv-drawer-body .aiv-gpt-totals {
   gap: 8px 32px;
   margin: 0;

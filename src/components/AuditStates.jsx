@@ -11,11 +11,67 @@ import "../design/audit-form-new.css";
 const bar = (className, key) => <span aria-hidden="true" className={`nl-loading-bar ${className}`} key={key} />;
 const bars = (count, className) => Array.from({ length: count }, (_, index) => bar(className, index));
 
+/** @type {import("../lib/report-shape.js").HeroWords} */
+const UNSEEN_HERO = {
+  title: "Score after the first 3 fixes",
+  share: false,
+  change: "",
+  fixes: "",
+  problems: "7",
+  rest: "open problems: 1 critical · 3 warnings · 3 notices",
+  path: true,
+  empty: false,
+  why: "The site score counts every problem on every page, so it sits below most page scores (the middle page scores 100)."
+};
+
+const unseen = (text) => <span className="nl-skel-word">{text}</span>;
+
+/** @description The score card's own words, unseen, so on a phone its loading shape wraps as the card does in whatever
+ * font and width draw it.
+ * @param {{ words: import("../lib/report-shape.js").HeroWords }} props */
+const ScoreWords = ({ words }) => (
+  <div aria-hidden="true" className="nl-skel-words" inert>
+    <div className="nl-skel-score-head">
+      <h2 className="nl-card-title">{unseen(words.title)}</h2>
+      <div className="nl-skel-score-links">
+        <button className="text-button nl-skel-score-link" type="button">
+          {unseen("History")}
+        </button>
+        {words.share && (
+          <button className="text-button nl-skel-score-link" type="button">
+            {unseen("Share this win")}
+          </button>
+        )}
+      </div>
+    </div>
+    <p className="nl-skel-score-figure">{unseen(words.path ? "00 → 00" : "00/100")}</p>
+    <p className="nl-skel-score-facts">
+      {words.change && <span className="nl-skel-score-change">{unseen(words.change)}</span>}
+      {words.fixes && (
+        <button className="text-button nl-skel-score-link nl-skel-score-fixes" type="button">
+          {unseen(words.fixes)}
+        </button>
+      )}
+      <span>
+        <span className="nl-skel-word">
+          <strong>{words.problems}</strong> {words.rest}
+        </span>
+      </span>
+    </p>
+    {words.empty && (
+      <p className="nl-skel-score-empty">
+        {unseen("None of the open problems moves the score on its own. Work down the list below.")}
+      </p>
+    )}
+    {words.why && <p className="nl-caption nl-skel-score-why">{unseen(words.why)}</p>}
+  </div>
+);
+
 /** @description The report's loading shape. It holds a place for the "Pages by section" map, and for the payment
  * strip when this report showed one before.
  * @param {{ label: string, id?: string }} props */
 function ReportSkeleton({ label, id = "" }) {
-  const { rows = 6, offer = false, strip = "" } = rememberedReportShape(id);
+  const { rows = 6, offer = false, strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
   const map = rows > 0 && (
     <div className="nl-skel-map">
       {bar("nl-skel-head")}
@@ -27,12 +83,12 @@ function ReportSkeleton({ label, id = "" }) {
       {bar("nl-skel-title")}
       {bar("nl-skel-meta")}
       <div className="nl-cols nl-skel-cols">
-        <div className="nl-card nl-skel-card" data-offer={offer || undefined}>
+        <div className={`nl-card nl-skel-card ${offer ? "" : "nl-skel-hero"}`} data-offer={offer || undefined}>
           {bar("nl-skel-head")}
           {bar("nl-skel-big")}
           {bar("nl-skel-meter")}
           {bars(3, "nl-skel-line")}
-          {offer && map}
+          {offer ? map : <ScoreWords words={hero} />}
         </div>
         <div className="nl-card nl-skel-card">
           {bar("nl-skel-head")}
@@ -128,12 +184,17 @@ export function InsightsViewShape({ label = "", id = "" }) {
   );
 }
 
-/** @description The Repair board while it loads: its filters, its counts, the count line, "Select all" and the rows. */
-function RepairViewShape() {
+/** @description The Repair board while it loads: its filters, its counts (or, for a board with nothing moving yet, the
+ * two lines it draws in their place), the count line, "Select all" and the rows.
+ * @param {{ id?: string }} props */
+function RepairViewShape({ id = "" }) {
+  const { moving = false } = rememberedReportShape(id);
   return (
     <div aria-hidden="true" className="nl-skel-board">
       <div className="nl-skel-board-filters">{bars(3, "nl-skel-board-filter")}</div>
-      <div className="nl-skel-board-counts">{bars(5, "nl-skel-board-count")}</div>
+      <div className="nl-skel-board-counts" data-empty={!moving || undefined}>
+        {moving ? bars(5, "nl-skel-board-count") : bars(2, "nl-skel-board-zero-line")}
+      </div>
       {bar("nl-skel-board-line")}
       <div className="nl-skel-board-list">
         {bar("nl-skel-board-all")}
