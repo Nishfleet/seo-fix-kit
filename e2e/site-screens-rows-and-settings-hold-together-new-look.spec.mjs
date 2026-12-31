@@ -160,6 +160,9 @@ test("Language and region loads as its three choices and Save button", async ({ 
   const loading = page.getByRole("status", { name: "Loading language and region" });
   await expect(loading).toBeVisible();
   await expect(loading.locator("select")).toHaveCount(3);
+  for (const real of ["form.regional-form", "#regional-zone", "#regional-locale"])
+    await expect(page.locator(real), "the shape is not mistaken for the form").toHaveCount(0);
+  await expect(page.getByLabel("Date format in emails")).toHaveCount(0);
   const before = await loading.locator(".regional-actions .app-button").boundingBox();
   release();
   await expect(loading).toHaveCount(0);
