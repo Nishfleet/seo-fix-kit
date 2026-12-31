@@ -171,6 +171,11 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
+/* An input and its error. Only the new look shows field errors, so elsewhere the box is not drawn. */
+.audit-field {
+  display: contents;
+}
+
 .audit-row + label {
   margin-top: 14px;
 }
@@ -946,7 +951,7 @@
 
   .issue-board-select-all,
   .issue-board-select-all label,
-  .team-member-card .team-site-option {
+  :is(.team-member-card, .settings-form) .team-site-option {
     min-height: 40px;
   }
 }
@@ -1253,12 +1258,14 @@
   border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
   border-radius: 999px;
   color: var(--warning);
+  display: inline-block;
   font-size: 11px;
   font-style: normal;
   font-weight: 600;
   margin-inline-start: 8px;
   padding: 1px 8px;
   vertical-align: 1px;
+  white-space: nowrap;
 }
 
 .team-member-form {
@@ -1357,7 +1364,7 @@
   overflow-y: auto;
 }
 
-.team-member-card .team-site-option {
+:is(.team-member-card, .settings-form) .team-site-option {
   align-items: center;
   color: var(--ink);
   cursor: pointer;
@@ -7498,7 +7505,7 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
   outline: none;
 }
 
-.app-shell :where(form label:not([class]):not(:has(input[type="checkbox"], input[type="radio"]))) {
+.app-shell :where(:is(form, .regional-form) label:not([class]):not(:has(input[type="checkbox"], input[type="radio"]))) {
   color: var(--ink-soft);
   display: block;
   font-size: 13px;

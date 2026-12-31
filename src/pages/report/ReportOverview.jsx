@@ -1,7 +1,10 @@
+import { useEffect } from "react";
 import "./report-squares.css";
 import { Card, Columns, Panel } from "../../components/look/Look.jsx";
 import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
+import { rememberReportShape, reportHeightsKey } from "../../lib/report-shape.js";
+import { useRememberedHeight } from "../../lib/remembered-height.js";
 import { CrawlBand } from "../../components/look/CrawlBand.jsx";
 import { sitePagesPerSquare } from "../../lib/crawl-band.js";
 import { countBy, crawlMapSections, sectionRows } from "../../lib/crawl-map.js";
@@ -27,7 +30,7 @@ function bandCells(tones, per) {
   return cells;
 }
 
-function SectionBands({ pages, section, onSection, onAll, card = false }) {
+function SectionBands({ pages, section, onSection, onAll, card = false, cardRef = null }) {
   const sections = crawlMapSections(pages).map((item) => {
     const tones = item.pages.map((page) => page.tone);
     const losing = tones.filter((tone) => tone === "critical" || tone === "warning").length;
@@ -79,7 +82,13 @@ function SectionBands({ pages, section, onSection, onAll, card = false }) {
       )}
     </div>
   );
-  return card ? <Card className="rnl-bands-card">{bands}</Card> : bands;
+  return card ? (
+    <Card className="rnl-bands-card" ref={cardRef}>
+      {bands}
+    </Card>
+  ) : (
+    bands
+  );
 }
 
 function medianScore(pages) {
@@ -104,7 +113,8 @@ function medianScore(pages) {
  *   offer?: import("react").ReactNode,
  *   keep?: import("react").ReactNode,
  *   onTab: (key: string) => void,
- *   onShare?: () => void
+ *   onShare?: () => void,
+ *   reportId?: string
  * }} props
  */
 export function ReportOverview({
@@ -121,8 +131,11 @@ export function ReportOverview({
   offer = null,
   keep = null,
   onTab,
-  onShare
+  onShare,
+  reportId = ""
 }) {
+  const heroRef = useRememberedHeight(reportHeightsKey(reportId), "hero");
+  const mapRef = useRememberedHeight(reportHeightsKey(reportId), "map");
   const ready = delta?.status === "ready";
   const change = ready ? Number(delta.summary?.scoreDelta || 0) : 0;
   const since = ready ? shortDate(delta.previous?.scannedAt) : "";
@@ -140,9 +153,38 @@ export function ReportOverview({
     .filter(Boolean)
     .join(" · ");
   const path = steps.length > 0 && hasScore;
+  const title = path ? `Score after the first ${steps.length === 1 ? "fix" : `${steps.length} fixes`}` : "Score";
+  const changeText =
+    ready && change !== 0 ? (change > 0 ? `+${change} since ${since}` : `−${Math.abs(change)} since ${since}`) : "";
+  const fixesText = fixed > 0 ? `${formatCount(fixed)} page ${fixed === 1 ? "fix" : "fixes"}` : "";
+  const openText = `open ${problems === 1 ? "problem" : "problems"}${breakdown ? `: ${breakdown}` : ""}`;
+  const whyText = why
+    ? `The site score counts every problem on every page, so it sits below most page scores (the middle page scores ${median}).`
+    : "";
+  const words = JSON.stringify({
+    title,
+    share: Boolean(onShare) && change > 0,
+    change: changeText,
+    fixes: fixesText,
+    problems: formatCount(problems),
+    rest: openText,
+    path,
+    empty: !path && problems > 0,
+    why: whyText
+  });
+  useEffect(() => {
+    if (reportId) rememberReportShape(reportId, { hero: JSON.parse(words) });
+  }, [reportId, words]);
 
   const bands = sectionRows(pages) > 0 && (
-    <SectionBands card={!offer} onAll={() => onTab("pages")} onSection={onSection} pages={pages} section={section} />
+    <SectionBands
+      card={!offer}
+      cardRef={mapRef}
+      onAll={() => onTab("pages")}
+      onSection={onSection}
+      pages={pages}
+      section={section}
+    />
   );
 
   return (
@@ -150,11 +192,9 @@ export function ReportOverview({
       <Columns
         main={
           <Panel className="rnl-focal" label="Score and what to fix first">
-            <Card className="rnl-hero">
+            <Card className="rnl-hero" ref={heroRef}>
               <div className="rnl-hero-head">
-                <h2 className="nl-card-title">
-                  {path ? `Score after the first ${steps.length === 1 ? "fix" : `${steps.length} fixes`}` : "Score"}
-                </h2>
+                <h2 className="nl-card-title">{title}</h2>
                 <div className="rnl-hero-links">
                   {fixed > 0 && (
                     <button
@@ -196,19 +236,14 @@ export function ReportOverview({
                 )}
               </p>
               <p className="rnl-hero-facts">
-                {ready && change !== 0 && (
-                  <span className="rnl-change">
-                    {change > 0 ? `+${change} since ${since}` : `−${Math.abs(change)} since ${since}`}
-                  </span>
-                )}
+                {changeText && <span className="rnl-change">{changeText}</span>}
                 {fixed > 0 && (
                   <button className="text-button rnl-link rnl-fixes-phone" onClick={() => onTab("fixed")} type="button">
-                    {`${formatCount(fixed)} page ${fixed === 1 ? "fix" : "fixes"}`}
+                    {fixesText}
                   </button>
                 )}
                 <span>
-                  <strong>{formatCount(problems)}</strong> open {problems === 1 ? "problem" : "problems"}
-                  {breakdown ? `: ${breakdown}` : ""}
+                  <strong>{formatCount(problems)}</strong> {openText}
                 </span>
               </p>
               {path ? (
@@ -239,9 +274,7 @@ export function ReportOverview({
                   </p>
                 )
               )}
-              {why && (
-                <p className="nl-caption rnl-why">{`The site score counts every problem on every page, so it sits below most page scores (the middle page scores ${median}).`}</p>
-              )}
+              {why && <p className="nl-caption rnl-why">{whyText}</p>}
               {offer && bands}
             </Card>
           </Panel>

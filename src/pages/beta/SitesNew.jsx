@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { ClickRow } from "../../components/look/ClickRow.jsx";
 import { PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
-import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
+import { useFetchWhileShort, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
+import { GhostView } from "../../components/GhostView.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
@@ -57,6 +58,60 @@ function ListSearch({ label, placeholder, value, onChange, ref = undefined }) {
         value={value}
       />
     </label>
+  );
+}
+
+const REPORT_COLUMNS = [
+  ["Date", ""],
+  ["Score", "nl-num"],
+  ["Change", "nl-num"],
+  ["To fix", "nl-num"],
+  ["Pages", "nl-num nl-wide-only"]
+];
+const PAGE_COLUMNS = [
+  ["Page", ""],
+  ["Score", "nl-num"],
+  ["Problems", "nl-num"],
+  ["Words", "nl-num nl-wide-only"]
+];
+
+/** @param {{ view: "reports" | "pages" }} props the site's Reports or Pages table drawn as its loading shape */
+export function SiteTableLoading({ view }) {
+  const pages = view === "pages";
+  const columns = pages ? PAGE_COLUMNS : REPORT_COLUMNS;
+  return (
+    <GhostView label={pages ? "Loading pages" : "Loading this site’s reports"}>
+      {pages && <ListSearch label="Search pages" onChange={() => {}} placeholder="" value="" />}
+      <div className="nl-table-wrap">
+        <table className={`nl-table ${pages ? "nl-site-pages" : "nl-site-reports"}`}>
+          <colgroup>
+            {columns.map(([name, className]) => (
+              <col className={className ? className.replace("nl-num", "nl-sites-col-num") : undefined} key={name} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr>
+              {columns.map(([name, className]) => (
+                <th className={className} key={name}>
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[1, 2, 3, 4, 5, 6].map((row) => (
+              <tr key={row}>
+                {columns.map(([name, className]) => (
+                  <td className={className} key={name}>
+                    <span>{name}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </GhostView>
   );
 }
 
@@ -233,7 +288,7 @@ export function SitesListNew({
           <Card>
             <EmptyState
               minHeight={addPanel ? undefined : 200}
-              text="Add your first site above. Its first check runs straight away."
+              text="Add your first site above. Then verify it, and you can turn on weekly checks."
               title="No sites yet"
               art="site"
             />
@@ -418,16 +473,18 @@ function PageMapPlaceholder({ sections, counts }) {
   );
 }
 
-/** @param {{ pages: any[], previous: any[] | null, pagesNow: number, loading: boolean }} props
+/** @param {{ pages: any[], previous: any[] | null, pagesNow: number, loading: boolean,
+ *   error: import("react").ReactNode }} props
  * The site's page map, full width under the score and Fix next. Its code loads on its own (lazy), and until then,
  * or while the report loads, a stand-in of the map's own size holds its place.
  */
-function SitePageMap({ pages, previous, pagesNow, loading }) {
+function SitePageMap({ pages, previous, pagesNow, loading, error }) {
+  if (error) return error;
   if (!loading && !pages.length) return null;
   const sections = pages.length
     ? crawlMapSections(pages, previous)
     : [{ label: "", pages: Array.from({ length: Math.max(1, pagesNow) }) }];
-  const placeholder = <PageMapPlaceholder counts={pages.length ? countBy(sections) : {}} sections={sections} />;
+  const placeholder = <PageMapPlaceholder counts={pages.length ? countBy(sections) : null} sections={sections} />;
   if (loading || !pages.length) return placeholder;
   return (
     <Suspense fallback={placeholder}>
@@ -437,7 +494,7 @@ function SitePageMap({ pages, previous, pagesNow, loading }) {
 }
 
 /** @param {{ progress: any, latestPath: string, report?: any, mapPages: any[], mapPrevious: any[] | null,
- *   loadingPages: boolean, notes: import("react").ReactNode, markers?: import("react").ReactNode,
+ *   loadingPages: boolean, mapError: import("react").ReactNode, notes: import("react").ReactNode, markers?: import("react").ReactNode,
  *   onRunAudit?: () => void }} props
  * With a trend line the score card and Fix next sit side by side (flow columns, so the card fills beside a taller
  * Fix next). Before the third check the card is only figures and a line, so it and Fix next stack full width instead
@@ -450,6 +507,7 @@ export function SiteOverviewNew({
   mapPages,
   mapPrevious,
   loadingPages,
+  mapError,
   notes,
   markers = null,
   onRunAudit
@@ -537,7 +595,7 @@ export function SiteOverviewNew({
       ) : (
         <Columns flow main={fixNext} side={score} sideLabel="Site summary" />
       )}
-      <SitePageMap loading={loadingPages} pages={mapPages} pagesNow={pages} previous={mapPrevious} />
+      <SitePageMap error={mapError} loading={loadingPages} pages={mapPages} pagesNow={pages} previous={mapPrevious} />
     </div>
   );
 }
@@ -587,13 +645,14 @@ function reportOrder(items, sort) {
 
 /** @param {{ reports: import("@tanstack/react-query").UseInfiniteQueryResult<any, any> }} props */
 export function SiteReportsNew({ reports }) {
+  const navigate = useNavigate();
   const [page, setPage] = useUrlPage();
   const [sort, setSort] = useUrlSort(REPORT_SORT_FIRST, REPORT_SORT_KEYS);
   const needAll = sort.key !== "date" || sort.dir !== "desc";
-  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = reports;
-  useEffect(() => {
-    if (needAll && hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
-  }, [needAll, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+  const loaded = (reports.data?.pages || []).flatMap((part) => part.reports || []);
+  const total = Number(reports.data?.pages[0]?.total ?? loaded.length);
+  const first = firstOnPage(page, total);
+  useFetchWhileShort(reports, needAll || first + PAGE_SIZE > loaded.length);
   const onSort = (key) => {
     setSort((current) =>
       current.key === key
@@ -601,24 +660,15 @@ export function SiteReportsNew({ reports }) {
         : { key, dir: key === "score" ? "asc" : "desc" }
     );
   };
-  if (reports.isPending) return <LoadingState label="Loading this site’s reports" rows={4} />;
+  if (reports.isPending) return <SiteTableLoading view="reports" />;
   if (reports.isError) {
     return <LoadError message="This site’s reports didn’t load." onRetry={() => reports.refetch()} />;
   }
-  const items = reportOrder(
-    reports.data.pages.flatMap((part) => part.reports || []),
-    sort
-  );
-  const total = Number(reports.data.pages[0]?.total ?? items.length);
+  const items = reportOrder(loaded, sort);
   if (!items.length) {
     return <EmptyState art="report" text="No reports for this site yet." />;
   }
-  const first = page * PAGE_SIZE;
   const shown = items.slice(first, first + PAGE_SIZE);
-  const onPage = (next) => {
-    setPage(next);
-    if ((next + 1) * PAGE_SIZE > items.length && reports.hasNextPage) reports.fetchNextPage();
-  };
   if (!shown.length) return <LoadingState label="Loading older reports" rows={4} />;
   return (
     <>
@@ -645,9 +695,9 @@ export function SiteReportsNew({ reports }) {
               const change = changeCell(item.notScored ? null : item.scoreChange);
               const path = reportPath(item);
               return (
-                <tr key={item.id}>
+                <ClickRow key={item.id} onOpen={() => navigate(item.reportPath)}>
                   <td className="nl-sites-name">
-                    <Link className="nl-home-site" to={item.reportPath}>
+                    <Link className="nl-home-site" data-row-link="" to={item.reportPath}>
                       {shortDate(item.createdAt)}
                     </Link>
                     {path && (
@@ -662,7 +712,7 @@ export function SiteReportsNew({ reports }) {
                     {item.notScored || item.toFixPending ? "–" : count(item.toFix ?? item.totalFindings)}
                   </td>
                   <td className="nl-num nl-wide-only">{item.pagesScanned ? count(item.pagesScanned) : "–"}</td>
-                </tr>
+                </ClickRow>
               );
             })}
           </tbody>
@@ -672,7 +722,7 @@ export function SiteReportsNew({ reports }) {
         first={first}
         more={Boolean(reports.hasNextPage)}
         noun="reports"
-        onPage={onPage}
+        onPage={setPage}
         shown={shown.length}
         total={Math.max(total, items.length)}
       />

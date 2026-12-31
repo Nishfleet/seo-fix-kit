@@ -69,7 +69,7 @@ test.describe("homepage", () => {
     const screen = panel.getByRole("img", { name: /pages table/ });
     await screen.scrollIntoViewIfNeeded();
     await expect(screen).toBeVisible();
-    expect(await screen.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(() => screen.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
   });
 
   test("motion turns off for people who ask for reduced motion", async ({ page }) => {
@@ -2312,20 +2312,18 @@ test.describe("new public look", () => {
     await expect(page.locator(".site-skip")).toBeFocused();
   });
 
-  test("the free tools page check at the end accepts a bare domain, and an empty one is explained on the page check", async ({
+  test("the free tools page check at the end accepts a bare domain, and an empty one is explained where it was left", async ({
     page
   }) => {
     await page.goto("/tools?look=new");
     const field = page.locator("main .site-cta input[name='url']");
     await expect(field).toHaveAttribute("type", "text");
     await field.press("Enter");
-    await expect(page).toHaveURL(/\/check\?url=$/);
-    await page.goto("/tools?look=new");
-    await field.fill("not a url");
+    await expect(page.locator("#end-check-error")).toBeVisible();
+    await expect(page).toHaveURL(/\/tools\?look=new$/);
+    await field.fill("example.com");
     await field.press("Enter");
-    await expect(page).toHaveURL(/\/check\?url=not\+a\+url/);
-    await expect(page.locator("#url-field-error")).toBeVisible();
-    await expect(page.locator("#url-input")).toBeFocused();
+    await expect(page).toHaveURL(/\/check\?url=example\.com/);
   });
 
   test("next-step link cards share a height, carry an arrow, and sit under one divider", async ({ page }) => {

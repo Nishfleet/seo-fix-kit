@@ -72,7 +72,8 @@ test("the checklist template says its interactive version is shorter and how man
   const count = SEO_CHECKLIST.flatMap((group) => group.items).length;
   for (const newLook of [true, false]) {
     const html = templateHtml("https://site.example", "technical-seo-checklist", { newLook });
-    assert.ok(html.includes(`>Try the shorter ${count}-item checklist</a>`));
+    const unstyled = html.replace(/<\/?span\b[^>]*>/g, "");
+    assert.ok(unstyled.includes(`>Try the shorter ${count}-item checklist</a>`));
     assert.doesNotMatch(html, /interactive (version|checklist)/i);
   }
 });

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useUrlState } from "./use-url-state.js";
 
 /** @param {string} [key] @returns {[number, (index: number) => void]} the zero-based page of a list, kept as a
@@ -8,6 +8,15 @@ export function useUrlPage(key = "page") {
   const index = Math.max(0, Math.floor(Number(raw) || 1) - 1);
   const setIndex = (next) => setRaw(String(Math.max(0, next) + 1));
   return [index, setIndex];
+}
+
+/** @param {{ hasNextPage: boolean, isFetchingNextPage: boolean, isError: boolean, fetchNextPage: () => unknown }} list
+ * a list fetched in batches @param {boolean} short the rows fetched so far do not cover what is on screen: the page
+ * the address names, or every row for a search or a re-sort */
+export function useFetchWhileShort({ hasNextPage, isFetchingNextPage, isError, fetchNextPage }, short) {
+  useEffect(() => {
+    if (short && hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
+  }, [short, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
 }
 
 /** @template {{ key: string, dir: "asc" | "desc" } | null} S

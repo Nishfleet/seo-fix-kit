@@ -277,7 +277,7 @@ const headline = (page) =>
     };
   });
 
-test("hub headlines hold to three lines beside the picture and step down to 32px on small phones", async ({
+test("hub headlines hold to three lines beside the picture and step down to 30px on small phones", async ({
   browser,
   baseURL
 }) => {
@@ -295,7 +295,7 @@ test("hub headlines hold to three lines beside the picture and step down to 32px
   for (const path of HUBS) {
     await page.goto(path);
     const head = await headline(page);
-    expect(head.size, path).toBe(32);
+    expect(head.size, path).toBe(30);
     expect(head.lines, path).toBeLessThanOrEqual(4);
   }
   await context.close();

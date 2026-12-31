@@ -10,7 +10,7 @@ const watchRows = (/** @type {import("@playwright/test").Page} */ page) =>
     const frames = [];
     Object.defineProperty(window, "rowFrames", { value: frames });
     const frame = () => {
-      const drawn = [...document.querySelectorAll(".site-connection-row")]
+      const drawn = [...document.querySelectorAll(".site-connection-row:not(.nl-ghost *)")]
         .filter((node) => node.getBoundingClientRect().height > 0)
         .map(
           (node) =>

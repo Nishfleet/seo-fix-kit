@@ -114,7 +114,7 @@ export function issueHtml(origin, slug, { newLook = false } = {}) {
   const area = ISSUE_AREAS.find((item) => item.id === entry.area);
   const url = `${origin}/issues/${entry.slug}`;
   const related = ISSUE_LIBRARY.filter((item) => item.area === entry.area && item.slug !== entry.slug).slice(0, 4);
-  const crumb = `<a href="${origin}/issues">Issue library</a> · <a href="${origin}/issues#${entry.area}">${escapeHtml(area?.title || "")}</a>`;
+  const crumb = `<a href="${origin}/issues">Issue library</a> › <a href="${origin}/issues#${entry.area}">${escapeHtml(area?.title || "")}</a>`;
   return publicProductPageHtml({
     origin,
     path: `/issues/${entry.slug}`,

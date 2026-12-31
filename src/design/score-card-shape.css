@@ -1,0 +1,134 @@
+/* The report's score card, and its loading shape, which lays out the same words unseen. Both take their layout from
+   these rules, loaded with the app, so the words already wrap as the card's do before the report's code arrives. */
+:root[data-look="new"] :is(.rnl-link, .nl-skel-score-link) {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 0;
+}
+
+:root[data-look="new"] :is(.rnl-change, .nl-skel-score-change) {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] :is(.rnl-path-figure, .nl-skel-score-figure) {
+  align-items: baseline;
+  color: var(--ink);
+  display: flex;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  gap: 10px;
+  margin: 6px 0 16px;
+}
+
+:root[data-look="new"] .rnl-path-figure strong {
+  font-weight: 600;
+}
+
+:root[data-look="new"] .rnl-arrow {
+  color: var(--ink-3);
+  font-size: 22px;
+}
+
+:root[data-look="new"] :is(.rnl-path-empty, .nl-skel-score-empty) {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] :is(.rnl-hero-head, .nl-skel-score-head) {
+  align-items: baseline;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+:root[data-look="new"] :is(.rnl-hero, .nl-skel-hero) :is(.rnl-fixes-phone, .nl-skel-score-fixes) {
+  display: none;
+}
+
+:root[data-look="new"] :is(.rnl-hero-links, .nl-skel-score-links) {
+  display: flex;
+  gap: 16px;
+}
+
+:root[data-look="new"] :is(.rnl-hero, .nl-skel-hero) :is(.rnl-path-figure, .nl-skel-score-figure) {
+  font-size: 40px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin: 4px 0;
+}
+
+:root[data-look="new"] .rnl-hero .rnl-arrow {
+  font-size: 30px;
+}
+
+:root[data-look="new"] .rnl-out-of {
+  color: var(--ink-3);
+  font-size: 16px;
+}
+
+:root[data-look="new"] :is(.rnl-hero-facts, .nl-skel-score-facts) {
+  color: var(--ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+}
+
+:root[data-look="new"] :is(.rnl-hero-facts, .nl-skel-score-facts) strong {
+  font-weight: 600;
+}
+
+:root[data-look="new"] .rnl-hero-facts strong {
+  color: var(--ink);
+}
+
+:root[data-look="new"] :is(.rnl-why, .nl-skel-score-why) {
+  margin: 4px 0 0;
+}
+
+:root[data-look="new"] :is(.rnl-hero, .nl-skel-hero).nl-card {
+  padding: 24px 24px 20px;
+}
+
+/* The score card's title sits on the same line as the side card's title beside it. */
+:root[data-look="new"] :is(.rnl-hero-head, .nl-skel-score-head) .nl-card-title {
+  line-height: 1.35;
+}
+
+:root[data-look="new"] :is(.rnl-hero-links, .nl-skel-score-links) :is(.rnl-link, .nl-skel-score-link) {
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] :is(.rnl-hero, .nl-skel-hero) :is(.rnl-path-figure, .nl-skel-score-figure) {
+    font-size: 36px;
+  }
+
+  :root[data-look="new"] :is(.rnl-hero-head, .nl-skel-score-head) {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  :root[data-look="new"] .rnl-hero .rnl-fixes-wide {
+    display: none;
+  }
+
+  :root[data-look="new"] :is(.rnl-hero, .nl-skel-hero) :is(.rnl-fixes-phone, .nl-skel-score-fixes) {
+    display: inline;
+  }
+
+  :root[data-look="new"] :is(.rnl-hero-links, .nl-skel-score-links) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-inline-start: auto;
+  }
+
+  :root[data-look="new"] :is(.rnl-hero-facts, .nl-skel-score-facts) {
+    margin-bottom: 0;
+  }
+}

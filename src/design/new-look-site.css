@@ -2,6 +2,22 @@
    Loaded only while the new-look switch is on (worker pages add it from the head script in worker/routes/pages/layout.js,
    the new home page imports it), and every rule is scoped to :root[data-look="new"]. */
 
+/* Headline scale for every public page, in two tiers. Nothing else sets the size of a page's h1.
+   Marketing (--headline-marketing): the home page, product, pricing, tool, hub, use-case, comparison, company and error
+   pages. 30px at 320px, 38px on larger phones, then 5vw up to 56px.
+   Reading (--headline-reading): pages whose main is .legal-page, .aside-page, .nl-article or .nl-reading (legal,
+   support, security, accessibility, help centre, API reference, glossary, issue pages, blog posts). 32px to 40px.
+   A headline runs to at most three lines from 1180px up and four at 320px; when one doesn't fit, widen its column or
+   shorten it rather than adding a size. */
+:root[data-look="new"] {
+  --headline-marketing: clamp(30px, min(11.4vw - 6.48px, max(38px, 5vw)), 56px);
+  --headline-marketing-leading: 1.06;
+  --headline-marketing-tracking: -0.025em;
+  --headline-reading: clamp(28px, min(11.4vw - 8.48px, max(32px, 3.65vw)), 40px);
+  --headline-reading-leading: 1.15;
+  --headline-reading-tracking: -0.02em;
+}
+
 :root[data-look="new"] body[data-site-header] {
   --ink: #1a2b42;
   --ink-2: #45566d;
@@ -175,9 +191,9 @@
 }
 
 :root[data-look="new"] body[data-site-header] main h1 {
-  font-size: clamp(38px, 5vw, 56px);
-  letter-spacing: -0.025em;
-  line-height: 1.06;
+  font-size: var(--headline-marketing);
+  letter-spacing: var(--headline-marketing-tracking);
+  line-height: var(--headline-marketing-leading);
   max-width: 780px;
 }
 
@@ -1768,8 +1784,14 @@
 }
 
 :root[data-look="new"] body[data-site-header] main input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+  background: var(--ink-2);
   cursor: pointer;
+  height: 16px;
   margin-left: 12px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 3.5l9 9m0-9l-9 9' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  width: 16px;
 }
 
 :root[data-look="new"] body[data-site-header] main .list-tools {
@@ -2977,6 +2999,16 @@
   content: "−";
 }
 
+/* Each area draws the rule above itself only when an area shows before it, so a search that hides the first areas
+   leaves one rule over the matches and not two. */
+:root[data-look="new"] body[data-site-header] main .check-area {
+  border-top: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .check-area:not([hidden]) ~ .check-area {
+  border-top: 1px solid var(--line);
+}
+
 :root[data-look="new"] body[data-site-header] main .check-list .check-sev {
   display: inline-block;
   font-size: 13px;
@@ -3525,6 +3557,13 @@
   }
 }
 
+/* The side list, the text beside it and "On this page" start on one top edge. */
+@media (min-width: 1001px) {
+  :root[data-look="new"] body[data-site-header] main .side-nav {
+    padding-top: 0;
+  }
+}
+
 :root[data-look="new"] body[data-site-header] main .side-help summary {
   align-items: baseline;
   display: flex;
@@ -3846,8 +3885,7 @@
   display: none !important;
 }
 
-:root[data-look="new"] body[data-site-header] main > .hero:has(.growth-crumbs) > .eyebrow,
-:root[data-look="new"] body[data-site-header] main > .hero:has(.growth-crumbs) > .hero-text > .eyebrow {
+:root[data-look="new"] body[data-site-header] main > .hero:has(.growth-crumbs) .eyebrow {
   display: none;
 }
 
@@ -3894,6 +3932,27 @@
 :root[data-look="new"] body[data-site-header] main .api-responses {
   display: grid;
   gap: 4px;
+}
+
+/* API reference: the common errors read as a two-column list of status and meaning, at body size with a rule between
+   rows. */
+:root[data-look="new"] body[data-site-header] main .api-errors {
+  gap: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .api-errors li {
+  border-top: 1px solid var(--line-2);
+  color: var(--ink-2);
+  font-size: 16px;
+  padding: 10px 0 10px 56px;
+  position: relative;
+}
+
+:root[data-look="new"] body[data-site-header] main .api-errors li > code:first-child {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  left: 0;
+  position: absolute;
 }
 
 :root[data-look="new"] body[data-site-header] main ol.growth-steps:has(> li:only-child) {
@@ -5416,7 +5475,8 @@
 }
 
 /* The label above a page's h1 reads the same on every template: 14px semibold in the accent colour. Detail pages keep
-   their breadcrumb there, because it is navigation, in the same slot and style: accent links, grey separators. */
+   their breadcrumb there, because it is navigation, in the same slot and style: underlined accent links, so a link is
+   never told from the plain crumb beside it by colour alone, and grey separators. */
 :root[data-look="new"] body[data-site-header] main :is(.hero-crumb, .hero .growth-crumbs) {
   color: var(--ink-3);
   font-size: 14px;
@@ -5426,13 +5486,22 @@
 
 :root[data-look="new"] body[data-site-header] main :is(.hero-crumb, .hero .growth-crumbs) a {
   color: var(--accent);
-  text-decoration: none;
+  text-decoration: underline;
 }
 
-@media (hover: hover) {
-  :root[data-look="new"] body[data-site-header] main :is(.hero-crumb, .hero .growth-crumbs) a:hover {
-    text-decoration: underline;
-  }
+/* Template pages: two download buttons sit side by side at their own widths. Where a narrow column can't hold both,
+   they stack at one width. A hyphenated count in a label stays on one line. */
+:root[data-look="new"] body[data-site-header] main .hero-copy > .growth-actions {
+  width: fit-content;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-copy > .growth-actions .btn {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+
+:root[data-look="new"] body[data-site-header] main .keep-whole {
+  white-space: nowrap;
 }
 
 /* Template pages: the download buttons under the hero stack full width on a phone, like every hero's buttons. */
@@ -5458,25 +5527,6 @@
 :root[data-look="new"] body[data-site-header] main .brand-previews a[href$="/og-image.png"] img {
   object-fit: cover;
   padding: 0;
-}
-
-/* A headline long enough to run to four or five lines at the usual size steps down to fit in three. */
-:root[data-look="new"] body[data-site-header] main h1.long-heading.long-heading {
-  font-size: clamp(27px, 1.6vw + 21px, 44px);
-}
-
-/* Beside a form, the wide column has room for a larger size, which also keeps the two columns ending close together. */
-@media (min-width: 1180px) {
-  :root[data-look="new"] body[data-site-header] main .hero-split h1.long-heading.long-heading {
-    font-size: 52px;
-  }
-}
-
-/* Narrow phones: a page heading drops to 36px so a two-word name like "Screaming Frog" keeps to one line. */
-@media (max-width: 359.98px) {
-  :root[data-look="new"] body[data-site-header] main h1 {
-    font-size: 36px;
-  }
 }
 
 /* Phones: body text in the sample report and the API reference is at least 14px; labels, badges and code keep their
@@ -5743,6 +5793,34 @@
   }
 }
 
+/* A template page's two buttons stay on one row: its short side panel gives the text column the room. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  :root[data-look="new"] body[data-site-header] main > .hero-split:has(> .hero-copy > .growth-actions) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 336px);
+  }
+}
+
+/* The agency headline needs the wider column to keep to three lines, so the free-fix form takes less beside it. */
+@media (min-width: 1180px) {
+  :root[data-look="new"] body[data-site-header] main.nl-agency > .hero-split {
+    column-gap: clamp(32px, 16vw - 157px, 48px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, clamp(320px, 60vw - 388px, 380px));
+  }
+}
+
+/* Under 1180px there is no room for three lines at the marketing size beside the form, so the form gives up a little
+   width and this one headline steps down. */
+@media (min-width: 1024px) and (max-width: 1179px) {
+  :root[data-look="new"] body[data-site-header] main.nl-agency > .hero-split {
+    column-gap: 32px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, clamp(360px, 52.6vw - 179px, 400px));
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-agency > .hero-split h1 {
+    font-size: min(44px, 2.6vw + 15px);
+  }
+}
+
 :root[data-look="new"] body[data-site-header] main .free-fix-offer {
   color: var(--ink);
   font-size: 18px;
@@ -5877,9 +5955,9 @@
 /* Reference pages (legal, support, help articles and the API reference, the glossary and blog posts) take a quieter
    headline than the marketing pages, as Stripe's do, so the page type shows in the hierarchy. */
 :root[data-look="new"] body[data-site-header] main:is(.legal-page, .aside-page, .nl-article, .nl-reading) h1 {
-  font-size: clamp(32px, 3.4vw, 40px);
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  font-size: var(--headline-reading);
+  letter-spacing: var(--headline-reading-tracking);
+  line-height: var(--headline-reading-leading);
 }
 
 /* Legal and help pages end with a plain next step under a hairline instead of the dark call-to-action band. */
@@ -5923,8 +6001,7 @@
   font-size: 15px;
   line-height: 1.55;
   margin: 0 0 20px;
-  max-width: 80ch;
-  padding: 14px 18px;
+  padding: 14px max(18px, 100% - 80ch - 18px) 14px 18px;
 }
 
 :root[data-look="new"] body[data-site-header] main .list-disclosure strong {
@@ -6127,7 +6204,9 @@
 @media (max-width: 759px) {
   :root[data-look="new"] body[data-site-header] main .tool-index ol {
     flex-wrap: nowrap;
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
     overflow-x: auto;
+    padding-right: 40px;
     scrollbar-width: none;
   }
 
@@ -6361,12 +6440,6 @@
 
   :root[data-look="new"] body[data-site-header] main.aside-page > .site-cta {
     grid-area: end;
-  }
-}
-
-@media (min-width: 1100px) {
-  :root[data-look="new"] body[data-site-header] main.aside-page > .aside-page-head h1 {
-    font-size: 40px;
   }
 }
 
@@ -6717,8 +6790,7 @@
 :root[data-look="new"] main .art-connect {
   align-items: center;
   display: grid;
-  gap: 10px;
-  grid-template-columns: auto minmax(16px, 1fr) auto;
+  grid-template-columns: auto minmax(36px, 1fr) auto;
   margin: 14px 0 4px;
 }
 
@@ -6733,7 +6805,6 @@
 /* A card too narrow for the product and its sources side by side stacks them, so no name breaks. */
 @container (max-width: 369px) {
   :root[data-look="new"] main .art-connect {
-    gap: 6px;
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
   }
@@ -6743,7 +6814,7 @@
   }
 
   :root[data-look="new"] main .art-connect .art-wire {
-    height: 8px;
+    height: 18px;
     width: 2px;
   }
 
@@ -6755,6 +6826,8 @@
 :root[data-look="new"] main .art-tiles {
   display: grid;
   gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
 :root[data-look="new"] main .art-tile {
@@ -6766,6 +6839,22 @@
   font-weight: var(--weight-semibold);
   gap: 8px;
   padding: 8px 12px;
+}
+
+/* Several sources sit in one bracket, so the single wire reads as joining all of them, not the one it happens to meet. */
+:root[data-look="new"] main .art-connect .art-bracket {
+  border: 2px solid var(--accent-line);
+  border-radius: 12px;
+  padding: 2px;
+}
+
+:root[data-look="new"] main .art-connect .art-bracket .art-tile {
+  padding-inline: 8px;
+}
+
+/* A source whose name is longer than the card wraps rather than running off a narrow phone. */
+:root[data-look="new"] main .art-connect .art-tiles .art-tile {
+  white-space: normal;
 }
 
 :root[data-look="new"] main .art-tile :is(b, i) {
@@ -7113,6 +7202,51 @@
   }
 }
 
+/* Wider than that, a live tool still comes before its example, which would otherwise hold the form below the first
+   screen: the example sits after the tool, beside the steps for using it. */
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main.nl-form-first {
+    column-gap: clamp(40px, 5vw, 72px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art {
+    display: contents;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-text {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .tool-workspace {
+    grid-row: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .band[aria-labelledby="how-title"] {
+    border-top: 0;
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .band[aria-labelledby="how-title"] .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-art {
+    align-self: center;
+    grid-column: 2;
+    grid-row: 3;
+    margin-block: 40px;
+  }
+}
+
 /* A live tool's page carries its lead twice, under the headline and after the form, and shows one, so what is read
    matches what is seen at every width. */
 :root[data-look="new"] body[data-site-header] main > .lead-after {
@@ -7349,14 +7483,7 @@
   }
 }
 
-/* Index and hub pages carry a larger headline and section heads, as Stripe's do; reference pages keep their quieter
-   40px headline. The hub headline holds to three lines beside the picture, with a narrower picture column below 1180px,
-   and steps down to 32px on small phones. */
-:root[data-look="new"] body[data-site-header] main.nl-hub h1 {
-  font-size: clamp(32px, 4.45vw, 64px);
-  letter-spacing: -0.03em;
-  line-height: 1.04;
-}
+/* Index and hub pages carry larger section heads, as Stripe's do. */
 
 :root[data-look="new"] body[data-site-header] main.nl-hub :is(.band, .growth-section, .tools-category) > h2 {
   font-size: clamp(24px, 2.4vw, 30px);
@@ -7555,12 +7682,12 @@
   font-size: 13px;
 }
 
-/* Picture scale by family: use cases set a wide card (520px) on a full-bleed green-tinted field, the default stays
-   440px, and reference pages (methodology, myths, skills, prompts, checks) carry a compact 380px card so the reading
+/* Picture scale by family: use cases set their card on a full-bleed green-tinted field, narrow enough for their
+   headline to keep to three lines (400px, 360px below 1280px), the default stays 440px, and reference pages (methodology, myths, skills, prompts, checks) carry a compact 380px card so the reading
    column keeps the room. The field is light, so the page's one navy surface stays its closing band. */
 @media (min-width: 1024px) {
   :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter).has-art[data-art-size="wide"] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, clamp(360px, 40vw - 112px, 400px));
   }
 
   :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter).has-art[data-art-size="compact"] {
@@ -7568,7 +7695,7 @@
   }
 }
 
-/* Below 1180px the 520px picture would leave the headline a 350px column, so it goes under the text. */
+/* Below 1180px the wide picture goes under the text. */
 @media (min-width: 1024px) and (max-width: 1179px) {
   :root[data-look="new"] body[data-site-header] main > :is(.hero, .enter).has-art[data-art-size="wide"] {
     grid-template-columns: minmax(0, 1fr);
@@ -7606,6 +7733,11 @@
     0 1px 2px rgba(15, 27, 45, 0.06),
     0 12px 32px -12px rgba(15, 27, 45, 0.16);
   padding: 22px 24px;
+}
+
+:root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] .art-head {
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 :root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] .art-note {
@@ -8133,7 +8265,6 @@
     display: block;
     grid-column: 2;
     grid-row: 1 / span 9;
-    padding-top: 8px;
   }
 }
 
@@ -8354,4 +8485,52 @@
   :root[data-look="new"] body[data-site-header] main [data-tool="word-counter"] .tool-stats dd {
     font-size: 15px;
   }
+}
+
+/* Narrow phones: a prompt takes the full width and its Copy button sits under it, so an address is not cut mid-word. */
+@media (max-width: 359px) {
+  :root[data-look="new"] body[data-site-header] main .prompt-list li {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .prompt-copy {
+    align-self: flex-start;
+  }
+}
+
+/* Phones: the raw HTML sample fits its pane, and wraps where it still cannot, so no tag is cut off. */
+@media (max-width: 480px) {
+  :root[data-look="new"] body[data-site-header] main .split-pane pre {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    padding-inline: 12px;
+    white-space: pre-wrap;
+  }
+}
+
+/* Install commands: Copy sits under its block and always shows, so it takes no width from the command. */
+:root[data-look="new"] body[data-site-header] main .install-steps .code-wrap {
+  margin-top: 12px;
+}
+
+:root[data-look="new"] body[data-site-header] main .install-steps .code-wrap pre.code-block {
+  margin: 0;
+  padding-right: 16px;
+}
+
+:root[data-look="new"] body[data-site-header] main .install-steps .code-copy {
+  box-shadow: none;
+  margin-top: 8px;
+  opacity: 1;
+  position: static;
+}
+
+:root[data-look="new"] body[data-site-header] main .install-steps .code-wrap + p {
+  margin-top: 12px;
+}
+
+/* The three install steps never ask for more width than the page has. */
+:root[data-look="new"] body[data-site-header] main .install-steps {
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
 }

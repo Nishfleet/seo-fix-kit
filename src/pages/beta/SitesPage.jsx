@@ -12,7 +12,8 @@ import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
-import { formatDate, formatShortDate, hostKey, safeHostnameLabel } from "../../lib/format.js";
+import { formatDate, formatShortDate, hostKey } from "../../lib/format.js";
+import { siteEntries } from "../../lib/site-entries.js";
 import { auditScheduleDetail, expiryDetail, keyPageDetail, uptimeDetail } from "../../lib/labels.js";
 import { queryClient, queryKeys } from "../../lib/queries.js";
 import { fetchReport, fetchReportsPage } from "../../lib/requests.js";
@@ -51,6 +52,7 @@ const LargeCrawlCard = lazy(() =>
 );
 const loadSitesNew = () => import("./SitesNew.jsx");
 const SiteReportsNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteReportsNew })));
+const SiteTableLoading = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteTableLoading })));
 const SitePagesNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitePagesNew })));
 const SiteNoAuditNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteNoAuditNew })));
 const SitesListNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitesListNew })));
@@ -94,28 +96,6 @@ const reportIdOf = (path) => String(path || "").match(/^\/beta\/reports\/([^/?#]
 
 function scheduleFor(schedules, host) {
   return schedules.find((schedule) => hostKey(schedule.targetHost || schedule.targetUrl) === hostKey(host));
-}
-
-function siteEntries(accountData) {
-  const sites = accountData?.sites || [];
-  const schedules = accountData?.schedules || [];
-  const progress = accountData?.progress || [];
-  const byHost = new Map();
-  for (const site of sites) byHost.set(hostKey(site.host), { host: site.host, site });
-  for (const schedule of schedules) {
-    const host = schedule.targetHost || safeHostnameLabel(schedule.targetUrl);
-    const key = hostKey(host);
-    if (!key) continue;
-    const entry = byHost.get(key);
-    if (entry?.site?.status === "verified" || !entry) byHost.set(key, { host, ...entry, schedule });
-  }
-  for (const row of progress) {
-    const key = hostKey(row.host);
-    const entry = byHost.get(key);
-    if (entry) entry.progress = row;
-    else if (key) byHost.set(key, { host: row.host, progress: row });
-  }
-  return [...byHost.values()];
 }
 
 function auditedOnly(accountData, host) {
@@ -184,24 +164,26 @@ function AddSite({ isFounder, onClose, fieldRef, onSiteClaim, onSiteHostChange, 
           </p>
           <label htmlFor="site-host">Domain</label>
           <div className="audit-row">
-            <input
-              {...checks.fieldProps("site-host", "Domain")}
-              autoCapitalize="none"
-              autoComplete="off"
-              inputMode="url"
-              onChange={(event) => onSiteHostChange(event.target.value)}
-              placeholder="example.com"
-              ref={fieldRef}
-              required
-              spellCheck={false}
-              type="text"
-              value={siteHost}
-            />
+            <div className="audit-field">
+              <input
+                {...checks.fieldProps("site-host", "Domain")}
+                autoCapitalize="none"
+                autoComplete="off"
+                inputMode="url"
+                onChange={(event) => onSiteHostChange(event.target.value)}
+                placeholder="example.com"
+                ref={fieldRef}
+                required
+                spellCheck={false}
+                type="text"
+                value={siteHost}
+              />
+              {checks.errorFor("site-host")}
+            </div>
             <BusyButton busy={siteStatus === "loading"} type="submit">
               {siteStatus === "loading" ? "Adding…" : "Add site"}
             </BusyButton>
           </div>
-          {checks.errorFor("site-host")}
           <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>
         </form>
       ) : (
@@ -443,6 +425,11 @@ function useReport(path) {
   return useQuery({ queryKey: queryKeys.report(id), queryFn: () => fetchReport(id), enabled: Boolean(id) });
 }
 
+const latestReportError = (latest) =>
+  latest.isError && !latest.data ? (
+    <LoadError message="The latest report didn’t load." onRetry={() => latest.refetch()} />
+  ) : null;
+
 function useSiteReports(host, enabled) {
   return useInfiniteQuery({
     queryKey: [...queryKeys.reports, "site", host],
@@ -462,6 +449,7 @@ function SiteOverview({ entry, onRunAudit }) {
   const latest = useReport(latestPath);
   const previous = useReport(previousPath);
   const newLook = useNewLook();
+  const latestFailed = latestReportError(latest);
   if (newLook) {
     const pagesNow = pagesOf(latest.data);
     const pagesBefore = previous.data ? pagesOf(previous.data) : [];
@@ -472,6 +460,7 @@ function SiteOverview({ entry, onRunAudit }) {
           mapPages={pagesNow}
           mapPrevious={pagesBefore.length ? pagesBefore : null}
           loadingPages={latest.isLoading}
+          mapError={latestFailed}
           onRunAudit={onRunAudit}
           report={latest.data}
           markers={
@@ -535,6 +524,8 @@ function SiteOverview({ entry, onRunAudit }) {
       {progress.notes?.length > 0 && <SparkNotesList notes={progress.notes} />}
       {latest.isLoading ? (
         <SkeletonRows rows={3} label="Loading every page" />
+      ) : latestFailed ? (
+        latestFailed
       ) : pages.length ? (
         <Suspense fallback={<SkeletonRows rows={3} label="Loading every page" />}>
           <CrawlMap pages={pages} previous={before.length ? before : null} />
@@ -599,7 +590,17 @@ function SitePages({ entry }) {
         Run an audit to list this site’s pages.
       </EmptyState>
     );
-  if (latest.isLoading) return <SkeletonRows rows={4} label="Loading pages" />;
+  if (latest.isLoading) {
+    const bars = <SkeletonRows rows={4} label="Loading pages" />;
+    if (!newLook) return bars;
+    return (
+      <Suspense fallback={bars}>
+        <SiteTableLoading view="pages" />
+      </Suspense>
+    );
+  }
+  const latestFailed = latestReportError(latest);
+  if (latestFailed) return latestFailed;
   const pages = pagesOf(latest.data)
     .map((page) => ({ ...page, problems: (page.critical || 0) + (page.warnings || 0) + (page.notices || 0) }))
     .sort((a, b) => b.critical - a.critical || b.problems - a.problems || String(a.url).localeCompare(b.url));
@@ -886,6 +887,9 @@ function SitePage({ host, ...props }) {
         </EmptyState>
       ) : (
         <>
+          {newLook && unverified && current !== "settings" && (
+            <StatusMessage tone={props.siteStatus}>{props.siteMessage}</StatusMessage>
+          )}
           <div className="report-tabs" ref={tabList} role="tablist" aria-label="Site sections">
             {tabs.map(([key, label]) => (
               <button
@@ -930,7 +934,7 @@ function SitePage({ host, ...props }) {
                   )}
                   <p>Add one of these to your site, then click Verify. Most people use the homepage tag.</p>
                   <Verification site={entry.site} />
-                  <StatusMessage tone={props.siteStatus}>{props.siteMessage}</StatusMessage>
+                  {!newLook && <StatusMessage tone={props.siteStatus}>{props.siteMessage}</StatusMessage>}
                 </section>
               ) : (
                 <SiteOverview entry={entry} onRunAudit={runAudit} />

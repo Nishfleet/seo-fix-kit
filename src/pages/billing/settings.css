@@ -75,10 +75,25 @@
   padding: 12px 0;
 }
 
-.settings-list li span {
+.settings-list li span:not(.confirm-inline) {
   display: grid;
   gap: 2px;
   min-width: 0;
+}
+
+/* A row with a confirm keeps "Confirm remove" and Cancel at their own width. The name wraps anywhere, and when it and
+   the confirm no longer fit on one line the confirm drops under it, so neither is pushed off a phone screen. */
+.settings-list li:has(> .confirm-inline) {
+  flex-wrap: wrap;
+}
+
+.settings-list li:has(> .confirm-inline) > span:first-child {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+
+.settings-list li > .confirm-inline {
+  flex: none;
 }
 
 .settings-list small {
@@ -162,9 +177,21 @@
   white-space: nowrap;
 }
 
+.security-phone-facts {
+  display: none;
+}
+
+/* Phones drop the middle columns, so their facts sit under the name. */
 @media (max-width: 560px) {
   .app-table-row-security > :nth-child(4) {
     display: block;
+  }
+
+  .security-phone-facts {
+    color: var(--ink-muted, #666);
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
   }
 }
 
@@ -458,7 +485,7 @@
   max-width: 560px;
 }
 
-:root[data-look="new"] .settings-panel .settings-email-form .audit-row input {
+:root[data-look="new"] .settings-panel .settings-email-form .audit-field {
   flex: 1;
   min-width: 0;
 }

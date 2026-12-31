@@ -1,6 +1,7 @@
 import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { formatCount } from "../lib/format.js";
-import { rememberedReportShape } from "../lib/report-shape.js";
+import { rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
+import { heldAt, rememberedHeights } from "../lib/remembered-height.js";
 import { useNewLook } from "../lib/new-look.js";
 import { useLocation } from "../lib/router-hooks.js";
 import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath } from "../pages/billing/settings-tabs.js";
@@ -11,11 +12,78 @@ import "../design/audit-form-new.css";
 const bar = (className, key) => <span aria-hidden="true" className={`nl-loading-bar ${className}`} key={key} />;
 const bars = (count, className) => Array.from({ length: count }, (_, index) => bar(className, index));
 
+/** @type {import("../lib/report-shape.js").HeroWords} */
+const UNSEEN_HERO = {
+  title: "Score after the first 3 fixes",
+  share: false,
+  change: "",
+  fixes: "",
+  problems: "7",
+  rest: "open problems: 1 critical · 3 warnings · 3 notices",
+  path: true,
+  empty: false,
+  why: "The site score counts every problem on every page, so it sits below most page scores (the middle page scores 100)."
+};
+
+const unseen = (text) => <span className="nl-skel-word">{text}</span>;
+
+/** @description The score card's own words, unseen, so on a phone its loading shape wraps as the card does in whatever
+ * font and width draw it.
+ * @param {{ words: import("../lib/report-shape.js").HeroWords }} props */
+const ScoreWords = ({ words }) => (
+  <div aria-hidden="true" className="nl-skel-words" inert>
+    <div className="nl-skel-score-head">
+      <h2 className="nl-card-title">{unseen(words.title)}</h2>
+      <div className="nl-skel-score-links">
+        <button className="text-button nl-skel-score-link" type="button">
+          {unseen("History")}
+        </button>
+        {words.share && (
+          <button className="text-button nl-skel-score-link" type="button">
+            {unseen("Share this win")}
+          </button>
+        )}
+      </div>
+    </div>
+    <p className="nl-skel-score-figure">{unseen(words.path ? "00 → 00" : "00/100")}</p>
+    <p className="nl-skel-score-facts">
+      {words.change && <span className="nl-skel-score-change">{unseen(words.change)}</span>}
+      {words.fixes && (
+        <button className="text-button nl-skel-score-link nl-skel-score-fixes" type="button">
+          {unseen(words.fixes)}
+        </button>
+      )}
+      <span>
+        <span className="nl-skel-word">
+          <strong>{words.problems}</strong> {words.rest}
+        </span>
+      </span>
+    </p>
+    {words.empty && (
+      <p className="nl-skel-score-empty">
+        {unseen("None of the open problems moves the score on its own. Work down the list below.")}
+      </p>
+    )}
+    {words.why && <p className="nl-caption nl-skel-score-why">{unseen(words.why)}</p>}
+  </div>
+);
+
 /** @description The report's loading shape. It holds a place for the "Pages by section" map, and for the payment
  * strip when this report showed one before.
  * @param {{ label: string, id?: string }} props */
 function ReportSkeleton({ label, id = "" }) {
-  const { rows = 6, offer = false, strip = "" } = rememberedReportShape(id);
+  const { rows = 6, offer = false, strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
+  const heights = rememberedHeights(reportHeightsKey(id));
+  const head = (
+    <>
+      {bar("nl-skel-title")}
+      {bar("nl-skel-pages")}
+      {bar("nl-skel-meta")}
+      <div className="nl-skel-report-actions">
+        <HeaderActionsShape />
+      </div>
+    </>
+  );
   const map = rows > 0 && (
     <div className="nl-skel-map">
       {bar("nl-skel-head")}
@@ -24,23 +92,32 @@ function ReportSkeleton({ label, id = "" }) {
   );
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-report" role="status">
-      {bar("nl-skel-title")}
-      {bar("nl-skel-meta")}
+      <div className="nl-skel-report-head" style={heldAt(heights.head)}>
+        {head}
+      </div>
       <div className="nl-cols nl-skel-cols">
-        <div className="nl-card nl-skel-card" data-offer={offer || undefined}>
+        <div
+          className={`nl-card nl-skel-card ${offer ? "" : "nl-skel-hero"}`}
+          data-offer={offer || undefined}
+          style={heldAt(heights.hero)}
+        >
           {bar("nl-skel-head")}
           {bar("nl-skel-big")}
           {bar("nl-skel-meter")}
           {bars(3, "nl-skel-line")}
-          {offer && map}
+          {offer ? map : <ScoreWords words={hero} />}
         </div>
         <div className="nl-card nl-skel-card">
           {bar("nl-skel-head")}
           {bars(5, "nl-skel-line")}
         </div>
       </div>
-      {!offer && map && <div className="nl-card nl-skel-map-card">{map}</div>}
-      {strip && <div className="nl-card nl-skel-strip" data-strip={strip} />}
+      {!offer && map && (
+        <div className="nl-card nl-skel-map-card" style={heldAt(heights.map)}>
+          {map}
+        </div>
+      )}
+      {strip && <div className="nl-card nl-skel-strip" data-strip={strip} style={heldAt(heights.strip)} />}
       <div className="nl-skel-tabs">{bars(4, "nl-skel-tab")}</div>
       <div className="nl-skel-rows">{bars(6, "nl-skel-row")}</div>
     </div>
@@ -82,6 +159,12 @@ export function ShareViewShape({ label = "" }) {
   );
 }
 
+/** @type {string[][][]} */
+const UNSEEN_TILES = [
+  Array(2).fill(["Content inventory", "Connect Search Console"]),
+  [["Competitor playbook", "Upload a Top Pages export"], ...Array(4).fill(["Content score", "Not set up"])]
+];
+
 /** @description The Insights view's body while its panels load, in the shape that replaces it: the overview well
  * with a group of tool tiles for this audit and one for the tools to set up, then an open card for a tool that read
  * this audit and the folded rows of the tools to set up. Given a label it announces itself as loading; inside the page
@@ -89,12 +172,18 @@ export function ShareViewShape({ label = "" }) {
  * @param {{ label?: string, id?: string }} props
  */
 export function InsightsViewShape({ label = "", id = "" }) {
-  const { insights = [], insightsHeight = 0 } = rememberedReportShape(id);
-  const [found = 2, toSetUp = 5] = insights;
-  const tiles = (/** @type {number} */ count) => (
+  const [found, toSetUp] = rememberedReportShape(id).tiles || UNSEEN_TILES;
+  const tiles = (/** @type {string[][]} */ words = []) => (
     <div className="nl-skel-insights-tiles">
       {bar("nl-skel-insights-name")}
-      <div>{bars(count, "nl-skel-insights-tile")}</div>
+      <div>
+        {words.map(([name, state], index) => (
+          <span aria-hidden="true" className="nl-skel-insights-tile" key={index}>
+            <span>{name}</span>
+            <span>{state}</span>
+          </span>
+        ))}
+      </div>
     </div>
   );
   return (
@@ -105,7 +194,7 @@ export function InsightsViewShape({ label = "", id = "" }) {
       className="nl-skel-insights"
       role={label ? "status" : undefined}
     >
-      <div className="nl-skel-insights-overview" style={insightsHeight ? { height: insightsHeight } : undefined}>
+      <div className="nl-skel-insights-overview">
         {tiles(found)}
         {tiles(toSetUp)}
       </div>
@@ -128,12 +217,17 @@ export function InsightsViewShape({ label = "", id = "" }) {
   );
 }
 
-/** @description The Repair board while it loads: its filters, its counts, the count line, "Select all" and the rows. */
-function RepairViewShape() {
+/** @description The Repair board while it loads: its filters, its counts (or, for a board with nothing moving yet, the
+ * two lines it draws in their place), the count line, "Select all" and the rows.
+ * @param {{ id?: string }} props */
+function RepairViewShape({ id = "" }) {
+  const { moving = false } = rememberedReportShape(id);
   return (
     <div aria-hidden="true" className="nl-skel-board">
       <div className="nl-skel-board-filters">{bars(3, "nl-skel-board-filter")}</div>
-      <div className="nl-skel-board-counts">{bars(5, "nl-skel-board-count")}</div>
+      <div className="nl-skel-board-counts" data-empty={!moving || undefined}>
+        {moving ? bars(5, "nl-skel-board-count") : bars(2, "nl-skel-board-zero-line")}
+      </div>
       {bar("nl-skel-board-line")}
       <div className="nl-skel-board-list">
         {bar("nl-skel-board-all")}
@@ -144,23 +238,44 @@ function RepairViewShape() {
 }
 
 const VIEW_SHAPES = {
-  repair: { Body: RepairViewShape, files: true },
-  share: { actions: 2, Body: ShareViewShape },
+  repair: { Body: RepairViewShape },
+  share: { Body: ShareViewShape },
   insights: { Body: InsightsViewShape }
 };
 
+const UNSEEN_META = "example-site.com · Checked 26 December 2026";
+
+/** @param {string} view a report view @param {Partial<import("../lib/report-shape.js").ReportShape>} shape
+ * @returns {string[]} the labels of the buttons the view's header draws */
+function viewActions(view, shape) {
+  if (view === "repair") return shape.files ? ["Download fix files"] : [];
+  if (view !== "share") return [];
+  return shape.shareLink ? ["Download PDF", "Copy client link"] : ["Download PDF"];
+}
+
 /** @param {{ label: string, title: string, view?: string, id?: string }} props */
 function ViewSkeleton({ label, title, view = "", id = "" }) {
-  const { actions: fixed = 0, Body = null, files = false } = VIEW_SHAPES[view] || {};
-  const actions = files && rememberedReportShape(id).files ? 1 : fixed;
+  const { Body = null } = VIEW_SHAPES[view] || {};
+  const shape = rememberedReportShape(id);
+  const actions = viewActions(view, shape);
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-view" role="status">
-      <div className="nl-skel-view-head" data-files={(files && actions > 0) || undefined}>
+      <div className="nl-skel-view-head" data-files={(view === "repair" && actions.length > 0) || undefined}>
         <div className="nl-skel-view-title">
           <h1>{title}</h1>
-          {bar("nl-skel-view-meta")}
+          <p aria-hidden="true" className="nl-skel-view-meta">
+            <span>{shape.meta || UNSEEN_META}</span>
+          </p>
         </div>
-        {actions > 0 && <div className="nl-skel-view-actions">{bars(actions, "nl-skel-view-action")}</div>}
+        {actions.length > 0 && (
+          <div aria-hidden="true" className="nl-ghost nl-skel-view-actions" inert>
+            {actions.map((name) => (
+              <button className="app-button-secondary" key={name} type="button">
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {Body ? <Body id={id} /> : <div className="nl-skel-rows">{bars(6, "nl-skel-row")}</div>}
     </div>

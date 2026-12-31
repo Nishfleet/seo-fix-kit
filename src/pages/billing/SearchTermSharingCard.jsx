@@ -11,8 +11,8 @@ import { busyControl } from "../../lib/busy-control.js";
 const KEY = searchTermSharingQuery.queryKey;
 const PATH = SEARCH_TERM_SHARING_PATH;
 
-/** @param {{ asRow?: boolean }} props */
-export default function SearchTermSharingCard({ asRow = false }) {
+/** @param {{ asRow?: boolean, ghost?: boolean }} props `ghost` draws the row as its own loading shape */
+export default function SearchTermSharingCard({ asRow = false, ghost = false }) {
   const newLook = useNewLook() && asRow;
   const queryClient = useQueryClient();
   const setting = useQuery(searchTermSharingQuery);
@@ -25,15 +25,15 @@ export default function SearchTermSharingCard({ asRow = false }) {
     const on = save.isPending ? Boolean(save.variables) : Boolean(setting.data?.on);
     return (
       <>
-        {setting.isPending ? (
+        {setting.isPending && !ghost ? (
           <SkeletonRows rows={1} label="Loading search term sharing" />
-        ) : setting.isError ? (
+        ) : setting.isError && !ghost ? (
           <LoadError error={setting.error} onRetry={() => setting.refetch()} />
         ) : (
           <div className="email-updates-row">
             <div>
               <div className="settings-title-row">
-                <h3 id="term-sharing-title">Share search terms anonymously</h3>
+                <h3 id={ghost ? undefined : "term-sharing-title"}>Share search terms anonymously</h3>
                 <SettingsHint label="What we share">
                   We store only the query and its impressions and clicks, never your site or email. A query shows up
                   only once 3 different sites report it, and branded queries, numbers, emails and links are left out.
@@ -46,7 +46,7 @@ export default function SearchTermSharingCard({ asRow = false }) {
             </div>
             <BusyButton
               aria-checked={on}
-              aria-labelledby="term-sharing-title"
+              aria-labelledby={ghost ? undefined : "term-sharing-title"}
               className={`app-switch${on ? " on" : ""}`}
               disabled={save.isPending}
               onClick={() => save.mutate(!on)}

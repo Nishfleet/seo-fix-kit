@@ -260,6 +260,18 @@
   padding-block: var(--target-reach) !important;
 }
 
+/* A short crumb ("Sites") is narrower than the phone target; it reaches into the gap after it, so neither its text
+   nor what follows moves. */
+@media (max-width: 860px), (pointer: coarse) {
+  :root[data-look="new"] .app-shell :is(.app-breadcrumb, .site-crumbs) a {
+    box-sizing: border-box;
+    display: inline-block;
+    margin-inline-end: -10px;
+    min-width: 40px;
+    padding-inline-end: 10px;
+  }
+}
+
 :root[data-look="new"] .app-shell :is(.settings-hint > summary) {
   margin: calc(-1 * var(--icon-target-reach)) !important;
   padding: var(--icon-target-reach) !important;
@@ -276,6 +288,16 @@
 
   /* A row's own link takes the press for the whole row, and a control already 40 px high needs no reach, so both keep
      their own boxes. */
+  :root[data-look="new"] .developer-webhook-form .webhook-sites label,
+  :root[data-look="new"] .webhook-events-editor .webhook-sites label {
+    min-height: 40px !important;
+  }
+
+  :root[data-look="new"] .app-shell .site-source > summary {
+    box-sizing: border-box;
+    min-height: 40px;
+  }
+
   :root[data-look="new"] .app-shell :is(.rl-link, .nl-home-site, .agency-nl-open, .site-remove > .text-button) {
     --target-reach: max(5px, (26px - 1lh) / 2);
   }
@@ -1876,7 +1898,7 @@
 }
 
 :root[data-look="new"] .nl-table :where(th, td):last-child {
-  padding-inline-end: 0;
+  padding-inline-end: 8px;
 }
 
 :root[data-look="new"] .nl-table td.nl-bad {
@@ -2421,7 +2443,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > input,
+:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row input,
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > select {
   min-height: var(--control-h);
 }
@@ -2445,6 +2467,16 @@
     padding-inline-end: 0;
     scroll-snap-type: none;
     scrollbar-width: none;
+  }
+
+  /* A scrolling strip clips at its own edge, so it keeps room for the focus ring of its first and last tab. */
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more] {
+    margin-inline: -2px;
+    padding-inline: 2px;
+  }
+
+  :root[data-look="new"] .app-shell [data-more] [role="tab"]:last-child:focus-visible::after {
+    inset-inline-end: 0;
   }
 
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs):dir(rtl) {
@@ -2562,6 +2594,13 @@
 
 :root[data-look="new"] .app-empty-state > .app-empty {
   align-self: center;
+}
+
+/* A link inside an empty state's sentence looks like a link. */
+:root[data-look="new"] .app-empty a:not(.app-button, .app-button-secondary) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 :root[data-look="new"] .app-empty-action {
@@ -2951,7 +2990,7 @@
   max-width: 450px;
 }
 
-:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > input,
+:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row input,
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > select,
 :root[data-look="new"] .settings-panel .audit-row button {
   min-height: var(--control-h);
@@ -3470,6 +3509,33 @@
   width: 100%;
 }
 
+:root[data-look="new"] .nl-skel-report-head {
+  align-content: start;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-bottom: 8px;
+}
+
+:root[data-look="new"] .nl-skel-report-head > .nl-loading-bar {
+  grid-column: 1;
+}
+
+:root[data-look="new"] .nl-skel-report-actions {
+  display: flex;
+  gap: 8px;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+:root[data-look="new"] .nl-skel-report .nl-skel-action-main {
+  width: 145px;
+}
+
+:root[data-look="new"] .nl-skel-report .nl-skel-pages {
+  display: none;
+}
+
 :root[data-look="new"] .nl-skel-report .nl-skel-title {
   height: 28px;
   width: min(360px, 60%);
@@ -3587,10 +3653,6 @@
     display: none;
   }
 
-  :root[data-look="new"] .nl-skel-report .nl-skel-meta {
-    margin-bottom: 79px;
-  }
-
   :root[data-look="new"] .nl-skel-card {
     min-height: 220px;
   }
@@ -3614,6 +3676,59 @@
 
   :root[data-look="new"] .nl-skel-strip {
     min-height: 169px;
+  }
+}
+
+/* A phone stacks the header: the name, its page count, the date, then the two buttons. */
+@media (max-width: 560px) {
+  :root[data-look="new"] .nl-skel-report-head {
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .nl-skel-report .nl-skel-pages {
+    display: block;
+    height: 14px;
+    width: 90px;
+  }
+
+  :root[data-look="new"] .nl-skel-report .nl-skel-meta {
+    margin-bottom: 13px;
+  }
+
+  :root[data-look="new"] .nl-skel-report-actions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+/* On a phone the report's first card is as tall as its words wrap, so its loading shape lays out those words unseen
+   in place of bars. */
+:root[data-look="new"] .nl-skel-words {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .nl-skel-hero > .nl-loading-bar {
+    display: none;
+  }
+
+  :root[data-look="new"] .nl-skel-card.nl-skel-hero {
+    min-height: 0;
+  }
+
+  :root[data-look="new"] .nl-skel-words {
+    display: contents;
+  }
+
+  :root[data-look="new"] .nl-skel-words * {
+    color: transparent;
+  }
+
+  :root[data-look="new"] .nl-skel-word {
+    background: var(--surface-strong);
+    border-radius: 4px;
+    box-decoration-break: clone;
   }
 }
 
@@ -3664,10 +3779,15 @@
 
 :root[data-look="new"]
   .nl-ghost
-  :is(h2, h3, p, legend, label, a, button, summary, .app-switch, td > span, .agency-nl-muted, th) {
+  :is(h2, h3, p, legend, label, a, button, summary, select, .app-switch, td > span, .agency-nl-muted, th) {
   background: var(--surface-strong) !important;
   border-radius: 4px;
   box-shadow: none;
+}
+
+:root[data-look="new"] .nl-ghost :is([role="columnheader"], [role="cell"]:not(:last-child)) {
+  background: var(--surface-strong);
+  border-radius: 4px;
 }
 
 :root[data-look="new"] .nl-ghost :is(input, svg, .app-switch > span, p > span, label > span) {
@@ -3700,6 +3820,7 @@
 :root[data-look="new"] .nl-skel-board {
   display: grid;
   gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 :root[data-look="new"] .nl-skel-board-filters {
@@ -3729,8 +3850,8 @@
   height: 49px;
 }
 
-/* A phone keeps the board's filters, and its five counts, to one row each. */
-@media (max-width: 560px) {
+/* A phone keeps the board's filters and Export to one row, as the board does. */
+@media (max-width: 720px) {
   :root[data-look="new"] .nl-skel-board-filters {
     flex-wrap: nowrap;
   }
@@ -3739,10 +3860,35 @@
     flex: 1 1 0;
   }
 
+  :root[data-look="new"] .nl-skel-board-filter:nth-child(3) {
+    flex: none;
+  }
+}
+
+/* A phone keeps the board's five counts to one row. */
+@media (max-width: 560px) {
   :root[data-look="new"] .nl-skel-board-counts {
     column-gap: 8px;
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+}
+
+/* A board with nothing moving draws two lines of words in the room its counts keep. */
+:root[data-look="new"] .nl-skel-board-counts[data-empty] {
+  align-content: start;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  height: 49px;
+  padding-top: 3px;
+}
+
+:root[data-look="new"] .nl-skel-board-zero-line {
+  height: 14px;
+  width: 170px;
+}
+
+:root[data-look="new"] .nl-skel-board-zero-line:last-child {
+  width: 250px;
 }
 
 :root[data-look="new"] .nl-skel-board-line {
@@ -3784,14 +3930,11 @@
 
 @media (max-width: 860px) {
   :root[data-look="new"] .nl-skel-board-filter {
-    flex: 1 1 140px;
     height: 64px;
   }
 
   :root[data-look="new"] .nl-skel-board-filter:nth-child(3) {
-    flex: 0 0 70px;
     height: 40px;
-    margin-right: calc(100% - 70px);
   }
 
   :root[data-look="new"] .nl-skel-board-row {
@@ -3808,6 +3951,7 @@
 :root[data-look="new"] .nl-skel-view {
   display: grid;
   gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
 }
 
@@ -3838,19 +3982,20 @@
 }
 
 :root[data-look="new"] .nl-skel-view-meta {
-  margin-block: 2px;
-  width: 200px;
+  color: transparent;
+  font-size: 13px;
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-skel-view-meta > span {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  box-decoration-break: clone;
 }
 
 :root[data-look="new"] .nl-skel-view-actions {
   display: flex;
   gap: 8px;
-}
-
-:root[data-look="new"] .nl-skel-view-action {
-  border-radius: 6px;
-  height: var(--control-h);
-  width: 112px;
 }
 
 @media (max-width: 720px) {
@@ -4021,16 +4166,31 @@
 }
 
 :root[data-look="new"] .nl-skel-insights-tile {
+  align-content: start;
   background: var(--surface-card);
   border: 1px solid var(--line-2);
   border-radius: var(--radius);
-  box-sizing: border-box;
-  height: 61px;
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
 }
 
-/* A tool still to set up says why, on a second line. */
-:root[data-look="new"] .nl-skel-insights-tiles:nth-child(2) .nl-skel-insights-tile {
-  height: 77px;
+/* Each tile lays out its tool's name and state unseen, so it is as tall as the drawn tile at any width. */
+:root[data-look="new"] .nl-skel-insights-tile > span {
+  font-size: 14px;
+  font-weight: 600;
+  visibility: hidden;
+}
+
+:root[data-look="new"] .nl-skel-insights-tile > span + span {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+:root[data-look="new"] .nl-skel-insights-tile > span + span::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
 }
 
 :root[data-look="new"] .nl-skel-insights-group {
@@ -4100,14 +4260,6 @@
 
   :root[data-look="new"] .nl-skel-insights-tiles > div {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  }
-
-  :root[data-look="new"] .nl-skel-insights-tile {
-    height: 77px;
-  }
-
-  :root[data-look="new"] .nl-skel-insights-tiles:nth-child(2) .nl-skel-insights-tile {
-    height: 94px;
   }
 
   :root[data-look="new"] .nl-skel-insights-card {
@@ -4201,6 +4353,28 @@
     inset -2px 0 var(--accent),
     inset 0 2px var(--accent),
     inset 0 -2px var(--accent);
+}
+
+/* Narrow screens hide trailing columns, so the last cell still shown closes the ring. */
+@media (max-width: 860px) {
+  :root[data-look="new"]
+    .nl-table
+    tr.nl-click-row:has([data-row-link]:focus-visible)
+    > td:not(.nl-wide-only):not(:has(~ td:not(.nl-wide-only))) {
+    box-shadow:
+      inset -2px 0 var(--accent),
+      inset 0 2px var(--accent),
+      inset 0 -2px var(--accent);
+  }
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] .agency-nl-clients tr.nl-click-row:has([data-row-link]:focus-visible) > td.agency-nl-change {
+    box-shadow:
+      inset -2px 0 var(--accent),
+      inset 0 2px var(--accent),
+      inset 0 -2px var(--accent);
+  }
 }
 
 /* A code block that scrolls sideways takes keyboard focus; it shows the app's ring around the whole block, not the

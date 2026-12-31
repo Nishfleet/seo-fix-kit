@@ -183,11 +183,13 @@ export function NewHomePage() {
       <main id="main">
         <section className="home-hero" aria-labelledby="page-title">
           <div className="home-wrap home-hero-grid">
-            <div className="home-hero-copy">
+            <div className="home-hero-head">
               <ProofTicker />
               <h1 className="home-title" id="page-title">
                 Find what’s costing you Google and AI search traffic. Then ship the fix.
               </h1>
+            </div>
+            <div className="home-hero-copy">
               <p className="home-lede">
                 <span className="home-lede-long">
                   Every page loaded in a real browser and checked for what Google and AI crawlers can read.{" "}
@@ -199,8 +201,6 @@ export function NewHomePage() {
             <div className="home-hero-map">
               <CrawlDemo />
             </div>
-          </div>
-          <div className="home-wrap">
             <ol className="home-steps" aria-label="What the crawl map shows">
               {STEPS.map((step) => withPullRequests(step, extras)).map((step, index) => (
                 <li key={step.title}>

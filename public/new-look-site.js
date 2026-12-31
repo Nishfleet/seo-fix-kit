@@ -51,6 +51,8 @@
         group.hidden = !matches;
         const count = group.querySelector(".side-count")?.firstChild;
         if (count && count.nodeValue !== String(matches)) count.nodeValue = String(matches);
+        const tally = group.querySelector(".group-count");
+        if (tally) tally.textContent = query ? `${matches} of ${tally.dataset.total}` : `${tally.dataset.total} checks`;
         if (group.tagName !== "DETAILS") continue;
         if (query && !("filterOpen" in group.dataset)) group.dataset.filterOpen = String(group.open);
         if (query) group.open = true;
@@ -133,34 +135,44 @@
     }
   };
 
+  const askForAddress = (form, input, note) => {
+    const clear = () => {
+      note.hidden = true;
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+    };
+    const show = (message) => {
+      note.textContent = message;
+      note.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", note.id);
+    };
+    form.noValidate = true;
+    form.addEventListener(
+      "submit",
+      (event) => {
+        const value = input.value.trim();
+        const problem = value ? window.sfkAddressError?.(value) : "Enter the address of a public page, like example.com/about.";
+        if (!problem) return clear();
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        show(problem);
+        input.focus();
+      },
+      true
+    );
+    input.addEventListener("input", clear);
+    return show;
+  };
+
   const roundThree = () => {
+    const endForm = document.querySelector("main .nl-end-check");
+    if (endForm) askForAddress(endForm, endForm.querySelector("input"), document.getElementById("end-check-error"));
     const checkForm = document.querySelector("main #check-form");
     const input = checkForm?.querySelector("input");
     const note = document.getElementById("url-field-error");
     if (checkForm && input && note) {
-      const clear = () => {
-        note.hidden = true;
-        input.removeAttribute("aria-invalid");
-        input.removeAttribute("aria-describedby");
-      };
-      const show = (message) => {
-        note.textContent = message;
-        note.hidden = false;
-        input.setAttribute("aria-invalid", "true");
-        input.setAttribute("aria-describedby", "url-field-error");
-      };
-      checkForm.addEventListener(
-        "submit",
-        (event) => {
-          if (input.value.trim()) return clear();
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          show("Enter the address of a public page, like example.com/about.");
-          input.focus();
-        },
-        true
-      );
-      input.addEventListener("input", clear);
+      const show = askForAddress(checkForm, input, note);
       const result = document.querySelector("main .result");
       const moveError = () => {
         const error = result.querySelector(".error-box");
@@ -274,7 +286,7 @@
   };
 
   const roundSix = () => {
-    for (const pre of document.querySelectorAll("main pre:is(.help-code, .api-code)")) {
+    for (const pre of document.querySelectorAll("main :is(pre:is(.help-code, .api-code), .install-steps pre)")) {
       const served = pre.parentElement.classList.contains("code-wrap") && pre.nextElementSibling?.matches(".code-copy");
       if (served) copyButton(() => pre.textContent, pre.nextElementSibling.getAttribute("aria-label"), pre.nextElementSibling);
       if (pre.parentElement.classList.contains("code-wrap")) continue;

@@ -23,6 +23,7 @@ import {
   monitoringCheckoutOutcome
 } from "../../monitoring-checkout.js";
 import { PageHeader } from "../../components/AppShell.jsx";
+import { ghostCard } from "../../lib/ghost-card.js";
 import { Badge, CardSkeletons, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatDay } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
@@ -143,41 +144,46 @@ function SignInEmailCard({ email }) {
       >
         <label htmlFor="new-sign-in-email">New email</label>
         <div className="audit-row">
-          <input
-            {...checks.fieldProps("new-sign-in-email", "New email")}
-            autoCapitalize="none"
-            autoComplete="email"
-            inputMode="email"
-            onChange={(event) => {
-              setNewEmail(event.target.value);
-              setCode("");
-            }}
-            required
-            spellCheck={false}
-            type="email"
-            value={newEmail}
-          />
+          <div className="audit-field">
+            <input
+              {...checks.fieldProps("new-sign-in-email", "New email")}
+              autoCapitalize="none"
+              autoComplete="email"
+              inputMode="email"
+              onChange={(event) => {
+                setNewEmail(event.target.value);
+                setCode("");
+              }}
+              required
+              spellCheck={false}
+              type="email"
+              value={newEmail}
+            />
+            {checks.errorFor("new-sign-in-email")}
+          </div>
           {!askingCode && (
             <BusyButton className="app-button-secondary" disabled={change.isPending} ref={continueButton} type="submit">
               {change.isPending ? "Sending…" : "Continue"}
             </BusyButton>
           )}
         </div>
-        {checks.errorFor("new-sign-in-email")}
         {askingCode && (
           <>
             <label htmlFor="email-change-code">Code sent to {email}</label>
             <div className="audit-row">
-              <input
-                {...checks.fieldProps("email-change-code", "Code")}
-                autoComplete="one-time-code"
-                inputMode="numeric"
-                maxLength={7}
-                onChange={(event) => setCode(event.target.value)}
-                ref={codeField}
-                required
-                value={code}
-              />
+              <div className="audit-field">
+                <input
+                  {...checks.fieldProps("email-change-code", "Code")}
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  maxLength={7}
+                  onChange={(event) => setCode(event.target.value)}
+                  ref={codeField}
+                  required
+                  value={code}
+                />
+                {checks.errorFor("email-change-code")}
+              </div>
               <BusyButton className="app-button-secondary" disabled={change.isPending} type="submit">
                 {change.isPending ? "Checking…" : "Send confirmation link"}
               </BusyButton>
@@ -190,7 +196,6 @@ function SignInEmailCard({ email }) {
                 Send a new code
               </BusyButton>
             </div>
-            {checks.errorFor("email-change-code")}
           </>
         )}
       </form>
@@ -257,11 +262,12 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
   );
 }
 
-function DownloadDataRow() {
+/** @param {{ ghost?: boolean }} props */
+function DownloadDataRow({ ghost = false }) {
   return (
     <div className="email-updates-row">
       <div>
-        <h3 id="download-data-title">Download my data</h3>
+        <h3 id={ghost ? undefined : "download-data-title"}>Download my data</h3>
         <p className="app-card-subtle">One JSON file with every record stored under your email.</p>
       </div>
       <DownloadLink className="app-button-secondary" href="/api/account/export">
@@ -271,7 +277,8 @@ function DownloadDataRow() {
   );
 }
 
-function DeleteAccountRow({ ownerEmail, onDeleted }) {
+/** @param {{ ownerEmail: string, onDeleted: () => void, ghost?: boolean }} props */
+function DeleteAccountRow({ ownerEmail, onDeleted, ghost = false }) {
   const checks = useFieldErrors();
   const dialogRef = useRef(/** @type {HTMLDialogElement | null} */ (null));
   const [confirmEmail, setConfirmEmail] = useState("");
@@ -287,7 +294,7 @@ function DeleteAccountRow({ ownerEmail, onDeleted }) {
     <>
       <div className="email-updates-row">
         <div>
-          <h3 id="delete-account-title">Delete account</h3>
+          <h3 id={ghost ? undefined : "delete-account-title"}>Delete account</h3>
           <p className="app-card-subtle">
             Cancels any paid plan and deletes your reports, sites and settings. This can’t be undone.
           </p>
@@ -296,52 +303,61 @@ function DeleteAccountRow({ ownerEmail, onDeleted }) {
           Delete account
         </button>
       </div>
-      <dialog aria-labelledby="delete-account-dialog-title" className="settings-dialog" onClose={close} ref={dialogRef}>
-        <form
-          {...checks.formProps}
-          onSubmit={checks.guard((event) => {
-            event.preventDefault();
-            if (matches) remove.mutate(confirmEmail.trim());
-          })}
+      {!ghost && (
+        <dialog
+          aria-labelledby="delete-account-dialog-title"
+          className="settings-dialog"
+          onClose={close}
+          ref={dialogRef}
         >
-          <h2 id="delete-account-dialog-title">Delete your account?</h2>
-          <p>
-            Any paid plan is cancelled at once, paused or not, so you’re never charged again. Then your reports, sites,
-            checks, alerts, API keys, settings and sign-in are deleted right away.
-          </p>
-          <p>
-            Payment records we must keep for accounting and tax stay, with your email, site and notes removed. This
-            can’t be undone, so <DownloadLink href="/api/account/export">download your data</DownloadLink> first if you
-            want a copy.
-          </p>
-          <label htmlFor="delete-account-email">Type your email to confirm</label>
-          <input
-            {...checks.fieldProps("delete-account-email", "Email")}
-            autoCapitalize="none"
-            autoComplete="off"
-            inputMode="email"
-            onChange={(event) => setConfirmEmail(event.target.value)}
-            spellCheck={false}
-            type="email"
-            value={confirmEmail}
-          />
-          {checks.errorFor("delete-account-email")}
-          {remove.isError && <StatusMessage tone="error">{remove.error.message}</StatusMessage>}
-          <div className="settings-dialog-actions">
-            <button className="app-button-secondary" onClick={close} type="button">
-              Cancel
-            </button>
-            <BusyButton className="danger-button" disabled={!matches || remove.isPending} type="submit">
-              {remove.isPending ? "Deleting…" : "Delete account"}
-            </BusyButton>
-          </div>
-        </form>
-      </dialog>
+          <form
+            {...checks.formProps}
+            onSubmit={checks.guard((event) => {
+              event.preventDefault();
+              if (matches) remove.mutate(confirmEmail.trim());
+            })}
+          >
+            <h2 id="delete-account-dialog-title">Delete your account?</h2>
+            <p>
+              Any paid plan is cancelled at once, paused or not, so you’re never charged again. Then your reports,
+              sites, checks, alerts, API keys, settings and sign-in are deleted right away.
+            </p>
+            <p>
+              Payment records we must keep for accounting and tax stay, with your email, site and notes removed. This
+              can’t be undone, so <DownloadLink href="/api/account/export">download your data</DownloadLink> first if
+              you want a copy.
+            </p>
+            <label htmlFor="delete-account-email">Type your email to confirm</label>
+            <input
+              {...checks.fieldProps("delete-account-email", "Email")}
+              autoCapitalize="none"
+              autoComplete="off"
+              inputMode="email"
+              onChange={(event) => setConfirmEmail(event.target.value)}
+              spellCheck={false}
+              type="email"
+              value={confirmEmail}
+            />
+            {checks.errorFor("delete-account-email")}
+            {remove.isError && <StatusMessage tone="error">{remove.error.message}</StatusMessage>}
+            <div className="settings-dialog-actions">
+              <button className="app-button-secondary" onClick={close} type="button">
+                Cancel
+              </button>
+              <BusyButton className="danger-button" disabled={!matches || remove.isPending} type="submit">
+                {remove.isPending ? "Deleting…" : "Delete account"}
+              </BusyButton>
+            </div>
+          </form>
+        </dialog>
+      )}
     </>
   );
 }
 
-function PrivacyTab({ ownerEmail, onDeleted }) {
+/** @param {{ ownerEmail?: string, onDeleted?: () => void, ghost?: boolean }} props `ghost` draws the card as its own
+ * loading shape */
+function PrivacyTab({ ownerEmail = "", onDeleted = () => {}, ghost = false }) {
   const newLook = useNewLook();
   if (!newLook) {
     return (
@@ -352,16 +368,16 @@ function PrivacyTab({ ownerEmail, onDeleted }) {
     );
   }
   return (
-    <section className="app-card" aria-labelledby="privacy-title">
+    <section {...ghostCard(ghost, "privacy-title")}>
       <div className="app-card-head">
         <div>
-          <h2 id="privacy-title">Your data</h2>
+          <h2 id={ghost ? undefined : "privacy-title"}>Your data</h2>
           <p className="app-card-subtle">What we share, and how to take your data with you or delete it.</p>
         </div>
       </div>
-      <SearchTermSharingCard asRow />
-      <DownloadDataRow />
-      <DeleteAccountRow ownerEmail={ownerEmail} onDeleted={onDeleted} />
+      <SearchTermSharingCard asRow ghost={ghost} />
+      <DownloadDataRow ghost={ghost} />
+      <DeleteAccountRow ghost={ghost} ownerEmail={ownerEmail} onDeleted={onDeleted} />
     </section>
   );
 }
@@ -532,7 +548,23 @@ const TAB_SKELETONS = {
 /** @param {{ tab: string, newLook: boolean }} props */
 function TabSkeleton({ tab, newLook }) {
   const { cards, label } = TAB_SKELETONS[tab];
-  return newLook ? <CardSkeletons cards={cards} label={label} /> : <SkeletonRows rows={2} label={label} />;
+  if (!newLook) return <SkeletonRows rows={2} label={label} />;
+  return (
+    <Suspense fallback={<CardSkeletons cards={cards} label={label} />}>
+      <span aria-label={label} className="nl-visually-hidden" role="status" />
+      {tab === "privacy" ? (
+        <PrivacyTab ghost />
+      ) : tab === "notifications" ? (
+        <EmailUpdatesCard ghost />
+      ) : (
+        <>
+          <SecurityCard ghost />
+          <RecoveryContactCard ghost />
+          <ActivityCard ghost />
+        </>
+      )}
+    </Suspense>
+  );
 }
 
 export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, onSignedOut = () => {} }) {
@@ -702,7 +734,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
         {tab === "billing" &&
           (billingQuery.isPending || cardDataPending) &&
           (newLook ? (
-            <CardSkeletons cards={[3, 2, 2]} label="Loading billing" />
+            <CardSkeletons cards={[3, 2, 2, 2, 2]} label="Loading billing" />
           ) : (
             <section className="app-card" aria-label="Loading billing">
               <SkeletonRows rows={4} label="Loading billing" />

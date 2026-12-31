@@ -18,7 +18,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
-import { focusInPlace } from "../../lib/focus-in-place.js";
+import { focusArrival, focusInPlace } from "../../lib/focus-in-place.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
@@ -83,7 +83,8 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { longDate, shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
-import { rememberReportShape } from "../../lib/report-shape.js";
+import { rememberReportShape, reportHeightsKey } from "../../lib/report-shape.js";
+import { useRememberedHeight } from "../../lib/remembered-height.js";
 import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { FixedProblems } from "./FixedProblems.jsx";
 import { groupByProblem as groupFixedByProblem } from "../../../shared/delta-problems.js";
@@ -104,6 +105,10 @@ import { handOnFocus } from "../../lib/focus-revealed.js";
 function ShareViewActions({ reportId }) {
   const tools = useQuery(clientToolsQuery(reportId));
   const newest = tools.data?.shares?.[0];
+  const linked = Boolean(newest);
+  useEffect(() => {
+    if (tools.isSuccess) rememberReportShape(reportId, { shareLink: linked });
+  }, [reportId, tools.isSuccess, linked]);
   return (
     <div className="rr5-view-actions" data-loading={tools.isPending || undefined}>
       <DownloadLink className="app-button-secondary" href={`/api/reports/${reportId}/client.pdf`}>
@@ -121,6 +126,14 @@ function reportHost(url) {
   } catch {
     return "";
   }
+}
+
+/** @description The new look's block above the tabs that says how a payment or a free unlock stands, remembered at the
+ * height it draws so its placeholder can hold that room. The old look draws its children bare.
+ * @param {{ reportId: string, newLook: boolean, children: import("react").ReactNode }} props */
+function PaymentStrip({ reportId, newLook, children }) {
+  const ref = useRememberedHeight(reportHeightsKey(reportId), "strip");
+  return newLook ? <div ref={ref}>{children}</div> : <>{children}</>;
 }
 
 const ANCHOR_TABS = { "fix-pack": "problems", "client-summary": "share" };
@@ -671,6 +684,16 @@ function ReportPage({
   const offersFixPack = !fixPackBought && fixesLocked && topFixes.length > 0;
   const mapRows = sectionRows(mapPages);
   const paymentStrip = showsPayment ? "paid" : fixKit?.unlockedBy === "grant" ? "note" : "";
+  const viewMeta = [
+    report.url ? safeHostnameLabel(report.url) : "",
+    `Checked ${report.scannedAt ? longDate(report.scannedAt) : "just now"}`
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  useEffect(() => {
+    if (newLook && report.id) rememberReportShape(report.id, { meta: viewMeta });
+  }, [newLook, report.id, viewMeta]);
+  const headRef = useRememberedHeight(newLook ? reportHeightsKey(report.id) : "", "head");
   useEffect(() => {
     if (!newLook || unlockUnknown || !report.id) return;
     rememberReportShape(report.id, { rows: mapRows, offer: offersFixPack, strip: paymentStrip, files: filesReady });
@@ -933,7 +956,7 @@ function ReportPage({
     >
       <ReportViewScope keys={tabs.map((tab) => tab.key)} views={viewKeys}>
         <ReportOnly>
-          <header className="report-header">
+          <header className="report-header" ref={headRef}>
             <div className="report-header-main">
               <h1 ref={headingRef} tabIndex={-1}>
                 {newLook ? <HostName host={new URL(report.url).hostname} /> : new URL(report.url).hostname}
@@ -1097,6 +1120,7 @@ function ReportPage({
         {newLook && reportServedError(report) ? null : newLook ? (
           <ReportOnly>
             <ReportOverview
+              reportId={report.id}
               areas={problemAreas}
               onSection={(label) => {
                 setSection(label);
@@ -1221,34 +1245,46 @@ function ReportPage({
         )}
         {showsPayment && (
           <ReportOnly>
-            <FixRequestStatusPanel
-              action={
-                newLook && fixesUnlocked ? (
-                  <button className="text-button board-link" onClick={() => tabsRef.current?.("repair")} type="button">
-                    Open the Repair board <span aria-hidden="true">→</span>
-                  </button>
-                ) : null
-              }
-              checkoutReturned={checkoutReturned}
-              fixRequest={report.fixRequest}
-            />
+            <PaymentStrip newLook={newLook} reportId={report.id}>
+              <FixRequestStatusPanel
+                action={
+                  newLook && fixesUnlocked ? (
+                    <button
+                      className="text-button board-link"
+                      onClick={() => tabsRef.current?.("repair")}
+                      type="button"
+                    >
+                      Open the Repair board <span aria-hidden="true">→</span>
+                    </button>
+                  ) : null
+                }
+                checkoutReturned={checkoutReturned}
+                fixRequest={report.fixRequest}
+              />
+            </PaymentStrip>
           </ReportOnly>
         )}
 
         {fixKit?.unlockedBy === "grant" && (
           <ReportOnly>
-            <StatusMessage tone="success">
-              {newLook ? (
-                <>
-                  {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes on the Repair board, then check again to see the change.`}{" "}
-                  <button className="text-button board-link" onClick={() => tabsRef.current?.("repair")} type="button">
-                    Open the Repair board <span aria-hidden="true">→</span>
-                  </button>
-                </>
-              ) : (
-                `This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes through WordPress below, then check again to see the change.`
-              )}
-            </StatusMessage>
+            <PaymentStrip newLook={newLook} reportId={report.id}>
+              <StatusMessage tone="success">
+                {newLook ? (
+                  <>
+                    {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes on the Repair board, then check again to see the change.`}{" "}
+                    <button
+                      className="text-button board-link"
+                      onClick={() => tabsRef.current?.("repair")}
+                      type="button"
+                    >
+                      Open the Repair board <span aria-hidden="true">→</span>
+                    </button>
+                  </>
+                ) : (
+                  `This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes through WordPress below, then check again to see the change.`
+                )}
+              </StatusMessage>
+            </PaymentStrip>
           </ReportOnly>
         )}
 
@@ -1272,12 +1308,7 @@ function ReportPage({
               <ShareViewActions reportId={report.id} />
             ) : null
           }
-          viewMeta={[
-            report.url ? safeHostnameLabel(report.url) : "",
-            `Checked ${report.scannedAt ? longDate(report.scannedAt) : "just now"}`
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          viewMeta={viewMeta}
         >
           <>
             <TabPanel name="problems">
@@ -1779,8 +1810,10 @@ function ReportTabs({
   const listRef = useSelectedTabVisible(active);
   const viewRef = useRef(null);
   const focusNext = useRef("");
+  const byShortcut = useRef(false);
   const view = isView(shownView) ? tabs.find((tab) => tab.key === shownView) : null;
-  const ViewHeading = crumbSlot ? "h1" : "h2";
+  const inShell = crumbSlot !== undefined;
+  const ViewHeading = inShell ? "h1" : "h2";
 
   const offsets = useRef(/** @type {Record<string, number>} */ ({}));
   const lastShown = useRef(shownView);
@@ -1815,7 +1848,7 @@ function ReportTabs({
       if (shownView !== target) return;
       focusNext.current = "";
       if (!document.getElementById(`report-panel-${target}`)?.contains(document.activeElement))
-        viewRef.current?.focus();
+        focusArrival(viewRef.current, byShortcut.current);
     } else if (!isView(shownView)) {
       focusNext.current = "";
       listRef.current?.querySelector(`#report-tab-${target}`)?.focus();
@@ -1833,7 +1866,7 @@ function ReportTabs({
       focusInPlace(viewRef.current, { reveal: false });
   });
 
-  function select(key, focus = false) {
+  function select(key, focus = false, shortcut = false) {
     const hash = key === keys[0] ? "" : `#${key}`;
     const opensView = isView(key) && !isView(active);
     if (newLook && key !== active && !isView(key) && !isView(active)) heldAt.current = window.scrollY;
@@ -1843,7 +1876,10 @@ function ReportTabs({
     });
     if (key === active) {
       if (focus) listRef.current?.querySelector(`#report-tab-${key}`)?.focus();
-    } else if (isView(key) || focus) focusNext.current = key;
+    } else if (isView(key) || focus) {
+      focusNext.current = key;
+      byShortcut.current = shortcut;
+    }
   }
 
   function leaveView() {
@@ -1870,7 +1906,7 @@ function ReportTabs({
 
   useEffect(() => {
     function onTab(event) {
-      if (event instanceof CustomEvent && keys.includes(event.detail)) select(event.detail, true);
+      if (event instanceof CustomEvent && keys.includes(event.detail)) select(event.detail, true, true);
     }
     window.addEventListener("report:tab", onTab);
     return () => window.removeEventListener("report:tab", onTab);
@@ -1949,7 +1985,7 @@ function ReportTabs({
       {view && (
         <div className="rr5-view-head">
           <div className="rr5-view-title">
-            {!crumbSlot && (
+            {!inShell && (
               <button className="rr5-view-back" onClick={leaveView} type="button">
                 <span aria-hidden="true">←</span> Back to report
               </button>

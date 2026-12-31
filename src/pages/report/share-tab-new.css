@@ -191,7 +191,7 @@
 :root[data-look="new"] .share-nl-row-state {
   color: var(--ink-2);
   font-size: 14px;
-  max-width: 220px;
+  max-width: 280px;
   overflow: hidden;
   text-align: end;
   text-overflow: ellipsis;

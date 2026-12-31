@@ -79,7 +79,7 @@ test("reference pages open with a compact labelled picture of real product outpu
   await context.close();
 });
 
-test("use-case pages set a wider picture on a full-bleed tinted field, while other families keep their own sizes", async ({
+test("use-case pages set their picture on a full-bleed tinted field, while other families keep their own sizes", async ({
   browser,
   baseURL
 }) => {
@@ -87,7 +87,7 @@ test("use-case pages set a wider picture on a full-bleed tinted field, while oth
   for (const path of USE_CASES) {
     await page.goto(path);
     const [picture] = await pictureOf(page);
-    expect(picture.width, path).toBeGreaterThan(480);
+    expect(Math.round(picture.width), path).toBe(400);
     const hero = page.locator("main > section.has-art");
     const box = await hero.boundingBox();
     const edge = await page.screenshot({ clip: { x: 4, y: box.y + box.height / 3, width: 2, height: 2 } });

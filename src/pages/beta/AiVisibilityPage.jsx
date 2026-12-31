@@ -60,6 +60,7 @@ import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { BETA_EMAIL_KEY } from "../../lib/constants.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { heldAt, rememberedHeights, useRememberedHeight } from "../../lib/remembered-height.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -112,9 +113,11 @@ const SITE_PARAMS = ["view", "questions"];
 
 const shapeKey = () => `seofixkit_aiv_shape:${storageGet(BETA_EMAIL_KEY) || ""}`;
 
-/** @returns the asks the single-run note offered when this page was last drawn here: 0 for no note, 1 before the first
- *   look */
-const rememberedAsk = () => Number(storageGet(`${shapeKey()}:ask`, "local") || 1);
+/** @returns the asks the single-run note offered when this page was last drawn here: 0 for no note; before the first
+ *   look, the note with its button, as most plans draw it */
+const rememberedAsk = () => Number(storageGet(`${shapeKey()}:ask`, "local") || 2);
+
+const heightsKey = () => `${shapeKey()}:heights`;
 
 const bar = (width, className = "") => (
   <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
@@ -173,6 +176,38 @@ const HeadActionsLoading = () => (
   </>
 );
 
+/** @description The cold-load placeholder while it isn't known whether the account tracks a site: it claims neither the first-use page nor the dashboard. */
+const AiUnknownLoading = () => (
+  <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
+    <div aria-hidden="true" className="aiv-nl-loading-unknown">
+      {bar("", "aiv-nl-loading-art")}
+      {bar("220px", "aiv-nl-loading-title")}
+      {bar("min(100%, 440px)")}
+      {bar("min(100%, 440px)", "aiv-nl-loading-field")}
+    </div>
+  </div>
+);
+
+const unseen = (text) => (
+  <span>
+    <span>{text}</span>
+  </span>
+);
+
+const LOADING_SHAPES = { sites: AiLoading, first: AiFirstLoading, locked: AiLockedLoading };
+
+/** @returns {keyof typeof LOADING_SHAPES | ""} what this browser last drew here, else what the session says the account
+ *   tracks; "" while neither is known */
+function useLoadingShape() {
+  const [remembered] = useState(() => storageGet(shapeKey(), "local"));
+  const session = useQuery({ queryKey: queryKeys.session, enabled: false });
+  const { aiSites, aiIncluded } = /** @type {{ aiSites?: boolean, aiIncluded?: boolean }} */ (session.data || {});
+  if (remembered) return /** @type {keyof typeof LOADING_SHAPES} */ (remembered);
+  if (aiIncluded === false) return "locked";
+  if (aiSites === undefined) return "";
+  return aiSites ? "sites" : "first";
+}
+
 /** @description The cold-load placeholder for the first-use page: the page's own drawing and form, unseen. */
 function AiFirstLoading() {
   return (
@@ -184,9 +219,21 @@ function AiFirstLoading() {
   );
 }
 
+/** @description The cold-load placeholder for a plan without AI visibility: the upsell card itself, unseen. */
+function AiLockedLoading() {
+  return (
+    <div className="aiv-nl-loading">
+      <GhostView label="Loading AI visibility">
+        <LockedUpsell />
+      </GhostView>
+    </div>
+  );
+}
+
 /** @description The cold-load placeholder in the new look: the summary cards and the Questions table in the places the loaded page puts them, so nothing jumps when the data lands. */
 function AiLoading() {
   const ask = rememberedAsk();
+  const heights = rememberedHeights(heightsKey());
   return (
     <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
       <div aria-hidden="true">
@@ -197,17 +244,30 @@ function AiLoading() {
         )}
         <div className="nl-cols">
           <div className="nl-cols-main">
-            <div className="nl-card aiv-nl-loading-card">
-              {bar("22%")}
-              {bar("36%", "aiv-nl-loading-figure")}
-              {bar("58%")}
+            <div className="nl-card aiv-nl-loading-card" style={heldAt(heights.named)}>
+              <div className="aiv-nl-loading-figures">
+                {unseen("Named in AI answers")}
+                {unseen("00%")}
+              </div>
+              <div className="aiv-nl-loading-named">
+                {unseen("Who gets named")}
+                {unseen("Each brand’s share of all brand mentions in these answers.")}
+                {unseen("Your brand")}
+                {unseen("First competitor")}
+                {unseen("Second competitor")}
+              </div>
             </div>
           </div>
-          <div className="nl-card aiv-nl-loading-card aiv-nl-loading-side">
-            {bar("48%")}
-            {bar("80%")}
-            {bar("40%")}
-            {bar("66%")}
+          <div className="nl-card aiv-nl-loading-card aiv-nl-loading-side" style={heldAt(heights.side)}>
+            <div>
+              {unseen("Cited as a source")}
+              {unseen("00 of 00 answers link to your-site.example.")}
+            </div>
+            <div>
+              {unseen("Next step")}
+              {unseen("Get covered on the sites that AI answers quote for your questions")}
+              {unseen("See what to do")}
+            </div>
           </div>
         </div>
         <div className="aiv-nl-loading-questions">
@@ -233,7 +293,8 @@ export function AiVisibilityPage() {
   const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
   const [view, setView] = useUrlState("view", "", { values: Object.keys(VIEWS) });
   const [pressed, setPressed] = useState("");
-  const [shape] = useState(() => storageGet(shapeKey(), "local"));
+  const shape = useLoadingShape();
+  const Loading = LOADING_SHAPES[shape] || AiUnknownLoading;
   useEffect(() => {
     if (!data) return;
     const found = data.sites.length ? "sites" : "first";
@@ -248,22 +309,13 @@ export function AiVisibilityPage() {
   }, [checked, ask]);
   if (!data)
     return (
-      <div className={`app-page nl-page aiv-page aiv-nl${shape === "sites" ? "" : " aiv-first"}`}>
+      <div className={`app-page nl-page aiv-page aiv-nl${shape === "first" || !shape ? " aiv-first" : ""}`}>
         <Head
           actions={newLook && query.isPending && shape === "sites" ? <HeadActionsLoading /> : null}
           description={newLook && query.isPending && shape !== "locked" ? headLoading(shape) : null}
           title="AI visibility"
         />
-        {query.isPending &&
-          (newLook ? (
-            shape === "sites" ? (
-              <AiLoading />
-            ) : (
-              <AiFirstLoading />
-            )
-          ) : (
-            <SkeletonRows rows={3} label="Loading AI visibility" />
-          ))}
+        {query.isPending && (newLook ? <Loading /> : <SkeletonRows rows={3} label="Loading AI visibility" />)}
         {query.isError && <LoadError error={query.error} onRetry={() => query.refetch()} what="AI visibility" />}
       </div>
     );
@@ -310,17 +362,7 @@ const Locked = ({ newLook }) => (
   <div className="app-page nl-page aiv-page aiv-nl">
     <Head title="AI visibility" />
     {newLook ? (
-      <EmptyState
-        action={
-          <Link className="app-button" to="/beta/billing">
-            See plans
-          </Link>
-        }
-        art="answers"
-        size="page"
-        text="Every week we ask the answer engines your buyers’ questions and show how often you, or a competitor instead, are named, on the Pro and Agency Workspace plans."
-        title="See what AI answers say about you"
-      />
+      <LockedUpsell />
     ) : (
       <section className="aiv-blank aiv-locked" aria-labelledby="aiv-locked">
         <h2 id="aiv-locked">See what AI answers say about you</h2>
@@ -335,6 +377,20 @@ const Locked = ({ newLook }) => (
       </section>
     )}
   </div>
+);
+
+const LockedUpsell = () => (
+  <EmptyState
+    action={
+      <Link className="app-button" to="/beta/billing">
+        See plans
+      </Link>
+    }
+    art="answers"
+    size="page"
+    text="Every week we ask the answer engines your buyers’ questions and show how often you, or a competitor instead, are named, on the Pro and Agency Workspace plans."
+    title="See what AI answers say about you"
+  />
 );
 
 const engineNames = (engines) =>
@@ -882,6 +938,8 @@ function missingAnswersText(counts, summary, cadenceDays) {
 }
 
 function NewOverview({ site, summary, onOpen }) {
+  const namedRef = useRememberedHeight(heightsKey(), "named");
+  const sideRef = useRememberedHeight(heightsKey(), "side");
   const counts = answerCounts(summary);
   const missingText = counts.noAnswer > 0 ? missingAnswersText(counts, summary, site.cadenceDays) : "";
   const trend = (site.trend || []).filter((point) => typeof point.mentionRate === "number");
@@ -894,7 +952,7 @@ function NewOverview({ site, summary, onOpen }) {
     <Columns
       main={
         <Panel label="How often AI answers name you">
-          <Card>
+          <Card ref={namedRef}>
             <div className="aiv-nl-figure">
               <span className="nl-figure-label">Named in AI answers</span>
               <span className="aiv-nl-rate">
@@ -965,7 +1023,7 @@ function NewOverview({ site, summary, onOpen }) {
         </Panel>
       }
       side={
-        <Card className="aiv-nl-side-card">
+        <Card className="aiv-nl-side-card" ref={sideRef}>
           <div className="aiv-nl-side-part">
             <h2 className="nl-card-title">Cited as a source</h2>
             <p className="aiv-nl-side-text">

@@ -1,12 +1,12 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { ClickRow } from "../../components/look/ClickRow.jsx";
 import { PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
-import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
+import { useFetchWhileShort, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { EmptyState, NoMatches } from "../../components/look/Look.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
 import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
@@ -368,10 +368,6 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const listed = words ? shown.length : total;
   const first = Math.min(page, Math.max(0, Math.ceil(listed / PAGE_SIZE) - 1)) * PAGE_SIZE;
   const pageRows = shown.slice(first, first + PAGE_SIZE);
-  const goNext = () => {
-    if (reports.length < first + 2 * PAGE_SIZE && reportPages.hasNextPage) reportPages.fetchNextPage();
-    setPage(first / PAGE_SIZE + 1);
-  };
   const shownJobs = (tab === "running" ? running : jobs).filter(
     (job) =>
       !words ||
@@ -381,10 +377,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   );
   const empty = loaded && !reports.length && !jobs.length;
   const needAll = Boolean(words) || sort.key !== "date" || sort.dir !== "desc";
-  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = reportPages;
-  useEffect(() => {
-    if (needAll && hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
-  }, [needAll, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+  useFetchWhileShort(reportPages, needAll || first + PAGE_SIZE > reports.length);
   const tabs = [
     { id: "all", label: "All", count: total },
     ...(running.length ? [{ id: "running", label: "Running", count: running.length }] : []),
@@ -516,7 +509,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                             canNext={first + PAGE_SIZE < listed && !reportPages.isFetchingNextPage}
                             canPrevious={first > 0}
                             className="rl-pager"
-                            onNext={goNext}
+                            onNext={() => setPage(first / PAGE_SIZE + 1)}
                             onPrevious={() => setPage(first / PAGE_SIZE - 1)}
                           />
                         )}

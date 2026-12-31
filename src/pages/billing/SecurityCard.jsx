@@ -14,6 +14,7 @@ import { SettingsHint } from "./SettingsHint.jsx";
 import { accountSecurityQuery } from "../../lib/settings-tab-queries.js";
 import { removePasskey, revokeAllSessions, revokeSession } from "../../lib/requests.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { ghostCard } from "../../lib/ghost-card.js";
 import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 import { focusRevealed, handOnFocus } from "../../lib/focus-revealed.js";
 
@@ -98,9 +99,17 @@ function SignOutEverywhere({ label, apiKeys, connectedApps, disabled, onConfirm 
   );
 }
 
-export default function SecurityCard({ onSignedOut = () => {} }) {
+const FIRST_VISIT = {
+  passkeys: [],
+  sessions: [{ id: "this-device", device: "Chrome on Windows", method: "email", current: true, lastSeenAt: "" }]
+};
+
+/** @param {{ onSignedOut?: () => void, ghost?: boolean }} props `ghost` draws the card as its own loading shape, with a
+ * first visit's one session and no passkeys. */
+export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) {
   const queryClient = useQueryClient();
-  const security = useQuery(accountSecurityQuery);
+  const live = useQuery(accountSecurityQuery);
+  const security = ghost ? { ...live, data: FIRST_VISIT, isPending: false, isError: false } : live;
   const [notice, setNotice] = useState({ tone: "", text: "" });
   const [networksOpen, setNetworksOpen] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.accountSecurity });
@@ -148,7 +157,7 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
   );
 
   return (
-    <section className="app-card" aria-labelledby="security-title">
+    <section {...ghostCard(ghost, "security-title")}>
       <div className="app-card-head">
         <div>
           <div className="settings-title-row">
@@ -196,6 +205,9 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
                     {passkey.heldUntil
                       ? ` (waiting for workspace owner approval until ${formatDate(passkey.heldUntil)})`
                       : ""}
+                    <small className="security-phone-facts">
+                      {`Added ${formatDate(passkey.createdAt)} · Last used ${passkey.lastUsedAt ? formatDate(passkey.lastUsedAt) : "never"}`}
+                    </small>
                   </span>
                   <span role="cell" className="app-table-muted">
                     {formatDate(passkey.createdAt)}
@@ -249,6 +261,9 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
                   {session.country ? <>, {countryName(session.country)}</> : ""}
                   {session.current && !newLook ? " (this device)" : ""}
                   {session.current && newLook ? <small className="security-this-device">This device</small> : null}
+                  <small className="security-phone-facts">
+                    {`${METHODS[session.method] || "Email link"} · ${newLook ? lastActive(session) : formatDate(session.lastSeenAt)}`}
+                  </small>
                 </span>
                 <span role="cell" className="app-table-muted">
                   {METHODS[session.method] || "Email link"}

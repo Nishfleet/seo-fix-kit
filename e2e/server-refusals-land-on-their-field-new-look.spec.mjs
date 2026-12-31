@@ -94,3 +94,47 @@ test("Ask with an empty or two-letter question says what is missing", async ({ p
   await ask.click();
   await expectOnField(box, "Ask a longer question, at least 3 letters.");
 });
+
+/** @param {import("@playwright/test").Page} page @param {import("@playwright/test").APIRequestContext} request
+ * @param {import("@playwright/test").TestInfo} testInfo @param {string} label */
+async function shareView(page, request, testInfo, label) {
+  const email = uniqueEmail(testInfo, label);
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace", subscription: true } });
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  return id;
+}
+
+test("a refused custom domain is named on its field in the drawer", async ({ page, request }, testInfo) => {
+  const refusal = "That domain is already connected to another workspace.";
+  await page.route("**/api/report-domains", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 409, json: { error: refusal } })
+      : route.fulfill({ json: { ok: true, enabled: true, domains: [] } })
+  );
+  const id = await shareView(page, request, testInfo, "domain-refused");
+  await page.goto(`/beta/reports/${id}?panel=domain#share`);
+  const drawer = page.getByRole("dialog", { name: "Custom domain" });
+  const field = drawer.getByLabel("Report subdomain");
+  await field.fill("reports.taken.example");
+  await drawer.getByRole("button", { name: "Add domain" }).click();
+  await expectOnField(field, refusal);
+  await expect(page.getByText(refusal)).toHaveCount(1);
+});
+
+test("a client link password the server refuses is named on the password field", async ({
+  page,
+  request
+}, testInfo) => {
+  const id = await shareView(page, request, testInfo, "link-password-refused");
+  await page.goto(`/beta/reports/${id}#share`);
+  const send = page.getByRole("region", { name: "Send this report to a client" });
+  await send.getByText("Options").click();
+  const password = send.getByLabel("Password", { exact: true });
+  await password.fill("short");
+  await send.getByText("Options").click();
+  await send.getByRole("button", { name: "Create link" }).click();
+  await expect(password).toBeVisible();
+  await expectOnField(password, "Client report passwords must be at least 10 characters.");
+  await expect(page.getByText("Client report passwords must be at least 10 characters.")).toHaveCount(1);
+});

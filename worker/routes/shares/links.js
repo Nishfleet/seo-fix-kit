@@ -138,7 +138,10 @@ export async function createReportShare(request, env) {
   const { password } = body;
   if (password && password.length < REPORT_SHARE_PASSWORD_MIN_LENGTH) {
     return jsonNoStore(
-      { error: `Client report passwords must be at least ${REPORT_SHARE_PASSWORD_MIN_LENGTH} characters.` },
+      {
+        error: `Client report passwords must be at least ${REPORT_SHARE_PASSWORD_MIN_LENGTH} characters.`,
+        field: "password"
+      },
       400
     );
   }

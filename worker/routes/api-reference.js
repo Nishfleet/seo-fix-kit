@@ -15,7 +15,11 @@ import { filterBoxHtml } from "../lib/new-look.js";
 const text = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** @param {unknown} [value] */
-const prose = (value = "") => text(value).replace(/`([^`]+)`/g, "<code>$1</code>");
+const prose = (value = "") =>
+  text(value).replace(
+    /`([^`]+)`|(?<![\w/.?=&-])(teaser: true|[A-Z]+(?:_[A-Z]+)+|[a-z]+(?:_[a-z]+)+|[a-z]{2,}(?:[A-Z][a-z]+)+)(?![\w/=-])/g,
+    (_, quoted, bare) => `<code>${quoted || bare}</code>`
+  );
 
 const METHODS = ["get", "post", "put", "patch", "delete"];
 

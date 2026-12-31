@@ -292,7 +292,7 @@ export function closingHtml(end, current, origin) {
   const text = end.text === undefined ? current.text : esc(end.text);
   const lead = `<h2 id="site-cta-title">${title}</h2>${text ? `<p>${text}</p>` : ""}`;
   if (end.kind === "form")
-    return `<section class="site-cta nl-end nl-end-form" data-end="form" aria-labelledby="site-cta-title"><div class="nl-end-copy">${lead}</div><form class="nl-end-check" action="${origin}/check" method="get"><label for="end-check-url">Page address</label><div class="nl-end-row"><input id="end-check-url" name="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="url" class="field" placeholder="example.com/about"><button class="btn btn-primary" type="submit">Check this page</button></div><a class="nl-end-alt" href="${origin}${end.alt.href}">${esc(end.alt.label)} <span aria-hidden="true">→</span></a></form></section>`;
+    return `<section class="site-cta nl-end nl-end-form" data-end="form" aria-labelledby="site-cta-title"><div class="nl-end-copy">${lead}</div><form class="nl-end-check" action="${origin}/check" method="get"><label for="end-check-url">Page address</label><div class="nl-end-row"><input id="end-check-url" name="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="url" class="field" placeholder="example.com/about" required><button class="btn btn-primary" type="submit">Check this page</button></div><p class="field-error" id="end-check-error" role="alert" hidden></p><a class="nl-end-alt" href="${origin}${end.alt.href}">${esc(end.alt.label)} <span aria-hidden="true">→</span></a></form><script type="module" src="/address.js"></script></section>`;
   if (end.kind === "end")
     return `<section class="band site-end" aria-labelledby="site-end-title"><h2 id="site-end-title">${title}</h2>${text ? `<p>${text}</p>` : ""}<p class="site-end-links"><a href="${origin}${end.primary.href}">${esc(end.primary.label)} <span aria-hidden="true">→</span></a>${
       end.secondary ? `<a href="${origin}${end.secondary.href}">${esc(end.secondary.label)}</a>` : ""
@@ -333,7 +333,8 @@ const LIVE_TOOLS = new RegExp(`^/tools/(${LIVE_TOOL_SLUGS.join("|")})$`);
 const MAIN_CLASSES = [
   [HUBS, "nl-hub"],
   [/^\/pricing$/, "nl-plans-first"],
-  [LIVE_TOOLS, "nl-form-first"]
+  [LIVE_TOOLS, "nl-form-first"],
+  [/^\/agencies$/, "nl-agency"]
 ];
 
 export const withHubClass = (html, path) => {

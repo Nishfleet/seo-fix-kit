@@ -58,6 +58,7 @@ import "../../design/app-ledger.css";
 import "../../design/new-look.css";
 import "../../design/new-look-print.css";
 import "../../design/new-look-feel.css";
+import "../../design/score-card-shape.css";
 import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
@@ -496,7 +497,7 @@ export function BetaApp() {
       setSiteHost("");
       await refreshAccount();
       navigate(sitePath(host), { state: { focusHeading: true } });
-      toast(`${host} added.`);
+      toast(payload.created === false ? `${host} is already in your sites.` : `${host} added.`);
     } catch (error) {
       const message = error.message || "Couldn’t add this site. Check the domain and try again.";
       if (isFieldError(error)) {

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { clearToastsAway, currentToasts, dismissToast, subscribeToasts } from "../lib/toast.js";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { clearToastsAway, currentToastHost, currentToasts, dismissToast, subscribeToasts } from "../lib/toast.js";
 
 export const TOAST_MS = 5000;
 export const ACTION_TOAST_MS = 12000;
@@ -34,7 +35,7 @@ function ToastItem({ item, first, onEnter, onLeave }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const paused = hovered || focused;
-  const left = useRef(item.undo ? ACTION_TOAST_MS : TOAST_MS);
+  const left = useRef(item.undo || item.tone === "error" ? ACTION_TOAST_MS : TOAST_MS);
   useEffect(() => {
     if (paused) return undefined;
     const started = Date.now();
@@ -51,6 +52,7 @@ function ToastItem({ item, first, onEnter, onLeave }) {
   /** @param {import("react").KeyboardEvent} event */
   const closeOnEscape = (event) => {
     if (event.key !== "Escape") return;
+    event.preventDefault();
     event.stopPropagation();
     close();
   };
@@ -97,6 +99,21 @@ function ToastItem({ item, first, onEnter, onLeave }) {
   );
 }
 
+/** @returns {{ home: import("react").RefObject<HTMLDivElement>, holder: HTMLDivElement }} one element for the toasts,
+ * moved into the open modal dialog and back, so what it holds is kept and its live region is already in the dialog
+ * before anything is said there */
+function useToastHolder() {
+  const host = useSyncExternalStore(subscribeToasts, currentToastHost, currentToastHost);
+  const home = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const [holder] = useState(() => Object.assign(document.createElement("div"), { className: "toaster-holder" }));
+  useLayoutEffect(() => {
+    const place = host || home.current;
+    if (place && holder.parentNode !== place) place.appendChild(holder);
+  }, [host, holder]);
+  useLayoutEffect(() => () => holder.remove(), [holder]);
+  return { home, holder };
+}
+
 /** @param {{ path?: string }} props toasts raised on another path are cleared when the path changes, so a confirmation
  * or an Undo never outlives the screen it belongs to */
 export function Toaster({ path = "" }) {
@@ -105,6 +122,7 @@ export function Toaster({ path = "" }) {
   const newest = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const cameFrom = useRef(/** @type {HTMLElement | null} */ (null));
   const hasToasts = items.length > 0;
+  const { home, holder } = useToastHolder();
 
   useEffect(() => {
     if (path) clearToastsAway(path);
@@ -153,7 +171,7 @@ export function Toaster({ path = "" }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [hasToasts]);
 
-  return (
+  const notices = (
     <section
       aria-keyshortcuts={TOAST_SHORTCUT}
       aria-label={`Notifications (${TOAST_SHORTCUT} to reach)`}
@@ -179,5 +197,11 @@ export function Toaster({ path = "" }) {
         />
       ))}
     </section>
+  );
+  return (
+    <>
+      <div className="toaster-holder" ref={home} />
+      {createPortal(notices, holder)}
+    </>
   );
 }

@@ -152,14 +152,6 @@
   }
 }
 
-.nh .home-title {
-  font-size: clamp(38px, 5.4vw, 72px);
-  font-weight: var(--weight-semibold);
-  letter-spacing: -0.038em;
-  line-height: 1.02;
-  max-width: 15.5em;
-}
-
 .nh .home-lede {
   color: var(--ink-2);
   font-size: clamp(17px, 1.5vw, 20px);
@@ -365,7 +357,6 @@
 
 .nh .crawl-demo-row canvas {
   display: block;
-  max-width: 398px;
   width: 100%;
 }
 
@@ -693,24 +684,31 @@
   }
 }
 
-/* Hero: headline and form beside the crawl map, the one thing nobody else has. */
+/* Hero: the headline across the page, then the form beside the crawl map, the one thing nobody else has. A headline
+   at the marketing size needs more than half the width to keep to three lines. */
 
 .nh .home-hero-grid {
   align-items: start;
   display: grid;
-  gap: 40px clamp(40px, 5vw, 72px);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: var(--hero-gap) clamp(40px, 5vw, 72px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  --hero-gap: 40px;
+}
+
+.nh .home-hero-head {
+  grid-column: 1 / -1;
 }
 
 .nh .home-hero-copy {
-  padding-top: 8px;
+  margin-top: calc(-1 * var(--hero-gap));
 }
 
-.nh .home-title {
-  font-size: clamp(38px, 5vw, 56px) !important;
+.nh main .home-title {
+  max-width: 18em !important;
+  font-size: var(--headline-marketing) !important;
   font-weight: 700;
-  letter-spacing: -0.032em !important;
-  line-height: 1.04 !important;
+  letter-spacing: var(--headline-marketing-tracking) !important;
+  line-height: var(--headline-marketing-leading) !important;
 }
 
 .nh .home-lede {
@@ -722,8 +720,9 @@
   display: grid;
   gap: 24px 40px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-column: 1 / -1;
   list-style: none;
-  margin: 56px 0 0;
+  margin: 16px 0 0;
   padding: 24px 0 0;
 }
 
@@ -1247,12 +1246,12 @@
   }
 
   .nh .home-hero-grid {
-    gap: 28px;
+    --hero-gap: 28px;
   }
 
   .nh .home-steps {
     grid-template-columns: minmax(0, 1fr);
-    margin-top: 40px;
+    margin-top: 12px;
   }
 
   .nh .rw-overview {
@@ -1503,10 +1502,6 @@
 }
 
 @media (max-width: 360px) {
-  .nh .home-title {
-    font-size: 32px !important;
-  }
-
   .nh .crawl-demo-score strong {
     font-size: 30px;
   }
@@ -1527,8 +1522,8 @@
   transition: none;
 }
 
-/* Below 1180px the headline and the crawl map stack, so the headline keeps to three lines and the fix's code to one
-   line each, instead of both squeezing into half the width. */
+/* Below 1180px the form and the crawl map stack, so the fix's code keeps to one line each instead of squeezing into
+   half the width. */
 @media (max-width: 1179.98px) {
   .nh .home-hero-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1660,4 +1655,73 @@
 .nh .crawl-demo-badge {
   min-width: 80px;
   text-align: center;
+}
+
+/* Two columns: the form and the three steps stack beside the crawl map, so both columns end near the same line and the
+   fix's code and rerun stay on a 900px screen. The map gives up height by naming each section on one line. */
+@media (min-width: 1180px) {
+  .nh .home-hero {
+    padding-top: 32px;
+  }
+
+  .nh .hero-ticker {
+    margin-bottom: 20px;
+  }
+
+  .nh .home-hero-grid {
+    grid-template-areas:
+      "head head"
+      "copy map"
+      "steps map";
+    grid-template-rows: auto auto 1fr;
+    row-gap: 24px;
+  }
+
+  .nh .home-hero-head {
+    grid-area: head;
+  }
+
+  .nh .home-hero-copy {
+    grid-area: copy;
+    margin-top: 0;
+  }
+
+  .nh .home-hero-map {
+    grid-area: map;
+  }
+
+  .nh .home-steps {
+    align-content: start;
+    gap: 14px;
+    grid-area: steps;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    padding-top: 20px;
+  }
+
+  .nh .crawl-demo-card {
+    gap: 12px;
+    padding: 20px 20px 4px;
+  }
+
+  .nh .crawl-demo-map {
+    gap: 6px;
+  }
+
+  .nh .crawl-demo-row {
+    grid-template-columns: 164px minmax(0, 1fr);
+  }
+
+  .nh .crawl-demo-row p {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+    white-space: nowrap;
+  }
+
+  .nh .crawl-demo-fix-title,
+  .nh .crawl-demo-fix pre,
+  .nh .crawl-demo-rerun {
+    padding-block: 8px;
+  }
 }

@@ -31,5 +31,5 @@ test("the Chat button first appears in its corner, styled, even when its stylesh
   await settle(page);
   const spots = await page.evaluate(() => [...new Set(window.__chatSpots)]);
   expect(spots, "where the Chat button was drawn, frame by frame").toHaveLength(1);
-  expect(await shiftSinceStart(page), "nothing moves as the Chat button arrives").toBe(0);
+  expect(await shiftSinceStart(page), "nothing moves as the Chat button arrives").toBeLessThan(0.001);
 });

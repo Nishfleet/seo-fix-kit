@@ -44,7 +44,7 @@ export async function createSiteClaim(request, env) {
   });
   if ("error" in claim)
     return jsonNoStore({ error: claim.error, ...(claim.code ? { code: claim.code } : {}) }, claim.code ? 402 : 400);
-  return jsonNoStore({ ok: true, site: siteClaimResponse(claim.row) });
+  return jsonNoStore({ ok: true, created: claim.created, site: siteClaimResponse(claim.row) });
 }
 
 /** @param {Request} request @param {Env} env */
