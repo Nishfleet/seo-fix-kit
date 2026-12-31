@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { focusInPlace } from "./focus-in-place.js";
+import { focusArrival } from "./focus-in-place.js";
 import { useLocationSelector } from "./router-hooks.js";
 
 let lastFocusAt = 0;
@@ -47,11 +47,7 @@ export function useArrivalHeading() {
       if (!target) return;
     }
     handled.current = request;
-    if (byShortcut) {
-      target.dataset.shortcutFocus = "";
-      target.addEventListener("blur", () => delete target.dataset.shortcutFocus, { once: true });
-    }
-    focusInPlace(target, { reveal: false, focusVisible: byShortcut });
+    focusArrival(target, byShortcut);
   });
   return heading;
 }

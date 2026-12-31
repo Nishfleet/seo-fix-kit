@@ -14,3 +14,15 @@ export function focusInPlace(target, { reveal = true, block = "nearest", focusVi
   const cutOff = box.height < height && (box.top < 0 || box.bottom > height);
   if (!onScreen || cutOff) target.scrollIntoView({ block, inline: "nearest" });
 }
+
+/** @param {HTMLElement | null | undefined} target a page or view heading, or the control focus returns to on arrival
+ * @param {boolean} byShortcut whether a keyboard shortcut sent focus there, which is when the target shows a ring
+ * @description Focuses the target where it is, without scrolling. */
+export function focusArrival(target, byShortcut) {
+  if (!target) return;
+  if (byShortcut) {
+    target.dataset.shortcutFocus = "";
+    target.addEventListener("blur", () => delete target.dataset.shortcutFocus, { once: true });
+  }
+  focusInPlace(target, { reveal: false, focusVisible: byShortcut });
+}

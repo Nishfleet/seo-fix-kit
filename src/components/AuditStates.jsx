@@ -77,7 +77,11 @@ function ReportSkeleton({ label, id = "" }) {
   const head = (
     <>
       {bar("nl-skel-title")}
+      {bar("nl-skel-pages")}
       {bar("nl-skel-meta")}
+      <div className="nl-skel-report-actions">
+        <HeaderActionsShape />
+      </div>
     </>
   );
   const map = rows > 0 && (
@@ -88,13 +92,9 @@ function ReportSkeleton({ label, id = "" }) {
   );
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-report" role="status">
-      {heights.head ? (
-        <div className="nl-skel-report-head" style={heldAt(heights.head)}>
-          {head}
-        </div>
-      ) : (
-        head
-      )}
+      <div className="nl-skel-report-head" style={heldAt(heights.head)}>
+        {head}
+      </div>
       <div className="nl-cols nl-skel-cols">
         <div
           className={`nl-card nl-skel-card ${offer ? "" : "nl-skel-hero"}`}
@@ -159,6 +159,12 @@ export function ShareViewShape({ label = "" }) {
   );
 }
 
+/** @type {string[][][]} */
+const UNSEEN_TILES = [
+  Array(2).fill(["Content inventory", "Connect Search Console"]),
+  [["Competitor playbook", "Upload a Top Pages export"], ...Array(4).fill(["Content score", "Not set up"])]
+];
+
 /** @description The Insights view's body while its panels load, in the shape that replaces it: the overview well
  * with a group of tool tiles for this audit and one for the tools to set up, then an open card for a tool that read
  * this audit and the folded rows of the tools to set up. Given a label it announces itself as loading; inside the page
@@ -166,12 +172,18 @@ export function ShareViewShape({ label = "" }) {
  * @param {{ label?: string, id?: string }} props
  */
 export function InsightsViewShape({ label = "", id = "" }) {
-  const { insights = [], insightsHeight = 0 } = rememberedReportShape(id);
-  const [found = 2, toSetUp = 5] = insights;
-  const tiles = (/** @type {number} */ count) => (
+  const [found, toSetUp] = rememberedReportShape(id).tiles || UNSEEN_TILES;
+  const tiles = (/** @type {string[][]} */ words = []) => (
     <div className="nl-skel-insights-tiles">
       {bar("nl-skel-insights-name")}
-      <div>{bars(count, "nl-skel-insights-tile")}</div>
+      <div>
+        {words.map(([name, state], index) => (
+          <span aria-hidden="true" className="nl-skel-insights-tile" key={index}>
+            <span>{name}</span>
+            <span>{state}</span>
+          </span>
+        ))}
+      </div>
     </div>
   );
   return (
@@ -182,7 +194,7 @@ export function InsightsViewShape({ label = "", id = "" }) {
       className="nl-skel-insights"
       role={label ? "status" : undefined}
     >
-      <div className="nl-skel-insights-overview" style={insightsHeight ? { height: insightsHeight } : undefined}>
+      <div className="nl-skel-insights-overview">
         {tiles(found)}
         {tiles(toSetUp)}
       </div>

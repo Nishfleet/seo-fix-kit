@@ -3195,3 +3195,44 @@
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }
 }
+
+/* A lone CMS to connect fills the column, as the cards around it do. */
+:root[data-look="new"] .report-layout .cms-connect-wordpress > .cms-connect {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-look="new"] .report-layout #report-panel-repair .ai-fixes-panel {
+  background: var(--surface-card);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+}
+
+:root[data-look="new"] .report-layout #report-panel-repair .ai-fixes-panel > .section-heading {
+  border: 0;
+  margin-block-end: 16px;
+  padding-block-end: 0;
+}
+
+:root[data-look="new"] .report-layout #report-panel-repair .ai-fixes-panel > .section-heading h3 {
+  font-size: 16px;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .report-layout #report-panel-repair .ai-fixes-panel {
+    padding: 16px;
+  }
+}
+
+/* A goal form's label sits by its own field, with more room between one field and the next label. */
+:root[data-look="new"] .report-layout .proof-goal-form {
+  gap: 6px;
+}
+
+:root[data-look="new"] .report-layout .proof-goal-form > label {
+  margin: 0;
+}
+
+:root[data-look="new"] .report-layout .proof-goal-form > :is(label:not(:first-of-type), button) {
+  margin-top: 10px;
+}

@@ -3494,7 +3494,27 @@
   align-content: start;
   display: grid;
   gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
   margin-bottom: 8px;
+}
+
+:root[data-look="new"] .nl-skel-report-head > .nl-loading-bar {
+  grid-column: 1;
+}
+
+:root[data-look="new"] .nl-skel-report-actions {
+  display: flex;
+  gap: 8px;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+:root[data-look="new"] .nl-skel-report .nl-skel-action-main {
+  width: 145px;
+}
+
+:root[data-look="new"] .nl-skel-report .nl-skel-pages {
+  display: none;
 }
 
 :root[data-look="new"] .nl-skel-report .nl-skel-title {
@@ -3614,10 +3634,6 @@
     display: none;
   }
 
-  :root[data-look="new"] .nl-skel-report .nl-skel-meta {
-    margin-bottom: 79px;
-  }
-
   :root[data-look="new"] .nl-skel-card {
     min-height: 220px;
   }
@@ -3641,6 +3657,29 @@
 
   :root[data-look="new"] .nl-skel-strip {
     min-height: 169px;
+  }
+}
+
+/* A phone stacks the header: the name, its page count, the date, then the two buttons. */
+@media (max-width: 560px) {
+  :root[data-look="new"] .nl-skel-report-head {
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .nl-skel-report .nl-skel-pages {
+    display: block;
+    height: 14px;
+    width: 90px;
+  }
+
+  :root[data-look="new"] .nl-skel-report .nl-skel-meta {
+    margin-bottom: 13px;
+  }
+
+  :root[data-look="new"] .nl-skel-report-actions {
+    grid-column: 1;
+    grid-row: auto;
   }
 }
 
@@ -4108,16 +4147,31 @@
 }
 
 :root[data-look="new"] .nl-skel-insights-tile {
+  align-content: start;
   background: var(--surface-card);
   border: 1px solid var(--line-2);
   border-radius: var(--radius);
-  box-sizing: border-box;
-  height: 61px;
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
 }
 
-/* A tool still to set up says why, on a second line. */
-:root[data-look="new"] .nl-skel-insights-tiles:nth-child(2) .nl-skel-insights-tile {
-  height: 77px;
+/* Each tile lays out its tool's name and state unseen, so it is as tall as the drawn tile at any width. */
+:root[data-look="new"] .nl-skel-insights-tile > span {
+  font-size: 14px;
+  font-weight: 600;
+  visibility: hidden;
+}
+
+:root[data-look="new"] .nl-skel-insights-tile > span + span {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+:root[data-look="new"] .nl-skel-insights-tile > span + span::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
 }
 
 :root[data-look="new"] .nl-skel-insights-group {
@@ -4187,14 +4241,6 @@
 
   :root[data-look="new"] .nl-skel-insights-tiles > div {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  }
-
-  :root[data-look="new"] .nl-skel-insights-tile {
-    height: 77px;
-  }
-
-  :root[data-look="new"] .nl-skel-insights-tiles:nth-child(2) .nl-skel-insights-tile {
-    height: 94px;
   }
 
   :root[data-look="new"] .nl-skel-insights-card {
