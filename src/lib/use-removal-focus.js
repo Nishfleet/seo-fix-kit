@@ -29,7 +29,8 @@ export function useRemovalFocus(keys, fallback) {
       .reverse()
       .find((key) => keys.includes(key));
     const next = after ?? before;
-    focusInPlace((next !== undefined && actions.current.get(next)) || fallback.current);
+    const row = next !== undefined && actions.current.get(next);
+    focusInPlace(row || fallback.current, { reveal: Boolean(row) });
   }, [keys, fallback]);
 
   const actionRef = useCallback(

@@ -15,7 +15,7 @@ function takerOf(home) {
 function handTo(homes) {
   for (const home of homes) {
     if (document.activeElement && document.activeElement !== document.body) return;
-    if (home.isConnected && !home.hasAttribute("aria-live")) focusInPlace(takerOf(home));
+    if (home.isConnected && !home.hasAttribute("aria-live")) focusInPlace(takerOf(home), { reveal: false });
   }
 }
 

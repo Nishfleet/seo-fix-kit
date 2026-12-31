@@ -176,6 +176,47 @@ test("a pressed control that the app takes away is never left as focus on the pa
   await expect(page.getByRole("region", { name: "Any panel" })).toBeFocused();
 });
 
+test("taking a pressed control away never scrolls the pressed spot off screen", async ({ page, request }, testInfo) => {
+  await signIn(page, request, testInfo, "kept-still");
+  await page.evaluate(() => {
+    const extra = document.createElement("section");
+    extra.setAttribute("aria-label", "Any panel");
+    extra.innerHTML = '<p style="height: 300px">Kept</p><button type="button">Take me away</button>';
+    extra.querySelector("button")?.addEventListener("click", (event) => /** @type {Element} */ (event.target).remove());
+    const after = document.createElement("div");
+    after.style.height = "200vh";
+    document.querySelector("main")?.append(extra, after);
+  });
+  const panel = page.getByRole("region", { name: "Any panel" });
+  await panel.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top + 200));
+  const before = await page.evaluate(() => window.scrollY);
+  await walk(page, "A control below a cut-off panel", page.getByRole("button", { name: "Take me away" }), "mouse");
+  await expect(panel).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
+test("ignoring a draft in the All view keeps the row where it was pressed and focuses Draft change", async ({
+  page,
+  request
+}, testInfo) => {
+  const id = await busyReport(page, request, testInfo, "kept-ignore");
+  await page.goto(`/beta/reports/${id}?look=new&board=all`);
+  await reportMenu(page, "Repair board");
+  const row = page.locator(".team-repair-panel .issue-board-row").nth(3);
+  await row.locator("summary").first().click();
+  const draft = row.getByRole("button", { name: "Draft change" });
+  await draft.click();
+  const ignore = row.getByRole("button", { name: "Ignore" });
+  await expect(ignore).toBeEnabled();
+  await ignore.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 150));
+  const before = await page.evaluate(() => window.scrollY);
+  await ignore.click();
+  await expect(ignore).toHaveCount(0);
+  await expect(draft).toBeFocused();
+  await expect(draft).toBeInViewport();
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(80);
+});
+
 test.describe("a load that is tried again", () => {
   test.use({ allowFailedRequests: true });
 

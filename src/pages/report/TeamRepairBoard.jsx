@@ -1040,6 +1040,11 @@ export function TeamRepairBoard({ report }) {
                           className="action-link"
                           disabled={actingIssueId === issue.issueId || status === "loading"}
                           onClick={() => onActionDraft(issue)}
+                          ref={
+                            lastActed === issue.issueId && issue.latestAction?.approvalState === "ignored"
+                              ? focusIfLost
+                              : undefined
+                          }
                           type="button"
                         >
                           Draft change

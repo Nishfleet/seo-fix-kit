@@ -44,7 +44,7 @@ const clean = (value, max = 300) =>
     .slice(0, max);
 
 /** @param {string} provider @param {Record<string, unknown> | null} [input]
- * @returns {{ error: string, config?: undefined } | { config: TrackerConfig, error?: undefined }} */
+ * @returns {{ error: string, field?: string, config?: undefined } | { config: TrackerConfig, error?: undefined, field?: undefined }} */
 export function cleanTrackerConfig(provider, input = {}) {
   const spec = TRACKERS[provider];
   if (!spec) return { error: `Pick ${TRACKER_NAMES}.` };
@@ -52,58 +52,71 @@ export function cleanTrackerConfig(provider, input = {}) {
   const config = Object.fromEntries(spec.fields.map((field) => [field, clean(input?.[field], 500)]));
   if (provider === "gitlab") {
     const site = cleanGitLabSite(config.site || GITLAB_DEFAULT_SITE);
-    if (site.error) return { error: site.error };
+    if (site.error) return { error: site.error, field: "site" };
     const project = cleanGitLabProject(config.project);
-    if (project.error) return { error: project.error };
-    if (!config.token) return { error: "Fill in token." };
+    if (project.error) return { error: project.error, field: "project" };
+    if (!config.token) return { error: "Fill in token.", field: "token" };
     /** @description cleanGitLabSite and cleanGitLabProject give either a non-empty error or the cleaned value, so past the checks above the value is there */
     const cleaned = { site: /** @type {string} */ (site.site), project: /** @type {string} */ (project.project) };
     return { config: { site: cleaned.site, token: config.token, project: cleaned.project } };
   }
   const missing = spec.fields.filter((field) => !config[field] && !spec.optional?.includes(field));
-  if (missing.length) return { error: `Fill in ${missing.join(", ")}.` };
+  if (missing.length) return { error: `Fill in ${missing.join(", ")}.`, field: missing[0] };
   if (provider === "github" && !/^[\w.-]+\/[\w.-]+$/.test(config.repo))
-    return { error: "Enter the repository as owner/name." };
+    return { error: "Enter the repository as owner/name.", field: "repo" };
   if (provider === "jira") {
     const host = config.site
       .replace(/^https?:\/\//, "")
       .replace(/\/.*$/, "")
       .toLowerCase();
-    if (!/^[a-z0-9-]+\.atlassian\.net$/.test(host)) return { error: "Enter your Jira site, like acme.atlassian.net." };
+    if (!/^[a-z0-9-]+\.atlassian\.net$/.test(host))
+      return { error: "Enter your Jira site, like acme.atlassian.net.", field: "site" };
     config.site = host;
-    if (!/^[A-Z][A-Z0-9_]+$/.test(config.projectKey)) return { error: "Enter the Jira project key, like SEO." };
+    if (!/^[A-Z][A-Z0-9_]+$/.test(config.projectKey))
+      return { error: "Enter the Jira project key, like SEO.", field: "projectKey" };
   }
   if (provider === "asana" && !/^\d+$/.test(config.projectGid))
-    return { error: "Enter the Asana project ID, the number in the project's URL." };
+    return { error: "Enter the Asana project ID, the number in the project's URL.", field: "projectGid" };
   if (provider === "clickup" && !/^\d+$/.test(config.listId))
-    return { error: "Enter the ClickUp list ID, the number after /li/ in the list's URL." };
+    return { error: "Enter the ClickUp list ID, the number after /li/ in the list's URL.", field: "listId" };
   if (provider === "trello") {
-    if (!/^[a-f0-9]{32}$/i.test(config.key)) return { error: "Enter your Trello API key, 32 letters and numbers." };
-    if (!/^[\w-]{32,}$/.test(config.token)) return { error: "Enter the Trello token you generated for that key." };
+    if (!/^[a-f0-9]{32}$/i.test(config.key))
+      return { error: "Enter your Trello API key, 32 letters and numbers.", field: "key" };
+    if (!/^[\w-]{32,}$/.test(config.token))
+      return { error: "Enter the Trello token you generated for that key.", field: "token" };
     if (!/^[a-f0-9]{24}$/i.test(config.listId))
-      return { error: "Enter the Trello list ID, 24 letters and numbers. Add .json to a card's URL to find idList." };
+      return {
+        error: "Enter the Trello list ID, 24 letters and numbers. Add .json to a card's URL to find idList.",
+        field: "listId"
+      };
   }
   if (provider === "monday") {
     if (!/^\d+$/.test(config.boardId))
-      return { error: "Enter the monday.com board ID, the number in the board's URL." };
+      return { error: "Enter the monday.com board ID, the number in the board's URL.", field: "boardId" };
     if (config.groupId && !/^[\w-]{1,100}$/.test(config.groupId))
-      return { error: "Enter the group ID as it appears in monday.com, like topics, or leave it blank." };
+      return {
+        error: "Enter the group ID as it appears in monday.com, like topics, or leave it blank.",
+        field: "groupId"
+      };
   }
   if (provider === "notion") {
     const id = (config.databaseId.match(/[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/i)?.[0] || "")
       .replace(/-/g, "")
       .toLowerCase();
-    if (!id) return { error: "Enter the Notion database link or its 32-character ID." };
+    if (!id) return { error: "Enter the Notion database link or its 32-character ID.", field: "databaseId" };
     config.databaseId = id;
     config.titleProperty = config.titleProperty.slice(0, 100) || "Name";
   }
   if (provider === "hubspot") {
     if (!/^pat-[a-z0-9]+-[\w-]{8,}$/i.test(config.token))
-      return { error: "Enter the HubSpot private app token. It starts with pat-." };
+      return { error: "Enter the HubSpot private app token. It starts with pat-.", field: "token" };
     if (!/^\d{1,12}$/.test(config.portalId))
-      return { error: "Enter your HubSpot account ID, the number in the top right of HubSpot or in its URLs." };
+      return {
+        error: "Enter your HubSpot account ID, the number in the top right of HubSpot or in its URLs.",
+        field: "portalId"
+      };
     if (config.ownerId && !/^\d{1,12}$/.test(config.ownerId))
-      return { error: "Enter the owner ID as a number, or leave it blank." };
+      return { error: "Enter the owner ID as a number, or leave it blank.", field: "ownerId" };
   }
   return { config };
 }
