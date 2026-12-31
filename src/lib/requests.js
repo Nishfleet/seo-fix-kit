@@ -35,7 +35,8 @@ export async function fetchSession() {
   return {
     ownerEmail: payload.ownerEmail || "",
     userEmail: payload.userEmail || payload.ownerEmail || "",
-    aiSites: payload.aiSites
+    aiSites: payload.aiSites,
+    aiIncluded: payload.aiIncluded
   };
 }
 

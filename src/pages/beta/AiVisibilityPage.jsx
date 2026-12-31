@@ -184,15 +184,16 @@ const AiUnknownLoading = () => (
   </div>
 );
 
-const LOADING_SHAPES = { sites: AiLoading, first: AiFirstLoading, locked: AiFirstLoading };
+const LOADING_SHAPES = { sites: AiLoading, first: AiFirstLoading, locked: AiLockedLoading };
 
 /** @returns {keyof typeof LOADING_SHAPES | ""} what this browser last drew here, else what the session says the account
  *   tracks; "" while neither is known */
 function useLoadingShape() {
   const [remembered] = useState(() => storageGet(shapeKey(), "local"));
   const session = useQuery({ queryKey: queryKeys.session, enabled: false });
-  const { aiSites } = /** @type {{ aiSites?: boolean }} */ (session.data || {});
+  const { aiSites, aiIncluded } = /** @type {{ aiSites?: boolean, aiIncluded?: boolean }} */ (session.data || {});
   if (remembered) return /** @type {keyof typeof LOADING_SHAPES} */ (remembered);
+  if (aiIncluded === false) return "locked";
   if (aiSites === undefined) return "";
   return aiSites ? "sites" : "first";
 }
@@ -203,6 +204,17 @@ function AiFirstLoading() {
     <div className="aiv-nl-loading">
       <GhostView label="Loading AI visibility">
         <TrackFirstSite limit={10} ready />
+      </GhostView>
+    </div>
+  );
+}
+
+/** @description The cold-load placeholder for a plan without AI visibility: the upsell card itself, unseen. */
+function AiLockedLoading() {
+  return (
+    <div className="aiv-nl-loading">
+      <GhostView label="Loading AI visibility">
+        <LockedUpsell />
       </GhostView>
     </div>
   );
@@ -273,7 +285,7 @@ export function AiVisibilityPage() {
   }, [checked, ask]);
   if (!data)
     return (
-      <div className={`app-page nl-page aiv-page aiv-nl${shape === "first" || shape === "locked" ? " aiv-first" : ""}`}>
+      <div className={`app-page nl-page aiv-page aiv-nl${shape === "first" ? " aiv-first" : ""}`}>
         <Head
           actions={newLook && query.isPending && shape === "sites" ? <HeadActionsLoading /> : null}
           description={
@@ -328,17 +340,7 @@ const Locked = ({ newLook }) => (
   <div className="app-page nl-page aiv-page aiv-nl">
     <Head title="AI visibility" />
     {newLook ? (
-      <EmptyState
-        action={
-          <Link className="app-button" to="/beta/billing">
-            See plans
-          </Link>
-        }
-        art="answers"
-        size="page"
-        text="Every week we ask the answer engines your buyers’ questions and show how often you, or a competitor instead, are named, on the Pro and Agency Workspace plans."
-        title="See what AI answers say about you"
-      />
+      <LockedUpsell />
     ) : (
       <section className="aiv-blank aiv-locked" aria-labelledby="aiv-locked">
         <h2 id="aiv-locked">See what AI answers say about you</h2>
@@ -353,6 +355,20 @@ const Locked = ({ newLook }) => (
       </section>
     )}
   </div>
+);
+
+const LockedUpsell = () => (
+  <EmptyState
+    action={
+      <Link className="app-button" to="/beta/billing">
+        See plans
+      </Link>
+    }
+    art="answers"
+    size="page"
+    text="Every week we ask the answer engines your buyers’ questions and show how often you, or a competitor instead, are named, on the Pro and Agency Workspace plans."
+    title="See what AI answers say about you"
+  />
 );
 
 const engineNames = (engines) =>

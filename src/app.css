@@ -946,7 +946,7 @@
 
   .issue-board-select-all,
   .issue-board-select-all label,
-  .team-member-card .team-site-option {
+  :is(.team-member-card, .settings-form) .team-site-option {
     min-height: 40px;
   }
 }
@@ -1357,7 +1357,7 @@
   overflow-y: auto;
 }
 
-.team-member-card .team-site-option {
+:is(.team-member-card, .settings-form) .team-site-option {
   align-items: center;
   color: var(--ink);
   cursor: pointer;
