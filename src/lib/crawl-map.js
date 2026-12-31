@@ -129,7 +129,7 @@ export function countBy(sections) {
 export function sectionSummary(section) {
   const counts = countBy([section]);
   const parts = TONES.filter(([key]) => counts[key]).map(([key, label]) => `${counts[key]} ${label.toLowerCase()}`);
-  return `${section.label}: ${section.pages.length} pages, ${parts.join(", ")}`;
+  return `${section.label}: ${section.pages.length} page${section.pages.length === 1 ? "" : "s"}, ${parts.join(", ")}`;
 }
 
 const BAND_MIN_PAGES = 10;

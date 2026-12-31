@@ -1,9 +1,10 @@
 import { parse } from "@babel/parser";
 
 const NOUN = /^[a-z-]+s$|^(people|children|Pins|[A-Z]{2,}s)$/;
-const NOT_NOUNS = /(ss|us|is)$|^(has|was|as|this|its|does|goes|says|yes|gets|shows|means|comes|takes|makes|needs|uses|asks|reads|runs|stays|holds|keeps|opens|starts|ends|lists|sits|vs|ms)$/;
+const NOT_NOUNS =
+  /(ss|us|is)$|^(has|was|as|this|its|does|goes|says|yes|gets|shows|means|comes|takes|makes|needs|uses|asks|reads|runs|stays|holds|keeps|opens|starts|ends|lists|sits|vs|ms)$/;
 const STOP = /^(is|was|has|of|to|in|on|and|or|for|from|with|at|by|the|a)$/;
-const AGAINST_ONE = /(===|!==|==|!=|>|<=)\s*1\b/;
+const AGAINST_ONE = /(===|!==|==|!=|>|<=)\s*-?1\b/;
 
 const nounAfter = (text) => {
   const words = text.match(/^\s+((?:[A-Za-z’'-]+\s+){0,3}[A-Za-z’'-]+)/)?.[1].split(/\s+/) || [];
@@ -25,21 +26,22 @@ export function unwordedCounts(source) {
       if (name === "toLocaleString") return counted(node.callee.object);
       if (/^(formatCount|number|count|format)$/.test(name) && node.arguments.length) return counted(node.arguments[0]);
     }
-    if (node.type === "LogicalExpression" && node.operator !== "&&" && node.right.value === 0) return counted(node.left);
+    if (node.type === "LogicalExpression" && node.operator !== "&&" && node.right.value === 0)
+      return counted(node.left);
     return code(node);
   };
   const worded = (parents) =>
     parents.some(
       (node) =>
         (node.type === "CallExpression" && node.callee.name === "forCount") ||
-        ((node.type === "ConditionalExpression" || node.type === "IfStatement") &&
-          AGAINST_ONE.test(code(node.test))) ||
+        ((node.type === "ConditionalExpression" || node.type === "IfStatement") && AGAINST_ONE.test(code(node.test))) ||
         (node.type === "LogicalExpression" && />\s*1\b/.test(code(node.left)))
     );
   const report = (value, text, parents) => {
     const noun = nounAfter(text);
     const count = counted(value);
-    if (noun && !worded(parents) && !/^(forCount\(.*|[A-Z0-9_]+(\.\w+)*|\d+)$/.test(count)) found.add(`${count} ${noun}`);
+    if (noun && !worded(parents) && !/^(forCount\(.*|[A-Z0-9_]+(\.\w+)*|\d+)$/.test(count))
+      found.add(`${count} ${noun}`);
   };
   const jsxChildren = (node, parents) => {
     let last = null;
@@ -61,7 +63,10 @@ export function unwordedCounts(source) {
         }
       } else if (child.type === "JSXElement") {
         const inner = child.children.filter((part) => part.type !== "JSXText" || part.value.trim()).at(-1);
-        last = inner?.type === "JSXExpressionContainer" && inner.expression.type !== "StringLiteral" ? inner.expression : null;
+        last =
+          inner?.type === "JSXExpressionContainer" && inner.expression.type !== "StringLiteral"
+            ? inner.expression
+            : null;
       }
     }
   };

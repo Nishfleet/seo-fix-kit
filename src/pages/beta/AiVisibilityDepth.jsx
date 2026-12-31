@@ -19,6 +19,7 @@ import { listStanding } from "../../../shared/ai-visibility-depth.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { focusIfLost } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const engineName = (key) => CITATION_SOURCE_LABELS[key] || PROVIDER_LABELS[key] || key;
 const engineList = (keys = []) => keys.map(engineName).join(", ");
@@ -338,9 +339,9 @@ export function DepthSections({ summary, host }) {
       {steady && (
         <Section title="How steady inclusion is">
           <p>
-            Across {steady.pairs} questions asked more than once per engine, you were named in {steady.inclusionRate}%
-            of answers: every time for {steady.always}, some of the time for {steady.sometimes}, never for{" "}
-            {steady.never}.
+            Across {steady.pairs} {steady.pairs === 1 ? "question" : "questions"} asked more than once per engine, you
+            were named in {steady.inclusionRate}% of answers: every time for {steady.always}, some of the time for{" "}
+            {steady.sometimes}, never for {steady.never}.
           </p>
         </Section>
       )}
@@ -351,7 +352,7 @@ export function DepthSections({ summary, host }) {
               <li key={row.name}>
                 {row.name}{" "}
                 <span>
-                  named in {row.mentionRate}% of {row.answers} answers
+                  named in {row.mentionRate}% of {row.answers} {row.answers === 1 ? "answer" : "answers"}
                 </span>
               </li>
             ))}
@@ -573,7 +574,7 @@ function IdeaList({ id, onAdd, chosen }) {
                   <small>
                     {volumeOf.get(idea.text.toLowerCase()) == null
                       ? "No AI search data"
-                      : `${Number(volumeOf.get(idea.text.toLowerCase())).toLocaleString("en")} AI searches a month`}
+                      : `${Number(volumeOf.get(idea.text.toLowerCase())).toLocaleString("en")} ${Number(volumeOf.get(idea.text.toLowerCase())) === 1 ? "AI search" : "AI searches"} a month`}
                   </small>
                 )}
               </span>
@@ -605,7 +606,7 @@ const dayLabel = (day, at) =>
     !day
       ? "not checked"
       : day.named
-        ? `named by ${day.named} of ${day.engines} engines${day.cited ? ", your site cited" : ""}`
+        ? `named by ${day.named} of ${day.engines} ${day.engines === 1 ? "engine" : "engines"}${day.cited ? ", your site cited" : ""}`
         : "not named"
   }`;
 
@@ -748,7 +749,11 @@ function TopicResults({ id }) {
         </table>
       </div>
       {data.unmatched.length > 0 && (
-        <p className="app-card-subtle">{data.unmatched.length} tracked questions match no topic.</p>
+        <p className="app-card-subtle">
+          {data.unmatched.length === 1
+            ? "1 tracked question matches no topic."
+            : `${data.unmatched.length} tracked questions match no topic.`}
+        </p>
       )}
     </section>
   );
@@ -841,8 +846,8 @@ function ConsensusResults({ id }) {
     <section className="aiv-depth aiv-depth-block aiv-consensus">
       <h3>Do other sites back up what you say?</h3>
       <p>
-        AI answers repeat what many sites agree on. {data.counts.onlyYou} of {data.counts.claims} claims appear only on
-        your site.
+        AI answers repeat what many sites agree on. {data.counts.onlyYou} of {data.counts.claims}{" "}
+        {forCount(data.counts.claims, "claim appears", "claims appear")} only on your site.
         {data.checkedAt ? <> Checked against AI answers from {formatDate(data.checkedAt)}.</> : " No AI check yet."}
       </p>
       <ul>

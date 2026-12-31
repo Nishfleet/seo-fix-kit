@@ -36,3 +36,20 @@ test("the segment editor's Remove button sits level with its inputs, with and wi
   await expect(editor.getByRole("textbox", { name: "Pattern" }).nth(1)).toHaveAttribute("aria-invalid", "true");
   expect.soft(await offset(rows.nth(1)), "error row").toBeLessThanOrEqual(1);
 });
+
+test("on a phone the segment editor's Pattern fields are as wide as its Name fields", async ({
+  page,
+  request
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await busyReport(page, request, testInfo, "segment-widths");
+  await page.getByRole("tab", { name: /^Pages/ }).click();
+  await page.getByRole("button", { name: /Group pages into your own segments/ }).click();
+  const fields = page.locator(".segment-editor input");
+  await expect(fields.first()).toBeFocused();
+  const widths = await fields.evaluateAll((inputs) =>
+    inputs.map((input) => Math.round(input.getBoundingClientRect().width))
+  );
+  expect(widths.length).toBeGreaterThan(1);
+  expect(new Set(widths).size, `one width, got ${widths.join(", ")}`).toBe(1);
+});

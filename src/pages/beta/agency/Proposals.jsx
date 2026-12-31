@@ -152,7 +152,8 @@ export function ProposalsTab() {
             <span>
               <strong>{row.title}</strong>
               <span className="app-card-subtle">
-                {row.clientName || row.host} · {row.price} {row.billing} · {row.items} fixes
+                {row.clientName || row.host} · {row.price} {row.billing} · {row.items}{" "}
+                {row.items === 1 ? "fix" : "fixes"}
               </span>
             </span>
             <span className="app-card-subtle">

@@ -18,6 +18,7 @@ import UndoLimits from "./UndoLimits.jsx";
 import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const AiFixes = lazyWithPreload(() => import("./AiFixesPanel.jsx"));
 const MoreConnect = lazyWithPreload(() => import("./MoreCmsConnect.jsx"));
@@ -507,7 +508,8 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
       {live && application.verify && (
         <p className="cms-note">
           Live check: {application.verify.results.filter((item) => item.ok).length} of{" "}
-          {application.verify.results.length} fields show on the live page.
+          {application.verify.results.length}{" "}
+          {forCount(application.verify.results.length, "field shows", "fields show")} on the live page.
           {!application.verify.ok && " Caching can delay this. Check again in a few minutes."}
         </p>
       )}
@@ -540,7 +542,8 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
             </>
           ) : rerunStatus === "completed" ? (
             <>
-              {fixed} of {application.rerun.issues.length} problems fixed
+              {fixed} of {application.rerun.issues.length}{" "}
+              {application.rerun.issues.length === 1 ? "problem" : "problems"} fixed
             </>
           ) : (
             RERUN_WAITING[rerunStatus]

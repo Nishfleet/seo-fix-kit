@@ -101,7 +101,9 @@ export function CodingAgentPanel({ site, summary }) {
             <Rate label="Installed" range={brand.installRange} rate={brand.installRate} />
             <Rate label="Named" range={brand.nameRange} rate={brand.nameRate} />
           </div>
-          <p className="quiet-note">Out of {summary.answers} coding agent answers in the last check.</p>
+          <p className="quiet-note">
+            Out of {summary.answers} coding agent {summary.answers === 1 ? "answer" : "answers"} in the last check.
+          </p>
           {summary.rivals.length > 0 && (
             <table className="app-table">
               <caption>You and your rivals</caption>

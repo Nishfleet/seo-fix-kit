@@ -36,6 +36,7 @@ import {
 import { issuePatternKey } from "../../../shared/fix-patterns.js";
 import "./home-new.css";
 import { Link } from "../../lib/router.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const RANGES = [
   { value: "4", label: "4 weeks" },
@@ -207,7 +208,7 @@ function ExampleMap() {
           label: site.host,
           pages: site.pages,
           losing: site.critical,
-          name: `Example: ${site.host}, ${site.pages} pages, ${site.critical} with critical problems`,
+          name: `Example: ${site.host}, ${site.pages} ${forCount(site.pages, "page", "pages")}, ${site.critical} with critical problems`,
           cells: bandFromCounts(site, per),
           meta: (
             <span className="nl-home-rowmeta nl-home-rowmeta-two">
@@ -263,7 +264,7 @@ function Glance({ glance }) {
               bad={clickChange != null && clickChange < 0}
               change={clickChange == null ? "" : percent(clickChange)}
               label="Google clicks"
-              note={`last ${clicks.days} days, to ${shortDate(clicks.through)}`}
+              note={`last ${clicks.days === 1 ? "day" : `${clicks.days} days`}, to ${shortDate(clicks.through)}`}
               value={clicks.clicks.toLocaleString("en-GB")}
             />
           </Link>
@@ -519,7 +520,7 @@ export function HomeNew({
                         {pagesKnown && (
                           <Figure
                             label="Problem pages"
-                            note={`of ${pagesTotal.toLocaleString("en-GB")} pages`}
+                            note={pagesTotal === 1 ? "of 1 page" : `of ${pagesTotal.toLocaleString("en-GB")} pages`}
                             value={pagesWithProblems.toLocaleString("en-GB")}
                           />
                         )}

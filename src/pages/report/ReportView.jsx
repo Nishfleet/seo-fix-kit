@@ -53,6 +53,7 @@ import { CrawlInventoryPanel, RenderedCrawlScalePanel, CrawlIntelligencePanel } 
 import { FindingItem, PageProof, ProblemBody, ProblemRow } from "./FindingItems.jsx";
 import { PageSummaryTable } from "./PageTable.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
+import { dismissSidePanel } from "../../lib/side-panel-dismiss.js";
 import { publishReportTabs } from "../../lib/report-tabs.js";
 import { DeltaIssueColumn, ReportDeltaPanel, RemediationBriefPanel } from "./HistoryPanels.jsx";
 import { ReportLanguagePicker } from "./ReportLanguagePicker.jsx";
@@ -1359,7 +1360,12 @@ function ReportPage({
                   <>
                     <h2 className="finding-group-label">
                       Fix these first
-                      {newLook && firstGain > 0 && <span className="rnl-group-gain"> {`· +${firstGain} points`}</span>}
+                      {newLook && firstGain > 0 && (
+                        <span className="rnl-group-gain">
+                          {" "}
+                          {firstGain === 1 ? "· +1 point" : `· +${firstGain} points`}
+                        </span>
+                      )}
                     </h2>
                     <ul className="finding-list">{firstGroups.map((group, index) => findingRow(group, index + 1))}</ul>
                   </>
@@ -1882,6 +1888,8 @@ function ReportTabs({
   });
 
   function select(key, focus = false, shortcut = false) {
+    const arrive = () => (isView(key) ? focusArrival(viewRef.current, shortcut) : focusTab(key, shortcut));
+    if (shortcut && key === active && dismissSidePanel(() => window.requestAnimationFrame(arrive))) return;
     const hash = key === keys[0] ? "" : `#${key}`;
     const opensView = isView(key) && !isView(active);
     if (newLook && key !== active && !isView(key) && !isView(active)) heldAt.current = window.scrollY;
