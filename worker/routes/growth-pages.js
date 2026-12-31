@@ -1,4 +1,4 @@
-import { COMPARISONS, lowerFirst, shortTerm } from "../../shared/acquisition-pages.js";
+import { COMPARISONS, lowerFirst } from "../../shared/acquisition-pages.js";
 import { escapeHtml } from "../../shared/html.js";
 import { GLOSSARY, GLOSSARY_BY_SLUG, GLOSSARY_CATEGORIES } from "../../shared/glossary.js";
 import { INTEGRATIONS, INTEGRATION_CATEGORIES, integrationAsServed } from "../../shared/integrations-catalog.js";
@@ -330,7 +330,7 @@ export function glossaryTermHtml(/** @type {string} */ origin, /** @type {string
       </section>
       <section class="growth-section">
         <h2>How to get it right</h2>
-        <p>${esc(`To get ${lowerFirst(shortTerm(entry.term))} right, ${lowerFirst(entry.fix)}`)}</p>
+        <p>${esc(`To get this right, ${lowerFirst(entry.fix)}`)}</p>
         <p>The <a href="${origin}/check">free page check</a> loads a page in a real browser and flags this and every related problem, with the fix.</p>
         ${checks.length ? `<p>${checks.map(([href, label]) => `<a class="link-arrow" href="${origin}${href}">${esc(label)}</a>`).join(" · ")}</p>` : ""}
       </section>
