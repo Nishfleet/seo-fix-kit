@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { cleanFilters, filtersAreDefault } from "../../../shared/saved-views.js";
 import { queryKeys } from "../../lib/queries.js";
 import { createSavedView, deleteSavedView, fetchSavedViews } from "../../lib/requests.js";
@@ -7,7 +7,7 @@ import { toast } from "../../lib/toast.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
-import { handOnFocus } from "../../lib/focus-revealed.js";
+import { focusIfLost, handOnFocus } from "../../lib/focus-revealed.js";
 
 const sameFilters = (scope, a, b) => JSON.stringify(cleanFilters(scope, a)) === JSON.stringify(cleanFilters(scope, b));
 
@@ -18,7 +18,10 @@ export function SavedViews({ scope, filters, onApply }) {
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState("");
   const deleting = useRef(null);
+  const picker = useRef(/** @type {HTMLSelectElement | null} */ (null));
+  const landing = useRef(/** @type {"saved" | "deleted" | null} */ (null));
   const {
+    opener,
     openerProps,
     region,
     field: nameRef
@@ -33,6 +36,7 @@ export function SavedViews({ scope, filters, onApply }) {
   const save = useMutation({
     mutationFn: () => createSavedView({ scope, name: draft.name, shared: draft.shared, filters }),
     onSuccess: (data) => {
+      landing.current = "saved";
       store(data);
       toast(`Saved view “${draft.name.trim()}”.`);
       setDraft(null);
@@ -43,6 +47,7 @@ export function SavedViews({ scope, filters, onApply }) {
   const remove = useMutation({
     mutationFn: (viewId) => deleteSavedView(viewId),
     onSuccess: (data) => {
+      landing.current = "deleted";
       store(data);
       setError("");
       const view = deleting.current;
@@ -59,6 +64,13 @@ export function SavedViews({ scope, filters, onApply }) {
     onError: (failure) => setError(failure.message)
   });
 
+  useLayoutEffect(() => {
+    const settled = landing.current === "saved" ? active && !draft : landing.current === "deleted" && !active;
+    if (!settled) return;
+    landing.current = null;
+    focusIfLost(picker.current || opener.current);
+  });
+
   const mine = list.filter((view) => view.mine && !view.shared);
   const team = list.filter((view) => view.shared);
   const canSave = !filtersAreDefault(scope, filters) && !active;
@@ -69,6 +81,7 @@ export function SavedViews({ scope, filters, onApply }) {
         <label>
           <span className="visually-hidden">Saved views</span>
           <select
+            ref={picker}
             onChange={(event) => {
               const view = list.find((item) => item.id === event.target.value);
               onApply(view ? cleanFilters(scope, view.filters) : cleanFilters(scope, {}));

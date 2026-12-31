@@ -944,3 +944,10 @@ test("null entries in an Amazon listing's lists are skipped", () => {
   assert.equal(listing.suppressed, true);
   assert.ok(listing.findings.some((finding) => finding.title === "Hidden from search"));
 });
+
+test("a refused tracker connection names the field to correct", () => {
+  assert.equal(cleanTrackerConfig("gitlab", { token: "t", project: "x" }).field, "project");
+  assert.equal(cleanTrackerConfig("gitlab", { site: "localhost", token: "t", project: "a/b" }).field, "site");
+  assert.equal(cleanTrackerConfig("github", { token: "t", repo: "nope" }).field, "repo");
+  assert.equal(cleanTrackerConfig("linear", { teamId: "t" }).field, "apiKey");
+});
