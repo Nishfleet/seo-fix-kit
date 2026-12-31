@@ -166,14 +166,6 @@ export function notesBetween(notes, from, to) {
 /** @param {string} day */
 const dayNumber = (day) => Date.parse(`${day}T00:00:00Z`) / DAY_MS;
 
-/** @param {string} day @param {string} from @param {string} to */
-export function dayPosition(day, from, to) {
-  const start = dayNumber(from);
-  const span = dayNumber(to) - start;
-  if (!Number.isFinite(span) || span <= 0) return 0.5;
-  return Math.min(1, Math.max(0, (dayNumber(day) - start) / span));
-}
-
 /** @param {{ month?: string }[]} [months] */
 export function monthSpan(months = []) {
   const first = months[0]?.month;

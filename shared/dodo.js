@@ -389,17 +389,6 @@ export function extractDodoSubscription(subscription = {}) {
   };
 }
 
-/** @param {ReturnType<typeof extractDodoPayment>} payment
- * @param {string} expectedProductId
- * @param {{ allowMissing?: boolean }} [options]
- * @returns {boolean}
- */
-export function dodoProductMatches(payment, expectedProductId, options = {}) {
-  if (!expectedProductId) return true;
-  if (!payment.productIds.length) return Boolean(options.allowMissing);
-  return payment.productIds.includes(expectedProductId);
-}
-
 /** @param {{ productIds: string[] }} payment
  * @param {string[]} acceptedProductIds
  * @returns {boolean}

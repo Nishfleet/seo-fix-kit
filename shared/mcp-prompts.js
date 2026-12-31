@@ -84,9 +84,3 @@ export const PROMPT_LIBRARY = [
     ]
   }
 ];
-
-/** @param {string} name @param {string} value */
-export function promptMessage(name, value) {
-  const prompt = PROMPT_LIBRARY.find((item) => item.name === name);
-  return prompt ? prompt.template(String(value || "").slice(0, 300)) : "";
-}

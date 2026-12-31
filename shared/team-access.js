@@ -99,8 +99,6 @@ const DENIED = {
   owner: "Only the workspace owner can open billing, account, security and API key settings."
 };
 
-export const TEAM_ROLES = ["admin", "editor", "viewer"];
-
 /** @param {string} path */
 export function teamRouteGroup(path = "") {
   return TEAM_ROUTE_GROUPS.find((entry) => entry.patterns.some((pattern) => pattern.test(path))) || null;

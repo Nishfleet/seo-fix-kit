@@ -4,8 +4,6 @@ import { json } from "./http.js";
 export const PAID_FEATURE_MESSAGE =
   "Branded client reports, custom report domains and the audit widget come with Agency Workspace. Choose it under Billing to turn them on.";
 
-export const AGENCY_EXTRAS_GRANDFATHER_BEFORE = "2026-12-05T00:00:00Z";
-
 /** @param {Env} env
  * @param {string} ownerEmail
  * @param {{ accessMode?: unknown } | null} [access]
@@ -54,9 +52,6 @@ export async function hasAgencyWorkspace(env, ownerEmail, access = null) {
     .first();
   return Boolean(row);
 }
-
-export const SUBSCRIPTION_MESSAGE =
-  "This keeps running every day, so it comes with Pro and Agency Workspace. A Fix Pack is one-time and doesn't include it.";
 
 export const SUBSCRIPTION_OWNERS_SQL = `SELECT owner_email FROM offer_entitlements WHERE offer_key IN
   ('proof_monitoring', 'agency_workspace') AND status = 'active' AND revoked_at IS NULL`;
