@@ -1428,28 +1428,28 @@
     "issue": ""
   },
   {
-    "title": "${uncovered.length === 1 ? \"A service page has\" :",
+    "title": "A category on your Google profile has no matching page on your site",
     "severity": "notice",
     "area": "content",
     "source": "local-offers.js",
     "issue": ""
   },
   {
-    "title": "${unmatched.length === 1 ? \"A category\" :",
+    "title": "A service page asks only for a call or a free consultation",
     "severity": "notice",
     "area": "content",
     "source": "local-offers.js",
     "issue": ""
   },
   {
-    "title": "${weak.length === 1 ? \"A service page asks\" :",
+    "title": "A service page has no matching category on your Google profile",
     "severity": "notice",
     "area": "content",
     "source": "local-offers.js",
     "issue": ""
   },
   {
-    "title": "${weak.length === 1 ? \"A service-in-town page is\" :",
+    "title": "A service-in-town page is missing what converts local visitors",
     "severity": "notice",
     "area": "content",
     "source": "local-offers.js",
@@ -3101,7 +3101,7 @@
     "issue": ""
   },
   {
-    "title": "${faster.length === 1 ? \"A rival is\" :",
+    "title": "A rival is gaining Google reviews faster than you",
     "severity": "warning",
     "area": "local",
     "source": "local-depth.js",

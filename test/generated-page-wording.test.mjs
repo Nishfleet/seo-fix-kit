@@ -66,3 +66,16 @@ test("check names on public pages and downloads read as whole phrases, with no u
       assert.deepEqual(blank(words), [], `${look} ${path}`);
     }
 });
+
+test("no published check name carries template code or an unfilled blank", async () => {
+  const code = /\$\{|`|…|\s\?\s/;
+  const listed = JSON.parse(await load("/checks.json", "")).checks.map((check) => check.title);
+  const lines = (await load("/checks.md", "")).split("\n").filter((line) => line.startsWith("- "));
+  const names = [...CHECK_CATALOGUE.map((check) => checkName(check.title)), ...listed, ...lines];
+  assert.deepEqual(
+    names.filter((name) => code.test(name)),
+    []
+  );
+  for (const [look, cookie] of Object.entries(LOOKS))
+    assert.doesNotMatch(wordsOf(await load("/checks", cookie)), /\$\{|`|\.length\b/, look);
+});
