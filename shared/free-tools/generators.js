@@ -1117,12 +1117,12 @@ export function normalizeHreflang(code) {
     .join("-");
 }
 
-const CODE_THEN_ADDRESS = /^([a-z]+(?:[-_]\w+)*)[\s,;=:>–—-]+(\S*[./]\S*)$/i;
+const CODE_THEN_ADDRESS = /^([a-z]+(?:[-_][a-z0-9]+)*)[\s,;=:>–—-]+(\S+)$/i;
 
 /** @param {string} line */
 function missingBar(line) {
   const match = !/\||^(?:https?:|www\.)/i.test(line) && CODE_THEN_ADDRESS.exec(line);
-  return match ? `${match[1]} | ${match[2]}` : "";
+  return match && /[./]/.test(match[2]) ? `${match[1]} | ${match[2]}` : "";
 }
 
 /** @param {string} typed @param {string} url */
