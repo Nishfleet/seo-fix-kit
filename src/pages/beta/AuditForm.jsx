@@ -132,32 +132,34 @@ export default function AuditForm({ busy, fields, formRef, newLook, onSubmit, st
     <form className="audit-form" hidden={busy} noValidate={newLook} onSubmit={submit} ref={formRef}>
       <label htmlFor="audit-url">Page or site URL</label>
       <div className="audit-row">
-        <input
-          autoCapitalize="none"
-          autoComplete="url"
-          id="audit-url"
-          inputMode="url"
-          aria-describedby={urlError ? "audit-url-error" : undefined}
-          aria-invalid={Boolean(urlError) || undefined}
-          onChange={(event) => {
-            setTargetUrl(event.target.value);
-            if (urlError && event.target.value.trim() && !auditAddressError(event.target.value)) setUrlError("");
-          }}
-          placeholder="https://example.com"
-          required
-          spellCheck={false}
-          type="text"
-          value={targetUrl}
-        />
+        <div className="audit-field">
+          <input
+            autoCapitalize="none"
+            autoComplete="url"
+            id="audit-url"
+            inputMode="url"
+            aria-describedby={urlError ? "audit-url-error" : undefined}
+            aria-invalid={Boolean(urlError) || undefined}
+            onChange={(event) => {
+              setTargetUrl(event.target.value);
+              if (urlError && event.target.value.trim() && !auditAddressError(event.target.value)) setUrlError("");
+            }}
+            placeholder="https://example.com"
+            required
+            spellCheck={false}
+            type="text"
+            value={targetUrl}
+          />
+          {urlError && (
+            <p className="audit-url-error" id="audit-url-error" role="alert">
+              {urlError}
+            </p>
+          )}
+        </div>
         <BusyButton disabled={status === "loading" || status === "done"} type="submit">
           {status === "loading" ? "Running…" : newLook ? "Run an audit" : "Run audit"}
         </BusyButton>
       </div>
-      {urlError && (
-        <p className="audit-url-error" id="audit-url-error" role="alert">
-          {urlError}
-        </p>
-      )}
       {newLook && auditBasics}
       <AuditMore newLook={newLook}>
         {!newLook && auditBasics}

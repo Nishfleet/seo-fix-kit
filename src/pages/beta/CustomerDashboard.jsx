@@ -789,23 +789,25 @@ export function DeveloperApiPanel({
             >
               <label htmlFor="webhook-url">Chat webhook or endpoint URL</label>
               <div className="audit-row">
-                <input
-                  {...webhookChecks.fieldProps("webhook-url", "Webhook URL")}
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  inputMode="url"
-                  onChange={(event) => onWebhookUrlChange(event.target.value)}
-                  placeholder="https://hooks.slack.com/services/…"
-                  required
-                  spellCheck={false}
-                  type="url"
-                  value={webhookUrl}
-                />
+                <div className="audit-field">
+                  <input
+                    {...webhookChecks.fieldProps("webhook-url", "Webhook URL")}
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    inputMode="url"
+                    onChange={(event) => onWebhookUrlChange(event.target.value)}
+                    placeholder="https://hooks.slack.com/services/…"
+                    required
+                    spellCheck={false}
+                    type="url"
+                    value={webhookUrl}
+                  />
+                  {webhookChecks.errorFor("webhook-url")}
+                </div>
                 <BusyButton busy={busy} disabled={loading} type="submit">
                   Add
                 </BusyButton>
               </div>
-              {webhookChecks.errorFor("webhook-url")}
               {webhookSiteOptions.length > 1 && (
                 <fieldset className="webhook-sites">
                   <legend>Only for these sites</legend>
