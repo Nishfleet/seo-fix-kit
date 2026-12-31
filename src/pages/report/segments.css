@@ -48,6 +48,17 @@
   margin-top: calc(1lh + 4px);
 }
 
+/* Phone: each field takes its own line, so Remove cannot squeeze the one it would share a line with. */
+@media (max-width: 600px) {
+  .segment-field {
+    flex-basis: 100%;
+  }
+
+  .segment-editor-row:has(.inline-field-error) > button {
+    margin-top: 0;
+  }
+}
+
 .segment-editor-actions {
   display: flex;
   flex-wrap: wrap;

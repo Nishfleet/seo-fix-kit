@@ -33,6 +33,11 @@ test("in the new look a tab or view picked in Ctrl+K over an open drawer takes f
   }
 
   await openProblem();
+  await pick("To fix");
+  await expect(tab(/^To fix/)).toBeFocused();
+  await expect(tab(/^To fix/)).toBeInViewport();
+
+  await openProblem();
   await pick("Insights");
   await expect(heading("Insights")).toBeFocused();
   await expect(heading("Insights")).toBeInViewport();

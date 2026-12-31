@@ -38,9 +38,13 @@ export function handOnFocus(node) {
   };
 }
 
+/** @type {{ take?: (node: HTMLButtonElement | null) => void }} filled in by retry-focus.js, which is loaded by the first press
+ *   of a retry button, so there is nothing to take back before it */
+export const retryWatch = {};
+
 /** @param {HTMLButtonElement | null} node a retry button as it mounts, to take focus back if its load failed again */
 export function takeRetryFocus(node) {
-  if (node) import("./retry-focus.js").then((retry) => retry.take(node));
+  retryWatch.take?.(node);
 }
 
 /** @param {HTMLButtonElement} button @param {() => unknown} onRetry runs the retry from a button without losing focus;

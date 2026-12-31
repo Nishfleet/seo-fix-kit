@@ -10,8 +10,10 @@ const RETRIES = [
   { name: "Try again on a report that didn’t load", address: "report", path: "report", status: 503 }
 ];
 
-for (const retrying of RETRIES) {
-  test(`${retrying.name} keeps focus on the button when the load fails again`, async ({ page, request }, testInfo) => {
+/** @param {(typeof RETRIES)[number]} retrying */
+const keepsFocus =
+  (retrying) =>
+  async ({ page, request }, testInfo) => {
     const email = uniqueEmail(testInfo, "retry-focus");
     await signIn(page, request, email, { look: "new" });
     const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 61 } })).json();
@@ -39,5 +41,16 @@ for (const retrying of RETRIES) {
       release();
       await expect(retry).toBeFocused();
     }
-  });
-}
+  };
+
+for (const retrying of RETRIES)
+  test(`${retrying.name} keeps focus on the button when the load fails again`, keepsFocus(retrying));
+
+test.describe("on a 390px touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test(
+    "Try again on a report that didn’t load keeps focus on the button when the load fails again",
+    keepsFocus(RETRIES[RETRIES.length - 1])
+  );
+});
