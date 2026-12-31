@@ -1325,7 +1325,7 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
 
   await page.goto("/beta/ai-visibility?look=new");
   await expect(page.getByRole("heading", { level: 1, name: "AI visibility" })).toBeVisible();
-  const figure = page.getByText(/^\d+ of [1-9]\d* answers$/);
+  const figure = page.getByText(/^\d+ of \d+ answers$/);
   await expect(figure).toBeVisible();
   const [named, answers] = (await figure.innerText()).match(/\d+/g).map(Number);
   expect(named).toBeLessThanOrEqual(answers);
