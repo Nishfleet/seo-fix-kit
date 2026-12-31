@@ -17,16 +17,15 @@ import { renderOutput } from "../shared/free-tools/render.js";
 
 const status = (result) => /tool-status[^>]*>([^<]*)</.exec(renderOutput(result))[1];
 const texts = (result, level = "error") => result.notes.filter((note) => note.level === level).map((note) => note.text);
+const markupJson = (code) => JSON.parse(code.slice(code.indexOf(">") + 1, code.lastIndexOf("<")));
 const faqResult = (faq) => schemaMarkup({ schemaType: "FAQPage", faq });
 const questions = (faq) =>
-  (JSON.parse(faqResult(faq).code.replace(/^<script[^>]*>|<\/script>$/g, "")).mainEntity ?? []).map((entry) => [
-    entry.name,
-    entry.acceptedAnswer.text
-  ]);
+  (markupJson(faqResult(faq).code).mainEntity ?? []).map((entry) => [entry.name, entry.acceptedAnswer.text]);
 const crumbs = (breadcrumbs) =>
-  JSON.parse(
-    schemaMarkup({ schemaType: "BreadcrumbList", breadcrumbs }).code.replace(/^<script[^>]*>|<\/script>$/g, "")
-  ).itemListElement.map(({ name, item }) => [name, item]);
+  markupJson(schemaMarkup({ schemaType: "BreadcrumbList", breadcrumbs }).code).itemListElement.map(({ name, item }) => [
+    name,
+    item
+  ]);
 
 const SHIP = [
   ["Do you ship?", "Yes, worldwide."],
