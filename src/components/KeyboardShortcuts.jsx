@@ -1,7 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "../lib/router-hooks.js";
 import { Icon } from "./Icon.jsx";
-import { OPEN_JUMP_EVENT, OPEN_SHORTCUTS_EVENT, SEQUENCE_MS, nextIndex, resolveShortcut } from "../lib/shortcuts.js";
+import {
+  OPEN_JUMP_EVENT,
+  OPEN_SHORTCUTS_EVENT,
+  SEQUENCE_MS,
+  nextIndex,
+  resolveShortcut,
+  showReportTab
+} from "../lib/shortcuts.js";
 
 const CommandMenu = lazy(() => import("./CommandMenu.jsx"));
 
@@ -94,11 +101,7 @@ export function KeyboardShortcuts() {
         if (field instanceof HTMLElement) field.focus();
       } else if (action.type === "go") {
         if (action.path) navigate(action.path, { state: { shortcut: true } });
-        else {
-          const tab = document.getElementById(`report-tab-${action.tab}`);
-          if (tab) tab.click();
-          else window.dispatchEvent(new CustomEvent("report:tab", { detail: action.tab }));
-        }
+        else showReportTab(action.tab);
       } else if (action.type === "move") {
         const list = rows();
         const index = nextIndex(list.indexOf(currentRow()), action.step, list.length);
