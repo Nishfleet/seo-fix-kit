@@ -92,3 +92,27 @@ for (const look of ["new", "old"]) {
     expect(cut).toEqual([]);
   });
 }
+
+test("pasted numbered lists and a spreadsheet FAQ are read in the browser", async ({ page }) => {
+  await open(page, "/tools/robots-txt", "new", 1440);
+  const code = page.locator("[data-tool-output] [data-code]");
+  await page.getByLabel("Paths to block").fill("1. /cart\n2) /checkout");
+  await expect(code).toContainText("Disallow: /cart\nDisallow: /checkout");
+  await open(page, "/tools/schema", "new", 1440);
+  await page.getByLabel("Type", { exact: true }).selectOption("FAQPage");
+  await page.getByLabel("Questions and answers").fill("Do you ship?\tYes.\nDo you fit? Yes we do.");
+  await expect(code).toContainText('"name": "Do you fit?"');
+  await expect(code).toContainText('"text": "Yes we do."');
+});
+
+for (const slug of ["meta-tags", "word-counter", "keyword-density", "robots-txt-tester", "schema"]) {
+  test(`Example puts every typed example back into ${slug}`, async ({ page }) => {
+    await open(page, `/tools/${slug}`);
+    const form = page.locator("[data-tool-form]");
+    const typed = () => form.locator("input, textarea").evaluateAll((controls) => controls.map((c) => c.value));
+    const before = await typed();
+    await page.getByRole("button", { name: "Clear" }).click();
+    await page.getByRole("button", { name: "Example" }).click();
+    expect(await typed()).toEqual(before);
+  });
+}

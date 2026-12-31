@@ -270,7 +270,7 @@ function wireTool(root, tool) {
     const values = exampleValues(tool, readValues(form, tool));
     for (const field of tool.fields) {
       const control = form.elements.namedItem(field.name);
-      if (control) control.value = values[field.name];
+      if (control) control.value = values[field.name] || control.defaultValue || "";
     }
     fitAll();
     if (tool.live) {

@@ -20,94 +20,29 @@ export const SERP_LIMITS = {
   descriptionFont: "14px Arial"
 };
 
-/** @type {Record<string, number | undefined>} */
-const ARIAL_WIDTHS = {
-  " ": 0.278,
-  "!": 0.278,
-  '"': 0.355,
-  "#": 0.556,
-  $: 0.556,
-  "%": 0.889,
-  "&": 0.667,
-  "'": 0.191,
-  "(": 0.333,
-  ")": 0.333,
-  "*": 0.389,
-  "+": 0.584,
-  ",": 0.278,
-  "-": 0.333,
-  ".": 0.278,
-  "/": 0.278,
-  ":": 0.278,
-  ";": 0.278,
-  "<": 0.584,
-  "=": 0.584,
-  ">": 0.584,
-  "?": 0.556,
-  "@": 1.015,
-  "[": 0.278,
-  "\\": 0.278,
-  "]": 0.278,
-  "^": 0.469,
-  _: 0.556,
-  "`": 0.333,
-  "{": 0.334,
-  "|": 0.26,
-  "}": 0.334,
-  "~": 0.584,
-  A: 0.667,
-  B: 0.667,
-  C: 0.722,
-  D: 0.722,
-  E: 0.667,
-  F: 0.611,
-  G: 0.778,
-  H: 0.722,
-  I: 0.278,
-  J: 0.5,
-  K: 0.667,
-  L: 0.556,
-  M: 0.833,
-  N: 0.722,
-  O: 0.778,
-  P: 0.667,
-  Q: 0.778,
-  R: 0.722,
-  S: 0.667,
-  T: 0.611,
-  U: 0.722,
-  V: 0.667,
-  W: 0.944,
-  X: 0.667,
-  Y: 0.667,
-  Z: 0.611,
-  a: 0.556,
-  b: 0.556,
-  c: 0.5,
-  d: 0.556,
-  e: 0.556,
-  f: 0.278,
-  g: 0.556,
-  h: 0.556,
-  i: 0.222,
-  j: 0.222,
-  k: 0.5,
-  l: 0.222,
-  m: 0.833,
-  n: 0.556,
-  o: 0.556,
-  p: 0.556,
-  q: 0.556,
-  r: 0.333,
-  s: 0.5,
-  t: 0.278,
-  u: 0.556,
-  v: 0.5,
-  w: 0.722,
-  x: 0.5,
-  y: 0.5,
-  z: 0.5
-};
+/** @type {[number, string][]} */
+const ARIAL_WIDTHS = [
+  [0.278, " !,./:;[\\]Ift"],
+  [0.355, '"'],
+  [0.556, "#$?_Labdeghnopqu"],
+  [0.889, "%"],
+  [0.667, "&ABEKPSVXY"],
+  [0.191, "'"],
+  [0.333, "()-`r"],
+  [0.389, "*"],
+  [0.584, "+<=>~"],
+  [1.015, "@"],
+  [0.469, "^"],
+  [0.334, "{}"],
+  [0.26, "|"],
+  [0.722, "CDHNRUw"],
+  [0.611, "FTZ"],
+  [0.778, "GOQ"],
+  [0.5, "Jcksvxyz"],
+  [0.833, "Mm"],
+  [0.944, "W"],
+  [0.222, "ijl"]
+];
 
 const FULL_WIDTH =
   /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|\p{Extended_Pictographic}/u;
@@ -117,7 +52,7 @@ function charWidth(char) {
   if (/\d/.test(char)) return 0.556;
   if (FULL_WIDTH.test(char)) return 1;
   if (/[\p{Mn}\p{Cf}]/u.test(char)) return 0;
-  return ARIAL_WIDTHS[char] ?? 0.6;
+  return ARIAL_WIDTHS.find(([, chars]) => chars.includes(char))?.[0] ?? 0.6;
 }
 
 /** @param {string} value */
@@ -162,19 +97,64 @@ const clean = (value) =>
     .replace(UNSEEN, "")
     .trim();
 
+const BULLET = /^(?:(?:[-*+•◦▪‣·–—]|\[[ x]?\]|#+)\s+)+/i;
+const MARKER = /^(?:(?:[-*+•◦▪‣·–—]|\[[ x]?\]|\(?\d{1,3}[.)])\s+)+/i;
+const QUOTED_ROW = /^"(?:[^"]|"")*"(\s*,\s*"(?:[^"]|"")*")*\s*,?$/;
+
+/** @param {string} text @param {string} to */
+const unlink = (text, to) => text.replace(/!?\[([^\]]*)\]\(\s*<?([^()\s]*)>?\s*\)/g, to);
+
+/** @param {string} text */
+const unwrap = (text) => text.replace(/[\s,;]+$/, "").replace(/^(["'`“‘])(.*)["'`”’]$/, "$2");
+
 /** @param {unknown} value */
-export function lines(value) {
-  return String(value ?? "")
+export function rows(value) {
+  /** @type {string[]} */
+  const out = [];
+  let barred = false;
+  for (const raw of String(value ?? "")
     .replace(UNSEEN, "")
-    .split(/\r?\n/)
-    .map((line) =>
-      line
-        .trim()
-        .replace(/^[-*•]\s+|[\s,;]+$/g, "")
-        .replace(/^(["'])(.*)\1$/, "$2")
-    )
+    .replace(/[^\S\t\r\n]/g, " ")
+    .split(/\r\n?|\n/)) {
+    let line = raw.trim().replace(/<(https?:\/\/[^<>\s]*)>/gi, "$1");
+    if (/^[|:\s-]*---[|:\s-]*$/.test(line)) {
+      if (barred && line.includes("|")) out.pop();
+      continue;
+    }
+    const piped = /^\|(.*)\|$/.exec(line);
+    const cells = piped
+      ? piped[1].split("|")
+      : QUOTED_ROW.test(line)
+        ? /** @type {string[]} QUOTED_ROW found a cell */ (line.match(/"(?:[^"]|"")*"/g)).map((cell) =>
+            cell.slice(1, -1).replace(/""/g, '"')
+          )
+        : line.split("\t");
+    if (piped || cells.length > 1)
+      line = cells
+        .map((cell) => cell.trim())
+        .filter(Boolean)
+        .join(" | ");
+    barred = line.includes("|");
+    if (line) out.push(line);
+  }
+  return out;
+}
+
+/** @param {unknown} value @param {string} [link] */
+export function lines(value, link = "$2") {
+  return rows(value)
+    .map((line) => unwrap(unlink(line.replace(MARKER, ""), link)))
     .filter((line) => line && !line.startsWith("#"));
 }
+
+/** @param {unknown} value */
+const prose = (value) =>
+  unlink(clean(value), "$1")
+    .replace(/\*\*|^#+\s+/g, "")
+    .replace(/\s+/g, " ");
+
+/** @param {unknown} value */
+const counted = (value) => unlink(String(value ?? ""), "$1").replace(/^\s*\d{1,3}[.)]\s+/gm, "");
 
 /** @param {unknown} value */
 const escapeAttr = (value) =>
@@ -256,11 +236,11 @@ const result = ({
 });
 
 /** @param {string} text @returns {ToolNote} */
-const warn = (text) => ({ level: "warn", text });
+export const warn = (text) => ({ level: "warn", text });
 /** @param {string} text @returns {ToolNote} */
-const error = (text) => ({ level: "error", text });
+export const error = (text) => ({ level: "error", text });
 /** @param {string} text @returns {ToolNote} */
-const info = (text) => ({ level: "info", text });
+export const info = (text) => ({ level: "info", text });
 
 /** @param {string} label @param {string} value @param {{ min: number, max: number }} limits */
 function lengthNotes(label, value, { min, max }) {
@@ -296,7 +276,7 @@ const addressNotes = (typed, oneEach = true) =>
     .filter(isAbsoluteUrl)
     .flatMap((url) => {
       if (hostDoubt(url)) return [warn(`Check "${url}": its website name looks mistyped.`)];
-      if (/[,;]$/.test(url) || (oneEach && /[\s|]/.test(url)))
+      if (/[,;]$|,(\d{3}$|[A-Z])/.test(url) || (oneEach && /[\s|]/.test(url)))
         return [warn(`Check "${url}": it has an extra space, | or separator.`)];
       return [];
     })
@@ -308,8 +288,17 @@ const extraText = (line, url) =>
     ? `"${line}" has extra text after the URL. Write a space as %20 and | as %7C.`
     : "";
 
-/** @param {string} line */
-const twoAddresses = (line) => error(`"${line}" has two addresses on one line, so it was left out.`);
+/** @param {string} line @param {RegExp} [extra] */
+function listFault(line, extra = /[\s|]/) {
+  if (TWO_ADDRESSES.test(line)) return `"${line}" has two addresses on one line, so it was left out.`;
+  return isAbsoluteUrl(line) && extra.test(line) ? extraText(line, line) : "";
+}
+
+/** @param {unknown[]} typed */
+const columnNotes = (...typed) =>
+  typed.some((value) => clean(value).includes("\t"))
+    ? [warn("A field holds a tab, so it may hold two spreadsheet columns. Check it.")]
+    : [];
 
 /** @param {string} line @param {string} what */
 function joinedFault(line, what) {
@@ -337,13 +326,13 @@ function twitterHandle(value) {
 
 /** @param {ToolValues} values */
 export function metaTags(values) {
-  const title = clean(values.title);
-  const description = clean(values.description);
+  const title = prose(values.title);
+  const description = prose(values.description);
   const typedUrl = clean(values.url);
   const typedImage = clean(values.image);
   const url = absoluteOnly(typedUrl);
   const image = absoluteOnly(typedImage);
-  const siteName = clean(values.siteName);
+  const siteName = prose(values.siteName);
   const twitter = twitterHandle(values.twitterHandle);
   const robots = clean(values.robots) || "index, follow";
   const head = [
@@ -370,7 +359,8 @@ export function metaTags(values) {
     ...urlNote("canonical URL", typedUrl),
     ...urlNote("image URL", typedImage),
     ...addressNotes([typedUrl, typedImage]),
-    ...twitter.notes
+    ...twitter.notes,
+    ...columnNotes(values.title, values.description)
   ];
   if (!typedUrl) notes.push(warn("Add the page's canonical URL so search engines know which address to index."));
   if (!typedImage) notes.push(info("Add a share image (1200 × 630 px) so links look good on social apps and chat."));
@@ -387,12 +377,12 @@ export function metaTags(values) {
 
 /** @param {ToolValues} values @param {TextMeasure} [measure] */
 export function serpPreview(values, measure = estimateTextWidth) {
-  const title = clean(values.title);
-  const description = clean(values.description);
+  const title = prose(values.title);
+  const description = prose(values.description);
   const url = clean(values.url);
   const titleWidth = measure(title, SERP_LIMITS.titleFont);
   const descriptionWidth = measure(description, SERP_LIMITS.descriptionFont);
-  const notes = [];
+  const notes = columnNotes(values.title, values.description);
   if (!title) notes.push(error("Add a title."));
   else if (titleWidth > SERP_LIMITS.titlePx)
     notes.push(
@@ -453,13 +443,14 @@ function previewImage(image, pageUrl) {
 
 /** @param {ToolValues} values */
 export function openGraph(values) {
-  const title = clean(values.title);
-  const description = clean(values.description);
+  const title = prose(values.title);
+  const description = prose(values.description);
   const typedUrl = clean(values.url);
   const typedImage = clean(values.image);
   const url = absoluteOnly(typedUrl);
   const image = absoluteOnly(typedImage);
-  const imageAlt = clean(values.imageAlt);
+  const imageAlt = prose(values.imageAlt);
+  const siteName = prose(values.siteName);
   const locale = clean(values.locale).replace(
     /^([a-z]{2,3})[-_]([a-z]{2})$/i,
     (_, language, region) => `${language.toLowerCase()}_${region.toUpperCase()}`
@@ -471,7 +462,7 @@ export function openGraph(values) {
     `<meta property="og:title" content="${escapeAttr(title)}" />`,
     description && `<meta property="og:description" content="${escapeAttr(description)}" />`,
     url && `<meta property="og:url" content="${escapeAttr(url)}" />`,
-    clean(values.siteName) && `<meta property="og:site_name" content="${escapeAttr(clean(values.siteName))}" />`,
+    siteName && `<meta property="og:site_name" content="${escapeAttr(siteName)}" />`,
     /^[a-z]{2,3}_[A-Z]{2}$/.test(locale) && `<meta property="og:locale" content="${locale}" />`,
     image && `<meta property="og:image" content="${escapeAttr(image)}" />`,
     image && imageAlt && `<meta property="og:image:alt" content="${escapeAttr(imageAlt)}" />`,
@@ -481,7 +472,7 @@ export function openGraph(values) {
     description && `<meta name="twitter:description" content="${escapeAttr(description)}" />`,
     image && `<meta name="twitter:image" content="${escapeAttr(image)}" />`
   ].filter(Boolean);
-  const notes = [];
+  const notes = columnNotes(values.title, values.description);
   if (!title) notes.push(error("Add a title."));
   else if (charCount(title) > 70)
     notes.push(warn(`The title is ${charCount(title)} characters. Most apps cut it around 60 to 70.`));
@@ -533,17 +524,40 @@ function splitPair(line) {
   return index === -1 ? [line.trim(), ""] : [line.slice(0, index).trim(), line.slice(index + 1).trim()];
 }
 
+const ASKS = /[?？؟]["'”’)]*$/;
+const ASKED = /^(?:q|question)\s*(?:\d*\s*:|\d+[.)])\s*/i;
+const ANSWERED = /^(?:a|answer)\s*(?:\d*\s*:|\d+[.)])\s*/i;
+
 /** @param {unknown} text */
 export function parseFaq(text) {
-  /** @type {{ q: string, a: string }[]} */
+  /** @type {{ q: string, a: string, also?: string }[]} */
   const entries = [];
-  for (const line of String(text ?? "").split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    if (/[?？؟]$/.test(trimmed) || !entries.length) entries.push({ q: trimmed, a: "" });
+  let paired = false;
+  const all = rows(text).map((row) => unlink(row, "$1 ($2)").replace(/\*\*/g, "").replace(BULLET, ""));
+  const block = all.some((line) => ASKS.test(line) || ASKED.test(line.replace(MARKER, "")));
+  for (const line of all) {
+    const bare = unwrap(line.replace(MARKER, ""));
+    if (/^(q|question)s?( \| |,\s*)(a|answer)s?$/i.test(bare)) continue;
+    const last = entries.at(-1);
+    const asked = ASKED.exec(bare);
+    const answered = last && ANSWERED.exec(bare);
+    const pair =
+      (!ASKS.test(bare) && /^("?)(.*?[?？؟])\1\s*[|,]\s*()(.+)$/.exec(bare)) ||
+      ((!block || paired) && /^()(.*?[?？؟])()\s+(.+)$/.exec(bare)) ||
+      ((!block || paired) && /^()(.*?)() \| (.+)$/.exec(bare));
+    if (asked) {
+      const [q, ...a] = bare.slice(asked[0].length).split(/\s+(?:a|answer)\s*\d*\s*:\s*/i);
+      entries.push({ q, a: a.join(" ") });
+    } else if (last && !last.q) last.q = bare;
+    else if (pair && !answered) {
+      paired = true;
+      const answer = unwrap(pair[4]);
+      entries.push({ q: pair[2], a: pair[4].startsWith('"') ? answer.replace(/""/g, '"') : answer });
+    } else if (!last || (!answered && (paired || ASKS.test(bare)))) entries.push({ q: bare, a: "" });
     else {
-      const last = /** @type {{ q: string, a: string }} the test above found entries */ (entries.at(-1));
-      last.a = `${last.a} ${trimmed}`.trim();
+      const more = answered ? bare.slice(answered[0].length) : line;
+      if (!answered && last.a && /[?？؟]\s/.test(more)) last.also ??= more;
+      last.a = `${last.a} ${more}`.trim();
     }
   }
   return entries;
@@ -617,15 +631,15 @@ const postalAddress = (values) => ({
 /** @param {ToolValues} values */
 export function schemaMarkup(values) {
   const type = clean(values.schemaType) || "Organization";
-  const name = clean(values.name);
+  const name = prose(values.name);
   const typedUrl = clean(values.url);
   const typedImage = clean(values.image);
   const url = absoluteOnly(typedUrl);
   const image = absoluteOnly(typedImage);
-  const description = clean(values.description);
+  const description = prose(values.description);
   const profiles = lines(values.sameAs);
-  const sameAs = profiles.filter((link) => isAbsoluteUrl(link) && !TWO_ADDRESSES.test(link));
-  const notes = [];
+  const sameAs = profiles.filter((link) => isAbsoluteUrl(link) && !listFault(link));
+  const notes = columnNotes(values.name, values.description);
   let data;
   let incomplete = false;
   /** @param {string} text */
@@ -712,7 +726,17 @@ export function schemaMarkup(values) {
       };
       if (!faq.some(({ a }) => a)) incomplete = true;
       if (!faq.length) notes.push(error("Add at least one question and answer."));
-      for (const { q, a } of faq) if (!a) notes.push(error(`"${q}" has no answer and was left out.`));
+      for (const { q, a, also } of faq) {
+        if (!a) notes.push(error(`"${q}" has no answer and was left out.`));
+        else if (!ASKS.test(q) || /^\[|\|/.test(q + a))
+          notes.push(
+            warn(`Check "${q}". The question should be on its own and end in ?, with only the answer after it.`)
+          );
+        if (also)
+          notes.push(
+            warn(`"${also}" was read as part of an answer. A new question goes on its own line, ending in ?.`)
+          );
+      }
       notes.push(
         info(
           "Google stopped showing FAQ rich results on 7 May 2026. The markup still helps Google, Bing and AI answer engines read your questions and answers."
@@ -721,11 +745,13 @@ export function schemaMarkup(values) {
       break;
     }
     case "BreadcrumbList": {
-      const crumbs = lines(values.breadcrumbs).map((line) => {
-        const [crumbName, item] = splitPair(line);
-        const fault = joinedFault(line, "name") || nameless(line) || extraText(line, item);
-        return [crumbName, fault ? "" : item, fault];
-      });
+      const crumbs = lines(values.breadcrumbs, "$1 | $2")
+        .flatMap((line) => (/\||:\/\//.test(line) ? line : line.split(/\s+[>›»]\s+/)))
+        .map((line) => {
+          const [crumbName, item] = splitPair(line);
+          const fault = joinedFault(line, "name") || nameless(line) || extraText(line, item);
+          return [crumbName, fault ? "" : item, fault];
+        });
       data = {
         "@type": "BreadcrumbList",
         itemListElement: crumbs.map(([crumbName, item], index) => ({
@@ -826,9 +852,11 @@ export function schemaMarkup(values) {
     ["image URL", typedImage]
   ])
     notes.push(...urlNote(label, value));
-  for (const link of profiles)
-    if (TWO_ADDRESSES.test(link)) notes.push(twoAddresses(link));
+  for (const link of profiles) {
+    const fault = listFault(link);
+    if (fault) notes.push(error(fault));
     else if (!isAbsoluteUrl(link)) notes.push(badAddress(`Profile link "${link}"`, link));
+  }
   notes.push(...addressNotes([typedUrl, typedImage, type === "Article" && values.authorUrl, ...sameAs]));
   for (const key of ["datePublished", "dateModified", "startDate", "endDate"]) {
     const value = clean(values[key]);
@@ -877,8 +905,9 @@ export function robotsTxt(values) {
     .map((line) => line.replace(/^sitemap\s*:\s*/i, ""))
     .filter(Boolean);
   const sitemaps = typedSitemaps.flatMap((url) => {
-    if (!TWO_ADDRESSES.test(url)) return [isAbsoluteUrl(url) ? new URL(url).href : url];
-    notes.push(twoAddresses(url));
+    const fault = listFault(url);
+    if (!fault) return [isAbsoluteUrl(url) ? new URL(url).href : url];
+    notes.push(error(fault));
     return [];
   });
   /** @type {{ allow: string[], disallow: string[] }} */
@@ -890,7 +919,7 @@ export function robotsTxt(values) {
       const rest = line.slice(directive?.[0].length).replace(/\s#.*/, "").trim();
       const parts = rest.split(/["']?[\s,;|]+["']?/);
       for (const typed of parts.every((part) => /^([/*]|https?:)/i.test(part)) ? parts : [rest]) {
-        if (!BROKEN_SCHEME.test(typed) && /[\s,;|>]\*?\/|[\s,;|]https?:|[,;]\s|<|^[a-z-]+:\s/i.test(typed)) {
+        if (!BROKEN_SCHEME.test(typed) && /[\s,;|>]\*?\/|\s\||[\s,;|]https?:|[,;]\s|<|^[a-z-]+:\s/i.test(typed)) {
           notes.push(error(`"${typed}" was left out. Write one per line.`));
           continue;
         }
@@ -920,7 +949,7 @@ export function robotsTxt(values) {
   const blocked = [
     ...(values.aiSearch === "block" ? AI_SEARCH_BOTS : []),
     ...(values.aiTraining === "block" ? AI_TRAINING_BOTS : []),
-    ...lines(values.customBlocked).flatMap((line) => {
+    ...lines(values.customBlocked, "$1").flatMap((line) => {
       const rest = line.replace(/^user-agent\s*:|\s#.*/gi, "").trim();
       const names = /[/(:<]/.test(rest) ? [rest] : rest.split(/["']?\s*[,;|]\s*["']?|(?<=bot)\s+(?=\S*bot)/i);
       return names.filter((name) => {
@@ -934,6 +963,8 @@ export function robotsTxt(values) {
   ];
   if (blocked.length)
     groups.push(`${[...new Set(blocked)].map((bot) => `User-agent: ${bot}`).join("\n")}\nDisallow: /`);
+  if (/\t|^\s*\|/m.test(String(values.customBlocked ?? "")))
+    notes.push(warn("Every table cell was read as a crawler name. Check the list."));
   if (blockAll) notes.push(error("This blocks every search engine from the whole site. Use it only on staging sites."));
   for (const sitemap of sitemaps) if (!isAbsoluteUrl(sitemap)) notes.push(badAddress(`Sitemap "${sitemap}"`, sitemap));
   notes.push(...addressNotes(typedSitemaps, false));
@@ -1064,7 +1095,7 @@ function testedPath(typed) {
 export function robotsTest(values) {
   const groups = parseRobots(values.robots);
   const agent = clean(values.userAgent) || "Googlebot";
-  const path = testedPath(clean(values.path));
+  const path = testedPath(lines(values.path).join(" "));
   if (!path)
     return result({
       empty: !clean(values.robots),
@@ -1072,6 +1103,16 @@ export function robotsTest(values) {
     });
   const { allowed, winner, matchedAgent, usageToken } = agentDecision(groups, agent, path);
   const notes = [];
+  const ignored = String(values.robots ?? "")
+    .split(/\r\n?|\n/)
+    .map((line) => line.replace(/#.*/, "").trim())
+    .filter((line) => line && !/^[A-Za-z-]+\s*:/.test(line));
+  if (ignored.length)
+    notes.push(
+      warn(
+        `"${ignored[0]}" is not a robots.txt rule, so it was ignored, as crawlers would${ignored.length > 1 ? `. Lines like this: ${ignored.length}` : ""}.`
+      )
+    );
   if (usageToken)
     notes.push(
       info(
@@ -1102,7 +1143,7 @@ export function robotsTest(values) {
 
 /** @param {string} line */
 function llmsLink(line) {
-  const markdown = /^\[([^\]]*)\]\(([^)]*)\)\s*(?::\s*(.*))?$/.exec(line);
+  const markdown = /^\[([^\]]*)\]\(([^)]*)\)\s*(?:[:|–—-]\s*(.*))?$/.exec(line);
   if (markdown) return { title: markdown[1] || markdown[2], url: markdown[2], note: markdown[3] || "" };
   if (isAbsoluteUrl(line) && !line.includes("|")) return { title: line, url: line, note: "" };
   const [title, rest] = splitPair(line);
@@ -1112,8 +1153,8 @@ function llmsLink(line) {
 
 /** @param {ToolValues} values */
 export function llmsTxt(values) {
-  const name = clean(values.siteName);
-  const summary = clean(values.summary).replace(/\s+/g, " ");
+  const name = prose(values.siteName);
+  const summary = prose(clean(values.summary).replace(/^>\s*/gm, ""));
   const details = clean(values.details).replace(/^#{1,6}[ \t]+(.+?)[ \t#]*$/gm, "**$1**");
   const out = [`# ${name || "Your site"}`, ""];
   if (summary) out.push(`> ${summary}`, "");
@@ -1130,10 +1171,7 @@ export function llmsTxt(values) {
     sectionLinks = 0;
     sectionLeft = 0;
   };
-  for (const line of String(values.links ?? "")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)) {
+  for (const line of rows(values.links)) {
     if (line.startsWith("#")) {
       const heading = line.replace(/^#+\s*/, "");
       if (!heading) continue;
@@ -1149,7 +1187,7 @@ export function llmsTxt(values) {
       sectionStart = out.length;
       out.push("## Docs", "");
     }
-    const entry = line.replace(/^[-*+]\s+/, "");
+    const entry = unwrap(line.replace(MARKER, "").replace(/\*\*/g, ""));
     const { title, url, note } = llmsLink(entry);
     const fault = extraText(entry, url) || (isAbsoluteUrl(url) ? "" : joinedFault(entry, "title"));
     if (fault || !isAbsoluteUrl(url)) {
@@ -1263,7 +1301,7 @@ function hreflangEntry(typed, url, barred = "") {
 
 /** @param {ToolValues} values */
 export function hreflang(values) {
-  const entries = lines(values.entries).map((line) => {
+  const entries = lines(values.entries, "$1 | $2").map((line) => {
     const [code, url] = splitPair(line);
     return hreflangEntry(code, url, hreflangShape(line, code, url));
   });
@@ -1381,10 +1419,10 @@ function withQuery(url, query) {
 export function parseRedirects(text, defaultStatus = "301") {
   return lines(text).map((line) => {
     const apache = /^redirect(permanent|temp)?\s+(?:(30[1278]|permanent|temp)\s+)?(?=\/)/i.exec(line);
-    const rest = line.slice(apache?.[0].length).replace(/\s*([-=]+>|→|\|)\s*(?=["']?(\/|https?:))/g, " ");
+    const rest = line.slice(apache?.[0].length).replace(/\s*([-=]+>|→|\|)\s*(?=["'“]?(\/|https?:|30[1278]\b))/g, " ");
     let parts = rest.split(/\s+/);
     if (parts.length === 1) parts = rest.split(",");
-    parts = parts.map((part) => part.replace(/^[,;"']+|[,;"']+$/g, "")).filter(Boolean);
+    parts = parts.map((part) => part.replace(/^[,;"'“”‘’`]+|[,;"'“”‘’`]+$/g, "")).filter(Boolean);
     if (/^30[1278]$/.test(parts[0])) parts.push(/** @type {string} */ (parts.shift()));
     if (apache)
       parts.splice(2, 0, (apache[2] || apache[1] || "temp").replace(/permanent/i, "301").replace(/temp/i, "302"));
@@ -1735,7 +1773,8 @@ export function sitemapXml(values) {
   const date = isoDate(typed);
   const lastmod = date && (!date.time || date.zone) ? date.text : "";
   const notes = [];
-  const loc = (/** @type {string} */ url) => (TWO_ADDRESSES.test(url) ? "" : sitemapLoc(url));
+  const fault = (/** @type {string} */ url) => listFault(url, /\|/);
+  const loc = (/** @type {string} */ url) => (fault(url) ? "" : sitemapLoc(url));
   const skipped = urls.filter((url) => !loc(url));
   const locs = urls.map(loc).filter(Boolean);
   const unique = [...new Set(locs)];
@@ -1744,18 +1783,17 @@ export function sitemapXml(values) {
       warn(`Removed ${locs.length - unique.length} duplicate URL${locs.length - unique.length === 1 ? "" : "s"}.`)
     );
   for (const url of skipped.slice(0, 5))
-    notes.push(
-      TWO_ADDRESSES.test(url) ? twoAddresses(url) : badAddress(`"${url}"`, url, undefined, ", so it was left out")
-    );
+    notes.push(fault(url) ? error(fault(url)) : badAddress(`"${url}"`, url, undefined, ", so it was left out"));
   notes.push(...addressNotes(urls.filter(loc), false));
   if (skipped.length)
     notes.push(
       warn(`${skipped.length} line${skipped.length === 1 ? "" : "s"} skipped. Only full http(s) URLs go in the file.`)
     );
-  const encoded = urls.filter((url) => loc(url) && UNSAFE_IN_LOC.test(url)).length;
+  const unsafe = urls.filter((url) => loc(url) && UNSAFE_IN_LOC.test(url));
+  const encoded = unsafe.length;
   if (encoded)
     notes.push(
-      info(
+      (unsafe.some((url) => /\s/.test(url)) ? warn : info)(
         `${encoded} URL${encoded === 1 ? " has" : "s have"} spaces or other unsafe characters, so ${encoded === 1 ? "it is" : "they are"} percent-encoded in the file. Link to the encoded address too.`
       )
     );
@@ -1801,7 +1839,11 @@ export function utmLink(values) {
     ["utm_campaign", values.campaign],
     ["utm_term", values.term],
     ["utm_content", values.content]
-  ]).map(([key, value]) => [key, values.lowercase === false ? clean(value) : clean(value).toLowerCase()]);
+  ]).map(([key, value]) => {
+    const bare = unwrap(clean(value)).replace(/^(utm_)?(source|medium|campaign|term|content)\s*[:=]\s*/i, "");
+    return [key, values.lowercase === false ? bare : bare.toLowerCase()];
+  });
+  notes.push(...columnNotes(values.source, values.medium, values.campaign, values.term, values.content));
   if (!isAbsoluteUrl(base)) {
     const fault = addressFault(base, "");
     const need = fault ? `The page address ${fault}.` : "Add the full page address, starting with https://.";
@@ -1853,8 +1895,10 @@ const SENTENCE_END = /(?<=[。！？｡।॥؟۔])|(?<=[.!?…]["'”’)\]]*)(
 /** @param {ToolValues} values */
 export function wordCount(values) {
   const text = String(values.text ?? "");
-  const list = words(text);
-  const sentences = text.split(SENTENCE_END).filter((part) => /[\p{L}\p{N}]/u.test(part)).length;
+  const list = words(counted(text));
+  const sentences = counted(text)
+    .split(SENTENCE_END)
+    .filter((part) => /[\p{L}\p{N}]/u.test(part)).length;
   const paragraphs = text.split(/\n\s*\n/).filter((p) => p.trim()).length;
   const longest = list.reduce((max, word) => (word.length > max.length ? word : max), "");
   const average = sentences ? (list.length / sentences).toFixed(1) : "0";
@@ -1891,7 +1935,7 @@ export const DENSITY_MIN_WORDS = 80;
 
 /** @param {ToolValues} values */
 export function keywordDensity(values) {
-  const list = words(values.text);
+  const list = words(counted(values.text));
   const total = list.length;
   const notes = [];
   /** @param {number} size */
@@ -1977,21 +2021,22 @@ function domainEntry(typed) {
 /** @param {ToolValues} values */
 export function disavow(values) {
   const notes = [];
-  const empty = !lines(values.entries).length;
+  const typedLines = lines(values.entries);
+  const empty = !typedLines.length;
   const out = [];
   const seen = new Set();
-  for (const line of lines(values.entries)) {
+  for (const line of typedLines) {
     const asDomain = /^domain:/i.test(line);
     const typed = asDomain ? line.slice(7).trim() : line;
     const url = !asDomain && isAbsoluteUrl(typed);
+    const fault = listFault(typed);
     let entry = "";
-    if (url && !TWO_ADDRESSES.test(typed))
-      entry = values.mode === "domain" ? domainEntry(typed) : typed.replace(/\s/g, percentEncode);
+    if (url && !fault) entry = values.mode === "domain" ? domainEntry(typed) : typed;
     else if (asDomain || !/[/?#@]/.test(typed)) entry = domainEntry(typed);
     if (!entry) {
       notes.push(
-        TWO_ADDRESSES.test(typed)
-          ? twoAddresses(line)
+        fault
+          ? error(fault)
           : error(
               `"${line}" is not a URL or domain, so it was left out.${/[\s,;|]/.test(line) ? " Write one per line." : meant(typed)}`
             )

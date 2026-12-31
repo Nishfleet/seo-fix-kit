@@ -1,5 +1,5 @@
 import { hasNoindex, mayBeGeneralNoindex } from "../robots-directives.js";
-import { agentDecision, parseRobots } from "./generators.js";
+import { agentDecision, error, info, parseRobots, warn } from "./generators.js";
 import { LIVE_HEADERS } from "./live-slugs.js";
 
 /** @typedef {import("./generators.js").ToolValues} ToolValues */
@@ -10,12 +10,6 @@ import { LIVE_HEADERS } from "./live-slugs.js";
 /** @typedef {{ off?: boolean, reason?: string, scope?: string, metrics?: Record<string, number | null | undefined> }} LiveCrux */
 /** @typedef {{ error?: string, botWall?: boolean, wallText?: string, wallHref?: string, limited?: boolean, server?: boolean, invalid?: boolean, url?: string, finalUrl: string, status: number, chain?: { status: number, from: string, to: string }[], headers?: Record<string, string | undefined>, page?: LivePage, robotsTxt?: string, aiFirewall?: Record<string, string>, aiNotes?: LiveNote[], aiWalled?: string, crux?: LiveCrux | null }} LiveToolData */
 
-/** @param {string} text @returns {LiveNote} */
-const warn = (text) => ({ level: "warn", text });
-/** @param {string} text @returns {LiveNote} */
-const error = (text) => ({ level: "error", text });
-/** @param {string} text @returns {LiveNote} */
-const info = (text) => ({ level: "info", text });
 /** @param {string} text @returns {LiveNote} */
 const didNotRun = (text) => ({ level: "fail", text });
 /** @param {string} text @returns {LiveNote} */

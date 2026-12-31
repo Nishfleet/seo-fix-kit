@@ -155,7 +155,6 @@ test("the robots.txt tester still reads paths that contain dots", () => {
 test("an hreflang line with no | between the code and the URL is told where to put it", () => {
   for (const [line, fixed] of [
     ["en https://example.com/", "en | https://example.com/"],
-    ["en-GB\thttps://example.com/uk/", "en-GB | https://example.com/uk/"],
     ["en, https://example.com/", "en | https://example.com/"],
     ["en: https://example.com/", "en | https://example.com/"],
     ["en=https://example.com/", "en | https://example.com/"],

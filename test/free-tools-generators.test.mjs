@@ -321,7 +321,7 @@ test("sitemap: unsafe characters in an address are percent-encoded and XML-escap
   assert.equal(result.code.match(/<url>/g).length, 2);
   assert.ok(has(result, "warn", /^2 lines skipped\./));
   assert.ok(has(result, "error", /"not-a-url" must be a full URL, so it was left out/));
-  assert.ok(has(result, "info", /2 URLs have spaces or other unsafe characters, so they are percent-encoded/));
+  assert.ok(has(result, "warn", /2 URLs have spaces or other unsafe characters, so they are percent-encoded/));
   const html = renderOutput(sitemapXml({ urls: "not-a-url\nalso wrong" }));
   assert.match(html, /data-copy disabled>Copy</);
   assert.match(html, /data-download="sitemap\.xml" disabled>Download</);
