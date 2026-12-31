@@ -160,14 +160,15 @@ const isHost = (value) => isAbsoluteUrl(value) || domainEntry(value.replace(/^do
 
 /** @param {RegExp} names @param {(value: string) => unknown} ok @param {Partial<Column>} [more] @returns {Column} */
 const column = (names, ok, more) => ({ names, ok, ...more });
-const ADDRESS_NAMES = /^(?!.*(target|redirect|canonical|title)).*(url|address|loc|link|page|profile|site|domain|href)/i;
+const ADDRESS_NAMES =
+  /^((top|referring|linking|source|final|landing|profile|sitemap|page|social|web) )*(urls?|address(es)?|loc|links?|pages?|domains?|sites?|hrefs?|profiles?|websites?)$/i;
 const ADDRESS = column(ADDRESS_NAMES, isAbsoluteUrl);
 const ADDRESSES = [ADDRESS];
 const DISAVOWED = [column(ADDRESS_NAMES, isHost)];
-const PATHS = [column(/path|url|address|page|allow/i, isPath)];
+const PATHS = [column(/^((url|page) )?(paths?|urls?|address(es)?|pages?|(dis)?allow(ed)?)$/i, isPath)];
 const CRAWLERS = [
   column(
-    /^((user.?)?agent|(ro)?bot|crawler|name)s?\b/i,
+    /^(user[ _-]?agent|agent|(ro)?bot|crawler|name)s?( name)?$/i,
     (value) => /^\S*(bot|spider|crawl|gpt|agent|-user|-extended)\S*$/i.test(value),
     {
       anyText: true
@@ -175,19 +176,27 @@ const CRAWLERS = [
   )
 ];
 const REDIRECT_COLUMNS = [
-  column(/^(?!.*(target|new|dest|final|redirect.?(ur|to))).*(old|from|source|original|address|url|path|link)/i, isPath),
-  column(/new|^to\b|target|dest|redirect|final/i, isPath),
-  column(/status|code|type|http/i, (value) => /^3\d\d$/.test(value), { optional: true })
+  column(/^(((old|from|source|original) ?)?(url|path|address|page|link)|old|from|source|redirect from)$/i, isPath),
+  column(/^(new|to|target|destination|redirect(ed)?|final)( to)?( ?(url|uri|path|address|page|link))?$/i, isPath),
+  column(/^((http|status|redirect) )?(status|code|type)( code)?$/i, (value) => /^3\d\d$/.test(value), {
+    optional: true
+  })
 ];
 const LANGUAGE_COLUMNS = [
-  column(/lang|locale|code/i, (value) => HREFLANG_PATTERN.test(normalizeHreflang(value))),
+  column(/^((html )?hreflang|lang(uage)?|locale)( code)?( 1)?$|^code$/i, (value) =>
+    HREFLANG_PATTERN.test(normalizeHreflang(value))
+  ),
   ADDRESS
 ];
 const NAME_NAMES = /^(page )?(name|title|label|breadcrumb|anchor)( text| 1)?$/i;
 const PROSE = { optional: true, loose: true };
 const CRUMB_COLUMNS = [column(NAME_NAMES, isText, { loose: true }), { ...ADDRESS, optional: true }];
-const LINK_COLUMNS = [column(NAME_NAMES, isText, PROSE), ADDRESS, column(/note|desc|summary/i, isText, PROSE)];
-const FAQ_COLUMNS = [/question/i, /answer/i].map((names) => column(names, Boolean, { loose: true }));
+const LINK_COLUMNS = [
+  column(NAME_NAMES, isText, PROSE),
+  ADDRESS,
+  column(/^((meta )?description|note|desc|summary)s?( 1)?$/i, isText, PROSE)
+];
+const FAQ_COLUMNS = [/^(faq )?questions?$/i, /^answers?$/i].map((names) => column(names, Boolean, { loose: true }));
 
 /** @param {string} cell */
 const bare = (cell) => unwrap(unlink(plain(cell.trim()).replace(MARKER, ""), "$2"));
@@ -278,7 +287,7 @@ export function rows(value, columns, notes = []) {
     labels.length > 0 &&
     (ruled ||
       labels.every((name) => COLUMN.test(name)) ||
-      (labels.every((name) => name.length < 40 && !/[?:\/]|\.\w/.test(name)) &&
+      (labels.every((name) => name.length < 40 && !/[?:/]|\.\w/.test(name)) &&
         labels.some((name) => columns?.some(({ names, optional }) => !optional && names.test(name)))));
   if (headed) all.splice(all.indexOf(top), 1);
   const body = headed ? data.slice(1) : data;

@@ -267,3 +267,17 @@ test("columns are read in either order", () => {
   for (const rules of ["New URL,Old URL\n/new,/old", "To,From\n/new,/old", "/old\t301\t/new\n/a\t301\t/b"])
     assert.match(redirects({ rules }).code, /RewriteRule \^old\$ \/new /, rules);
 });
+
+test("a line is a header only when a whole column name matches, and a file with no URL cannot be used", () => {
+  for (const urls of ["not-a-url\nalso wrong", "my homepage\nalso wrong", "see the link\nalso wrong"]) {
+    const result = sitemapXml({ urls });
+    assert.ok(
+      result.notes.some((note) => note.text.startsWith("2 lines skipped.")),
+      urls
+    );
+    assert.match(renderOutput(result), /data-copy disabled>/, urls);
+    assert.match(renderOutput(result), /data-download="sitemap\.xml" disabled>/, urls);
+  }
+  for (const urls of ["URL", "URL\nalso wrong"])
+    assert.match(renderOutput(sitemapXml({ urls })), /data-copy disabled>/, urls);
+});
