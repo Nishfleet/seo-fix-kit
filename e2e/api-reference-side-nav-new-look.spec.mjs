@@ -21,7 +21,7 @@ test.describe("API reference endpoint list with the preview script blocked", () 
     await expect(nav).toBeVisible();
     const operations = await page.locator("main article.api-op").count();
     expect(operations).toBeGreaterThan(100);
-    await expect(nav.locator("li[data-filter-item] a")).toHaveCount(operations);
+    await expect(nav.locator("details[data-filter-group] li[data-filter-item] a")).toHaveCount(operations);
     await expect(nav.locator("details[data-filter-group]")).toHaveCount(
       await page.locator("main section[id^='tag-']").count()
     );
