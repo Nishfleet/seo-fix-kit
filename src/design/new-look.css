@@ -297,6 +297,15 @@
   }
 }
 
+/* Every item of a menu or of the search results is a phone target of its own, whatever row height its menu draws on a
+   desktop. */
+@media (max-width: 860px), (pointer: coarse) {
+  :root[data-look="new"]
+    :is(.table-export-button, .page-table-columns label, .rnl-pill-option, .aiv-menu button, .command-nl-option) {
+    min-height: 40px !important;
+  }
+}
+
 :root[data-look="new"] .app-shell :is(.settings-hint > summary) {
   margin: calc(-1 * var(--icon-target-reach)) !important;
   padding: var(--icon-target-reach) !important;

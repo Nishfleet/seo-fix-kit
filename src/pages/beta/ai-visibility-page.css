@@ -677,6 +677,34 @@
   gap: 4px;
 }
 
+/* The line about silent engines is one line or two; a narrow card keeps room for two either way. */
+:root[data-look="new"] .aiv-nl-figure {
+  container-type: inline-size;
+}
+
+@container (max-width: 600px) {
+  :root[data-look="new"] .aiv-nl-figure > .nl-caption {
+    min-height: 2lh;
+  }
+}
+
+:root[data-look="new"] .aiv-nl-named-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-look="new"] .aiv-nl-named-body > div {
+  grid-area: 1 / 1;
+}
+
+:root[data-look="new"] .aiv-nl-named-body > [data-sizer] {
+  visibility: hidden;
+}
+
+:root[data-look="new"] .aiv-nl-unread::before {
+  content: attr(data-words);
+}
+
 :root[data-look="new"] .aiv-nl-rate {
   align-items: baseline;
   color: var(--ink-2);
