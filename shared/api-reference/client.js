@@ -141,11 +141,28 @@ function followSections() {
     .filter(([, target]) => target);
   if (!pairs.length) return;
   const filter = nav.querySelector(".list-filter input");
+  const summary = nav.querySelector("summary");
+  const here = summary.querySelector(".api-jump-here");
+  const beside = () => !summary.getClientRects().length;
+  const close = () => {
+    if (!beside()) summary.parentElement.open = false;
+  };
+  nav.addEventListener("click", (event) => {
+    if (event.target.closest("a")) close();
+  });
+  nav.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.target.value) return;
+    close();
+    summary.focus();
+  });
+  nav.addEventListener("focusout", ({ relatedTarget }) => {
+    if (relatedTarget && !nav.contains(relatedTarget)) close();
+  });
   let opened;
   const arrive = () => {
     const link = pairs.find(([, target]) => target.id === hashId(location.hash))?.[0];
     const group = link?.closest("details[data-filter-group]");
-    if (!group || getComputedStyle(nav).position !== "sticky" || filter?.value) return;
+    if (!group || !beside() || filter?.value) return;
     if (opened && opened !== group) opened.open = false;
     opened = group.open ? undefined : group;
     group.open = true;
@@ -175,8 +192,9 @@ function followSections() {
       current?.removeAttribute("data-current");
       group?.setAttribute("data-current", "");
       current = group;
+      here.textContent = group?.firstChild.firstChild.textContent ?? "";
     }
-    if (getComputedStyle(nav).position !== "sticky" || filter?.value) return;
+    if (!beside() || filter?.value) return;
     const shown = group && !group.open ? group.querySelector(":scope > summary") : link;
     const box = shown.getBoundingClientRect();
     const frame = nav.getBoundingClientRect();

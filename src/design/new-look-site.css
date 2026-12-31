@@ -8635,9 +8635,13 @@
   }
 }
 
-/* Prompt library on wide screens: each group's name and note sit beside its prompts, so the rows run to the page's
-   right edge. */
-@media (min-width: 1100px) {
+/* Prompt library: the rows run to the page's right edge at every width. From the desktop layout up, each group's name
+   and note sit beside its prompts. */
+:root[data-look="new"] body[data-site-header] main > section.prompt-group > .prompt-list > li {
+  max-width: none;
+}
+
+@media (min-width: 1001px) {
   :root[data-look="new"] body[data-site-header] main > section.band:is(.prompt-group, .prompt-connect) {
     align-content: start;
     column-gap: 48px;
@@ -8656,10 +8660,6 @@
     margin: 0;
   }
 
-  :root[data-look="new"] body[data-site-header] main > section.prompt-group > .prompt-list > li {
-    max-width: none;
-  }
-
   :root[data-look="new"] body[data-site-header] main > section.band.prompt-connect > h2 {
     grid-row: 1;
   }
@@ -8668,5 +8668,67 @@
     grid-column: 2;
     grid-row: 1;
     margin: 0;
+  }
+}
+
+/* API reference below the sidebar's width: the "All endpoints" bar stays under the header, so the endpoint picker and
+   its search are one press away from anywhere. The bar keeps one height and the open menu lies over the page, so
+   opening it never moves what you were reading. */
+@media (max-width: 1000px) {
+  :root[data-look="new"] body[data-site-header] main .side-api {
+    background: var(--bg);
+    height: 62px;
+    margin: 0 0 16px;
+    padding: 8px 0;
+    position: sticky;
+    top: var(--header-height);
+    z-index: 3;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump {
+    background: var(--bg);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] {
+    max-height: calc(100dvh - var(--header-height) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump > summary {
+    background: var(--bg);
+    border-radius: 8px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] > summary {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump-here {
+    color: var(--ink-3);
+    font-weight: var(--weight-regular);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(:root[data-look="new"] body[data-site-header] main .side-api + .side-body)
+    :where([id], a, button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-top: calc(var(--header-height) + 72px);
+  }
+
+  :where(:root[data-look="new"] body main) .side-api :where(a, input, summary) {
+    scroll-margin-top: 56px;
+  }
+}
+
+/* Touch screens: a short link that stands on its own is a full tap target. The padding sits on the inline box, so the
+   lines around it do not move. */
+@media (pointer: coarse) {
+  :root[data-look="new"] body[data-site-header] main a.keep-whole.keep-whole[href] {
+    padding-block: calc(23px - 0.6em);
   }
 }

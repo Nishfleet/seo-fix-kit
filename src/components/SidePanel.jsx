@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { BusyButton } from "./BusyButton.jsx";
 import { Icon } from "./Icon.jsx";
 import { useRestoreFocus } from "../lib/use-restore-focus.js";
@@ -165,6 +165,17 @@ export function SidePanel({
       leaveToasts();
     };
   }, [requestClose, focusSelf, takeToasts, leaveToasts]);
+
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () =>
+      queueMicrotask(() => {
+        if (!dialog?.open || !dialog.isConnected || !dialog.closest("[hidden]")) return;
+        closedHere.current = true;
+        dialog.close();
+        onCloseRef.current();
+      });
+  }, []);
 
   useEffect(() => {
     leaveEntry.current = holdHistoryEntry(requestClose);

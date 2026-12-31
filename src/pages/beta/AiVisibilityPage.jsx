@@ -252,6 +252,60 @@ const NamedSection = ({ title, action, children }) => (
   </div>
 );
 
+const SHARES_NOTE = "Each brand's share of all brand mentions in these answers.";
+const NO_BRAND_TITLE = "No brand named yet";
+const NO_BRAND_TEXT = "When an answer names you or a competitor, each brand’s share of the mentions shows here.";
+const SEE_NEXT = "See what to do";
+const TYPICAL_BRANDS = ["Your brand (you)", "Rival one", "Rival two"];
+
+/** @description Words a hidden sizer takes its room from, drawn by CSS so the page holds no text nobody can see.
+ * @param {string} words */
+const unread = (words) => <span className="aiv-nl-unread" data-words={words} />;
+
+/** @description The typical words of a placeholder.
+ * @param {string} words */
+const unseen = (words) => <Unseen>{words}</Unseen>;
+
+/** @param {{ word: (words: string) => import("react").ReactNode }} props */
+const TypicalShares = ({ word }) => (
+  <>
+    <p className="nl-caption">{word(SHARES_NOTE)}</p>
+    <ul>
+      {TYPICAL_BRANDS.map((name) => (
+        <li key={name}>
+          <span className="aiv-nl-brand">{word(name)}</span>
+          <span />
+          <span className="aiv-nl-share">{word("00%")}</span>
+        </li>
+      ))}
+    </ul>
+  </>
+);
+
+/** @param {{ word?: (words: string) => import("react").ReactNode, action?: import("react").ReactNode }} props */
+const NoBrand = ({ word = (words) => words, action = null }) => (
+  <EmptyState
+    action={action}
+    text={word(NO_BRAND_TEXT)}
+    title={word(NO_BRAND_TITLE)}
+    visual={<EmptyVisual kind="bars" />}
+  />
+);
+
+const SIZER = { "aria-hidden": true, "data-sizer": true, inert: true };
+
+/** @description The body of "Who gets named": the shares and the no-brand-yet state laid on one another, the one not
+ * shown hidden, so the card is as tall with either and its placeholder is as tall as both.
+ * @param {{ shares?: import("react").ReactNode, none?: import("react").ReactNode }} props */
+const NamedBody = ({ shares = null, none = null }) => (
+  <div className="aiv-nl-named-body">
+    <div {...(shares ? {} : SIZER)}>{shares || <TypicalShares word={unread} />}</div>
+    <div {...(none ? {} : SIZER)}>
+      {none || <NoBrand action={<span className="text-button aiv-nl-link">{unread(SEE_NEXT)}</span>} word={unread} />}
+    </div>
+  </div>
+);
+
 /** @description The two summary cards with typical words unseen, in the drawn cards' own boxes, so they are as tall as
  * those cards at any width before this browser has measured them.
  * @param {{ heights: Record<string, number> }} props */
@@ -277,22 +331,7 @@ const SummaryLoading = ({ heights }) => (
             </div>
           }
         >
-          <p className="nl-caption">
-            <Unseen>Each brand&apos;s share of all brand mentions in these answers.</Unseen>
-          </p>
-          <ul>
-            {["Your brand (you)", "Rival one", "Rival two"].map((name) => (
-              <li key={name}>
-                <span className="aiv-nl-brand">
-                  <Unseen>{name}</Unseen>
-                </span>
-                <span className="aiv-nl-bar" />
-                <span className="aiv-nl-share">
-                  <Unseen>00%</Unseen>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <NamedBody shares={<TypicalShares word={unseen} />} />
         </NamedSection>
       </div>
     </div>
@@ -1053,38 +1092,42 @@ function NewOverview({ site, summary, onOpen }) {
                 }
                 title={<h2 className="nl-card-title">Who gets named</h2>}
               >
-                {voices ? (
-                  <p className="nl-caption">Each brand&apos;s share of all brand mentions in these answers.</p>
-                ) : (
-                  <EmptyState
-                    action={
-                      next ? (
-                        <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
-                          See what to do
-                        </button>
-                      ) : null
-                    }
-                    text="When an answer names you or a competitor, each brand’s share of the mentions shows here."
-                    title="No brand named yet"
-                    visual={<EmptyVisual kind="bars" />}
-                  />
-                )}
-                {voices > 0 && (
-                  <ul aria-label="Who gets named">
-                    {brands.map((row) => (
-                      <li data-brand={row.isBrand || undefined} key={row.name}>
-                        <span className="aiv-nl-brand">
-                          {row.name}
-                          {row.isBrand ? " (you)" : ""}
-                        </span>
-                        <span aria-hidden="true" className="aiv-nl-bar">
-                          <span style={{ width: `${voices ? row.share : 0}%` }} />
-                        </span>
-                        <span className="aiv-nl-share">{shareText(row, voices)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <NamedBody
+                  none={
+                    voices ? null : (
+                      <NoBrand
+                        action={
+                          next ? (
+                            <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
+                              {SEE_NEXT}
+                            </button>
+                          ) : null
+                        }
+                      />
+                    )
+                  }
+                  shares={
+                    voices ? (
+                      <>
+                        <p className="nl-caption">{SHARES_NOTE}</p>
+                        <ul aria-label="Who gets named">
+                          {brands.map((row) => (
+                            <li data-brand={row.isBrand || undefined} key={row.name}>
+                              <span className="aiv-nl-brand">
+                                {row.name}
+                                {row.isBrand ? " (you)" : ""}
+                              </span>
+                              <span aria-hidden="true" className="aiv-nl-bar">
+                                <span style={{ width: `${row.share}%` }} />
+                              </span>
+                              <span className="aiv-nl-share">{shareText(row, voices)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : null
+                  }
+                />
               </NamedSection>
             )}
           </Card>
