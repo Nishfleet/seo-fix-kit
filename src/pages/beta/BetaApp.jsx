@@ -582,7 +582,7 @@ export function BetaApp() {
       return;
     }
     setScheduleStatus("loading");
-    setScheduleMessage(`Turning on weekly checks for ${batch.length} sites…`);
+    setScheduleMessage("Turning on weekly checks…");
     let failed = 0;
     for (const url of batch) {
       await postAuditSchedule(url).catch(() => {

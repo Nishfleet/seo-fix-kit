@@ -263,7 +263,7 @@ function Glance({ glance }) {
               bad={clickChange != null && clickChange < 0}
               change={clickChange == null ? "" : percent(clickChange)}
               label="Google clicks"
-              note={`last ${clicks.days} days, to ${shortDate(clicks.through)}`}
+              note={`last ${clicks.days === 1 ? "day" : `${clicks.days} days`}, to ${shortDate(clicks.through)}`}
               value={clicks.clicks.toLocaleString("en-GB")}
             />
           </Link>
@@ -519,7 +519,7 @@ export function HomeNew({
                         {pagesKnown && (
                           <Figure
                             label="Problem pages"
-                            note={`of ${pagesTotal.toLocaleString("en-GB")} pages`}
+                            note={pagesTotal === 1 ? "of 1 page" : `of ${pagesTotal.toLocaleString("en-GB")} pages`}
                             value={pagesWithProblems.toLocaleString("en-GB")}
                           />
                         )}

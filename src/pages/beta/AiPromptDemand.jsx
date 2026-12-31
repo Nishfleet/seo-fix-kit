@@ -88,7 +88,8 @@ function MentionResult({ mentions }) {
     <div className="aiv-demand-result">
       <p className="app-card-text">
         {LLM_PLATFORMS[mentions.platform]} in {countryName(mentions.market)} mention <strong>{mentions.target}</strong>{" "}
-        in {number(mentions.total.mentions)} answers, asked about {number(mentions.total.aiSearchVolume)} times a month.
+        in {number(mentions.total.mentions)} {mentions.total.mentions === 1 ? "answer" : "answers"}, asked about{" "}
+        {number(mentions.total.aiSearchVolume)} {mentions.total.aiSearchVolume === 1 ? "time" : "times"} a month.
       </p>
       <MentionRows caption="Sites those answers cite most" label="Site" rows={mentions.topSources} />
       <MentionRows caption="Pages of this domain that get cited" keyName="page" label="Page" rows={mentions.topPages} />

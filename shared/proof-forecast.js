@@ -265,23 +265,26 @@ export function splitTestResult(test, daily = [], { now = Date.now(), windowDays
 
 export const GOAL_METRICS = ["clicks", "keyEvents", "revenue"];
 
-/** @param {{ metric?: string, target?: number, by?: string }} [goal] @param {{ history?: DailyRow[], analytics?: DailyRow[], now?: number }} [sources] */
+/** @param {{ metric?: string, target?: number, by?: string }} [goal] @param {{ history?: DailyRow[] | null, analytics?: DailyRow[] | null, now?: number }} [sources]
+ *   a null source is one that isn't connected, so its goal has no current figure or percent */
 export function goalProgress(goal = {}, { history = [], analytics = [], now = Date.now() } = {}) {
   const to = day(now);
   const from = addDays(to, -30);
   const field = goal.metric && GOAL_METRICS.includes(goal.metric) ? goal.metric : "clicks";
   const rows = field === "clicks" ? history : analytics;
-  const current = sum(
-    rows.filter((row) => row.day > from && row.day <= to),
-    field
-  );
+  const current =
+    rows &&
+    sum(
+      rows.filter((row) => row.day > from && row.day <= to),
+      field
+    );
   const target = Math.max(1, Number(goal.target) || 1);
   return {
     metric: field,
     target,
     by: goal.by || "",
     current,
-    percent: Math.min(100, Math.round((current / target) * 100)),
+    percent: current === null ? null : Math.min(100, Math.round((current / target) * 100)),
     daysLeft: goal.by ? Math.max(0, Math.round((Date.parse(goal.by) - Date.parse(to)) / DAY_MS)) : null
   };
 }

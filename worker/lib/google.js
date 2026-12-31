@@ -966,7 +966,14 @@ const gaDay = (value) => `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slic
 
 /** @param {Env} env @param {string} ownerEmail @param {string} host @param {{ pages?: string[], startDate?: string, endDate?: string }} [options] */
 export async function proofSearchData(env, ownerEmail, host, { pages = [], startDate, endDate } = {}) {
-  const none = { connected: false, daily: [], analytics: [], history: [] };
+  const none = {
+    connected: false,
+    searchConsole: false,
+    hasAnalytics: false,
+    daily: [],
+    analytics: [],
+    history: []
+  };
   if (!googleConfigured(env) || !ownerEmail) return none;
   const connection = await loadGoogleConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return none;

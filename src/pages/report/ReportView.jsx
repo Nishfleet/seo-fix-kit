@@ -1360,7 +1360,12 @@ function ReportPage({
                   <>
                     <h2 className="finding-group-label">
                       Fix these first
-                      {newLook && firstGain > 0 && <span className="rnl-group-gain"> {`· +${firstGain} points`}</span>}
+                      {newLook && firstGain > 0 && (
+                        <span className="rnl-group-gain">
+                          {" "}
+                          {firstGain === 1 ? "· +1 point" : `· +${firstGain} points`}
+                        </span>
+                      )}
                     </h2>
                     <ul className="finding-list">{firstGroups.map((group, index) => findingRow(group, index + 1))}</ul>
                   </>
