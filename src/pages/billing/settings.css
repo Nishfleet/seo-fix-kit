@@ -29,7 +29,9 @@
   min-width: 0;
 }
 
-.settings-panel > .app-card > * + * {
+/* A card's parts drawn as their own loading shape keep the same spacing inside it. */
+.settings-panel > .app-card > * + *,
+.settings-panel > .app-card > .nl-ghost > div > * + * {
   margin-top: 12px;
 }
 
