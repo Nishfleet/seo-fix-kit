@@ -1,5 +1,5 @@
 import { robotsRuleMatches } from "../robots-match.js";
-import { csvCells, isColumnName, readTable, unquote } from "./columns.js";
+import { clip, csvCells, isColumnName, listed, readTable, unquote } from "./columns.js";
 import { words } from "../words.js";
 
 export { words };
@@ -366,7 +366,7 @@ function hreflangPairs(header, body) {
 /** @param {string[]} header @param {string[][]} body @param {number[]} used @param {ToolNote[]} notes */
 function noteUnused(header, body, used, notes, level = info) {
   const unused = header.flatMap((name, i) => (!used.includes(i) && body.some((cells) => cells[i]) ? [name] : []));
-  if (unused.length) notes.push(level(`Some columns of your paste were left out: ${unused.join(", ")}.`));
+  if (unused.length) notes.push(level(`Some columns of your paste were left out: ${listed(unused)}.`));
 }
 
 /** @param {ToolNote[]} notes */
@@ -420,7 +420,7 @@ function tableLines({ table, header, body, raw }, field, spec, notes) {
     if (left[list].length)
       notes.push(
         (list === "skipped" || out.length ? warn : error)(
-          `${rowsWord(left[list].length)} ${why}${list === "skipped" ? "" : " left out"}, such as "${left[list][0]}".`
+          `${rowsWord(left[list].length)} ${why}${list === "skipped" ? "" : " left out"}, such as "${clip(left[list][0])}".`
         )
       );
   return out;
@@ -2170,7 +2170,7 @@ export function sitemapXml(values) {
   if (hosts.size > 1)
     notes.push(
       error(
-        `URLs come from ${hosts.size} hosts (${[...hosts].join(", ")}). A sitemap may only list URLs from its own host.`
+        `URLs come from ${hosts.size} hosts (${listed([...hosts])}). A sitemap may only list URLs from its own host.`
       )
     );
   else if (new Set(unique.map((url) => new URL(url).protocol)).size > 1)
@@ -2299,7 +2299,6 @@ export function wordCount(values) {
   });
 }
 
-const KEYWORD_SHOWN_MAX = 60;
 export const DENSITY_MIN_WORDS = 80;
 
 /** @param {ToolValues} values */
@@ -2346,10 +2345,7 @@ export function keywordDensity(values) {
       if (targetWords.every((w, j) => list[i + j] === w)) hits += 1;
     }
     const density = total ? (hits * targetWords.length * 100) / total : 0;
-    const shown =
-      [...target].length > KEYWORD_SHOWN_MAX
-        ? `${[...target].slice(0, KEYWORD_SHOWN_MAX).join("").trimEnd()}…`
-        : target;
+    const shown = clip(target);
     summary = `"${shown}" appears ${hits} time${hits === 1 ? "" : "s"} (${density.toFixed(1)}% of ${total} words).`;
     if (!hits)
       notes.push(

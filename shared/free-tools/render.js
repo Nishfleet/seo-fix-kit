@@ -290,7 +290,7 @@ export function renderChecklist(checklist) {
             .map(
               (item) => `<label class="checklist-item">
               <input type="checkbox" name="${esc(group.id)}.${esc(item.id)}" />
-              <span>${esc(item.text)}${item.auto ? ' <em class="auto-tag">Checked for you</em>' : ""}${
+              <span><span>${esc(item.text)}</span>${item.auto ? ' <em class="auto-tag">Checked for you</em>' : ""}${
                 item.tool ? ` <a href="/tools/${esc(item.tool)}">Open tool</a>` : ""
               }</span>
             </label>`

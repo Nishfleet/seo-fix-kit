@@ -156,13 +156,14 @@ const TOOLS_STYLE = `
       .checklist-item { align-items: start; border-top: 1px solid var(--line); clear: both; cursor: pointer; display: flex; gap: 12px; padding: 12px 0; }
       .checklist-item input { accent-color: var(--accent-strong); flex: none; height: 18px; margin: 3px 0 0; width: 18px; }
       .checklist-item span { color: var(--ink-soft); font-size: 15px; line-height: 1.55; }
-      .checklist-item input:checked + span { color: var(--ink-muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+      .checklist-item input:checked + span { color: var(--ink-muted); }
+      .checklist-item input:checked + span > span { text-decoration: line-through; text-decoration-color: var(--line-strong); }
       .auto-tag { background: var(--accent-surface); border-radius: 999px; color: var(--accent-strong); font-size: 12px; font-style: normal; font-weight: 600; margin-left: 4px; padding: 1px 8px; white-space: nowrap; }
       .checklist-item a { font-size: 13px; margin-left: 4px; white-space: nowrap; }
       .sr-live { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
       @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { position: static; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .column-picker-jump { align-items: center; display: flex; min-height: 44px; } }
       @media (max-width: 640px) { .tool-panel-head .actions { margin-inline-start: -15px; } .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } .checklist-progress { gap: 8px 12px; padding: 8px 12px; } .checklist-bar { flex: 1 1 32px; } }
-      @media (max-width: 360px) { .checklist-progress p { margin-inline-end: auto; } .checklist-bar { flex-basis: 100%; order: 1; } .checklist-undo { order: 2; } }`;
+      @media (max-width: 380px) { .checklist-progress { padding-bottom: 12px; } .checklist-progress p { font-size: 14px; margin-inline-end: auto; } .checklist-bar { bottom: 4px; height: 4px; left: 12px; position: absolute; right: 12px; } }`;
 
 const toolCard = (
   /** @type {string} */ origin,

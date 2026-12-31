@@ -55,10 +55,9 @@ function build(table, title, choose) {
 function fill(set, table) {
   set.dataset.sig = table.sig;
   /** @type {HTMLInputElement} */ (set.querySelector("input")).checked = table.heading;
-  const first = /** @type {string[]} */ (JSON.parse(table.sig)).filter(Boolean).join(", ");
   /** @type {Element} */ (set.querySelector(".column-picker-state")).textContent = table.heading
-    ? `Row 1 (${first}) is read as a heading and left out of the result.`
-    : `Row 1 (${first}) is read as data and goes into the result. Tick the box above if it is a heading.`;
+    ? `Row 1 (${table.first}) is read as a heading and left out of the result.`
+    : `Row 1 (${table.first}) is read as data and goes into the result. Tick the box above if it is a heading.`;
   set.querySelectorAll("select").forEach((select, i) => {
     table.names.forEach((name, column) => {
       select.options[column + 1].textContent = name;

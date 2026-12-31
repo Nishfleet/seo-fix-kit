@@ -1,13 +1,23 @@
 /** @typedef {{ label: string, names: RegExp[], ok: (value: string) => unknown, content?: boolean, loose?: boolean, optional?: boolean, blank?: boolean }} Role */
 /** @typedef {{ roles: Role[], simple: (cells: string[], line: string) => unknown, compose: (picked: string[], notes: any[]) => string, prose?: boolean, skip?: (header: string[], cells: string[]) => unknown, skipped?: string }} Spec */
 /** @typedef {{ sig: string, heading: boolean, picks: number[] }} Choice */
-/** @typedef {Choice & { names: string[], samples: string[], roles: { label: string, optional: boolean }[] }} Table */
+/** @typedef {Choice & { first: string, names: string[], samples: string[], roles: { label: string, optional: boolean }[] }} Table */
 
 const CSV_CELL = /( *"(?:[^"]|"")*" *|[^,]*)(?:,|$)/g;
 const LINK_LIST = /^(anchor( text)?|alt( text)?|link (type|position|path|origin)|follow|rel)$/i;
 
 /** @param {string} cell */
 export const unquote = (cell) => cell.trim().replace(/^"(.*)"$/, (_, text) => text.replace(/""/g, '"'));
+
+/** @param {string} text */
+export const clip = (text) => {
+  const chars = [...text];
+  return chars.length > 60 ? `${chars.slice(0, 60).join("").trimEnd()}…` : text;
+};
+
+/** @param {string[]} names @returns {string} */
+export const listed = (names) =>
+  names.length > 4 ? `${listed(names.slice(0, 3))} and ${names.length - 3} more` : names.map(clip).join(", ");
 
 /** @param {string} line */
 export const csvCells = (line) => {
@@ -102,7 +112,8 @@ export function readTable(lines, spec, choice, bare) {
       heading,
       picks,
       names,
-      samples: names.map((_, i) => body.map((cells) => cells[i]).find(Boolean) ?? ""),
+      first: listed(top.filter(Boolean)),
+      samples: names.map((_, i) => clip(body.map((cells) => cells[i]).find(Boolean) ?? "")),
       roles: roles.map(({ label, optional }) => ({ label, optional: Boolean(optional) }))
     },
     header: heading ? top : [],

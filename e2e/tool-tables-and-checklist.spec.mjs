@@ -117,6 +117,75 @@ test("the progress bar stays on one row on a phone, and the Undo line goes once 
   await context.close();
 });
 
+for (const look of ["new", "old"]) {
+  test(`on a 320px phone the stuck progress keeps its count and button on one row, in the ${look} look`, async ({
+    browser,
+    baseURL
+  }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 320, height: 800 },
+      hasTouch: true,
+      isMobile: true
+    });
+    const page = await context.newPage();
+    await open(page, "/tools/seo-checklist", look);
+    await expect(page.locator(".checklist-undo")).toHaveCount(1);
+    await page.locator('[data-checklist] input[type="checkbox"]').evaluateAll((boxes) => {
+      for (const box of boxes) box.click();
+    });
+    const bar = page.locator(".checklist-progress");
+    const middle = async (part) => {
+      const box = await bar.locator(part).boundingBox();
+      return box.y + box.height / 2;
+    };
+    expect(Math.abs((await middle("p >> nth=0")) - (await middle("[data-reset-checklist]")))).toBeLessThanOrEqual(2);
+    expect((await bar.boundingBox()).height).toBeLessThanOrEqual(70);
+    await expect(bar.getByRole("progressbar")).toBeVisible();
+    await bar.getByRole("button", { name: "Clear ticks" }).click();
+    await expect(bar.getByRole("button", { name: "Undo" })).toBeVisible();
+    expect((await bar.boundingBox()).height).toBeLessThanOrEqual(125);
+    await context.close();
+  });
+
+  test(`a ticked item strikes its text, not its badge or tool link, in the ${look} look`, async ({ page }) => {
+    await open(page, "/tools/seo-checklist", look);
+    await expect(page.locator(".checklist-undo")).toHaveCount(1);
+    const struck = await page.locator(".checklist-item").evaluateAll((items) => {
+      const isStruck = (element, item) => {
+        for (let at = element; at !== item; at = at.parentElement)
+          if (getComputedStyle(at).textDecorationLine.includes("line-through")) return true;
+        return false;
+      };
+      for (const item of items) item.querySelector("input").click();
+      return {
+        texts: items.filter((item) => !isStruck(item.querySelector("span > span"), item)).length,
+        extras: items
+          .flatMap((item) => [...item.querySelectorAll("em, a")].map((extra) => [extra, item]))
+          .filter(([extra, item]) => isStruck(extra, item)).length
+      };
+    });
+    expect(struck).toEqual({ texts: 0, extras: 0 });
+    await expect(page.locator(".checklist-item em").first()).toBeVisible();
+    await page.locator('[data-checklist] input[type="checkbox"]').evaluateAll((boxes) => {
+      for (const box of boxes) box.click();
+    });
+  });
+}
+
+test("the column choice for a wide export names three headings and counts the rest", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, "/tools/sitemap-generator", "new");
+  const header = ["Address", "Content Type", "Status Code", ...Array.from({ length: 29 }, (_, i) => `Measure ${i}`)];
+  const row = header.map((_, i) => (i ? "x" : "https://a.example/p"));
+  await page.locator("#tool-urls").fill(`${header.join("\t")}\n${row.join("\t")}`);
+  const heading = picker(page).getByLabel("First row is a heading");
+  await expect(heading).toHaveAccessibleDescription(
+    "Row 1 (Address, Content Type, Status Code and 29 more) is read as a heading and left out of the result."
+  );
+  expect((await picker(page).locator(".column-picker-state").boundingBox()).height).toBeLessThanOrEqual(90);
+});
+
 test("a live check announces its count once", async ({ page }) => {
   await page.route("**/api/tools/live", (route) =>
     route.fulfill({
