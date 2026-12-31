@@ -13,7 +13,7 @@
   --headline-marketing: clamp(30px, min(11.4vw - 6.48px, max(38px, 5vw)), 56px);
   --headline-marketing-leading: 1.06;
   --headline-marketing-tracking: -0.025em;
-  --headline-reading: clamp(32px, 3.65vw, 40px);
+  --headline-reading: clamp(28px, min(11.4vw - 8.48px, max(32px, 3.65vw)), 40px);
   --headline-reading-leading: 1.15;
   --headline-reading-tracking: -0.02em;
 }
@@ -5778,6 +5778,19 @@
   }
 }
 
+/* Under 1180px there is no room for three lines at the marketing size beside the form, so the form gives up a little
+   width and this one headline steps down. */
+@media (min-width: 1024px) and (max-width: 1179px) {
+  :root[data-look="new"] body[data-site-header] main.nl-agency > .hero-split {
+    column-gap: 32px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, clamp(360px, 52.6vw - 179px, 400px));
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-agency > .hero-split h1 {
+    font-size: min(44px, 2.6vw + 15px);
+  }
+}
+
 :root[data-look="new"] body[data-site-header] main .free-fix-offer {
   color: var(--ink);
   font-size: 18px;
@@ -7156,6 +7169,51 @@
   :root[data-look="new"] body[data-site-header] main.nl-plans-first > .plans ~ *,
   :root[data-look="new"] body[data-site-header] main.nl-form-first > .tool-workspace ~ * {
     order: 3;
+  }
+}
+
+/* Wider than that, a live tool still comes before its example, which would otherwise hold the form below the first
+   screen: the example sits after the tool, beside the steps for using it. */
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main.nl-form-first {
+    column-gap: clamp(40px, 5vw, 72px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art {
+    display: contents;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-text {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .tool-workspace {
+    grid-row: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .band[aria-labelledby="how-title"] {
+    border-top: 0;
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .band[aria-labelledby="how-title"] .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-art {
+    align-self: center;
+    grid-column: 2;
+    grid-row: 3;
+    margin-block: 40px;
   }
 }
 

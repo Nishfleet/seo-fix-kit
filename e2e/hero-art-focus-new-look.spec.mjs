@@ -144,7 +144,7 @@ test("on phones each live tool shows its address field and Check button in the f
     h1: document.querySelector("main h1").getBoundingClientRect(),
     art: document.querySelector("main [data-hero-art]").getBoundingClientRect()
   }));
-  expect(beside.art.left).toBeGreaterThan(beside.h1.right - 1);
+  expect(beside.art.top).toBeGreaterThan(beside.h1.bottom);
   await context.close();
 });
 

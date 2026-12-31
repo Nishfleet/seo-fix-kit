@@ -579,7 +579,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
       embedUrl: `https://www.youtube-nocookie.com/embed/${article.video.youtubeId}`
     });
   }
-  const crumbLinks = `<a href="${origin}/docs">Help center</a> · <a href="${origin}/docs#${article.category}">${escapeHtml(category?.title || "")}</a>`;
+  const crumbLinks = `<a href="${origin}/docs">Help center</a> › <a href="${origin}/docs#${article.category}">${escapeHtml(category?.title || "")}</a>`;
   /** @param {boolean} withCrumb */
   const articleBody = (withCrumb) => `
       <article class="band help-article">${
