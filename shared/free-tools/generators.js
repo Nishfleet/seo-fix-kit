@@ -157,11 +157,15 @@ export function truncateToWidth(text, maxPx, font, measure = estimateTextWidth) 
 }
 
 /** @param {unknown} value */
-const clean = (value) => String(value ?? "").trim();
+const clean = (value) =>
+  String(value ?? "")
+    .replace(UNSEEN, "")
+    .trim();
 
 /** @param {unknown} value */
 export function lines(value) {
   return String(value ?? "")
+    .replace(UNSEEN, "")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith("#"));
@@ -175,7 +179,15 @@ const escapeAttr = (value) =>
 const escapeXml = (value) => escapeAttr(value).replace(/'/g, "&apos;");
 
 const WEB_ADDRESS =
-  /^https?:\/\/(?:[^/?#\\]*@)?(?:\[[^\]]+\]|(?!\.)(?![^/?#:\\]*\.\.)[^\s%!"#$&'()*+,/:;<=>?@[\\\]^`{|}~]+)(?::\d+)?(?:[/?#\\]|$)/i;
+  /^https?:\/\/(?:[^/?#\\]*@)?(\[[^\]]+\]|(?!\.)(?![^/?#:\\]*\.\.)[^\s%!"#$&'()*+,/:;<=>?@[\\\]^`{|}~]+)(?::\d+)?(?:[/?#\\]|$)/i;
+
+const PUBLIC_NAME = /^((?!-)[^.]{1,63}(?<!-)\.)+([a-z]{2,}|xn--[a-z\d-]+)$/;
+const BROKEN_SCHEME = /^(?:(?:[htps]{3,7}(?:\s*[:;]+[/\\]*|[.,]?[/\\]{2,}:?)|:[/\\]{2,})\s*)+/i;
+const TWO_ADDRESSES = /^https?:.*[\s|,;]https?:\/\//i;
+const UNSEEN = /[\u200B\u2060\uFEFF]/g;
+const FILE_NAME =
+  /\.(?:html?|php|aspx?|jsp|xml|txt|json|css|js|pdf|png|jpe?g|gif|svg|webp|avif|heic|bmp|tiff?|ico|csv|mp4|webm)$/i;
+const HOST_NAME = /^(?:www\..+|localhost|\[.+|[\d.]+\.\d+|(?:[^.\s:@]+\.)+(?:\p{L}{2,}|xn--[\w-]+))$/iu;
 
 /** @param {string} value */
 export function isAbsoluteUrl(value) {
@@ -185,6 +197,38 @@ export function isAbsoluteUrl(value) {
   } catch {
     return false;
   }
+}
+
+/** @param {string} value */
+function hostDoubt(value) {
+  if (!isAbsoluteUrl(value)) return false;
+  const typed = /** @type {RegExpExecArray} isAbsoluteUrl matched it */ (WEB_ADDRESS.exec(value.trim()))[1];
+  const host = new URL(value).hostname.replace(/\.$/, "");
+  if (host.startsWith("[")) return false;
+  if (/^[\d.]+$/.test(host)) return typed.replace(/\.$/, "") !== host;
+  return !PUBLIC_NAME.test(host);
+}
+
+/** @param {string} typed */
+function startsWithHost(typed) {
+  const first = typed
+    .replace(/^\/\//, "")
+    .split(/[/?#\\]/)[0]
+    .replace(/\.?(:\d+)?$/, "");
+  return HOST_NAME.test(first) && !FILE_NAME.test(first);
+}
+
+/** @param {string} typed */
+const looksLikeAddress = (typed) =>
+  !typed.startsWith("*") &&
+  (BROKEN_SCHEME.test(typed) || startsWithHost(typed) || (!typed.startsWith("/") && typed.includes("://")));
+
+/** @param {string} typed */
+function meant(typed) {
+  const rest = typed.replace(BROKEN_SCHEME, "");
+  if (!startsWithHost(rest)) return "";
+  const fixed = `${/^http[^s]/i.test(typed) ? "http" : "https"}://${rest.replace(/^\/\//, "")}`;
+  return fixed !== typed && isAbsoluteUrl(fixed) && !hostDoubt(fixed) ? ` Did you mean ${fixed}?` : "";
 }
 
 /** @template [P=null] @param {{ code?: string, language?: string, filename?: string, notes?: ToolNote[], preview?: P, empty?: boolean, unusable?: boolean }} input */
@@ -229,13 +273,47 @@ const absoluteOnly = (value) => (isAbsoluteUrl(clean(value)) ? clean(value) : ""
 /** @param {string} typed @param {string} otherwise */
 const addressFault = (typed, otherwise) => (/^https?:\/\/[^/?#]/i.test(typed) ? "has a typo in its domain" : otherwise);
 
+/** @param {string} subject @param {string} typed @param {string} [want] @param {string} [tail] */
+const badAddress = (subject, typed, want = "must be a full URL", tail = "") =>
+  error(`${subject} ${addressFault(typed, want)}${tail}.${meant(typed)}`);
+
 /** @param {string} label @param {unknown} value */
 function urlNote(label, value) {
   const url = clean(value);
   if (url && !isAbsoluteUrl(url))
-    return [error(`The ${label} ${addressFault(url, "must be a full address starting with https://")}.`)];
+    return [badAddress(`The ${label}`, url, "must be a full address starting with https://")];
   return [];
 }
+
+/** @param {unknown[]} typed */
+const addressNotes = (typed, oneEach = true) =>
+  [...new Set(typed.map(clean))]
+    .filter(isAbsoluteUrl)
+    .flatMap((url) => {
+      if (hostDoubt(url)) return [warn(`Check "${url}": its website name looks mistyped.`)];
+      if (/[,;]$/.test(url) || (oneEach && /[\s|]/.test(url)))
+        return [warn(`Check "${url}": it has an extra space, | or separator.`)];
+      return [];
+    })
+    .slice(0, 5);
+
+/** @param {string} line @param {string} url */
+const extraText = (line, url) =>
+  isAbsoluteUrl(url) && /[\s|]/.test(url)
+    ? `"${line}" has extra text after the URL. Write a space as %20 and | as %7C.`
+    : "";
+
+/** @param {string} line @param {string} what */
+function joinedFault(line, what) {
+  const joined = !line.includes("|") && /^(.+?)\s*[\s;,=:>–—｜¦-]\s*(https?:\/\/\S+)$/i.exec(line);
+  return joined ? `Put | between ${what} and URL: ${joined[1]} | ${joined[2]}` : "";
+}
+
+/** @param {string} line */
+const nameless = (line) =>
+  !line.includes("|") && (isAbsoluteUrl(line) || looksLikeAddress(line))
+    ? `Add a name and | before the URL in "${line}".`
+    : "";
 
 /** @param {unknown} value */
 function twitterHandle(value) {
@@ -283,6 +361,7 @@ export function metaTags(values) {
     ...lengthNotes("description", description, { min: 70, max: 160 }),
     ...urlNote("canonical URL", typedUrl),
     ...urlNote("image URL", typedImage),
+    ...addressNotes([typedUrl, typedImage]),
     ...twitter.notes
   ];
   if (!typedUrl) notes.push(warn("Add the page's canonical URL so search engines know which address to index."));
@@ -326,7 +405,7 @@ export function serpPreview(values, measure = estimateTextWidth) {
         `The description fits on desktop but phones show roughly ${SERP_LIMITS.descriptionPxMobile}px, so the end may be cut there.`
       )
     );
-  notes.push(...urlNote("page URL", url));
+  notes.push(...urlNote("page URL", url), ...addressNotes([url]));
   return result({
     notes,
     preview: {
@@ -348,10 +427,20 @@ export function serpPreview(values, measure = estimateTextWidth) {
 /** @param {string} image @param {string} pageUrl */
 function previewImage(image, pageUrl) {
   if (!image || isAbsoluteUrl(image)) return image;
-  if (/\s/.test(image) || /^[a-z][a-z\d+.-]*:/i.test(image) || !/[/.]/.test(image) || !isAbsoluteUrl(pageUrl))
+  if (/\s/.test(image) || !/[/.]/.test(image) || !isAbsoluteUrl(pageUrl)) return "";
+  const first = image.split(/[/?#\\]/)[0];
+  const isPath =
+    /^\.{0,2}\//.test(image) ||
+    (!/[,;:]/.test(first) &&
+      !looksLikeAddress(image) &&
+      (!first.includes(".") || FILE_NAME.test(first) || /\.\d+$/.test(first)));
+  if (!isPath) return "";
+  try {
+    const resolved = new URL(image, pageUrl).href;
+    return isAbsoluteUrl(resolved) ? resolved : "";
+  } catch {
     return "";
-  const resolved = new URL(image, pageUrl).href;
-  return isAbsoluteUrl(resolved) ? resolved : "";
+  }
 }
 
 /** @param {ToolValues} values */
@@ -394,7 +483,7 @@ export function openGraph(values) {
   notes.push(...twitter.notes);
   if (locale && !/^[a-z]{2,3}_[A-Z]{2}$/.test(locale))
     notes.push(error(`"${locale}" was left out. Write a locale like en_US.`));
-  notes.push(...urlNote("page URL", typedUrl));
+  notes.push(...urlNote("page URL", typedUrl), ...addressNotes([typedUrl, typedImage]));
   if (typedImage && shown && shown !== typedImage)
     notes.push(error(`The image URL "${typedImage}" is relative. Apps need the full address: ${shown}`));
   else notes.push(...urlNote("image URL", typedImage));
@@ -624,7 +713,11 @@ export function schemaMarkup(values) {
       break;
     }
     case "BreadcrumbList": {
-      const crumbs = lines(values.breadcrumbs).map(splitPair);
+      const crumbs = lines(values.breadcrumbs).map((line) => {
+        const [crumbName, item] = splitPair(line);
+        const fault = joinedFault(line, "name") || nameless(line) || extraText(line, item);
+        return [crumbName, fault ? "" : item, fault];
+      });
       data = {
         "@type": "BreadcrumbList",
         itemListElement: crumbs.map(([crumbName, item], index) => ({
@@ -636,8 +729,9 @@ export function schemaMarkup(values) {
       };
       if (!crumbs.some(([crumbName]) => crumbName)) incomplete = true;
       if (crumbs.length < 2) notes.push(warn("Breadcrumbs usually have at least two levels."));
-      crumbs.forEach(([crumbName, item], index) => {
-        if (index < crumbs.length - 1 && !item)
+      crumbs.forEach(([crumbName, item, fault], index) => {
+        if (fault) notes.push(error(fault));
+        else if (index < crumbs.length - 1 && !item)
           notes.push(
             error(
               crumbName
@@ -645,7 +739,8 @@ export function schemaMarkup(values) {
                 : "A line has no name or URL. Write: Name | https://example.com/page"
             )
           );
-        if (item && !isAbsoluteUrl(item)) notes.push(error(`"${item}" ${addressFault(item, "must be a full URL")}.`));
+        if (item && !isAbsoluteUrl(item)) notes.push(badAddress(`"${item}"`, item));
+        notes.push(...addressNotes([item]));
       });
       break;
     }
@@ -723,8 +818,8 @@ export function schemaMarkup(values) {
     ["image URL", typedImage]
   ])
     notes.push(...urlNote(label, value));
-  for (const link of profiles)
-    if (!isAbsoluteUrl(link)) notes.push(error(`Profile link "${link}" ${addressFault(link, "must be a full URL")}.`));
+  for (const link of profiles) if (!isAbsoluteUrl(link)) notes.push(badAddress(`Profile link "${link}"`, link));
+  notes.push(...addressNotes([typedUrl, typedImage, type === "Article" && values.authorUrl, ...profiles]));
   for (const key of ["datePublished", "dateModified", "startDate", "endDate"]) {
     const value = clean(values[key]);
     if (value && !schemaDate(value))
@@ -768,16 +863,16 @@ export const AI_TRAINING_BOTS = [
 /** @param {ToolValues} values */
 export function robotsTxt(values) {
   const notes = [];
-  const sitemaps = lines(values.sitemaps).map((line) => {
-    const url = line.replace(/^sitemap\s*:\s*/i, "");
-    return isAbsoluteUrl(url) ? new URL(url).href : url;
-  });
+  const typedSitemaps = lines(values.sitemaps)
+    .map((line) => line.replace(/^sitemap\s*:\s*/i, ""))
+    .filter(Boolean);
+  const sitemaps = typedSitemaps.map((url) => (isAbsoluteUrl(url) ? new URL(url).href : url));
   /** @param {unknown} text */
   const paths = (text) =>
     lines(text).flatMap((line) => {
       const typed = line.replace(/^(?:dis)?allow\s*:\s*/i, "");
-      if (/^https?:\/\//i.test(typed) && !isAbsoluteUrl(typed)) {
-        notes.push(error(`"${typed}" ${addressFault(typed, "must be a full URL")}, so it was left out.`));
+      if (!isAbsoluteUrl(typed) && looksLikeAddress(typed)) {
+        notes.push(badAddress(`"${typed}"`, typed, "must be a path or a full URL", ", so it was left out"));
         return [];
       }
       let path = isAbsoluteUrl(typed) ? pathAndQuery(typed) : typed;
@@ -809,9 +904,8 @@ export function robotsTxt(values) {
   if (blocked.length)
     groups.push(`${[...new Set(blocked)].map((bot) => `User-agent: ${bot}`).join("\n")}\nDisallow: /`);
   if (blockAll) notes.push(error("This blocks every search engine from the whole site. Use it only on staging sites."));
-  for (const sitemap of sitemaps)
-    if (!isAbsoluteUrl(sitemap))
-      notes.push(error(`Sitemap "${sitemap}" ${addressFault(sitemap, "must be a full URL")}.`));
+  for (const sitemap of sitemaps) if (!isAbsoluteUrl(sitemap)) notes.push(badAddress(`Sitemap "${sitemap}"`, sitemap));
+  notes.push(...addressNotes(typedSitemaps, false));
   if (!sitemaps.length) notes.push(info("Add your sitemap URL so crawlers find every page."));
   if (values.aiSearch === "block")
     notes.push(warn("Blocking AI search crawlers can keep your pages out of ChatGPT, Claude and Perplexity answers."));
@@ -925,23 +1019,11 @@ export function agentDecision(groups, agent, path) {
   return usage.matchedAgent === TRAINING_USAGE_TOKEN && !usage.allowed ? { ...usage, usageToken: true } : own;
 }
 
-const FILE_NAME = /\.(?:html?|php|aspx?|jsp|xml|txt|json|css|js|pdf|png|jpe?g|gif|svg|webp|ico|csv)$/i;
-const HOST_NAME = /^(?:www\..+|localhost|\[.+|[\d.]+\.\d+|(?:[^.\s:@]+\.)+(?:\p{L}{2,}|xn--[\w-]+))$/iu;
-
-/** @param {string} typed */
-function startsWithHost(typed) {
-  const first = typed
-    .replace(/^\/\//, "")
-    .split(/[/?#\\]/)[0]
-    .replace(/\.?(:\d+)?$/, "");
-  return HOST_NAME.test(first) && !FILE_NAME.test(first);
-}
-
 /** @param {string} typed */
 function testedPath(typed) {
   if (!typed) return "/";
   if (isAbsoluteUrl(typed)) return pathAndQuery(typed);
-  if (startsWithHost(typed) || /^https?\/\//i.test(typed)) return "";
+  if (looksLikeAddress(typed)) return "";
   if (typed.startsWith("/")) return typed;
   if (/\s/.test(typed) || /^[a-z][a-z\d+.-]*:/i.test(typed)) return "";
   return `/${typed}`;
@@ -1036,20 +1118,26 @@ export function llmsTxt(values) {
       sectionStart = out.length;
       out.push("## Docs", "");
     }
-    const { title, url, note } = llmsLink(line.replace(/^[-*+]\s+/, ""));
-    if (!isAbsoluteUrl(url)) {
+    const entry = line.replace(/^[-*+]\s+/, "");
+    const { title, url, note } = llmsLink(entry);
+    const fault = extraText(entry, url) || (isAbsoluteUrl(url) ? "" : joinedFault(entry, "title"));
+    if (fault || !isAbsoluteUrl(url)) {
       notes.push(
-        error(
-          title
-            ? `"${title}" needs a full URL, like "${title} | https://example.com/page".`
-            : "A line has no title or URL. Write: Title | https://example.com/page"
-        )
+        !fault && !entry.includes("|") && looksLikeAddress(entry)
+          ? badAddress(`"${entry}"`, entry)
+          : error(
+              fault ||
+                (title
+                  ? `"${title}" needs a full URL, like "${title} | https://example.com/page".${meant(url || title)}`
+                  : "A line has no title or URL. Write: Title | https://example.com/page")
+            )
       );
       sectionLeft += 1;
       left += 1;
       continue;
     }
-    const href = url.replace(/[\s()]/g, percentEncode);
+    notes.push(...addressNotes([url]));
+    const href = url.replace(/[()]/g, percentEncode);
     out.push(`- [${title.replace(/[\\[\]]/g, "\\$&")}](${href})${note ? `: ${note}` : ""}`);
     linkCount += 1;
     sectionLinks += 1;
@@ -1116,12 +1204,23 @@ export function normalizeHreflang(code) {
     .join("-");
 }
 
-const CODE_THEN_ADDRESS = /^([a-z]+(?:[-_][a-z0-9]+)*)[\s,;=:>–—-]+(\S+)$/i;
+const CODE_THEN_ADDRESS = /^([a-z]+(?:[-_][a-z0-9]+)*)[\s,;=:>–—｜¦-]+(\S+)$/i;
 
 /** @param {string} line */
 function missingBar(line) {
-  const match = !/\||^(https?:|www\.)/i.test(line) && CODE_THEN_ADDRESS.exec(line);
+  const match = !/\||^(https?:|www\.)/i.test(line) && !BROKEN_SCHEME.test(line) && CODE_THEN_ADDRESS.exec(line);
   return match && /[./]/.test(match[2]) ? `${match[1]} | ${match[2]}` : "";
+}
+
+/** @param {string} line @param {string} code @param {string} url */
+function hreflangShape(line, code, url) {
+  const fixed = missingBar(line);
+  if (fixed) return `Put | between code and URL: ${fixed}`;
+  if (isAbsoluteUrl(code) || looksLikeAddress(code) || code.startsWith("/"))
+    return HREFLANG_PATTERN.test(normalizeHreflang(url))
+      ? `Put the language code first: ${url} | ${code}`
+      : `Add a language code and | before the URL in "${line}".`;
+  return extraText(line, url);
 }
 
 /** @param {string} typed @param {string} url */
@@ -1135,16 +1234,16 @@ function hreflangEntry(typed, url, barred = "") {
 export function hreflang(values) {
   const entries = lines(values.entries).map((line) => {
     const [code, url] = splitPair(line);
-    return hreflangEntry(code, url, missingBar(line));
+    return hreflangEntry(code, url, hreflangShape(line, code, url));
   });
   const xDefault = clean(values.xDefault);
-  if (xDefault) entries.push(hreflangEntry("x-default", xDefault));
+  if (xDefault) entries.push(hreflangEntry("x-default", xDefault, extraText(xDefault, xDefault)));
   const notes = [];
   const seen = new Set();
   const kept = [];
   for (const { typed, code, valid, url, barred } of entries) {
     if (barred) {
-      notes.push(error(`Put | between code and URL: ${barred}`));
+      notes.push(error(barred));
       continue;
     }
     const before = notes.length;
@@ -1159,12 +1258,18 @@ export function hreflang(values) {
       notes.push(
         error(`"${typed}" should be ${code.replace("UK", "GB")}. The region code for the United Kingdom is GB.`)
       );
-    if (!isAbsoluteUrl(url)) notes.push(error(`The URL for ${typed} ${addressFault(url, "must be a full URL")}.`));
+    if (!isAbsoluteUrl(url)) notes.push(badAddress(`The URL for ${typed}`, url));
     if (seen.has(code)) notes.push(error(`${typed} is listed twice. Each language needs exactly one URL.`));
     if (notes.length > before) continue;
     seen.add(code);
     kept.push({ code, url: sitemapLoc(url) });
   }
+  notes.push(
+    ...addressNotes(
+      entries.map(({ url }) => url),
+      false
+    )
+  );
   const left = entries.length - kept.length;
   if (left)
     notes.push(warn(`${left} language version${left === 1 ? "" : "s"} left out, so the code holds only valid tags.`));
@@ -1250,11 +1355,22 @@ export function parseRedirects(text, defaultStatus = "301") {
     const [from = "", to = "", typed, ...more] = parts;
     const known = /^30[1278]$/.test(typed ?? "");
     const extra = [...(typed && !known ? [typed] : []), ...more].join(" ");
-    return { from, to, status: known ? typed : String(defaultStatus), extra };
+    const typo = parts.some((part, index) => {
+      const next = parts[index + 1];
+      if (!/^https?:\/\//i.test(part)) return false;
+      if (!isAbsoluteUrl(part)) return true;
+      return (
+        /^https?:\/\/[^/?#]+$/i.test(part) &&
+        Boolean(next) &&
+        !/^(\/|https?:|30[1278]$)/i.test(next) &&
+        (next.startsWith(".") || hostDoubt(part))
+      );
+    });
+    return { line, typo, from, to, status: known ? typed : String(defaultStatus), extra };
   });
 }
 
-/** @param {string} platform @param {{ from: string, to: string, status: string, extra?: string }} rule */
+/** @param {string} platform @param {{ from: string, to: string, status: string, line?: string, typo?: boolean, extra?: string }} rule */
 function redirectRule(platform, rule) {
   const full = isAbsoluteUrl(rule.from) ? new URL(rule.from) : null;
   const from = full ? `${full.pathname}${full.search}` : rule.from;
@@ -1297,17 +1413,19 @@ function unmatchable(platform, rule) {
 
 /** @param {string} platform @param {ReturnType<typeof redirectRule>} rule */
 function lineProblem(platform, rule) {
-  if (!rule.to) return `"${rule.from}" has no destination. Write: /old-page /new-page`;
+  if (rule.typo) return `"${rule.line}" has a typo in its domain.`;
+  if (!rule.to) return `"${rule.from || rule.line}" has no destination. Write: /old-page /new-page`;
   if (rule.extra)
-    return `"${rule.from} ${rule.to}" has extra text: "${rule.extra}". Write spaces in a URL as %20, and use 301, 302, 307 or 308 as the type.`;
+    return `"${rule.line}" has extra text: "${rule.extra}". Write spaces in a URL as %20, and use 301, 302, 307 or 308 as the type.`;
   if (
     !rule.from.startsWith("/") ||
     rule.from.startsWith("//") ||
     UNSAFE_REDIRECT_CHARS.test(rule.from) ||
     rule.from.includes("#")
   )
-    return `"${rule.from}" must be a path like /old-page.`;
-  if (!safeRedirectTarget(rule.to)) return `"${rule.to}" must be a path like /new-page or an https:// address.`;
+    return `"${rule.from}" must be a path like /old-page.${meant(rule.from)}`;
+  if (!safeRedirectTarget(rule.to))
+    return `"${rule.to}" must be a path like /new-page or an https:// address.${meant(rule.to)}`;
   return unmatchable(platform, rule);
 }
 
@@ -1324,7 +1442,9 @@ export function redirects(values) {
   const bySource = new Map();
   const extraSpellings = [];
   let rejected = 0;
-  for (const rule of rules) {
+  /** @type {string[]} */
+  const written = [];
+  for (const [index, rule] of rules.entries()) {
     let problem = lineProblem(platform, rule);
     const id = `${rule.key}?${rule.query}`;
     const first = bySource.get(id);
@@ -1334,7 +1454,10 @@ export function redirects(values) {
     if (problem) {
       notes.push(error(problem));
       rejected += 1;
-    } else if (respelled) extraSpellings.push(rule);
+      continue;
+    }
+    written.push(parsed[index].from, rule.to);
+    if (respelled) extraSpellings.push(rule);
     else bySource.set(id, rule);
   }
   const usable = [...bySource.values()];
@@ -1430,6 +1553,7 @@ export function redirects(values) {
         warn(`Chain: ${[...hops.map((hop) => hop.from), end].join(" → ")}. Point ${rule.from} straight at ${end}.`)
       );
   }
+  notes.push(...addressNotes(written, false));
   const broken = (/** @type {Rule} */ rule) => gone.has(rule);
   const valid = [...usable, ...(platform === "netlify" ? extraSpellings : [])]
     .filter((rule) => !broken(bySource.get(`${rule.key}?${rule.query}`) ?? rule))
@@ -1575,20 +1699,26 @@ export function sitemapXml(values) {
   const date = isoDate(typed);
   const lastmod = date && (!date.time || date.zone) ? date.text : "";
   const notes = [];
-  const skipped = urls.filter((url) => !sitemapLoc(url));
-  const locs = urls.map(sitemapLoc).filter(Boolean);
+  const loc = (/** @type {string} */ url) => (TWO_ADDRESSES.test(url) ? "" : sitemapLoc(url));
+  const skipped = urls.filter((url) => !loc(url));
+  const locs = urls.map(loc).filter(Boolean);
   const unique = [...new Set(locs)];
   if (unique.length < locs.length)
     notes.push(
       warn(`Removed ${locs.length - unique.length} duplicate URL${locs.length - unique.length === 1 ? "" : "s"}.`)
     );
   for (const url of skipped.slice(0, 5))
-    notes.push(error(`"${url}" ${addressFault(url, "must be a full URL")}, so it was left out.`));
+    notes.push(
+      TWO_ADDRESSES.test(url)
+        ? error(`"${url}" has two addresses on one line, so it was left out.`)
+        : badAddress(`"${url}"`, url, undefined, ", so it was left out")
+    );
+  notes.push(...addressNotes(urls.filter(loc), false));
   if (skipped.length)
     notes.push(
       warn(`${skipped.length} line${skipped.length === 1 ? "" : "s"} skipped. Only full http(s) URLs go in the file.`)
     );
-  const encoded = urls.filter((url) => sitemapLoc(url) && UNSAFE_IN_LOC.test(url)).length;
+  const encoded = urls.filter((url) => loc(url) && UNSAFE_IN_LOC.test(url)).length;
   if (encoded)
     notes.push(
       info(
@@ -1640,10 +1770,12 @@ export function utmLink(values) {
   ]).map(([key, value]) => [key, values.lowercase === false ? clean(value) : clean(value).toLowerCase()]);
   if (!isAbsoluteUrl(base)) {
     const fault = addressFault(base, "");
-    notes.push(error(fault ? `The page address ${fault}.` : "Add the full page address, starting with https://."));
+    const need = fault ? `The page address ${fault}.` : "Add the full page address, starting with https://.";
+    notes.push(error(need + meant(base)));
     return result({ notes });
   }
   const url = new URL(base);
+  notes.push(...addressNotes([base]));
   let pairs = url.search.slice(1).split("&").filter(Boolean);
   /** @param {string} pair */
   const keyOf = (pair) => new URLSearchParams(pair).keys().next().value;
@@ -1819,16 +1951,17 @@ export function disavow(values) {
     const typed = asDomain ? line.slice(7).trim() : line;
     const url = !asDomain && isAbsoluteUrl(typed);
     let entry = "";
-    if (url && !/\s+https?:\/\//i.test(typed))
+    if (url && !TWO_ADDRESSES.test(typed))
       entry = values.mode === "domain" ? domainEntry(typed) : typed.replace(/\s/g, percentEncode);
     else if (asDomain || !/[/?#@]/.test(typed)) entry = domainEntry(typed);
     if (!entry) {
-      notes.push(error(`"${line}" is not a URL or domain, so it was left out.`));
+      notes.push(error(`"${line}" is not a URL or domain, so it was left out.${meant(typed)}`));
       continue;
     }
     if (seen.has(entry)) continue;
     seen.add(entry);
     out.push(entry);
+    notes.push(...addressNotes([entry.replace(/^domain:/, "https://")], false));
   }
   const comment = clean(values.note);
   if (empty) notes.push(info("Paste the links or domains to disavow, one per line."));

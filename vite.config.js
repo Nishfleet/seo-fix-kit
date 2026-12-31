@@ -76,7 +76,9 @@ function workerPageScripts() {
 
 // The browser's free-tools script never reads a tool's page copy (the Worker
 // renders it), so the assets build leaves that copy out of the catalog.
-const TOOL_PAGE_COPY = ["title", "description", "lead", "short", "related"];
+const TOOL_PAGE_COPY = ["title", "description", "lead", "short", "related", "name", "category"];
+const FIELD_PAGE_COPY = ["faq", "howTo", "help", "placeholder"];
+const FIELD_BUILDERS = ["text", "url", "area", "select"];
 
 function slimToolCatalog() {
   return {
@@ -88,11 +90,14 @@ function slimToolCatalog() {
       const cuts = [];
       const visit = (node) => {
         if (!node || typeof node.type !== "string") return;
+        if (node.type === "CallExpression" && FIELD_BUILDERS.includes(node.callee.name)) cuts.push(node.arguments[1]);
+        if (node.type === "CallExpression" && node.callee.name === "opts")
+          cuts.push(...node.arguments.map((pair) => pair.elements[1]));
         if (node.type === "ObjectExpression") {
           const isTool = node.properties.some((property) => property.key?.name === "slug");
           for (const { key, value } of node.properties) {
             const name = key?.name;
-            if (["faq", "howTo"].includes(name) && value.type === "ArrayExpression") cuts.push(value);
+            if (FIELD_PAGE_COPY.includes(name) && ["ArrayExpression", "Literal"].includes(value.type)) cuts.push(value);
             else if (isTool && TOOL_PAGE_COPY.includes(name)) cuts.push(value);
           }
         }
