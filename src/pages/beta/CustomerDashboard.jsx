@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import "../billing/settings.css";
@@ -20,6 +20,8 @@ import { statusLabel, auditJobDetail } from "../../lib/labels.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
+import { rememberEmptyList, rememberedEmptyList } from "../../lib/report-shape.js";
+import { GhostView } from "../../components/GhostView.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
@@ -446,6 +448,25 @@ export function DeveloperApiPanel({
   const tab = developerTabFromPath(useLocation().pathname);
   const newLook = useNewLook();
   const [creating, setCreating] = useState(false);
+  const [wasEmpty] = useState(() => ({
+    keys: rememberedEmptyList("api-keys"),
+    webhooks: rememberedEmptyList("webhooks")
+  }));
+  useEffect(() => {
+    if (!developerData) return;
+    rememberEmptyList("api-keys", !developerData.tokens?.length);
+    rememberEmptyList("webhooks", !developerData.webhooks?.length);
+  }, [developerData]);
+  const noKeys = (
+    <EmptyState art="key" icon="lock">
+      No API keys yet. Create one to run audits from your own code.
+    </EmptyState>
+  );
+  const noWebhooks = (
+    <EmptyState art="webhook" icon="plug">
+      No alerts yet. Add a Slack, Teams, Discord or Google Chat webhook URL above to get alerts in a channel.
+    </EmptyState>
+  );
   const {
     opener: createButton,
     openerProps: createButtonProps,
@@ -639,7 +660,11 @@ export function DeveloperApiPanel({
             )}
             {apiTokenSecret && <SecretBox copyRef={newKeyCopy} title={keyBannerText} value={apiTokenSecret} />}
             {loading ? (
-              <SkeletonRows rows={2} label="Loading API keys" />
+              newLook && wasEmpty.keys ? (
+                <GhostView label="Loading API keys">{noKeys}</GhostView>
+              ) : (
+                <SkeletonRows rows={2} label="Loading API keys" />
+              )
             ) : tokens.length ? (
               <div className="app-table" role="table" aria-label="API keys">
                 <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
@@ -706,9 +731,7 @@ export function DeveloperApiPanel({
                 ))}
               </div>
             ) : (
-              <EmptyState art="key" icon="lock">
-                No API keys yet. Create one to run audits from your own code.
-              </EmptyState>
+              noKeys
             )}
             {newLook && !loading && !tokens.length && (
               <p className="app-card-text">
@@ -822,7 +845,11 @@ export function DeveloperApiPanel({
               />
             )}
             {loading ? (
-              <SkeletonRows rows={1} label="Loading webhooks" />
+              newLook && wasEmpty.webhooks ? (
+                <GhostView label="Loading webhooks">{noWebhooks}</GhostView>
+              ) : (
+                <SkeletonRows rows={1} label="Loading webhooks" />
+              )
             ) : webhooks.length ? (
               <div className="app-table" role="table" aria-label="Webhook endpoints">
                 {webhooks.map((webhook) => (
@@ -885,9 +912,7 @@ export function DeveloperApiPanel({
                 ))}
               </div>
             ) : (
-              <EmptyState art="webhook" icon="plug">
-                No alerts yet. Add a Slack, Teams, Discord or Google Chat webhook URL above to get alerts in a channel.
-              </EmptyState>
+              noWebhooks
             )}
           </section>
         )}

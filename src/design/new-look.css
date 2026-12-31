@@ -276,6 +276,16 @@
 
   /* A row's own link takes the press for the whole row, and a control already 40 px high needs no reach, so both keep
      their own boxes. */
+  :root[data-look="new"] .developer-webhook-form .webhook-sites label,
+  :root[data-look="new"] .webhook-events-editor .webhook-sites label {
+    min-height: 40px !important;
+  }
+
+  :root[data-look="new"] .app-shell .site-source > summary {
+    box-sizing: border-box;
+    min-height: 40px;
+  }
+
   :root[data-look="new"] .app-shell :is(.rl-link, .nl-home-site, .agency-nl-open, .site-remove > .text-button) {
     --target-reach: max(5px, (26px - 1lh) / 2);
   }

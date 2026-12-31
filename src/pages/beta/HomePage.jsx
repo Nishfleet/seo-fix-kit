@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
-import { useLocation } from "../../lib/router-hooks.js";
+import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
@@ -244,8 +244,8 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
   const loaded = Boolean(accountData);
   const hasReports = reports.length > 0;
   const [auditOpen, setAuditOpen] = useState(false);
-  const [hashClosed, setHashClosed] = useState(false);
-  const hashWantsAudit = location.hash === "#new-audit" && !hashClosed;
+  const navigate = useNavigate();
+  const hashWantsAudit = location.hash === "#new-audit";
   const auditRef = useRef(null);
   const runState = auditRun?.status || "idle";
   const auditBusy = runState === "loading" || runState === "done";
@@ -293,6 +293,10 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
   const showAudit = (loaded && !hasReports) || auditOpen || hashWantsAudit;
 
   const focusAudit = () => focusAuditInput(auditRef);
+  const closeAudit = () => {
+    setAuditOpen(false);
+    if (hashWantsAudit) navigate(location.pathname + location.search, { replace: true });
+  };
   const openAudit = (event) => {
     event?.preventDefault();
     setAuditOpen(true);
@@ -336,10 +340,7 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
               </div>
             )
           }
-          onCloseAudit={() => {
-            setAuditOpen(false);
-            setHashClosed(true);
-          }}
+          onCloseAudit={closeAudit}
           onOpenAudit={openAudit}
           onRetry={onRetry}
           showAudit={showAudit}
@@ -372,14 +373,7 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
               <HelpLink article="first-audit" label="Run your first audit" />
             </h2>
             {hasReports && (
-              <button
-                className="app-button-secondary"
-                onClick={() => {
-                  setAuditOpen(false);
-                  setHashClosed(true);
-                }}
-                type="button"
-              >
+              <button className="app-button-secondary" onClick={closeAudit} type="button">
                 Close
               </button>
             )}

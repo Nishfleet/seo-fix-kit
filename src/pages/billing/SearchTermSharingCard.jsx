@@ -11,8 +11,8 @@ import { busyControl } from "../../lib/busy-control.js";
 const KEY = searchTermSharingQuery.queryKey;
 const PATH = SEARCH_TERM_SHARING_PATH;
 
-/** @param {{ asRow?: boolean }} props */
-export default function SearchTermSharingCard({ asRow = false }) {
+/** @param {{ asRow?: boolean, ghost?: boolean }} props `ghost` draws the row as its own loading shape */
+export default function SearchTermSharingCard({ asRow = false, ghost = false }) {
   const newLook = useNewLook() && asRow;
   const queryClient = useQueryClient();
   const setting = useQuery(searchTermSharingQuery);
@@ -25,9 +25,9 @@ export default function SearchTermSharingCard({ asRow = false }) {
     const on = save.isPending ? Boolean(save.variables) : Boolean(setting.data?.on);
     return (
       <>
-        {setting.isPending ? (
+        {setting.isPending && !ghost ? (
           <SkeletonRows rows={1} label="Loading search term sharing" />
-        ) : setting.isError ? (
+        ) : setting.isError && !ghost ? (
           <LoadError error={setting.error} onRetry={() => setting.refetch()} />
         ) : (
           <div className="email-updates-row">
