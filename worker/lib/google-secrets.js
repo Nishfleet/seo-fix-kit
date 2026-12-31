@@ -1,13 +1,7 @@
 import { base64UrlDecode, tokenKeyBytes } from "./google-config.js";
+import { base64url as base64Url } from "../../shared/base64.js";
 
 const KEY_INFO = new TextEncoder().encode("seofixkit google tokens v1");
-
-/** @param {Uint8Array} bytes */
-function base64Url(bytes) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 /** @type {Map<string, Promise<CryptoKey>>} */
 const aesKeyCache = new Map();

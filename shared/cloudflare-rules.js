@@ -1,3 +1,5 @@
+import { pathAndQuery as pathOf } from "./url.js";
+
 const LIST = 4;
 const PROTECTED_LINK = /\/cdn-cgi\/l\/email-protection/gi;
 const PROTECTED_SPAN = /\bdata-cfemail=["'][0-9a-f]+["']/gi;
@@ -14,16 +16,6 @@ export function emailProtectionFacts(html = "") {
     hidden: count(source, PROTECTED_SPAN) + count(source, PLACEHOLDER)
   };
 }
-
-/** @param {unknown} value */
-const pathOf = (value) => {
-  try {
-    const url = new URL(String(value));
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return String(value || "");
-  }
-};
 
 /** @param {string[]} items */
 const listed = (items) =>

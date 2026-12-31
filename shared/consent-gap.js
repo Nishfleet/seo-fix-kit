@@ -9,6 +9,7 @@
 
 import { adTagsOf } from "./paid-ads.js";
 import { hostKey, pageKey } from "./search-data.js";
+import { pathOnly as pathOf } from "./url.js";
 
 export const CONSENT_GAP_LIMITS = {
   gapRatio: 0.6,
@@ -35,15 +36,6 @@ const num = (value) => {
 const percent = (ratio) => `${Math.round(ratio * 100)}%`;
 /** @param {number} value */
 const formatCount = (value) => Math.round(value).toLocaleString("en-US");
-/** @param {string} [url] */
-const pathOf = (url) => {
-  try {
-    return new URL(String(url)).pathname || "/";
-  } catch {
-    return String(url || "");
-  }
-};
-
 /** @param {string} url */
 const hostOfUrl = (url) => {
   try {

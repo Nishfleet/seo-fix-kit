@@ -1,3 +1,5 @@
+import { pathOnly as pathOf } from "./url.js";
+
 export const CONTENT_POLICY_RULE_LIMIT = 30;
 export const CONTENT_POLICY_TEXT_CHARS = 200_000;
 
@@ -15,14 +17,6 @@ const KINDS = { ban: "ban", banned: "ban", forbid: "ban", require: "require", re
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** @param {number} count @param {string} one @param {string} [many] */
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
-/** @param {string | undefined} url */
-const pathOf = (url) => {
-  try {
-    return new URL(String(url)).pathname || "/";
-  } catch {
-    return String(url || "");
-  }
-};
 /** @param {string[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];

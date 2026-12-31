@@ -1,3 +1,5 @@
+import { base64url as bytesToB64url } from "../../shared/base64.js";
+
 /** @typedef {{ import: SubtleCryptoImportKeyAlgorithm, verify: SubtleCryptoSignAlgorithm, der: boolean }} AlgorithmSpec */
 /** @typedef {{ rpIdHash: Uint8Array, flags: number, signCount: number, credentialId: Uint8Array | null }} AuthenticatorData */
 /** @typedef {{ type?: unknown, challenge?: unknown, origin?: unknown, crossOrigin?: unknown }} ClientData The parsed clientDataJSON */
@@ -26,13 +28,6 @@ class PasskeyError extends Error {}
 const fail = (message) => {
   throw new PasskeyError(message);
 };
-
-/** @param {Uint8Array} bytes */
-function bytesToB64url(bytes) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 /** @param {unknown} value @param {string} [field] */
 function b64urlToBytes(value, field = "value") {

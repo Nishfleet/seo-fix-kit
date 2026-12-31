@@ -12,6 +12,8 @@ import { hasNoindex } from "./robots-directives.js";
 import { comparableUrl, indexabilityOf, robotsAllows } from "./site-audit-rules.js";
 import { pageVideoSources } from "./video-sources.js";
 import { hreflangConflicts } from "./site-signal-rules.js";
+import { pathAndQueryOrRoot as pathOf } from "./url.js";
+import { verifiedIssue as finding } from "./finding.js";
 
 const LIST = 4;
 const KNOWN_ROBOTS_FIELDS = new Set([
@@ -34,22 +36,8 @@ const listed = (items) => {
   const shown = unique.slice(0, LIST).join(", ");
   return unique.length > LIST ? `${shown} and ${unique.length - LIST} more` : shown;
 };
-/** @param {string} [url] */
-const pathOf = (url) => {
-  try {
-    const parsed = new URL(String(url));
-    return `${parsed.pathname}${parsed.search}` || "/";
-  } catch {
-    return String(url || "");
-  }
-};
 /** @param {unknown} url */
 const key = (url) => comparableUrl(url).replace(/\/$/, "");
-
-/** @param {string} severity @param {string} title @param {string} why @param {string} evidence @param {string} fix @param {Record<string, unknown>} [extra] */
-function finding(severity, title, why, evidence, fix, extra = {}) {
-  return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
-}
 
 /** @param {string | null} [body] */
 export function robotsSyntaxProblems(body = "") {

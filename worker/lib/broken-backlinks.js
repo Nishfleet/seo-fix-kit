@@ -3,6 +3,7 @@ import { registrableDomain } from "../../shared/link-graph.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { politeFetcher } from "./link-outreach.js";
+import { sha256Hex as sha256 } from "../../shared/hash.js";
 
 /** @typedef {(input: string, init?: RequestInit) => Promise<Response>} BrokenFetcher */
 /** @typedef {{ from?: unknown, fromDomain?: unknown, to?: unknown, deadTitle?: unknown, rank?: unknown }} ProspectRow */
@@ -10,11 +11,6 @@ import { politeFetcher } from "./link-outreach.js";
 
 const RECHECKS = 25;
 
-/** @param {string} text */
-async function sha256(text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 const TITLE_LOOKUPS = 10;
 const KEPT_RIVALS = 5;
 const TIMEOUT_MS = 8000;

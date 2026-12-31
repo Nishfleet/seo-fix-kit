@@ -19,6 +19,7 @@ import { openSecret, sealSecret, sealingConfigured } from "./google.js";
 import { MailError, loadMailConnection, mailDomainProblem, sendFromMailbox } from "./outreach-mail.js";
 import { SUBSCRIPTION_OWNERS_SQL } from "./paid-features.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { stripWww as bare } from "../../shared/url.js";
 
 /** @typedef {import("./outreach-mail.js").MailFetcher} SendFetcher */
 /** @typedef {{ owner_email: string, provider: string, account_sid: string, auth_token_enc: string, from_number: string, created_at: string, updated_at: string }} SmsConnectionRow An sms_connections row */
@@ -34,12 +35,6 @@ const TWILIO = "https://api.twilio.com/2010-04-01/Accounts";
 const SID = /^AC[0-9a-f]{32}$/;
 /** @param {unknown} ownerEmail */
 const smsContext = (ownerEmail) => `sms-auth-token:${String(ownerEmail).toLowerCase()}`;
-/** @param {unknown} site */
-const bare = (site) =>
-  String(site || "")
-    .toLowerCase()
-    .replace(/^www\./, "");
-
 export class ReviewRequestError extends Error {
   /** @param {string} message @param {number} [status] */
   constructor(message, status = 400) {

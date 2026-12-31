@@ -1,4 +1,5 @@
 import { primaryLanguage } from "./technical-rules.js";
+import { shortPath as pathOf } from "./url.js";
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
 /** @typedef {import("./vertical-rules.js").JsonValue} JsonValue */
@@ -35,15 +36,6 @@ const ANALYTICS = [
   ["Shopify analytics", /cdn\.shopify\.com\/shopifycloud\/(web-pixels|trekkie)/]
 ];
 
-/** @param {string} [value] */
-const pathOf = (value = "") => {
-  try {
-    const url = new URL(value);
-    return `${url.pathname}${url.search}`.slice(0, 80) || "/";
-  } catch {
-    return String(value).slice(0, 80);
-  }
-};
 /** @param {string[]} items */
 const listed = (items) =>
   items.slice(0, LIST).join(", ") + (items.length > LIST ? ` and ${items.length - LIST} more` : "");

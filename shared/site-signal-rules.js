@@ -1,4 +1,6 @@
 import { hreflangCodeProblem } from "./iso-codes.js";
+import { pathAndQueryOrRoot as pathOf } from "./url.js";
+import { verifiedIssue as finding } from "./finding.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").HreflangTag} HreflangTag */
@@ -76,15 +78,6 @@ const listed = (items) => {
   const shown = unique.slice(0, LIST).join(", ");
   return unique.length > LIST ? `${shown} and ${unique.length - LIST} more` : shown;
 };
-/** @param {string | undefined} url */
-const pathOf = (url) => {
-  try {
-    const parsed = new URL(String(url));
-    return `${parsed.pathname}${parsed.search}` || "/";
-  } catch {
-    return String(url || "");
-  }
-};
 /** @param {unknown} value
  * @param {string} base
  */
@@ -124,17 +117,6 @@ const comparable = (value = "") => {
 const named = (hosts, table) => [
   ...new Set(hosts.flatMap((host) => table.filter(([pattern]) => pattern.test(host)).map(([, name]) => name)))
 ];
-
-/** @param {"critical" | "warning" | "notice"} severity
- * @param {string} title
- * @param {string} why
- * @param {string} evidence
- * @param {string} fix
- * @param {Record<string, unknown>} [extra]
- */
-function finding(severity, title, why, evidence, fix, extra = {}) {
-  return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
-}
 
 export function siteSignalFacts(html = "", markup = "", base = "") {
   const origin = (() => {
