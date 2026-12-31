@@ -19,7 +19,7 @@ test("the sign-in and recovery email fields line up with their labels", async ({
   await signIn(page, request, uniqueEmail(testInfo, "email-width"), { look: "new" });
   for (const path of ["/beta/settings?look=new", "/beta/settings/security?look=new"]) {
     await page.goto(path);
-    const form = page.locator("form.settings-email-form");
+    const form = page.locator("form.settings-email-form:not(.nl-ghost *)");
     await expect(form).toBeVisible();
     const label = await form.locator("label").first().boundingBox();
     const field = await form.locator("input").first().boundingBox();
