@@ -3846,8 +3846,7 @@
   display: none !important;
 }
 
-:root[data-look="new"] body[data-site-header] main > .hero:has(.growth-crumbs) > .eyebrow,
-:root[data-look="new"] body[data-site-header] main > .hero:has(.growth-crumbs) > .hero-text > .eyebrow {
+:root[data-look="new"] body[data-site-header] main > .hero:has(.growth-crumbs) .eyebrow {
   display: none;
 }
 
@@ -5435,6 +5434,21 @@
   }
 }
 
+/* Template pages: two download buttons sit side by side at their own widths. Where the column can't hold both, they
+   stack at one width. A hyphenated count in a label stays on one line. */
+:root[data-look="new"] body[data-site-header] main .hero-copy > .growth-actions {
+  width: fit-content;
+}
+
+:root[data-look="new"] body[data-site-header] main .hero-copy > .growth-actions .btn {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+
+:root[data-look="new"] body[data-site-header] main .growth-actions .keep-whole {
+  white-space: nowrap;
+}
+
 /* Template pages: the download buttons under the hero stack full width on a phone, like every hero's buttons. */
 @media (max-width: 480px) {
   :root[data-look="new"] body[data-site-header] main .growth-actions .btn {
@@ -5923,8 +5937,7 @@
   font-size: 15px;
   line-height: 1.55;
   margin: 0 0 20px;
-  max-width: 80ch;
-  padding: 14px 18px;
+  padding: 14px max(18px, 100% - 80ch - 18px) 14px 18px;
 }
 
 :root[data-look="new"] body[data-site-header] main .list-disclosure strong {
@@ -6717,8 +6730,7 @@
 :root[data-look="new"] main .art-connect {
   align-items: center;
   display: grid;
-  gap: 10px;
-  grid-template-columns: auto minmax(16px, 1fr) auto;
+  grid-template-columns: auto minmax(36px, 1fr) auto;
   margin: 14px 0 4px;
 }
 
@@ -6733,7 +6745,6 @@
 /* A card too narrow for the product and its sources side by side stacks them, so no name breaks. */
 @container (max-width: 369px) {
   :root[data-look="new"] main .art-connect {
-    gap: 6px;
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
   }
@@ -6743,7 +6754,7 @@
   }
 
   :root[data-look="new"] main .art-connect .art-wire {
-    height: 8px;
+    height: 18px;
     width: 2px;
   }
 
@@ -7593,6 +7604,12 @@
   :root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] {
     align-items: center;
   }
+}
+
+/* The use-case pages share one headline size whatever the headline's length: the longest keeps to three lines on a
+   wide screen and four on a narrow phone. */
+:root[data-look="new"] body[data-site-header] main[data-hero-field-page] .has-art h1 {
+  font-size: clamp(29px, 1.6vw + 23px, 46px);
 }
 
 :root[data-look="new"] body[data-site-header] main > .has-art[data-hero-field] > .hero-art {
