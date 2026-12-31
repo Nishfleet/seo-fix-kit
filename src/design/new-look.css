@@ -133,17 +133,42 @@
   margin-top: 0.2em;
 }
 
+/* Status colour says something is wrong, so no surface's text rule may grey it. :not(#_) matches everything and carries
+   an id's weight, which no stack of class and element selectors outranks. A new error or warning class goes here. */
+:root[data-look="new"]
+  :is(
+    .nl-bad,
+    .ar-bad,
+    .form-message.error,
+    .cms-error,
+    .connect-field-error,
+    .audit-url-error,
+    .download-error,
+    .chart-notes-error,
+    .saved-views-error,
+    .issue-comments-error,
+    .segment-error
+  ):not(#_) {
+  color: var(--bad);
+}
+
+:root[data-look="new"] .inline-field-error:not(#_) {
+  color: var(--ring-invalid, var(--bad));
+}
+
+:root[data-look="new"] .nl-status[data-tone="warning"]:not(#_) {
+  color: var(--tone-warning);
+}
+
+:root[data-look="new"] .nl-status[data-tone="bad"]:not(#_) {
+  color: var(--tone-bad);
+}
+
 /* The message under a field that stopped a submit, in the same colour as the field's error ring. */
 :root[data-look="new"] .inline-field-error {
-  color: var(--ring-invalid, var(--bad));
   font-size: var(--text-13);
   line-height: var(--leading-body, 1.45);
   margin: 0;
-}
-
-/* A refusal that belongs to the whole form, not one field, uses the same red as a field's error. */
-:root[data-look="new"] :is(.form-message.error, .cms-error) {
-  color: var(--bad);
 }
 
 /* A button that opens a form in place reads as pressed while its form is open. */
@@ -1433,10 +1458,6 @@
 :root[data-look="new"] .nl-figure-note {
   color: var(--ink-3);
   font-size: 12px;
-}
-
-:root[data-look="new"] .nl-bad {
-  color: var(--bad);
 }
 
 /* Trend line: grey on every screen, rising or falling. Red marks a fall only on a change figure, never on a line,
@@ -3726,10 +3747,6 @@
   display: block;
   height: calc(var(--control-h) + 12px);
   width: 140px;
-}
-
-:root[data-look="new"] .integrations-shape :is(.integrations-text, .integrations-list-end) {
-  visibility: hidden;
 }
 
 /* A view drawn as its own loading shape: its text and controls turn into bars of the same size. */

@@ -1,3 +1,4 @@
+import { Unseen } from "../../components/Unseen.jsx";
 import { rememberedIntegrationRows } from "../../lib/report-shape.js";
 /** @description The rows the Integrations list draws, in order. Their names and descriptions are fixed, so the loading
  * shape can set them unseen and wrap exactly as the list will. */
@@ -34,7 +35,7 @@ export function IntegrationsCard({ children, label }) {
     >
       <div className="app-card-head">
         <div>
-          <h2 id="integrations-title">Integrations</h2>
+          <h2 id={label ? undefined : "integrations-title"}>Integrations</h2>
           <p className="app-card-subtle">
             What’s connected, and where to set it up.{" "}
             <a className="inline-link" href="/integrations">
@@ -45,7 +46,8 @@ export function IntegrationsCard({ children, label }) {
       </div>
       <ul
         aria-hidden={label ? true : undefined}
-        className={`settings-list ${label ? "integrations-shape" : "integrations-list"}`}
+        className={`settings-list ${label ? "integrations-shape nl-unseen" : "integrations-list"}`}
+        inert={label ? true : undefined}
       >
         {children}
       </ul>
@@ -61,12 +63,20 @@ export function IntegrationsShape({ label }) {
         <li key={row.mark}>
           <span className="integrations-mark nl-loading-bar" />
           <span className="integrations-text">
-            <b>{row.name}</b>
-            <span className="app-card-subtle">{row.text}</span>
+            <b>
+              <Unseen>{row.name}</Unseen>
+            </b>
+            <span className="app-card-subtle">
+              <Unseen>{row.text}</Unseen>
+            </span>
           </span>
           <span className="integrations-list-end">
-            <span className="integrations-state">Not connected</span>
-            <span className="inline-link">Set up</span>
+            <span className="integrations-state">
+              <Unseen>Not connected</Unseen>
+            </span>
+            <span className="inline-link">
+              <Unseen>Set up</Unseen>
+            </span>
           </span>
         </li>
       ))}
