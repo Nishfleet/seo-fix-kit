@@ -61,6 +61,7 @@
 
 .settings-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   list-style: none;
   margin: 0 0 16px;
   padding: 0;
@@ -81,6 +82,10 @@
   min-width: 0;
 }
 
+.settings-list li > span:first-child {
+  overflow-wrap: anywhere;
+}
+
 /* A row with a confirm keeps "Confirm remove" and Cancel at their own width. The name wraps anywhere, and when it and
    the confirm no longer fit on one line the confirm drops under it, so neither is pushed off a phone screen. */
 .settings-list li:has(> .confirm-inline) {
@@ -89,7 +94,6 @@
 
 .settings-list li:has(> .confirm-inline) > span:first-child {
   flex: 1 1 12rem;
-  overflow-wrap: anywhere;
 }
 
 .settings-list li > .confirm-inline {
@@ -494,6 +498,10 @@
   :root[data-look="new"] .settings-panel .settings-email-form .audit-row {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  :root[data-look="new"] .settings-panel .settings-email-form .audit-field {
+    align-self: stretch;
   }
 
   :root[data-look="new"] .settings-panel .settings-email-form .audit-row button {
