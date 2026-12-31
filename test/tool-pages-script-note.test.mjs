@@ -21,7 +21,7 @@ test("every free tool that works in the browser says once that it needs JavaScri
   }
 });
 
-test("live tools say beside the Check button that the check runs on our servers, in both looks, and the checklist needs none", () => {
+test("live tools say beside the Check button that the check runs on our servers, in both looks, and the checklist says ticks are not kept", () => {
   const live = FREE_TOOLS.filter((item) => item.live);
   assert.equal(live.length, 6);
   for (const tool of live) {
@@ -35,6 +35,10 @@ test("live tools say beside the Check button that the check runs on our servers,
     }
   }
   for (const tool of FREE_TOOLS.filter((item) => item.checklist)) {
-    assert.equal(notes(toolPageHtml(ORIGIN, tool, { newLook: true })).length, 0, tool.slug);
+    for (const newLook of [false, true]) {
+      const found = notes(toolPageHtml(ORIGIN, tool, { newLook }));
+      assert.equal(found.length, 1, `${tool.slug} ${newLook}`);
+      assert.match(found[0][1], /not counted or saved/);
+    }
   }
 });
