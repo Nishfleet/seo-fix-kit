@@ -37,20 +37,6 @@ export function register(app) {
       }
     })
   );
-  /** @description What the Worker sees of a request (never the IP itself), so a front door in front of it can be
-   * checked: host and scheme as received, the visitor's country and data centre, and whether a client IP arrived. */
-  app.get("/api/edge-check", (c) => {
-    const url = new URL(c.req.url);
-    const cf = /** @type {{ country?: string, colo?: string, asn?: number } | undefined} */ (c.req.raw.cf);
-    return jsonNoStore({
-      host: url.hostname,
-      https: url.protocol === "https:",
-      country: cf?.country || null,
-      colo: cf?.colo || null,
-      asn: cf?.asn || null,
-      clientIp: Boolean(c.req.header("cf-connecting-ip"))
-    });
-  });
   app.get("/api/status", route(status.getStatusJson));
   app.all("/api/deep-health", route(getDeepHealth));
   app.get("/api/health/synthetic", route(getSyntheticHealth));

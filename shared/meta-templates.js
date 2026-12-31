@@ -19,12 +19,7 @@ import { siteName } from "./playbook-files.js";
 /** @typedef {{ pageUrl: string, key: string, value: string, issueIds: string[] }} TemplateOp */
 
 export const TEMPLATE_FIELDS = Object.freeze(["title", "description", "alt"]);
-export const TEMPLATE_FIELD_LABELS = Object.freeze({
-  title: "Title",
-  description: "Meta description",
-  alt: "Image alt text"
-});
-export const TEMPLATE_TOKENS = Object.freeze(["name", "category", "brand", "shop", "excerpt", "n"]);
+
 export const TEMPLATE_LIMITS = Object.freeze({ templates: 40, chars: 300, scan: 400 });
 /** @param {string} pageType @param {string} field */
 export const templateIssueId = (pageType, field) => `template-${pageType}-${field}`;

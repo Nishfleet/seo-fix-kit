@@ -21,7 +21,7 @@ export const TEAM_ROUTE_GROUPS = [
     "public endpoints",
     "member",
     "member",
-    /^\/api\/(health|health\/cron|health\/synthetic|status|deep-health|edge-check|waitlist|public-check|public-pricing|pricing-preview)$/,
+    /^\/api\/(health|health\/cron|health\/synthetic|status|deep-health|waitlist|public-check|public-pricing|pricing-preview)$/,
     /^\/api\/(paywall\/variants|tools\/live|rum|client-errors|ops\/report|ops\/test-alert|crawler-hits)$/,
     /^\/api\/ui-translations(\/[^/]+)?$/,
     /^\/api\/access\/(request|track|verify|verify-code)$/,
@@ -98,8 +98,6 @@ const DENIED = {
   admin: "Only the workspace owner or an admin can change teammates, connections, domains and agency settings.",
   owner: "Only the workspace owner can open billing, account, security and API key settings."
 };
-
-export const TEAM_ROLES = ["admin", "editor", "viewer"];
 
 /** @param {string} path */
 export function teamRouteGroup(path = "") {

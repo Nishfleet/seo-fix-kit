@@ -16,16 +16,6 @@ export const CONSENSUS_LIMITS = Object.freeze({
   prompts: 2
 });
 
-export const CLAIM_KINDS = Object.freeze({
-  what: "What you are",
-  best_for: "Who it's for",
-  position: "Best or leading",
-  award: "Award or rating",
-  price: "Price",
-  fact: "Number or fact",
-  specialty: "Specialty"
-});
-
 export const CONSENSUS_STATUS = Object.freeze({
   only_you: "Only your site says this",
   thin: "One outside source",

@@ -51,8 +51,6 @@ export const PROVIDER_UNIT_COST_USD = Object.freeze({
   google_ai_mode: 0.004
 });
 
-export const JUDGE_UNIT_COST_USD = 0.002;
-
 /** @type {Readonly<Record<string, string>>} */
 export const PROVIDER_LABELS = Object.freeze({
   openai: "ChatGPT",

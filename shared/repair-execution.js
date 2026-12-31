@@ -9,14 +9,6 @@ import { hostname } from "./url.js";
 
 const MAX_REPAIR_PROPOSALS = 25;
 
-const REPAIR_EXECUTION_MODES = new Set([
-  "generated_proposal",
-  "cms_candidate",
-  "github_pr_candidate",
-  "manual_task",
-  "unsupported"
-]);
-
 /** @param {StoredReport} [report] @param {RepairProposalContext} [context] */
 function buildRepairProposalsFromReport(report = {}, context = {}) {
   const targetUrl = context.targetUrl || report.url || "";
@@ -204,14 +196,6 @@ function acceptanceForMode(item, classification) {
   return "You approve the task, the change is written down, and a rerun shows the problem gone or marked as accepted.";
 }
 
-/** @param {unknown} value @param {string} [fallback] */
-function normalizeRepairExecutionMode(value, fallback = "manual_task") {
-  const mode = String(value || "")
-    .trim()
-    .toLowerCase();
-  return REPAIR_EXECUTION_MODES.has(mode) ? mode : fallback;
-}
-
 /** @param {string} [value] @param {string[]} [needles] */
 const hasAny = (value = "", needles = []) => needles.some((needle) => value.includes(needle));
 
@@ -232,10 +216,4 @@ function slugify(value = "") {
   return slug || "repair";
 }
 
-export {
-  MAX_REPAIR_PROPOSALS,
-  REPAIR_EXECUTION_MODES,
-  buildRepairProposalsFromReport,
-  classifyRepairItem,
-  normalizeRepairExecutionMode
-};
+export { MAX_REPAIR_PROPOSALS, buildRepairProposalsFromReport, classifyRepairItem };

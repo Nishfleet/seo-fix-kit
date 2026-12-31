@@ -92,13 +92,6 @@ export function planAt(entry, at) {
   return keys[0] || "free";
 }
 
-/** @param {TimelineEntry | null | undefined} entry @param {number} from @param {number} to */
-export function paidAnytimeBetween(entry, from, to) {
-  if (!entry) return false;
-  if (mrrAt(entry, from) > 0) return true;
-  return entry.steps.some((step) => step.at >= from && step.at < to && step.total > 0);
-}
-
 /** @param {number} part @param {number} whole @returns {number | null} */
 const ratio = (part, whole) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null);
 
