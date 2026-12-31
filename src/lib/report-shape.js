@@ -3,9 +3,12 @@ import { BETA_EMAIL_KEY } from "./constants.js";
 
 /** @typedef {{ title: string, share: boolean, change: string, fixes: string, problems: string, rest: string, path: boolean, empty: boolean, why: string }} HeroWords the words of the report's score card */
 
-/** @typedef {{ hero: HeroWords, rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, moving: boolean, insights: number[], insightsHeight: number }} ReportShape */
+/** @typedef {{ hero: HeroWords, rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, moving: boolean, insights: number[], insightsHeight: number, meta: string, shareLink: boolean }} ReportShape */
 
 const shapeKey = (/** @type {string} */ id) => `sfk-report-shape:${id}`;
+
+/** @param {string} id a report id @returns {string} where the heights of the report's blocks are remembered */
+export const reportHeightsKey = (id) => (id ? `sfk-report-heights:${id}` : "");
 
 /** @param {string} key a storage key
  * @returns {any} the blocks remembered under it, an empty object when there are none */

@@ -60,6 +60,7 @@ import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { BETA_EMAIL_KEY } from "../../lib/constants.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { heldAt, rememberedHeights, useRememberedHeight } from "../../lib/remembered-height.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -115,6 +116,8 @@ const shapeKey = () => `seofixkit_aiv_shape:${storageGet(BETA_EMAIL_KEY) || ""}`
 /** @returns the asks the single-run note offered when this page was last drawn here: 0 for no note, 1 before the first
  *   look */
 const rememberedAsk = () => Number(storageGet(`${shapeKey()}:ask`, "local") || 1);
+
+const heightsKey = () => `${shapeKey()}:heights`;
 
 const bar = (width, className = "") => (
   <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
@@ -211,6 +214,7 @@ function AiFirstLoading() {
 /** @description The cold-load placeholder in the new look: the summary cards and the Questions table in the places the loaded page puts them, so nothing jumps when the data lands. */
 function AiLoading() {
   const ask = rememberedAsk();
+  const heights = rememberedHeights(heightsKey());
   return (
     <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
       <div aria-hidden="true">
@@ -221,13 +225,13 @@ function AiLoading() {
         )}
         <div className="nl-cols">
           <div className="nl-cols-main">
-            <div className="nl-card aiv-nl-loading-card">
+            <div className="nl-card aiv-nl-loading-card" style={heldAt(heights.named)}>
               {bar("22%")}
               {bar("36%", "aiv-nl-loading-figure")}
               {bar("58%")}
             </div>
           </div>
-          <div className="nl-card aiv-nl-loading-card aiv-nl-loading-side">
+          <div className="nl-card aiv-nl-loading-card aiv-nl-loading-side" style={heldAt(heights.side)}>
             {bar("48%")}
             {bar("80%")}
             {bar("40%")}
@@ -900,6 +904,8 @@ function missingAnswersText(counts, summary, cadenceDays) {
 }
 
 function NewOverview({ site, summary, onOpen }) {
+  const namedRef = useRememberedHeight(heightsKey(), "named");
+  const sideRef = useRememberedHeight(heightsKey(), "side");
   const counts = answerCounts(summary);
   const missingText = counts.noAnswer > 0 ? missingAnswersText(counts, summary, site.cadenceDays) : "";
   const trend = (site.trend || []).filter((point) => typeof point.mentionRate === "number");
@@ -912,7 +918,7 @@ function NewOverview({ site, summary, onOpen }) {
     <Columns
       main={
         <Panel label="How often AI answers name you">
-          <Card>
+          <Card ref={namedRef}>
             <div className="aiv-nl-figure">
               <span className="nl-figure-label">Named in AI answers</span>
               <span className="aiv-nl-rate">
@@ -983,7 +989,7 @@ function NewOverview({ site, summary, onOpen }) {
         </Panel>
       }
       side={
-        <Card className="aiv-nl-side-card">
+        <Card className="aiv-nl-side-card" ref={sideRef}>
           <div className="aiv-nl-side-part">
             <h2 className="nl-card-title">Cited as a source</h2>
             <p className="aiv-nl-side-text">

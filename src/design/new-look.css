@@ -3470,6 +3470,13 @@
   width: 100%;
 }
 
+:root[data-look="new"] .nl-skel-report-head {
+  align-content: start;
+  display: grid;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
 :root[data-look="new"] .nl-skel-report .nl-skel-title {
   height: 28px;
   width: min(360px, 60%);
@@ -3735,6 +3742,7 @@
 :root[data-look="new"] .nl-skel-board {
   display: grid;
   gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 :root[data-look="new"] .nl-skel-board-filters {
@@ -3764,8 +3772,8 @@
   height: 49px;
 }
 
-/* A phone keeps the board's filters, and its five counts, to one row each. */
-@media (max-width: 560px) {
+/* A phone keeps the board's filters and Export to one row, as the board does. */
+@media (max-width: 720px) {
   :root[data-look="new"] .nl-skel-board-filters {
     flex-wrap: nowrap;
   }
@@ -3774,6 +3782,13 @@
     flex: 1 1 0;
   }
 
+  :root[data-look="new"] .nl-skel-board-filter:nth-child(3) {
+    flex: none;
+  }
+}
+
+/* A phone keeps the board's five counts to one row. */
+@media (max-width: 560px) {
   :root[data-look="new"] .nl-skel-board-counts {
     column-gap: 8px;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -3837,14 +3852,11 @@
 
 @media (max-width: 860px) {
   :root[data-look="new"] .nl-skel-board-filter {
-    flex: 1 1 140px;
     height: 64px;
   }
 
   :root[data-look="new"] .nl-skel-board-filter:nth-child(3) {
-    flex: 0 0 70px;
     height: 40px;
-    margin-right: calc(100% - 70px);
   }
 
   :root[data-look="new"] .nl-skel-board-row {
@@ -3861,6 +3873,7 @@
 :root[data-look="new"] .nl-skel-view {
   display: grid;
   gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
 }
 
@@ -3891,19 +3904,20 @@
 }
 
 :root[data-look="new"] .nl-skel-view-meta {
-  margin-block: 2px;
-  width: 200px;
+  color: transparent;
+  font-size: 13px;
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-skel-view-meta > span {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  box-decoration-break: clone;
 }
 
 :root[data-look="new"] .nl-skel-view-actions {
   display: flex;
   gap: 8px;
-}
-
-:root[data-look="new"] .nl-skel-view-action {
-  border-radius: 6px;
-  height: var(--control-h);
-  width: 112px;
 }
 
 @media (max-width: 720px) {
