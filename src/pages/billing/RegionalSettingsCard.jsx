@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { GhostView } from "../../components/GhostView.jsx";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect.jsx";
 import { UI_LANGUAGES } from "../../../shared/ui-language.js";
 import { DATE_LOCALES, browserLocale, browserTimeZone, localeName, sampleDate } from "../../lib/regional.js";
@@ -145,6 +146,7 @@ export default function RegionalSettingsCard() {
     queryKey: KEY,
     queryFn: () => apiFetch("/api/account/regional", { fallbackError: "Your settings didn’t load." })
   });
+  const newLook = useNewLook();
   return (
     <section className="app-card" aria-labelledby="regional-title">
       <div className="app-card-head">
@@ -160,7 +162,13 @@ export default function RegionalSettingsCard() {
         </div>
       </div>
       {settings.isPending ? (
-        <SkeletonRows rows={2} label="Loading language and region" />
+        newLook ? (
+          <GhostView label="Loading language and region">
+            <RegionalForm settings={{}} />
+          </GhostView>
+        ) : (
+          <SkeletonRows rows={2} label="Loading language and region" />
+        )
       ) : settings.isError ? (
         <LoadError error={settings.error} onRetry={() => settings.refetch()} />
       ) : (

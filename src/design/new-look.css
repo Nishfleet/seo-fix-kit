@@ -260,6 +260,18 @@
   padding-block: var(--target-reach) !important;
 }
 
+/* A short crumb ("Sites") is narrower than the phone target; it reaches into the gap after it, so neither its text
+   nor what follows moves. */
+@media (max-width: 860px), (pointer: coarse) {
+  :root[data-look="new"] .app-shell :is(.app-breadcrumb, .site-crumbs) a {
+    box-sizing: border-box;
+    display: inline-block;
+    margin-inline-end: -10px;
+    min-width: 40px;
+    padding-inline-end: 10px;
+  }
+}
+
 :root[data-look="new"] .app-shell :is(.settings-hint > summary) {
   margin: calc(-1 * var(--icon-target-reach)) !important;
   padding: var(--icon-target-reach) !important;
@@ -1886,7 +1898,7 @@
 }
 
 :root[data-look="new"] .nl-table :where(th, td):last-child {
-  padding-inline-end: 0;
+  padding-inline-end: 8px;
 }
 
 :root[data-look="new"] .nl-table td.nl-bad {
@@ -2582,6 +2594,13 @@
 
 :root[data-look="new"] .app-empty-state > .app-empty {
   align-self: center;
+}
+
+/* A link inside an empty state's sentence looks like a link. */
+:root[data-look="new"] .app-empty a:not(.app-button, .app-button-secondary) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 :root[data-look="new"] .app-empty-action {
@@ -3721,7 +3740,7 @@
 
 :root[data-look="new"]
   .nl-ghost
-  :is(h2, h3, p, legend, label, a, button, summary, .app-switch, td > span, .agency-nl-muted, th) {
+  :is(h2, h3, p, legend, label, a, button, summary, select, .app-switch, td > span, .agency-nl-muted, th) {
   background: var(--surface-strong) !important;
   border-radius: 4px;
   box-shadow: none;
@@ -4288,6 +4307,28 @@
     inset -2px 0 var(--accent),
     inset 0 2px var(--accent),
     inset 0 -2px var(--accent);
+}
+
+/* Narrow screens hide trailing columns, so the last cell still shown closes the ring. */
+@media (max-width: 860px) {
+  :root[data-look="new"]
+    .nl-table
+    tr.nl-click-row:has([data-row-link]:focus-visible)
+    > td:not(.nl-wide-only):not(:has(~ td:not(.nl-wide-only))) {
+    box-shadow:
+      inset -2px 0 var(--accent),
+      inset 0 2px var(--accent),
+      inset 0 -2px var(--accent);
+  }
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] .agency-nl-clients tr.nl-click-row:has([data-row-link]:focus-visible) > td.agency-nl-change {
+    box-shadow:
+      inset -2px 0 var(--accent),
+      inset 0 2px var(--accent),
+      inset 0 -2px var(--accent);
+  }
 }
 
 /* A code block that scrolls sideways takes keyboard focus; it shows the app's ring around the whole block, not the

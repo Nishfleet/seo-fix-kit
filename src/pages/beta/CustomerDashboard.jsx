@@ -518,7 +518,8 @@ export function DeveloperApiPanel({
     newLook && tab === "webhooks" && webhookSecret && developerStatus === "success" && developerMessage
   );
 
-  if (loadError && !developerData && (tab === "keys" || tab === "webhooks"))
+  const tabNeedsSummary = tab === "keys" || tab === "webhooks";
+  if (loadError && !developerData && tabNeedsSummary)
     return (
       <>
         <DeveloperTabs tab={tab} />
@@ -529,7 +530,7 @@ export function DeveloperApiPanel({
   return (
     <>
       <DeveloperTabs tab={tab} />
-      {loadError && <LoadError message={loadError} onRetry={onRetry} />}
+      {loadError && tabNeedsSummary && <LoadError message={loadError} onRetry={onRetry} />}
       {!secretSaysIt && !keyBannerSaysIt && <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>}
       <div
         className="settings-panel"
