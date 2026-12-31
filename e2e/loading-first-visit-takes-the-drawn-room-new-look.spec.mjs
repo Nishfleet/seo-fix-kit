@@ -184,3 +184,48 @@ test("in the new look the Repair board of a listed report loads with the header 
     await release();
   }
 });
+
+for (const [state, open] of /** @type {const} */ ([
+  ["brands named", trackedSite],
+  ["no brand named", unnamedSite]
+])) {
+  test(`in the new look the named-in-answers card and its placeholder are one height with ${state} and a two-line sentence`, async ({
+    page,
+    request,
+    isMobile
+  }, testInfo) => {
+    await open(page, request, testInfo, `named-card-${state.replaceAll(" ", "-")}`);
+    await page.route("**/api/ai-visibility", async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      for (const site of json.sites)
+        for (const row of site.latest.summary.prompts)
+          row.providers[Object.keys(row.providers)[0]] = { error: "no answer" };
+      await route.fulfill({ response, json });
+    });
+    for (const width of isMobile ? [390, 320] : [1440]) {
+      await page.setViewportSize({ width, height: 860 });
+      await page.goto("/beta/ai-visibility?look=new");
+      const card = page.locator(".aiv-nl .nl-cols-main .nl-card");
+      await expect(card.getByText(/didn't answer this week/)).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const drawn = await room(card);
+      await forget(page, "^seofixkit_aiv_shape:.*:(heights|lede)$");
+      let release = () => {};
+      const held = new Promise((resolve) => (release = resolve));
+      const gate = async (/** @type {import("@playwright/test").Route} */ route) => {
+        await held;
+        await route.fallback();
+      };
+      await page.route("**/api/ai-visibility", gate);
+      await page.goto("/beta/ai-visibility?look=new");
+      const loading = page.getByRole("status", { name: "Loading AI visibility" });
+      const stand = loading.locator(".aiv-nl-loading-card").first();
+      await expect(stand).toBeVisible();
+      expect.soft(Math.abs((await room(stand)).height - drawn.height), `card at ${width}`).toBeLessThanOrEqual(1);
+      release();
+      await expect(loading).toHaveCount(0);
+      await page.unroute("**/api/ai-visibility", gate);
+    }
+  });
+}
