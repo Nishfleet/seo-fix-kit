@@ -171,7 +171,9 @@ test("installing the skills from the GitHub repo gets the product skills only, a
   const frontmatter = verify.split("---")[1];
   assert.match(frontmatter, /metadata:\n\s+internal: true/);
   for (const newLook of [false, true]) {
-    const page = agentSkillsHtml("https://seofixkit.com", { newLook }).replace(/<[^>]+>/g, "");
+    const page = agentSkillsHtml("https://seofixkit.com", { newLook })
+      .split(/<[^>]*>/)
+      .join("");
     assert.match(page, /npx skills add seofixkit\.com/);
     assert.match(page, /npx skills add Nishfleet\/seo-fix-kit/);
   }
