@@ -225,6 +225,33 @@ function AiLockedLoading() {
   );
 }
 
+/** @description The "Named in AI answers" figure, one layout for the loaded card and its placeholder. The line about
+ * the engines' answers is always there, so the card is as tall whether or not one stayed silent.
+ * @param {{ label: import("react").ReactNode, rate: import("react").ReactNode, trend?: import("react").ReactNode, detail: import("react").ReactNode, coverage: import("react").ReactNode }} props */
+const NamedFigure = ({ label, rate, trend = null, detail, coverage }) => (
+  <div className="aiv-nl-figure">
+    <span className="nl-figure-label">{label}</span>
+    <span className="aiv-nl-rate">
+      <strong>{rate}</strong>
+      {trend}
+      <span>{detail}</span>
+    </span>
+    <span className="nl-caption">{coverage}</span>
+  </div>
+);
+
+/** @description The "Who gets named" section, one layout for the loaded card and its placeholder.
+ * @param {{ title: import("react").ReactNode, action: import("react").ReactNode, children: import("react").ReactNode }} props */
+const NamedSection = ({ title, action, children }) => (
+  <div className="aiv-nl-named">
+    <div className="nl-card-head">
+      {title}
+      {action}
+    </div>
+    {children}
+  </div>
+);
+
 /** @description The two summary cards with typical words unseen, in the drawn cards' own boxes, so they are as tall as
  * those cards at any width before this browser has measured them.
  * @param {{ heights: Record<string, number> }} props */
@@ -232,28 +259,24 @@ const SummaryLoading = ({ heights }) => (
   <div className="nl-cols nl-unseen" inert>
     <div className="nl-cols-main">
       <div className="nl-card aiv-nl-loading-card" style={heldAt(heights.named)}>
-        <div className="aiv-nl-figure">
-          <span className="nl-figure-label">
-            <Unseen>Named in AI answers</Unseen>
-          </span>
-          <span className="aiv-nl-rate">
-            <strong>
-              <Unseen>00%</Unseen>
-            </strong>
-            <span>
-              <Unseen>00 of 00 answers</Unseen>
-            </span>
-          </span>
-        </div>
-        <div className="aiv-nl-named">
-          <div className="nl-card-head">
-            <div className="nl-card-title">
-              <Unseen>Who gets named</Unseen>
-            </div>
+        <NamedFigure
+          coverage={<Unseen>Every engine answered this check.</Unseen>}
+          detail={<Unseen>00 of 00 answers</Unseen>}
+          label={<Unseen>Named in AI answers</Unseen>}
+          rate={<Unseen>00%</Unseen>}
+        />
+        <NamedSection
+          action={
             <span className="text-button aiv-nl-link">
               <Unseen>Competitors</Unseen>
             </span>
-          </div>
+          }
+          title={
+            <div className="nl-card-title">
+              <Unseen>Who gets named</Unseen>
+            </div>
+          }
+        >
           <p className="nl-caption">
             <Unseen>Each brand&apos;s share of all brand mentions in these answers.</Unseen>
           </p>
@@ -270,7 +293,7 @@ const SummaryLoading = ({ heights }) => (
               </li>
             ))}
           </ul>
-        </div>
+        </NamedSection>
       </div>
     </div>
     <div className="nl-side">
@@ -995,11 +1018,22 @@ function NewOverview({ site, summary, onOpen }) {
       main={
         <Panel label="How often AI answers name you">
           <Card ref={namedRef}>
-            <div className="aiv-nl-figure">
-              <span className="nl-figure-label">Named in AI answers</span>
-              <span className="aiv-nl-rate">
-                <strong>{counts.rate}%</strong>
-                {trend.length >= 3 && (
+            <NamedFigure
+              coverage={missingText || "Every engine answered this check."}
+              detail={
+                <>
+                  {`${counts.named} of ${counts.answers} answers`}
+                  {change !== null &&
+                    change !== 0 &&
+                    (change > 0
+                      ? ` · up ${change} points since ${lookDate(trend[0].at)}`
+                      : ` · down ${Math.abs(change)} points since ${lookDate(trend[0].at)}`)}
+                </>
+              }
+              label="Named in AI answers"
+              rate={`${counts.rate}%`}
+              trend={
+                trend.length >= 3 && (
                   <TrendLine
                     bad={change !== null && change < 0}
                     height={28}
@@ -1007,26 +1041,18 @@ function NewOverview({ site, summary, onOpen }) {
                     values={trend.map((point) => point.mentionRate)}
                     width={96}
                   />
-                )}
-                <span>
-                  {`${counts.named} of ${counts.answers} answers`}
-                  {change !== null &&
-                    change !== 0 &&
-                    (change > 0
-                      ? ` · up ${change} points since ${lookDate(trend[0].at)}`
-                      : ` · down ${Math.abs(change)} points since ${lookDate(trend[0].at)}`)}
-                </span>
-              </span>
-              {missingText && <span className="nl-caption">{missingText}</span>}
-            </div>
+                )
+              }
+            />
             {brands.length > 1 && (
-              <div className="aiv-nl-named">
-                <div className="nl-card-head">
-                  <h2 className="nl-card-title">Who gets named</h2>
+              <NamedSection
+                action={
                   <button className="text-button aiv-nl-link" onClick={() => onOpen("competitors")} type="button">
                     Competitors
                   </button>
-                </div>
+                }
+                title={<h2 className="nl-card-title">Who gets named</h2>}
+              >
                 {voices ? (
                   <p className="nl-caption">Each brand&apos;s share of all brand mentions in these answers.</p>
                 ) : (
@@ -1059,7 +1085,7 @@ function NewOverview({ site, summary, onOpen }) {
                     ))}
                   </ul>
                 )}
-              </div>
+              </NamedSection>
             )}
           </Card>
         </Panel>

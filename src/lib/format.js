@@ -1,4 +1,4 @@
-import { shortDate, shortDateTime } from "./look-date.js";
+import { longDate, shortDate, shortDateTime } from "./look-date.js";
 import { newLookOn } from "./new-look.js";
 
 /** @param {{ display?: string } | null} [metric] */
@@ -193,3 +193,10 @@ export function dataAge(value, now = Date.now()) {
   if (days < 60) return format.format(-Math.round(days / 7), "week");
   return format.format(-Math.round(days / 30), "month");
 }
+
+/** @param {string} [url] the report's page @param {string} [checkedAt]
+ * @returns {string} the line under a report view's title */
+export const viewMetaLine = (url, checkedAt) =>
+  [url ? safeHostnameLabel(url) : "", `Checked ${checkedAt ? longDate(checkedAt) : "just now"}`]
+    .filter(Boolean)
+    .join(" · ");
