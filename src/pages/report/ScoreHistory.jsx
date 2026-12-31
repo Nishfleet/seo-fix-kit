@@ -7,6 +7,7 @@ import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
 import { scoreStepsQuery } from "./report-view-queries.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const signed = (value) => (value == null ? "–" : value === 0 ? "0" : `${value > 0 ? "+" : "−"}${Math.abs(value)}`);
 const count = (value) => (value == null ? "–" : formatCount(value));
@@ -140,7 +141,7 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
       className="rnl-history"
       title={
         <>
-          {`Score over ${points.length} checks`}{" "}
+          {forCount(points.length, "Score over 1 check", `Score over ${points.length} checks`)}{" "}
           <span className="rnl-history-change">
             {change === 0 ? "no change" : `${signed(change)} since ${points[0].label}`}
           </span>

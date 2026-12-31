@@ -17,6 +17,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { reviewSourcesQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const PROMPTS = {
   tripadvisor: { placeholder: "https://www.tripadvisor.com/Restaurant_Review-g…-d12345-…", button: "Add Tripadvisor" },
@@ -100,7 +101,7 @@ function SourceRow({ row, onRemove, busy }) {
         <small>
           {row.error
             ? row.error
-            : `${rating} · ${formatCount(row.count || 0)} reviews${pace}${row.checkedAt ? ` · checked ${row.checkedAt.slice(0, 10)}` : ""}`}
+            : `${rating} · ${formatCount(row.count || 0)} ${forCount(row.count, "review", "reviews")}${pace}${row.checkedAt ? ` · checked ${row.checkedAt.slice(0, 10)}` : ""}`}
         </small>
       </div>
       <BusyButton className="app-button-secondary" disabled={busy} onClick={onRemove} type="button">

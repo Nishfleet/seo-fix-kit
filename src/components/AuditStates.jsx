@@ -9,6 +9,7 @@ import { PageHeader } from "./AppShell.jsx";
 import { SkeletonRows } from "./AppStates.jsx";
 import { Unseen } from "./Unseen.jsx";
 import "../design/audit-form-new.css";
+import { forCount } from "../../shared/for-count.js";
 
 const bar = (className, key) => <span aria-hidden="true" className={`nl-loading-bar ${className}`} key={key} />;
 const bars = (count, className) => Array.from({ length: count }, (_, index) => bar(className, index));
@@ -134,7 +135,9 @@ const MapShape = ({ rows }) => (
     <div>{bars(rows, "nl-skel-map-row")}</div>
     {rows > 3 && (
       <span className="nl-skel-map-all">
-        <Unseen>All {rows} sections</Unseen>
+        <Unseen>
+          All {rows} {forCount(rows, "section", "sections")}
+        </Unseen>
       </span>
     )}
   </div>

@@ -11,6 +11,7 @@ import "./social-leads.css";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const send = (method, path, body) => apiFetch(path, { method, body, fallbackError: "That didn’t work. Try again." });
 const keyFor = (mode, status) => ["social-leads", mode, status];
@@ -385,7 +386,7 @@ function ModePanel({ mode }) {
       </div>
       <p className="social-leads-muted">
         {searchOn
-          ? `${data.today.leads} of ${data.today.leadsLimit} new leads today.${data.settings.lastScanAt ? ` Last scan ${formatDate(data.settings.lastScanAt)}${typeof last.leads === "number" ? `: ${last.leads} kept of ${last.fetched}` : ""}.` : ""}`
+          ? `${data.today.leads} of ${data.today.leadsLimit} new ${forCount(data.today.leadsLimit, "lead", "leads")} today.${data.settings.lastScanAt ? ` Last scan ${formatDate(data.settings.lastScanAt)}${typeof last.leads === "number" ? `: ${last.leads} kept of ${last.fetched}` : ""}.` : ""}`
           : "Reddit and X search are off until the owner adds their keys. You can still add posts you find yourself."}{" "}
         Drafts only: nothing is ever posted for you.
       </p>

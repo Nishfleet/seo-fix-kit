@@ -18,6 +18,7 @@ import { Link } from "../../../lib/router.jsx";
 import { Revealed } from "../../../components/Revealed.jsx";
 import { focusIfLost } from "../../../lib/focus-revealed.js";
 import { BusyButton } from "../../../components/BusyButton.jsx";
+import { forCount } from "../../../../shared/for-count.js";
 
 function LeadFinder({ onUse, quiet = false }) {
   const [category, setCategory] = useState(LEAD_CATEGORIES[0].key);
@@ -345,7 +346,13 @@ export function ProspectsNew({ ghost = false }) {
             </span>
           </div>
           {start.data?.overLimit > 0 && (
-            <StatusMessage tone="info">{`${start.data.overLimit} sites over the limit of 100 were left out.`}</StatusMessage>
+            <StatusMessage tone="info">
+              {forCount(
+                start.data.overLimit,
+                "1 site over the limit of 100 was left out.",
+                `${start.data.overLimit} sites over the limit of 100 were left out.`
+              )}
+            </StatusMessage>
           )}
           <ListSearch
             ref={searchBox}

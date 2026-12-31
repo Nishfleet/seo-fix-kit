@@ -1,4 +1,5 @@
 import { updateFeedbackLine } from "./google-updates.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {{ baselineWeeks: number, minBaselineWeeks: number, minBaselineClicks: number, windowDays: number, windowDrop: number, dayDrop: number, latestDayDrop: number, recoveredDrop: number }} TrafficRules */
 /** @typedef {{ day?: unknown, clicks?: unknown, impressions?: unknown } | null | undefined} HistoryRow */
@@ -177,7 +178,7 @@ export function trafficAlertHeadline(alert) {
 /** @param {Pick<TrafficAlert, "startDay" | "day" | "clicks" | "baselineClicks">} alert */
 export function trafficAlertSummary(alert) {
   const range = alert.startDay === alert.day ? alert.day : `${alert.startDay} to ${alert.day}`;
-  return `${alert.clicks} clicks from Google on ${range}, against about ${Math.round(alert.baselineClicks)} on the same weekdays in recent weeks.`;
+  return `${alert.clicks} ${forCount(alert.clicks, "click", "clicks")} from Google on ${range}, against about ${Math.round(alert.baselineClicks)} on the same weekdays in recent weeks.`;
 }
 
 /** @param {Pick<TrafficAlert, "drop" | "impressionsDrop" | "googleUpdate" | "googleUpdates" | "pageChanges" | "downtime">} alert */
@@ -212,8 +213,21 @@ export function trafficAlertCauseLines(alert) {
 export function trafficAlertLoserLines(alert) {
   /** @type {string[]} */
   const lines = [];
-  for (const page of alert.topPages || []) lines.push(`Page ${page.key}: ${page.before} to ${page.after} clicks`);
+  for (const page of alert.topPages || [])
+    lines.push(
+      forCount(
+        page.after,
+        `Page ${page.key}: ${page.before} to 1 click`,
+        `Page ${page.key}: ${page.before} to ${page.after} clicks`
+      )
+    );
   for (const query of alert.topQueries || [])
-    lines.push(`Search "${query.key}": ${query.before} to ${query.after} clicks`);
+    lines.push(
+      forCount(
+        query.after,
+        `Search "${query.key}": ${query.before} to 1 click`,
+        `Search "${query.key}": ${query.before} to ${query.after} clicks`
+      )
+    );
   return lines;
 }

@@ -8,6 +8,7 @@ import { BotPurposeFunnel, SilentCrawlers } from "./BotPurposeFunnel.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const PLATFORMS = [
   ["cloudflare", "Cloudflare"],
@@ -69,7 +70,9 @@ function CrawlToVisit({ data }) {
   if (!engines.length) return null;
   return (
     <details open>
-      <summary>Crawls per visit, by AI engine ({data.windowDays} days)</summary>
+      <summary>
+        Crawls per visit, by AI engine ({data.windowDays} {forCount(data.windowDays, "day", "days")})
+      </summary>
       <p className="quiet-note">
         How many times each engine’s crawlers fetched your pages for every visitor it sent back. Visits come from the
         real-visitor script, so add it in Real visitors if this shows no visits.
@@ -100,11 +103,14 @@ function CrawlToVisit({ data }) {
             <strong>{row.engine}</strong>{" "}
             <small>
               {row.ratio === null ? (
-                <>{formatCount(row.crawls)} crawls, no visits sent back yet</>
+                <>
+                  {formatCount(row.crawls)} {forCount(row.crawls, "crawl", "crawls")}, no visits sent back yet
+                </>
               ) : (
                 <>
-                  {formatCount(row.ratio)} crawls per visit ({formatCount(row.crawls)} crawls, {formatCount(row.visits)}{" "}
-                  visits)
+                  {formatCount(row.ratio)} {forCount(row.ratio, "crawl", "crawls")} per visit ({formatCount(row.crawls)}{" "}
+                  {forCount(row.crawls, "crawl", "crawls")}, {formatCount(row.visits)}{" "}
+                  {forCount(row.visits, "visit", "visits")})
                 </>
               )}
               {DIRECTION_NOTES[row.direction] ? <> · {DIRECTION_NOTES[row.direction]}</> : ""}
@@ -288,7 +294,14 @@ export default function AiCrawlerPanel({ reportId }) {
         <div aria-live="polite">
           <SilentCrawlers silent={summary.silent} />
           <div className="performance-grid">
-            <Metric label={<>AI crawler visits, {summary.windowDays} days</>} value={formatCount(summary.totals.ai)} />
+            <Metric
+              label={
+                <>
+                  AI crawler visits, {summary.windowDays} {forCount(summary.windowDays, "day", "days")}
+                </>
+              }
+              value={formatCount(summary.totals.ai)}
+            />
             <Metric label="Search crawler visits" value={formatCount(summary.totals.search)} />
             <Metric label="Pages AI never fetched" value={formatCount(summary.neverCrawledByAiCount)} />
             <Metric
@@ -368,8 +381,9 @@ export default function AiCrawlerPanel({ reportId }) {
                 {formatCount(summary.crawledNeverCited.readPages)})
               </summary>
               <p className="quiet-note">
-                Read by AI crawlers in the last {summary.windowDays} days and never cited in your tracked AI answers in
-                90 days. Answer-time fetches come first: those pages were read for a live question and still lost.
+                Read by AI crawlers in the last {summary.windowDays} {forCount(summary.windowDays, "day", "days")} and
+                never cited in your tracked AI answers in 90 days. Answer-time fetches come first: those pages were read
+                for a live question and still lost.
               </p>
               <TableExport
                 filename="pages-crawled-never-cited"
@@ -389,7 +403,7 @@ export default function AiCrawlerPanel({ reportId }) {
                   <li key={page.path}>
                     {page.path}{" "}
                     <span className="quiet-note">
-                      {formatCount(page.hits)} visits · {page.crawlers.join(", ")}
+                      {formatCount(page.hits)} {forCount(page.hits, "visit", "visits")} · {page.crawlers.join(", ")}
                     </span>
                   </li>
                 ))}
@@ -398,7 +412,10 @@ export default function AiCrawlerPanel({ reportId }) {
           )}
           {summary.neverCrawledByAi.length > 0 && (
             <details>
-              <summary>Audited pages no AI crawler fetched in {summary.windowDays} days</summary>
+              <summary>
+                Audited pages no AI crawler fetched in {summary.windowDays}{" "}
+                {forCount(summary.windowDays, "day", "days")}
+              </summary>
               <TableExport
                 filename="pages-ai-never-fetched"
                 label="pages no AI crawler fetched"

@@ -7,6 +7,7 @@ import { longDate } from "../../lib/look-date.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const RUN_LABELS = {
   kept: "Every change checked live",
@@ -92,15 +93,16 @@ export default function AutopilotSettings({ reportId, connectionId }) {
       <summary>Autopilot {current.enabled ? "is on" : "is off"}</summary>
       {current.askFirst ? (
         <p>
-          After each audit, Autopilot picks up to {current.maxChanges} safe fixes, at most 3 a page, and emails you how
-          many are ready. Nothing on your site changes until you approve them here. Approved changes are checked on the
-          live page, any that didn’t show are undone, and anything can be undone below.
+          After each audit, Autopilot picks up to {current.maxChanges} safe{" "}
+          {forCount(current.maxChanges, "fix", "fixes")}, at most 3 a page, and emails you how many are ready. Nothing
+          on your site changes until you approve them here. Approved changes are checked on the live page, any that
+          didn’t show are undone, and anything can be undone below.
         </p>
       ) : (
         <p>
-          After each audit, Autopilot applies up to {current.maxChanges} safe fixes, at most 3 a page. It then checks
-          every change on the live page and undoes any that didn’t show. You get an email listing what changed, and
-          anything can be undone below.
+          After each audit, Autopilot applies up to {current.maxChanges} safe{" "}
+          {forCount(current.maxChanges, "fix", "fixes")}, at most 3 a page. It then checks every change on the live page
+          and undoes any that didn’t show. You get an email listing what changed, and anything can be undone below.
         </p>
       )}
       {staged && (

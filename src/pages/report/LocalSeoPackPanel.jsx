@@ -1,5 +1,6 @@
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const STATUS = {
   listed: (row) => (row.nap === "phone-differs" ? ["Listed, phone differs", "is-lost"] : ["Listed", "is-live"]),
@@ -21,21 +22,26 @@ export default function LocalSeoPackPanel({ pack, reviewTrend = null }) {
         <p>
           {citations.checked > 0 && (
             <>
-              Listed on {citations.listed.length} of {citations.checked} directories we checked for {pack.businessName}
-              .{" "}
+              Listed on {citations.listed.length} of {citations.checked}{" "}
+              {forCount(citations.checked, "directory", "directories")} we checked for {pack.businessName}.{" "}
             </>
           )}
           {reviews && (
             <>
-              You have {reviews.yours} Google reviews; the businesses that take the map pack most often have up to{" "}
-              {reviews.leaderMost}.{" "}
+              You have {reviews.yours} Google {forCount(reviews.yours, "review", "reviews")}; the businesses that take
+              the map pack most often have up to {reviews.leaderMost}.{" "}
             </>
           )}
-          {reviews?.behind && <>Target: {reviews.target} reviews.</>}
+          {reviews?.behind && (
+            <>
+              Target: {reviews.target} {forCount(reviews.target, "review", "reviews")}.
+            </>
+          )}
         </p>
         {reviewTrend && (
           <p className="quiet-note">
-            New reviews over the last {reviewTrend.days} days: you about {reviewTrend.yours.perMonth ?? "?"} a month
+            New reviews over the last {reviewTrend.days} {forCount(reviewTrend.days, "day", "days")}: you about{" "}
+            {reviewTrend.yours.perMonth ?? "?"} a month
             {reviewTrend.rivals.length > 0 && (
               <>
                 ;{" "}
@@ -52,7 +58,11 @@ export default function LocalSeoPackPanel({ pack, reviewTrend = null }) {
           <p className="quiet-note">
             Your Maps listing: {profile.listedName || pack.businessName}
             {profile.category && <>, {profile.category}</>}
-            {profile.rating !== null && <>, {profile.rating} stars</>}
+            {profile.rating !== null && (
+              <>
+                , {profile.rating} {forCount(profile.rating, "star", "stars")}
+              </>
+            )}
             {profile.leaderCategory && <>. Local leaders mostly use "{profile.leaderCategory.category}"</>}.
           </p>
         )}
@@ -78,18 +88,37 @@ export default function LocalSeoPackPanel({ pack, reviewTrend = null }) {
           {reviews.leaders.map((leader) => (
             <KeywordRankRow
               key={leader.name}
-              label={<>Top 3 at {leader.points} grid points</>}
+              label={
+                <>
+                  Top 3 at {leader.points} grid {forCount(leader.points, "point", "points")}
+                </>
+              }
               title={leader.name}
               detail={
                 <>
-                  {leader.ratingCount ?? "?"} reviews{pace(trend.get(leader.name))}
-                  {leader.rating ? <>, {leader.rating} stars</> : ""}
+                  {leader.ratingCount ?? "?"} {forCount(leader.ratingCount ?? "?", "review", "reviews")}
+                  {pace(trend.get(leader.name))}
+                  {leader.rating ? (
+                    <>
+                      , {leader.rating} {forCount(leader.rating, "star", "stars")}
+                    </>
+                  ) : (
+                    ""
+                  )}
                 </>
               }
               proof={
                 <>
-                  You: {reviews.yours} reviews{pace(reviewTrend?.yours?.perMonth)}
-                  {reviews.yourRating ? <>, {reviews.yourRating} stars</> : ""}.
+                  You: {reviews.yours} {forCount(reviews.yours, "review", "reviews")}
+                  {pace(reviewTrend?.yours?.perMonth)}
+                  {reviews.yourRating ? (
+                    <>
+                      , {reviews.yourRating} {forCount(reviews.yourRating, "star", "stars")}
+                    </>
+                  ) : (
+                    ""
+                  )}
+                  .
                 </>
               }
               tone={reviews.yours > (leader.ratingCount || 0) ? "is-live" : "is-lost"}

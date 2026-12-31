@@ -17,6 +17,7 @@ import { aiFixesQuery } from "./report-view-queries.js";
 import "./AiFixesPanel.css";
 import { sentences } from "../../lib/sentences.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const Golden = lazyWithPreload(() => import("./GoldenPages.jsx"));
 const GoldenPages = Golden.Component;
@@ -54,7 +55,7 @@ function Meter({ kind, value }) {
   const limit = kind === "title" ? AI_FIX_LIMITS.titlePx : AI_FIX_LIMITS.descriptionPx;
   return (
     <span className={`ai-fix-meter${pixels > limit ? " is-over" : ""}`}>
-      {value.length} characters, {pixels} of {limit}px
+      {value.length} {forCount(value.length, "character", "characters")}, {pixels} of {limit}px
     </span>
   );
 }
@@ -189,14 +190,21 @@ export default function AiFixesPanel({ reportId }) {
       setMessage({
         tone: "good",
         text: result.stoppedForAllowance ? (
-          <>Wrote {result.written} fixes, then stopped: this month's AI allowance is used up.</>
+          <>
+            Wrote {result.written} {forCount(result.written, "fix", "fixes")}, then stopped: this month's AI allowance
+            is used up.
+          </>
         ) : result.baselines ? (
           <>
-            Wrote {result.written} fixes from each page’s top searches and saved a 28-day click baseline for{" "}
-            {result.baselines} {result.baselines === 1 ? "page" : "pages"}. Review them below.
+            Wrote {result.written} {forCount(result.written, "fix", "fixes")} from each page’s top searches and saved a
+            28-day click baseline for {result.baselines} {result.baselines === 1 ? "page" : "pages"}. Review{" "}
+            {forCount(result.written, "it", "them")} below.
           </>
         ) : (
-          <>Wrote {result.written} fixes. Review them below.</>
+          <>
+            Wrote {result.written} {forCount(result.written, "fix", "fixes")}. Review{" "}
+            {forCount(result.written, "it", "them")} below.
+          </>
         )
       });
     },

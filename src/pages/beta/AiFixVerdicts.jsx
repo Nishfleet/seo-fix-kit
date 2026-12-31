@@ -5,6 +5,7 @@ import { EmptyState } from "../../components/look/Look.jsx";
 import { shortDate } from "../../lib/look-date.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAiFixVerdicts } from "../../lib/requests.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const STATUS = {
   moved_up: { tone: "good", label: "Moved up" },
@@ -69,7 +70,8 @@ export function AiFixVerdicts({ host }) {
     <div className="aiv-verdicts">
       <p className="app-card-subtle">
         Each fix, fix pull request and note, judged on the same questions and engines {query.data?.windowDays || 28}{" "}
-        days before and after. Moves smaller than chance read as no clear change.
+        {forCount(query.data?.windowDays || 28, "day", "days")} before and after. Moves smaller than chance read as no
+        clear change.
       </p>
       <form
         className="aiv-verdict-pick"

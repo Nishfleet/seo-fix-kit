@@ -33,6 +33,7 @@ import "./sites-new.css";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { ClientRecipientsLine } from "./ClientRecipientsLine.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const EmptyArt = lazy(() => import("../../components/look/EmptyArt.jsx"));
 const SiteConnections = lazy(() =>
@@ -229,7 +230,11 @@ function SitesList(props) {
   const accountsOpen = loaded && /[?&](google|bing|microsoft|openai)=/.test(location.search);
   const newLook = useNewLook();
   const overLimit = schedules.filter((schedule) => schedule.overLimit);
-  const weeklyUsed = `${schedules.length - overLimit.length} of ${monitoring.limit ?? 5} weekly checks used`;
+  const weeklyUsed = forCount(
+    monitoring.limit ?? 5,
+    `${schedules.length - overLimit.length} of 1 weekly check used`,
+    `${schedules.length - overLimit.length} of ${monitoring.limit ?? 5} weekly checks used`
+  );
   if (newLook) {
     return (
       <Suspense fallback={null}>
@@ -643,7 +648,7 @@ function SitePages({ entry }) {
       </div>
       <p className="app-footnote">
         {pages.length > shown.length
-          ? `Showing the ${shown.length} pages with the most problems of ${pages.length.toLocaleString("en-US")}. `
+          ? `Showing the ${shown.length} ${forCount(shown.length, "page", "pages")} with the most problems of ${pages.length.toLocaleString("en-US")}. `
           : ""}
         <Link to={`${latestPath}#pages`}>Open every page in the report</Link>
       </p>

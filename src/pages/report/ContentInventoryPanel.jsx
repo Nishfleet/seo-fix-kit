@@ -6,6 +6,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount } from "../../lib/format.js";
 import { Link } from "../../lib/router.jsx";
 import { sitePath } from "../../lib/site-paths.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const pathOf = (url) => {
   try {
@@ -33,7 +34,9 @@ export default function ContentInventoryPanel({ reportId, host = "" }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Content inventory · {monthLabel(inventory.month)}</p>
         <h2 id="content-inventory-title">
-          {rows.length ? `How your ${rows.length} busiest pages grade` : "Monthly content grades"}
+          {rows.length
+            ? forCount(rows.length, "How your busiest page grades", `How your ${rows.length} busiest pages grade`)
+            : "Monthly content grades"}
         </h2>
         <p>
           Each month your {inventory.pagesPerMonth} busiest pages in Search Console are matched to the search that

@@ -18,6 +18,7 @@ import { longDate } from "../../lib/look-date.js";
 import { useLocationSelector } from "../../lib/router-hooks.js";
 import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const SEVERITY_LABELS = { critical: "Critical", warning: "Warning", notice: "Notice" };
 const CHECKOUT_LEFT_OPEN = "You opened checkout earlier and didn’t finish it, so nothing was charged.";
@@ -155,10 +156,24 @@ export function TeaserReport({ report }) {
                   )}
                   <span className="teaser-meta">
                     <span className="teaser-area">{item.area}</span>
-                    {item.pages > 1 && <span className="teaser-area">{`${formatCount(item.pages)} pages`}</span>}
-                    {item.scoreGain > 0 && <span className="teaser-points">{`+${item.scoreGain} pts`}</span>}
+                    {item.pages > 1 && (
+                      <span className="teaser-area">
+                        {forCount(item.pages, "1 page", `${formatCount(item.pages)} pages`)}
+                      </span>
+                    )}
+                    {item.scoreGain > 0 && (
+                      <span className="teaser-points">
+                        {forCount(item.scoreGain, "+1 pt", `+${item.scoreGain} pts`)}
+                      </span>
+                    )}
                     {item.clicksAtStake > 0 && (
-                      <span className="teaser-points">{`${formatCount(item.clicksAtStake)} clicks/mo at stake`}</span>
+                      <span className="teaser-points">
+                        {forCount(
+                          item.clicksAtStake,
+                          "1 click/mo at stake",
+                          `${formatCount(item.clicksAtStake)} clicks/mo at stake`
+                        )}
+                      </span>
                     )}
                   </span>
                 </li>
@@ -191,8 +206,8 @@ export function TeaserReport({ report }) {
           {report.localRankGrid?.points > 0 && (
             <p className="teaser-gain">
               On Google Maps you make the top 3 at <strong>{report.localRankGrid.top3}</strong> of{" "}
-              {report.localRankGrid.points} nearby search points. Unlock the grid to see where you drop out, and who
-              takes your spot.
+              {report.localRankGrid.points} nearby search {forCount(report.localRankGrid.points, "point", "points")}.
+              Unlock the grid to see where you drop out, and who takes your spot.
             </p>
           )}
           {report.localDepth?.share !== null && report.localDepth?.share !== undefined && (
@@ -209,8 +224,9 @@ export function TeaserReport({ report }) {
           )}
           {report.multiLocation?.problems > 0 && (
             <p className="teaser-gain">
-              <strong>{report.multiLocation.problems}</strong> of your {report.multiLocation.total} Google listings need
-              work. Unlock to see which, and what to fix at each one.
+              <strong>{report.multiLocation.problems}</strong> of your {report.multiLocation.total} Google{" "}
+              {forCount(report.multiLocation.total, "listing", "listings")} need work. Unlock to see which, and what to
+              fix at each one.
             </p>
           )}
           {report.localDepth?.profileProblems > 0 && (
@@ -224,11 +240,12 @@ export function TeaserReport({ report }) {
           )}
           {report.localSeoPack?.missing > 0 && (
             <p className="teaser-gain">
-              Your business is missing from <strong>{report.localSeoPack.missing}</strong> directories that local
-              leaders are listed on
+              Your business is missing from <strong>{report.localSeoPack.missing}</strong>{" "}
+              {forCount(report.localSeoPack.missing, "directory", "directories")} that local leaders are listed on
               {report.localSeoPack.reviewTarget && (
                 <>
-                  , and you need about <strong>{report.localSeoPack.reviewTarget}</strong> reviews to pass them
+                  , and you need about <strong>{report.localSeoPack.reviewTarget}</strong>{" "}
+                  {forCount(report.localSeoPack.reviewTarget, "review", "reviews")} to pass them
                 </>
               )}
               . Unlock the checklist with your details filled in.
@@ -265,13 +282,14 @@ export function TeaserReport({ report }) {
           {report.keywordIdeas && (
             <p className="teaser-gain">
               We found {plural(report.keywordIdeas.count, "keyword")} you don't target yet, worth about{" "}
-              <strong>{formatCount(report.keywordIdeas.monthly)}</strong> Google searches a month. Unlock to see them.
+              <strong>{formatCount(report.keywordIdeas.monthly)}</strong> Google{" "}
+              {forCount(report.keywordIdeas.monthly, "search", "searches")} a month. Unlock to see them.
             </p>
           )}
           {report.competitorPlaybook && (
             <p className="teaser-gain">
-              Competitors cover <strong>{formatCount(report.competitorPlaybook.gaps)}</strong> topics you lack. Unlock
-              your content calendar.
+              Competitors cover <strong>{formatCount(report.competitorPlaybook.gaps)}</strong>{" "}
+              {forCount(report.competitorPlaybook.gaps, "topic", "topics")} you lack. Unlock your content calendar.
             </p>
           )}
           {report.linkProfile && (
@@ -331,7 +349,8 @@ export function TeaserReport({ report }) {
               )}
               {stakes.clicks > 0 && (
                 <li>
-                  The affected pages get <strong>{formatCount(stakes.clicks)}</strong> Google clicks a month.
+                  The affected pages get <strong>{formatCount(stakes.clicks)}</strong> Google{" "}
+                  {forCount(stakes.clicks, "click", "clicks")} a month.
                 </li>
               )}
               {stakes.topArea && (
