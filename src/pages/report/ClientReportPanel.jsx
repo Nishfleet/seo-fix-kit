@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useActionResult } from "../../lib/use-action-result.js";
 import { safeHostnameLabel } from "../../lib/format.js";
@@ -22,7 +23,8 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { useFocusResult } from "../../lib/use-focus-result.js";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { colorContrast } from "../../../shared/email-layout.js";
-import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { useNewLook } from "../../lib/new-look.js";
 import { Link } from "../../lib/router.jsx";
 
 const NO_ITEMS = [];
@@ -40,6 +42,8 @@ const DEFAULT_BRANDING = {
 
 export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 }) {
   const queryClient = useQueryClient();
+  const newLook = useNewLook();
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const brandChecks = useFieldErrors();
   const domainChecks = useFieldErrors();
   const shareChecks = useFieldErrors();
@@ -147,7 +151,11 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
       setCreatedShareId(payload.share.id);
       showResult("success", "Client link created.");
     } catch (error) {
-      showResult("error", error.message || "The client link wasn’t created. Try again.");
+      if (isFieldError(error) && error.payload?.field === "password") {
+        showResult("idle", "");
+        flushSync(() => setOptionsOpen(true));
+        shareChecks.setError("client-password", error.message);
+      } else showResult("error", error.message || "The client link wasn’t created. Try again.");
     } finally {
       setCreating(false);
     }
@@ -173,7 +181,10 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
       setDomainName("");
       showResult("success", "Domain added. Add the DNS records shown, then click Verify.");
     } catch (error) {
-      showResult("error", error.message || "The domain wasn’t added. Check it and try again.");
+      if (isFieldError(error) || (newLook && error.status === 409)) {
+        showResult("idle", "");
+        domainChecks.setError("report-domain", error.message);
+      } else showResult("error", error.message || "The domain wasn’t added. Check it and try again.");
     }
   }
 
@@ -426,17 +437,22 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
           {creating ? "Creating link…" : "Create link"}
         </BusyButton>
       </div>
-      <details className="share-nl-options">
+      <details
+        className="share-nl-options"
+        onToggle={(event) => setOptionsOpen(event.currentTarget.open)}
+        open={optionsOpen}
+      >
         <summary>Options</summary>
         <div className="share-nl-options-body">
           <label htmlFor="client-password">Password</label>
           <input
-            id="client-password"
+            {...shareChecks.fieldProps("client-password", "Password")}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Optional"
             type="password"
             value={password}
           />
+          {shareChecks.errorFor("client-password")}
           <label htmlFor="client-password-hint">Password hint</label>
           <input
             id="client-password-hint"
@@ -515,12 +531,13 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
           {shareChecks.errorFor("client-name")}
           <label htmlFor="client-password">Password</label>
           <input
-            id="client-password"
+            {...shareChecks.fieldProps("client-password", "Password")}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Optional"
             type="password"
             value={password}
           />
+          {shareChecks.errorFor("client-password")}
           <label htmlFor="client-password-hint">Password hint</label>
           <input
             id="client-password-hint"

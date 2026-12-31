@@ -3,6 +3,7 @@ import { BusyButton } from "./BusyButton.jsx";
 import { Icon } from "./Icon.jsx";
 import { useRestoreFocus } from "../lib/use-restore-focus.js";
 import { afterOverlayLeaves, holdHistoryEntry } from "../lib/overlay-history.js";
+import { holdToasts } from "../lib/toast.js";
 import "./side-panel.css";
 
 const CLOSE_ANIMATION = "side-panel-out";
@@ -118,12 +119,21 @@ export function SidePanel({
   const onCloseRef = useRef(onClose);
   const titleId = useId();
   const titleRef = useRef(/** @type {HTMLHeadingElement | null} */ (null));
+  const toasts = useRef(/** @type {(() => void) | null} */ (null));
+  const takeToasts = useCallback(() => {
+    if (ref.current) toasts.current ||= holdToasts(ref.current);
+  }, []);
+  const leaveToasts = useCallback(() => {
+    toasts.current?.();
+    toasts.current = null;
+  }, []);
 
   const requestClose = useCallback(() => {
     const dialog = ref.current;
     if (!dialog?.open || closing.current) return;
     closing.current = true;
     leaveEntry.current();
+    leaveToasts();
     const stop = slideOut(dialog, () => {
       closing.current = null;
       dialog.removeAttribute("data-closing");
@@ -135,12 +145,13 @@ export function SidePanel({
       if (!afterOverlayLeaves(tell)) tell();
     });
     if (stop && closing.current) closing.current = stop;
-  }, []);
+  }, [leaveToasts]);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return undefined;
     if (!dialog.open) dialog.showModal();
+    takeToasts();
     const first = dialog.querySelector("[data-autofocus]") || (focusSelf ? dialog : closeRef.current);
     if (first instanceof HTMLElement) first.focus();
     const outside = (/** @type {MouseEvent} */ event) => {
@@ -151,8 +162,9 @@ export function SidePanel({
       dialog.removeEventListener("click", outside);
       if (typeof closing.current === "function") closing.current();
       closing.current = null;
+      leaveToasts();
     };
-  }, [requestClose, focusSelf]);
+  }, [requestClose, focusSelf, takeToasts, leaveToasts]);
 
   useEffect(() => {
     leaveEntry.current = holdHistoryEntry(requestClose);
@@ -171,6 +183,7 @@ export function SidePanel({
       if (typeof stop === "function") stop();
       dialog.removeAttribute("data-closing");
       leaveEntry.current = holdHistoryEntry(requestClose);
+      takeToasts();
       if (dialog.open && !dialog.matches(":modal")) {
         dialog.close();
         dialog.showModal();
@@ -189,7 +202,7 @@ export function SidePanel({
       if (active instanceof HTMLElement && active !== body && body.contains(active))
         active.scrollIntoView({ block: "nearest" });
     }
-  }, [title, focusSelf, requestClose]);
+  }, [title, focusSelf, requestClose, takeToasts]);
 
   return (
     <dialog

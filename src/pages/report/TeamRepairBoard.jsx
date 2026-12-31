@@ -40,7 +40,10 @@ import { useNewLook } from "../../lib/new-look.js";
 import { rememberReportShape, rememberedReportShape } from "../../lib/report-shape.js";
 import { queryKeys } from "../../lib/queries.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
-import { useFocusRequest, useFocusResult } from "../../lib/use-focus-result.js";
+import { useFocusRequest } from "../../lib/use-focus-result.js";
+import { useRemovalFocus } from "../../lib/use-removal-focus.js";
+import { useUrlState } from "../../lib/use-url-state.js";
+import { focusInPlace } from "../../lib/focus-in-place.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { SavedViews } from "./SavedViews.jsx";
 import {
@@ -68,16 +71,38 @@ const BOARD_PAGE = 12;
 
 const fixes = (count) => `${formatCount(count)} ${count === 1 ? "page fix" : "page fixes"}`;
 
-/** @param {string} listKey */
+/** @param {string} listKey the board's filters
+ * @description How many rows the board draws, held in the address so reload, Back and Forward draw the same ones. The
+ *   board keeps the number too, and puts it back in the address when the view is opened again from the report. */
 function useShownRows(listKey) {
-  const fresh = { key: listKey, count: BOARD_PAGE, focus: -1 };
-  const [more, setMore] = useState(fresh);
-  if (more.key !== listKey) setMore(fresh);
-  const current = more.key === listKey ? more : fresh;
+  const [held, setHeld] = useUrlState("rows");
+  const inAddress = Number.parseInt(held, 10) || 0;
+  const [kept, setKept] = useState({ key: listKey, count: inAddress });
+  const limit = Math.max(BOARD_PAGE, inAddress, kept.key === listKey ? kept.count : 0);
+  const [asked, setAsked] = useState(/** @type {{ key: string, row: number } | null} */ (null));
+  const current = asked?.key === listKey ? asked : null;
   const firstNew = useRef(/** @type {HTMLElement | null} */ (null));
-  useFocusRequest(current.focus >= 0 && current, () => firstNew.current?.focus());
-  const showMore = () => setMore({ key: listKey, count: current.count + BOARD_PAGE, focus: current.count });
-  return { limit: current.count, focusRow: current.focus, firstNew, showMore };
+  useFocusRequest(current && limit > current.row && current, () => firstNew.current?.focus());
+  useEffect(() => {
+    if (limit > BOARD_PAGE) setHeld(String(limit));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const showMore = () => {
+    setAsked({ key: listKey, row: limit });
+    setKept({ key: listKey, count: limit + BOARD_PAGE });
+    setHeld(String(limit + BOARD_PAGE));
+  };
+  const startOver = () => {
+    setAsked(null);
+    setKept({ key: listKey, count: 0 });
+    setHeld("");
+  };
+  return { limit, focusRow: current ? current.row : -1, firstNew, showMore, startOver };
+}
+
+/** @param {HTMLElement | null | undefined} node */
+function whollyInView(node) {
+  const box = node?.getBoundingClientRect();
+  return Boolean(box && box.top >= 0 && box.bottom <= window.innerHeight);
 }
 
 function boardCountLine(shown, listed) {
@@ -167,7 +192,7 @@ export function TeamRepairBoard({ report }) {
   const [draftMember, setDraftMember] = useState(NEW_MEMBER);
   const [boardFilters, setBoardFilters] = useUrlFilters("repair");
   const statusFilter = boardFilters.board;
-  const setStatusFilter = (board) => setBoardFilters({ board });
+  const setStatusFilter = (board) => applyFilters({ board });
   const session = /** @type {{ userEmail?: string, ownerEmail?: string } | undefined} */ (
     queryClient.getQueryData(queryKeys.session)
   );
@@ -180,9 +205,9 @@ export function TeamRepairBoard({ report }) {
   const [actingIssueId, setActingIssueId] = useState("");
   const [actionStatus, actionMessage, showResult] = useActionResult(newLook);
   const [selected, setSelected] = useState(() => new Set());
-  const [selectionCleared, setSelectionCleared] = useState(0);
+  const [cleared, setCleared] = useState(/** @type {{ acted: Set<string> } | null} */ (null));
   const selectionList = useRef(/** @type {HTMLDivElement | null} */ (null));
-  const selectionHome = useFocusResult(selectionCleared, selectionList);
+  const selectionHome = useRef(/** @type {any} */ (null));
   const [inviting, setInviting] = useState(false);
   const closeInvite = useCallback(() => setInviting(false), []);
   const {
@@ -242,6 +267,10 @@ export function TeamRepairBoard({ report }) {
 
   const listKey = `${statusFilter}|${assigneeFilter}`;
   const rowsShown = useShownRows(listKey);
+  function applyFilters(patch) {
+    rowsShown.startOver();
+    setBoardFilters(patch);
+  }
   const lastShape = useMemo(() => rememberedBoardShape(report.id, listKey), [report.id, listKey]);
   const loadingRows = lastShape ? lastShape.rows : Math.min(BOARD_PAGE, reportCounts.pageFixes);
   const loadingMore = lastShape ? lastShape.more : reportCounts.pageFixes > BOARD_PAGE;
@@ -271,6 +300,26 @@ export function TeamRepairBoard({ report }) {
     if (hasRows) preloadBulkBar().catch(() => {});
   }, [hasRows]);
 
+  const rowFocus = useRemovalFocus(
+    shownIssues.map((issue) => issue.issueId),
+    selectionHome
+  );
+  useFocusRequest(cleared, () => {
+    const active = document.activeElement;
+    if (!cleared || (active && active !== document.body)) return;
+    const boxes = [...(selectionList.current?.querySelectorAll(".issue-board-check") || [])];
+    const rows = shownIssues.map((issue, index) => ({
+      id: issue.issueId,
+      box: /** @type {HTMLElement} */ (boxes[index])
+    }));
+    const inView = rows.filter((row) => whollyInView(row.box));
+    const row = whollyInView(selectionHome.current)
+      ? undefined
+      : inView.find((each) => cleared.acted.has(each.id)) || inView[0];
+    if (row) rowFocus.removing(row.id);
+    focusInPlace(row ? row.box : selectionHome.current, { reveal: false });
+  });
+
   function toggleSelected(issueId) {
     setSelected((current) => {
       const next = new Set(current);
@@ -289,8 +338,8 @@ export function TeamRepairBoard({ report }) {
   }
 
   function clearSelection() {
+    setCleared({ acted: selected });
     setSelected(new Set());
-    setSelectionCleared((count) => count + 1);
   }
 
   async function onBulkDone(nextMessage, tone, undo = null) {
@@ -658,7 +707,7 @@ export function TeamRepairBoard({ report }) {
         <div className="repair-filters">
           <label className="repair-filter">
             Assigned to
-            <select onChange={(event) => setBoardFilters({ assignee: event.target.value })} value={assigneeFilter}>
+            <select onChange={(event) => applyFilters({ assignee: event.target.value })} value={assigneeFilter}>
               <option value="">Anyone</option>
               <option value="me">Me</option>
               <option value="unassigned">No one</option>
@@ -683,7 +732,7 @@ export function TeamRepairBoard({ report }) {
             </select>
           </label>
           <div className="repair-filter-actions">
-            <SavedViews filters={boardFilters} onApply={setBoardFilters} scope="repair" />
+            <SavedViews filters={boardFilters} onApply={applyFilters} scope="repair" />
             {newLook && (board.isPending ? <ExportLoading /> : exportControl)}
           </div>
         </div>
@@ -789,7 +838,7 @@ export function TeamRepairBoard({ report }) {
                     className="issue-board-check"
                     data-shortcut-key="x"
                     onChange={() => toggleSelected(issue.issueId)}
-                    ref={shownIssues.length === 1 ? selectionHome : undefined}
+                    ref={shownIssues.length === 1 ? selectionHome : rowFocus.actionRef(issue.issueId)}
                     type="checkbox"
                   />
                 </label>
