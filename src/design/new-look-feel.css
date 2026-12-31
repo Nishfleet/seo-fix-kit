@@ -364,6 +364,11 @@
   pointer-events: auto;
 }
 
+/* The toasts move into an open drawer and back, which would run the entrance again. */
+.toast[data-entered] {
+  animation: none;
+}
+
 .toast-error {
   background: #8a1c1c;
 }
