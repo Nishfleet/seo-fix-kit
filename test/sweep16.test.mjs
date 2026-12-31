@@ -6,23 +6,22 @@ test("a Fix Pack pays for data only on its own report and that site's reruns", a
   const { paidPlanKey } = await import("../worker/lib/spend-budget.js");
   const db = createTestD1();
   const owner = "buyer@example.com";
+  const daysFromNow = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
+  const paidAt = daysFromNow(-10);
   await db
     .prepare(
       `INSERT INTO fix_requests (id, report_id, owner_email, target_url, target_host, status, paid_at, created_at,
         updated_at) VALUES ('fr1', 'r-paid', ?, 'https://shop.example.com/', 'shop.example.com', 'paid', ?, ?, ?)`
     )
-    .bind(owner, "2026-12-01T10:00:00.000Z", "2026-12-01T10:00:00.000Z", "2026-12-01T10:00:00.000Z")
+    .bind(owner, paidAt, paidAt, paidAt)
     .run();
   const env = { WAITLIST_DB: db };
   assert.equal(await paidPlanKey(env, owner, ""), "");
   assert.equal(await paidPlanKey(env, owner, "", { reportId: "r-paid" }), "fix_pack");
   assert.equal(await paidPlanKey(env, owner, "", { reportId: "r-other" }), "");
-  assert.equal(
-    await paidPlanKey(env, owner, "", { host: "shop.example.com", at: "2026-12-10T10:00:00.000Z" }),
-    "fix_pack"
-  );
-  assert.equal(await paidPlanKey(env, owner, "", { host: "shop.example.com", at: "2027-01-05T10:00:00.000Z" }), "");
-  assert.equal(await paidPlanKey(env, owner, "", { host: "other.example.com", at: "2026-12-10T10:00:00.000Z" }), "");
+  assert.equal(await paidPlanKey(env, owner, "", { host: "shop.example.com", at: daysFromNow(-1) }), "fix_pack");
+  assert.equal(await paidPlanKey(env, owner, "", { host: "shop.example.com", at: daysFromNow(25) }), "");
+  assert.equal(await paidPlanKey(env, owner, "", { host: "other.example.com", at: daysFromNow(-1) }), "");
 });
 
 test("connected Search Console, Bing, analytics and ads data follow a Fix Pack's one site and 30 days", async () => {
