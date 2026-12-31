@@ -782,3 +782,12 @@ test("the featured blog card in the preview carries one summary, like every othe
     /^<li class="post-row"><time datetime="[^"]+">[^<]+<\/time>(?:<div class="post-cover"[^>]*>[\s\S]*?<\/div>)?<a /
   );
 });
+
+test("sentences and picture labels in the preview keep proper names and acronyms capitalised", async () => {
+  const issue = mainOf(await preview("/issues/broken-links"));
+  assert.ok(issue.includes("shows whether your page has this problem, with the evidence."));
+  assert.doesNotMatch(issue, /links is there/);
+  assert.match(mainOf(await preview("/issues/ai-answer-readiness")), /report AI answer readiness:/);
+  assert.match(mainOf(await preview("/glossary/xml-sitemap")), /which flags XML sitemap and every related problem/);
+  assert.match(mainOf(await preview("/integrations/mcp")), new RegExp(`<h2>More developers and AI agents</h2>`));
+});

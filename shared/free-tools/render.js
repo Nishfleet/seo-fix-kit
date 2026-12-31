@@ -298,6 +298,7 @@ export function renderChecklist(checklist) {
     )
     .join("");
   return `<div class="checklist" data-checklist>
+        <noscript><p class="tool-help no-script-note">Without JavaScript the boxes tick, but they are not counted or saved. Turn JavaScript on to keep your progress.</p></noscript>
         <div class="checklist-progress">
           <p><strong data-done>0</strong> of ${total} done</p>
           <div class="checklist-bar" role="progressbar" aria-label="Checklist progress" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="0"><span data-bar></span></div>

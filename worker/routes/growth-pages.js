@@ -217,7 +217,7 @@ export function integrationHtml(
       ${
         siblings.length
           ? `<section class="growth-section">
-        <h2>More ${esc(category.label.toLowerCase())}</h2>
+        <h2>More ${esc(lowerFirst(category.label))}</h2>
         ${
           newLook
             ? integrationRows(origin, siblings)
