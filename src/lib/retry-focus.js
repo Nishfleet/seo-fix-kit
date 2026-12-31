@@ -1,5 +1,5 @@
 import { focusInPlace } from "./focus-in-place.js";
-import { homesOf } from "./focus-revealed.js";
+import { homesOf, retryWatch } from "./focus-revealed.js";
 
 /** @type {Set<{ homes: HTMLElement[], label: string }>} */
 const retries = new Set();
@@ -10,9 +10,10 @@ const adrift = (homes) => {
   return !at || at === document.body || homes.includes(/** @type {HTMLElement} */ (at));
 };
 
-/** @param {HTMLButtonElement | null} node a retry button as it mounts
+/** @param {HTMLButtonElement | null} node a retry button as it mounts, null as it leaves
  * @description Gives focus back to a retry button that returns because the load failed again. */
-export function take(node) {
+function take(node) {
+  if (!node) return;
   for (const retry of retries) {
     const home = retry.homes.find((each) => each.isConnected);
     if (retry.label !== node.textContent || !home?.contains(node)) continue;
@@ -21,6 +22,8 @@ export function take(node) {
     return;
   }
 }
+
+retryWatch.take = take;
 
 /** @param {HTMLButtonElement} button the retry button that was pressed @param {() => unknown} onRetry starts the load
  *   again and returns a promise that settles when it has
