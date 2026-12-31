@@ -57,6 +57,13 @@ export default function UninstallCheck({ connectionId, onReverted }) {
               {revert.data.changedSince > 0 && (
                 <> {revert.data.changedSince} were edited in your CMS since, so we left them.</>
               )}
+              {revert.data.held > 0 && (
+                <>
+                  {" "}
+                  {revert.data.held} older change{revert.data.held === 1 ? " is" : "s are"} still in place.{" "}
+                  {revert.data.newerFirst}
+                </>
+              )}
               {revert.data.publishHeld && <> {revert.data.publishHeld}</>}
               {revert.data.stillLive && <> {revert.data.stillLive}</>}
             </p>

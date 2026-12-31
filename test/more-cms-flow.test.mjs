@@ -508,3 +508,124 @@ test("Wix product fixes work on both Catalog V1 and Catalog V3 stores", async ()
     );
   }
 });
+
+/** @param {ReturnType<typeof world>} site */
+async function ghostConnection({ call }) {
+  const connected = await call("/api/fix-connections/ghost/token", {
+    reportId: REPORT,
+    adminUrl: "acme.ghost.io",
+    adminKey: `${"a".repeat(24)}:${"b".repeat(64)}`
+  });
+  const { connectionId } = await connected.json();
+  /** @param {Record<string, string>} fields */
+  const apply = async (fields) => {
+    const ops = Object.entries(fields).map(([key, value]) => ({ pageUrl: `${SITE}/about-us`, key, value }));
+    const answer = await call(`/api/reports/${REPORT}/cms-fixes/apply`, { connectionId, ops });
+    assert.equal(answer.status, 201, await answer.clone().text());
+    return (await answer.json()).application.id;
+  };
+  const undo = (id, query = "") => call(`/api/reports/${REPORT}/cms-fixes/${id}/rollback${query}`, {});
+  return { connectionId, apply, undo };
+}
+
+test("Undo is refused, with nothing written, while a newer change to the same field is in place", async (t) => {
+  const site = world();
+  t.after(site.restore);
+  const { ghost, db } = site;
+  const { apply, undo } = await ghostConnection(site);
+  const older = await apply({ title: "First title", description: "Our description" });
+  ghost.post.meta_title = "Typed by the owner";
+  const newer = await apply({ title: "First title" });
+  await db
+    .prepare("UPDATE fix_applications SET applied_at = ? WHERE id = ?")
+    .bind("2026-12-20T10:00:00.000Z", newer)
+    .run();
+
+  const writes = () => ghost.seen.filter((item) => item.method !== "GET").length;
+  const before = writes();
+  for (const query of ["", "?check=1"]) {
+    const refused = await undo(older, query);
+    assert.equal(refused.status, 409);
+    const body = await refused.json();
+    assert.equal(body.code, "CMS_UNDO_NEWER_FIRST");
+    assert.equal(
+      body.error,
+      "A newer change from Dec 20, 2026 also set the title on /about-us. Undo that one first, then undo this one."
+    );
+  }
+  assert.equal(writes(), before);
+  assert.equal(ghost.post.meta_description, "Our description");
+
+  assert.equal((await undo(newer)).status, 200);
+  assert.equal((await undo(older)).status, 200);
+  assert.equal(ghost.post.meta_title, "Typed by the owner");
+  assert.equal(ghost.post.meta_description, null);
+});
+
+test("changes to different fields, and newer ones already undone, do not hold an older Undo back", async (t) => {
+  const site = world();
+  t.after(site.restore);
+  const { ghost } = site;
+  const { apply, undo } = await ghostConnection(site);
+  const title = await apply({ title: "First title" });
+  await apply({ description: "Our description" });
+  assert.equal((await undo(title)).status, 200);
+  assert.equal(ghost.post.meta_title, null);
+  assert.equal(ghost.post.meta_description, "Our description");
+
+  const second = await apply({ title: "Second title" });
+  const third = await apply({ title: "Third title" });
+  assert.equal((await undo(third)).status, 200);
+  assert.equal((await undo(second)).status, 200);
+
+  const fourth = await apply({ title: "Fourth title" });
+  const fifth = await apply({ title: "Fifth title" });
+  ghost.post.meta_title = "The owner's own";
+  const moved = await undo(fifth);
+  assert.equal((await moved.json()).application.status, "partially_rolled_back");
+  assert.equal((await undo(fourth)).status, 200, "the newer change left the field to the owner's edit");
+  assert.equal(ghost.post.meta_title, "The owner's own");
+});
+
+test("Revert all undoes overlapping changes newest first, and holds the older one back when the newer fails", async (t) => {
+  const site = world();
+  t.after(site.restore);
+  const { ghost, db } = site;
+  const { connectionId, apply } = await ghostConnection(site);
+  const revert = async () => (await site.call(`/api/fix-connections/${connectionId}/revert-all`, {})).json();
+  const older = await apply({ title: "First title" });
+  const newer = await apply({ title: "Second title" });
+  await db.prepare("UPDATE fix_applications SET status = 'applying' WHERE id = ?").bind(newer).run();
+  const held = await revert();
+  assert.equal(held.ok, false);
+  assert.equal(held.held, 1);
+  assert.match(held.newerFirst, /^A newer change from .* also set the title on \/about-us\./);
+  assert.equal(ghost.post.meta_title, "Second title");
+  assert.equal(db.rows("SELECT status FROM fix_applications WHERE id = ?", older)[0].status, "applied");
+
+  await db.prepare("UPDATE fix_applications SET status = 'applied' WHERE id = ?").bind(newer).run();
+  const all = await revert();
+  assert.equal(all.ok, true);
+  assert.equal(all.held, 0);
+  assert.equal(ghost.post.meta_title, null);
+});
+
+test("Try undo again leaves alone what the first try already put back", async (t) => {
+  const site = world();
+  t.after(site.restore);
+  const { ghost, db } = site;
+  const { apply, undo } = await ghostConnection(site);
+  const both = await apply({ title: "Our title", description: "Our description" });
+  ghost.post.meta_description = "The owner's own";
+  assert.equal((await (await undo(both)).json()).application.status, "partially_rolled_back");
+  assert.equal(ghost.post.meta_title, null);
+
+  ghost.post.meta_title = "Our title";
+  await undo(both);
+  assert.equal(ghost.post.meta_title, "Our title", "the title was undone once; what it holds now is not ours to take");
+  const [row] = await db.rows("SELECT result_json FROM fix_applications WHERE id = ?", both);
+  assert.deepEqual(
+    JSON.parse(row.result_json).changedSince.map((change) => change.key),
+    ["description"]
+  );
+});

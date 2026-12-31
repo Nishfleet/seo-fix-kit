@@ -3,12 +3,13 @@ import test from "node:test";
 import fc from "fast-check";
 import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
 import { createShopifyAdapter, SHOPIFY_ROBOTS_FILE } from "../shared/fix-apply/shopify.js";
+import { newerChangeCovering, stillToUndo } from "../shared/fix-apply/undo-order.js";
 import { createWordPressAdapter } from "../shared/fix-apply/wordpress.js";
 import { fakeShopify, SHOP } from "./support/fake-shopify.mjs";
 import { hasPhp, SITE, wordpressPluginHost } from "./support/wordpress-plugin-host.mjs";
 
 /** @description Stateful model of the connected-site fix engine: random interleavings of preview, apply, undo and the
- * customer's own edits, with the change records kept the way worker/routes/cms-fixes/ keeps them. The model is one
+ * customer's own edits, with the change records kept, and an undo held back behind a newer one, the way worker/routes/cms-fixes/ does. The model is one
  * value per field on the platform ("base"): what the store held before we touched it, or what the customer last typed.
  * Every step must leave the platform and the engine's answer telling the same story, and undoing every application
  * newest first must end at base. A customer edit can also land in the middle of an apply or an undo: where the
@@ -168,7 +169,7 @@ function wordpressPlatform(plugin) {
     else if (id === "prose") db.posts[12].post_content = content.replace(PROSE, `<p class="prose">${value ?? ""}</p>`);
     else if (LINK.test(content))
       db.posts[12].post_content = content.replace(LINK, (whole, text) =>
-        value === null ? text : whole.replace(`>${text}<`, `>${value}<`)
+        value === null ? text : `${whole.replace(`>${text}<`, `>${value}<`)} (${text})`
       );
     else if (value !== null) db.posts[12].post_content = `${content}\n<p><a href="${WIDGETS}">${value}</a></p>`;
     return db;
@@ -358,18 +359,13 @@ async function run(platform, steps) {
   /** @type {Record<string, string | null>} */
   const base = await platform.truth();
   const original = await platform.snapshot();
-  /** @type {{ changes: any[], status: string }[]} */
+  /** @type {{ changes: any[], status: string, result?: any }[]} */
   const applications = [];
   const previews = {};
   const log = [];
   let customerEdits = 0;
   let edited = false;
 
-  /** @description Fields where an older application was undone while a newer one for the same field was still in place.
-   * Each record only knows its own before and after, so such an undo can put back, or count as already put back, a
-   * value the newer one relies on, and undoing the rest may then stop short of the start. Every step is still
-   * checked. */
-  const shadowed = new Set();
   const where = (text) => `${text}\nafter: ${log.join("; ")}`;
 
   const opsFor = (batch, picked) =>
@@ -453,9 +449,12 @@ async function run(platform, steps) {
   /** @description rollbackCmsFix answers an undone change without calling the engine. */
   async function undo(application, { race = null, fault = null } = {}) {
     if (application.status === "rolled_back") return;
+    const newer = applications.slice(applications.indexOf(application) + 1).reverse();
+    const due = stillToUndo(application);
+    if (newerChangeCovering(due, newer)) return "held";
     const before = await platform.truth();
     arm({ race, fault });
-    const changes = structuredClone(application.changes);
+    const changes = structuredClone(due);
     const result = await rollbackFixes(platform.adapter(), connection, changes, { sleep: async () => {} });
     const faulted = control.fault;
     const raced = landed(before);
@@ -481,9 +480,6 @@ async function run(platform, steps) {
       const { list, entry } = listed.get(id);
       const was = normal(id, change.before);
       const ours = normal(id, change.after);
-      const newer = applications.slice(applications.indexOf(application) + 1);
-      const open = (each) => each.status !== "rolled_back" && each.changes.some((other) => idOf(other) === id);
-      if (list !== "moved" && newer.some(open)) shadowed.add(id);
       if (raced?.id === id) continue;
       if (list === "restored") {
         assert.equal(before[id], ours, where(`${id}: undo overwrote a value that wasn't ours`));
@@ -503,6 +499,7 @@ async function run(platform, steps) {
     settle(raced, after);
     assert.equal(result.ok, !result.failed.length && !result.changedSince.length, where("ok disagrees"));
     application.status = result.ok ? "rolled_back" : "partially_rolled_back";
+    application.result = { failed: result.failed, changedSince: result.changedSince };
   }
 
   for (const step of steps) {
@@ -533,22 +530,20 @@ async function run(platform, steps) {
       if (!applications.length) continue;
 
       const application = applications[applications.length - 1 - (step.back % applications.length)];
-      const open = application.status !== "rolled_back";
+      const sent = { ...application };
       await undo(application, step);
-      if (step.twice && open) {
-        application.status = "partially_rolled_back";
+      if (step.twice && sent.status !== "rolled_back") {
+        Object.assign(application, { status: sent.status, result: sent.result });
         await undo(application);
       }
     } else for (const application of [...applications].reverse()) await undo(application);
   }
 
   log.push("undo everything, newest first");
-  for (const application of [...applications].reverse()) await undo(application);
-  const compared = (values) => Object.fromEntries(ids.filter((id) => !shadowed.has(id)).map((id) => [id, values[id]]));
-  const end = await platform.truth();
-  assert.deepEqual(compared(end), compared(base), where("undoing everything did not end where the customer left it"));
-  if (!edited && !shadowed.size)
-    assert.deepEqual(await platform.snapshot(), original, where("original state not restored"));
+  for (const application of [...applications].reverse())
+    assert.notEqual(await undo(application), "held", where("newest first was refused"));
+  assert.deepEqual(await platform.truth(), base, where("undoing everything did not end where the customer left it"));
+  if (!edited) assert.deepEqual(await platform.snapshot(), original, where("original state not restored"));
 }
 
 /** @param {Record<string, any>} fields */

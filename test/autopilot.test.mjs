@@ -215,3 +215,32 @@ test("Autopilot waits while site changes are paused, and skips fix kinds not yet
   assert.equal(wp.posts[11].fields.description, undefined, "a held fix kind is left out");
   assert.equal(wp.posts[12].fields.description, "Old about text");
 });
+
+test("Autopilot does not undo over a change made to the same field while it was checking the page", async (t) => {
+  const { wp, env, db } = await autopilotSite(t);
+  const live = globalThis.fetch;
+  let applied = false;
+  globalThis.fetch = async (input, init) => {
+    if (!applied && String(input instanceof Request ? input.url : input).includes("sfk_verify")) {
+      applied = true;
+      await db
+        .prepare(
+          `INSERT INTO fix_applications (id, owner_email, report_id, connection_id, provider, site_host, status,
+          changes_json, published, created_at, updated_at, applied_at) SELECT 'newer', owner_email, report_id,
+          connection_id, provider, site_host, 'applied', changes_json, published, ?, ?, ? FROM fix_applications`
+        )
+        .bind(...Array(3).fill(new Date(Date.now() + 1000).toISOString()))
+        .run();
+    }
+    return live(input, init);
+  };
+  t.after(() => (globalThis.fetch = live));
+  const [result] = await runAutopilot(env);
+  assert.equal(result.rolledBack, 0);
+  assert.ok(result.leftChanged >= 1);
+  assert.notEqual(wp.posts[12].fields.description, "Old about text");
+  assert.match(
+    String(db.rows("SELECT error FROM fix_applications WHERE status = 'partially_rolled_back'")[0].error),
+    /A newer change from .* also set the .+ on \/.*Undo that one first/
+  );
+});
