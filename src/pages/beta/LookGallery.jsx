@@ -194,7 +194,7 @@ export default function LookGallery() {
               </button>
             }
             art="site"
-            text="Add a site and its first check runs straight away."
+            text="Add a site, then verify it, and you can turn on weekly checks."
             title="No sites yet"
           />
         </Card>

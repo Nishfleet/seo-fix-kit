@@ -6,10 +6,21 @@ import { queryKeys } from "../../lib/queries.js";
 import { saveEmailPreferences } from "../../lib/requests.js";
 import { emailPreferencesQuery } from "../../lib/settings-tab-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { ghostCard } from "../../lib/ghost-card.js";
 
-export function EmailUpdatesCard() {
+const FIRST_VISIT = {
+  auditEmails: true,
+  marketingEmails: true,
+  lostLinkEmails: true,
+  newLinkEmails: true,
+  newLinkScope: "strong"
+};
+
+/** @param {{ ghost?: boolean }} props `ghost` draws the card as its own loading shape, with a first visit's switches. */
+export function EmailUpdatesCard({ ghost = false }) {
   const queryClient = useQueryClient();
-  const preferences = useQuery(emailPreferencesQuery);
+  const live = useQuery(emailPreferencesQuery);
+  const preferences = ghost ? { ...live, data: FIRST_VISIT, isSuccess: true, isPending: false, isError: false } : live;
   const save = useMutation({
     mutationFn: saveEmailPreferences,
     onSuccess: (data) => queryClient.setQueryData(queryKeys.emailPreferences, data)
@@ -22,7 +33,7 @@ export function EmailUpdatesCard() {
   const newEnabled = pending.newLinkEmails ?? Boolean(preferences.data?.newLinkEmails);
   const everyNewLink = (pending.newLinkScope ?? preferences.data?.newLinkScope) === "all";
   return (
-    <section className="app-card email-updates" aria-labelledby="email-updates-title">
+    <section {...ghostCard(ghost, "email-updates-title", "email-updates")}>
       <div className="app-card-head">
         <div>
           <h2 id="email-updates-title">

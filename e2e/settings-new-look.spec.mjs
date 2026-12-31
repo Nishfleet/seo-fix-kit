@@ -14,7 +14,8 @@ test("Settings in the new look: appearance sits in General, and deleting the acc
 
   await page.getByRole("tab", { name: "Security" }).click();
   await expect(page.getByText("This device", { exact: true })).toBeVisible();
-  if (testInfo.project.name === "desktop") await expect(page.getByText("Active now")).toBeVisible();
+  if (testInfo.project.name === "desktop")
+    await expect(page.getByRole("cell", { name: "Active now", exact: true })).toBeVisible();
 
   await page.getByRole("tab", { name: "Privacy and data" }).click();
   await expect(page.getByRole("switch", { name: "Share search terms anonymously" })).toBeVisible();
@@ -164,4 +165,15 @@ test("Sites in the new look: the add form is the empty state, an unknown host ge
   const row = page.getByRole("button", { name: /^CallRail/ });
   await row.click();
   await expect(row).toHaveAttribute("aria-current", "true");
+});
+
+test("on a phone each signed-in session says how it signed in and when it was last active", async ({
+  page,
+  request
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, request, uniqueEmail(testInfo, "session-facts"), { look: "new" });
+  await page.goto("/beta/settings/security?look=new");
+  const sessions = page.getByRole("table", { name: "Active sessions" });
+  await expect(sessions.getByText("Email link · Active now")).toBeVisible();
 });
