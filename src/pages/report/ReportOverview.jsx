@@ -3,7 +3,8 @@ import "./report-squares.css";
 import { Card, Columns, Panel } from "../../components/look/Look.jsx";
 import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
-import { rememberReportShape } from "../../lib/report-shape.js";
+import { rememberReportShape, reportHeightsKey } from "../../lib/report-shape.js";
+import { useRememberedHeight } from "../../lib/remembered-height.js";
 import { CrawlBand } from "../../components/look/CrawlBand.jsx";
 import { sitePagesPerSquare } from "../../lib/crawl-band.js";
 import { countBy, crawlMapSections, sectionRows } from "../../lib/crawl-map.js";
@@ -29,7 +30,7 @@ function bandCells(tones, per) {
   return cells;
 }
 
-function SectionBands({ pages, section, onSection, onAll, card = false }) {
+function SectionBands({ pages, section, onSection, onAll, card = false, cardRef = null }) {
   const sections = crawlMapSections(pages).map((item) => {
     const tones = item.pages.map((page) => page.tone);
     const losing = tones.filter((tone) => tone === "critical" || tone === "warning").length;
@@ -81,7 +82,13 @@ function SectionBands({ pages, section, onSection, onAll, card = false }) {
       )}
     </div>
   );
-  return card ? <Card className="rnl-bands-card">{bands}</Card> : bands;
+  return card ? (
+    <Card className="rnl-bands-card" ref={cardRef}>
+      {bands}
+    </Card>
+  ) : (
+    bands
+  );
 }
 
 function medianScore(pages) {
@@ -127,6 +134,8 @@ export function ReportOverview({
   onShare,
   reportId = ""
 }) {
+  const heroRef = useRememberedHeight(reportHeightsKey(reportId), "hero");
+  const mapRef = useRememberedHeight(reportHeightsKey(reportId), "map");
   const ready = delta?.status === "ready";
   const change = ready ? Number(delta.summary?.scoreDelta || 0) : 0;
   const since = ready ? shortDate(delta.previous?.scannedAt) : "";
@@ -168,7 +177,14 @@ export function ReportOverview({
   }, [reportId, words]);
 
   const bands = sectionRows(pages) > 0 && (
-    <SectionBands card={!offer} onAll={() => onTab("pages")} onSection={onSection} pages={pages} section={section} />
+    <SectionBands
+      card={!offer}
+      cardRef={mapRef}
+      onAll={() => onTab("pages")}
+      onSection={onSection}
+      pages={pages}
+      section={section}
+    />
   );
 
   return (
@@ -176,7 +192,7 @@ export function ReportOverview({
       <Columns
         main={
           <Panel className="rnl-focal" label="Score and what to fix first">
-            <Card className="rnl-hero">
+            <Card className="rnl-hero" ref={heroRef}>
               <div className="rnl-hero-head">
                 <h2 className="nl-card-title">{title}</h2>
                 <div className="rnl-hero-links">

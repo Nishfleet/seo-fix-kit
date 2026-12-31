@@ -1,6 +1,7 @@
 import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { formatCount } from "../lib/format.js";
-import { rememberedReportShape } from "../lib/report-shape.js";
+import { rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
+import { heldAt, rememberedHeights } from "../lib/remembered-height.js";
 import { useNewLook } from "../lib/new-look.js";
 import { useLocation } from "../lib/router-hooks.js";
 import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath } from "../pages/billing/settings-tabs.js";
@@ -72,6 +73,13 @@ const ScoreWords = ({ words }) => (
  * @param {{ label: string, id?: string }} props */
 function ReportSkeleton({ label, id = "" }) {
   const { rows = 6, offer = false, strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
+  const heights = rememberedHeights(reportHeightsKey(id));
+  const head = (
+    <>
+      {bar("nl-skel-title")}
+      {bar("nl-skel-meta")}
+    </>
+  );
   const map = rows > 0 && (
     <div className="nl-skel-map">
       {bar("nl-skel-head")}
@@ -80,10 +88,19 @@ function ReportSkeleton({ label, id = "" }) {
   );
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-report" role="status">
-      {bar("nl-skel-title")}
-      {bar("nl-skel-meta")}
+      {heights.head ? (
+        <div className="nl-skel-report-head" style={heldAt(heights.head)}>
+          {head}
+        </div>
+      ) : (
+        head
+      )}
       <div className="nl-cols nl-skel-cols">
-        <div className={`nl-card nl-skel-card ${offer ? "" : "nl-skel-hero"}`} data-offer={offer || undefined}>
+        <div
+          className={`nl-card nl-skel-card ${offer ? "" : "nl-skel-hero"}`}
+          data-offer={offer || undefined}
+          style={heldAt(heights.hero)}
+        >
           {bar("nl-skel-head")}
           {bar("nl-skel-big")}
           {bar("nl-skel-meter")}
@@ -95,8 +112,12 @@ function ReportSkeleton({ label, id = "" }) {
           {bars(5, "nl-skel-line")}
         </div>
       </div>
-      {!offer && map && <div className="nl-card nl-skel-map-card">{map}</div>}
-      {strip && <div className="nl-card nl-skel-strip" data-strip={strip} />}
+      {!offer && map && (
+        <div className="nl-card nl-skel-map-card" style={heldAt(heights.map)}>
+          {map}
+        </div>
+      )}
+      {strip && <div className="nl-card nl-skel-strip" data-strip={strip} style={heldAt(heights.strip)} />}
       <div className="nl-skel-tabs">{bars(4, "nl-skel-tab")}</div>
       <div className="nl-skel-rows">{bars(6, "nl-skel-row")}</div>
     </div>
@@ -205,23 +226,44 @@ function RepairViewShape({ id = "" }) {
 }
 
 const VIEW_SHAPES = {
-  repair: { Body: RepairViewShape, files: true },
-  share: { actions: 2, Body: ShareViewShape },
+  repair: { Body: RepairViewShape },
+  share: { Body: ShareViewShape },
   insights: { Body: InsightsViewShape }
 };
 
+const UNSEEN_META = "example-site.com · Checked 26 December 2026";
+
+/** @param {string} view a report view @param {Partial<import("../lib/report-shape.js").ReportShape>} shape
+ * @returns {string[]} the labels of the buttons the view's header draws */
+function viewActions(view, shape) {
+  if (view === "repair") return shape.files ? ["Download fix files"] : [];
+  if (view !== "share") return [];
+  return shape.shareLink ? ["Download PDF", "Copy client link"] : ["Download PDF"];
+}
+
 /** @param {{ label: string, title: string, view?: string, id?: string }} props */
 function ViewSkeleton({ label, title, view = "", id = "" }) {
-  const { actions: fixed = 0, Body = null, files = false } = VIEW_SHAPES[view] || {};
-  const actions = files && rememberedReportShape(id).files ? 1 : fixed;
+  const { Body = null } = VIEW_SHAPES[view] || {};
+  const shape = rememberedReportShape(id);
+  const actions = viewActions(view, shape);
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-view" role="status">
-      <div className="nl-skel-view-head" data-files={(files && actions > 0) || undefined}>
+      <div className="nl-skel-view-head" data-files={(view === "repair" && actions.length > 0) || undefined}>
         <div className="nl-skel-view-title">
           <h1>{title}</h1>
-          {bar("nl-skel-view-meta")}
+          <p aria-hidden="true" className="nl-skel-view-meta">
+            <span>{shape.meta || UNSEEN_META}</span>
+          </p>
         </div>
-        {actions > 0 && <div className="nl-skel-view-actions">{bars(actions, "nl-skel-view-action")}</div>}
+        {actions.length > 0 && (
+          <div aria-hidden="true" className="nl-ghost nl-skel-view-actions" inert>
+            {actions.map((name) => (
+              <button className="app-button-secondary" key={name} type="button">
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {Body ? <Body id={id} /> : <div className="nl-skel-rows">{bars(6, "nl-skel-row")}</div>}
     </div>
