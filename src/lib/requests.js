@@ -15,6 +15,13 @@ const sendOrFail = (path, options) =>
 
 export const STARTUP_TIMEOUT_MS = 15_000;
 
+/** @param {{ id: string, url?: string, createdAt?: string, paid?: boolean }[]} reports listed reports, remembered so
+ *   one not opened here yet loads with its own header */
+function rememberListed(reports = []) {
+  for (const { id, url, createdAt, paid } of reports)
+    rememberReportShape(id, { listed: [url, createdAt], ...(paid ? { strip: "paid" } : {}) });
+}
+
 export async function fetchSession() {
   const { response, payload } = await apiRequest("/api/beta/session", { signal: startupSignal() });
   if (response.status === 401) {
@@ -67,11 +74,14 @@ export async function verifyAccessCode(email, code, funnelKey) {
   });
 }
 
-export const fetchAccountSummary = async () =>
-  apiFetch("/api/account/summary", {
+export const fetchAccountSummary = async () => {
+  const summary = await apiFetch("/api/account/summary", {
     fallbackError: "Your dashboard didn’t load.",
     signal: startupSignal()
   });
+  rememberListed(summary?.recentReports);
+  return summary;
+};
 
 function startupSignal() {
   return typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(STARTUP_TIMEOUT_MS) : undefined;
@@ -82,7 +92,7 @@ export async function fetchReportsPage(cursor, host = "") {
   const params = [cursor ? `cursor=${enc(cursor)}` : "", host ? `host=${enc(host)}` : ""].filter(Boolean);
   const query = params.length ? `?${params.join("&")}` : "";
   const page = await apiFetch(`/api/reports${query}`, { fallbackError: "Your reports didn’t load." });
-  for (const report of page?.reports || []) if (report.paid) rememberReportShape(report.id, { strip: "paid" });
+  rememberListed(page?.reports);
   return page;
 }
 

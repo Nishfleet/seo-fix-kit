@@ -1,4 +1,5 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+import { reportMenu } from "./support/report-session.mjs";
 
 test("problem filters live in the URL, survive a reload and save as a named view @old-look", async ({
   page,
@@ -53,4 +54,26 @@ test("the Lens-ready filter shows only the image problems that keep a site out o
   await expect(page).toHaveURL(/[?&]category=lens/);
   await expect(page.getByText("Images missing alt attributes").first()).toBeVisible();
   await expect(page.getByText(/missing a title tag|title tag is missing/i)).toHaveCount(0);
+});
+
+test("saving and deleting a view by keyboard leaves focus on the saved views controls", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "views-focus");
+  await signIn(page, request, email);
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+
+  await page.goto(`/beta/reports/${id}?look=new&board=all`);
+  await reportMenu(page, "Repair board");
+  const save = page.getByRole("button", { name: "Save view" });
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await page.getByPlaceholder("Name this view").fill("Every fix");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Saved views")).toBeFocused();
+
+  await page.getByRole("button", { name: "Delete view" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(save).toBeFocused();
 });

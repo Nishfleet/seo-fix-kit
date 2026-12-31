@@ -6,7 +6,7 @@ import { formatDate, safeHostnameLabel } from "../lib/format.js";
 import { queryKeys } from "../lib/queries.js";
 import { fetchAccountSummary } from "../lib/requests.js";
 import { useLocation, useNavigate } from "../lib/router-hooks.js";
-import { filterJumpItems, shortcutGroups } from "../lib/shortcuts.js";
+import { filterJumpItems, shortcutGroups, showReportTab } from "../lib/shortcuts.js";
 import { groupJumpResults } from "../lib/command-groups.js";
 import { useNewLook } from "../lib/new-look.js";
 import { shortDate } from "../lib/look-date.js";
@@ -257,7 +257,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
     if (item.mode) return onMode(item.mode);
     rememberRecent(item);
     onClose();
-    if (item.tab) document.getElementById(`report-tab-${item.tab}`)?.click();
+    if (item.tab) showReportTab(item.tab);
     else if (item.href) window.location.assign(item.href);
     else navigate(item.path);
     if (item.fill) fillAuditUrl(item.fill);

@@ -45,7 +45,7 @@ import {
 } from "../../../shared/issue-list.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
-import { findingAnchor, formatCount, hostKey, safeHostnameLabel } from "../../lib/format.js";
+import { findingAnchor, formatCount, hostKey, safeHostnameLabel, viewMetaLine } from "../../lib/format.js";
 import { summarizePages } from "../../lib/page-scoring.js";
 import { fetchBrief, fixKitDownloadUrl } from "../../lib/requests.js";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
@@ -684,12 +684,7 @@ function ReportPage({
   const offersFixPack = !fixPackBought && fixesLocked && topFixes.length > 0;
   const mapRows = sectionRows(mapPages);
   const paymentStrip = showsPayment ? "paid" : fixKit?.unlockedBy === "grant" ? "note" : "";
-  const viewMeta = [
-    report.url ? safeHostnameLabel(report.url) : "",
-    `Checked ${report.scannedAt ? longDate(report.scannedAt) : "just now"}`
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const viewMeta = viewMetaLine(report.url, report.scannedAt);
   useEffect(() => {
     if (newLook && report.id) rememberReportShape(report.id, { meta: viewMeta });
   }, [newLook, report.id, viewMeta]);
@@ -1828,6 +1823,14 @@ function ReportTabs({
     heldAt.current = null;
   }, [shownView]);
 
+  /** @param {string} key a tab @param {boolean} shortcut whether a keyboard shortcut asked for it */
+  function focusTab(key, shortcut) {
+    const tab = listRef.current?.querySelector(`#report-tab-${key}`);
+    if (shortcut) focusArrival(tab, true);
+    else tab?.focus({ preventScroll: true });
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
   useLayoutEffect(() => {
     const left = lastShown.current;
     lastShown.current = shownView;
@@ -1836,9 +1839,7 @@ function ReportTabs({
     window.scrollTo(0, isView(shownView) && location.type !== "POP" ? 0 : kept);
     if (isView(shownView) || (focusNext.current !== shownView && location.type !== "POP")) return;
     focusNext.current = "";
-    const tab = listRef.current?.querySelector(`#report-tab-${shownView}`);
-    tab?.focus({ preventScroll: true });
-    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    focusTab(shownView, byShortcut.current);
   });
 
   useEffect(() => {
@@ -1851,7 +1852,7 @@ function ReportTabs({
         focusArrival(viewRef.current, byShortcut.current);
     } else if (!isView(shownView)) {
       focusNext.current = "";
-      listRef.current?.querySelector(`#report-tab-${target}`)?.focus();
+      focusTab(target, byShortcut.current);
     }
   });
 
@@ -1875,7 +1876,7 @@ function ReportTabs({
       state: opensView ? { ...location.state, reportView: true } : location.state
     });
     if (key === active) {
-      if (focus) listRef.current?.querySelector(`#report-tab-${key}`)?.focus();
+      if (focus) focusTab(key, shortcut);
     } else if (isView(key) || focus) {
       focusNext.current = key;
       byShortcut.current = shortcut;
@@ -1885,6 +1886,7 @@ function ReportTabs({
   function leaveView() {
     if (location.state?.reportView) {
       focusNext.current = backTo;
+      byShortcut.current = false;
       window.history.back();
     } else select(backTo, true);
   }

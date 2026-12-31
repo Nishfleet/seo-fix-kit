@@ -3520,16 +3520,34 @@
 }
 
 :root[data-look="new"] .nl-skel-map {
+  align-content: start;
   display: grid;
-  gap: 0;
+  gap: 6px;
 }
 
 :root[data-look="new"] .nl-skel-card > .nl-skel-map {
   margin-top: 72px;
 }
 
-:root[data-look="new"] .nl-skel-map > .nl-skel-head {
-  margin-bottom: 11px;
+:root[data-look="new"] .nl-skel-map-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
+}
+
+:root[data-look="new"] .nl-skel-map-head .nl-card-title {
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-skel-map-row {
+  display: block;
+}
+
+:root[data-look="new"] .nl-skel-map-all {
+  display: none;
 }
 
 :root[data-look="new"] .nl-skel-map-row {
@@ -3621,7 +3639,7 @@
     min-height: 220px;
   }
 
-  :root[data-look="new"] .nl-skel-map-row:nth-child(n + 5) {
+  :root[data-look="new"] .nl-skel-map-row:nth-child(n + 4) {
     display: none;
   }
 
@@ -3630,12 +3648,16 @@
     padding-block: 10px;
   }
 
-  :root[data-look="new"] .nl-skel-map {
-    padding-bottom: 94px;
+  :root[data-look="new"] .nl-skel-map-all {
+    align-items: center;
+    display: flex;
+    font-size: 13px;
+    height: 23px;
   }
 
   :root[data-look="new"] .nl-skel-card > .nl-skel-map {
-    margin-top: 39px;
+    margin-top: 12px;
+    padding-top: 11px;
   }
 
   :root[data-look="new"] .nl-skel-strip {

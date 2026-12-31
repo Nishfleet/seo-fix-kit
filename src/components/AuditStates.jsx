@@ -1,5 +1,5 @@
 import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
-import { formatCount } from "../lib/format.js";
+import { formatCount, viewMetaLine } from "../lib/format.js";
 import { rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
 import { heldAt, rememberedHeights } from "../lib/remembered-height.js";
 import { useNewLook } from "../lib/new-look.js";
@@ -106,18 +106,47 @@ const ReportHeadShape = () => (
   </>
 );
 
+const UNSEEN_KEY = ["Critical 00", "Warning 000", "Notices only 00", "No problems 000"];
+
+/** @description The "Pages by section" map while the report loads: its title, key, rows and, past the three a phone
+ * shows, the link to the rest, so each wraps as the map's own does.
+ * @param {{ rows: number }} props */
+const MapShape = ({ rows }) => (
+  <div aria-hidden="true" className="nl-skel-map nl-unseen" inert>
+    <div className="nl-skel-map-head">
+      <h3 className="nl-card-title">
+        <Unseen>Pages by section</Unseen>
+      </h3>
+      <div className="nl-map-key">
+        <span>
+          <Unseen>0 pages a square</Unseen>
+        </span>
+        <ul className="nl-map-key-list">
+          {UNSEEN_KEY.map((words) => (
+            <li key={words}>
+              <i />
+              <Unseen>{words}</Unseen>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+    <div>{bars(rows, "nl-skel-map-row")}</div>
+    {rows > 3 && (
+      <span className="nl-skel-map-all">
+        <Unseen>All {rows} sections</Unseen>
+      </span>
+    )}
+  </div>
+);
+
 /** @description The report's loading shape. It holds a place for the "Pages by section" map, and for the payment
  * strip when this report showed one before.
  * @param {{ label: string, id?: string }} props */
 function ReportSkeleton({ label, id = "" }) {
   const { rows = 6, offer = false, strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
   const heights = rememberedHeights(reportHeightsKey(id));
-  const map = rows > 0 && (
-    <div className="nl-skel-map">
-      {bar("nl-skel-head")}
-      {bars(rows, "nl-skel-map-row")}
-    </div>
-  );
+  const map = rows > 0 && <MapShape rows={rows} />;
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-report" role="status">
       <div className="nl-skel-report-head" style={heldAt(heights.head)}>
@@ -276,7 +305,7 @@ const UNSEEN_META = "example-site.com · Checked 26 December 2026";
 /** @param {string} view a report view @param {Partial<import("../lib/report-shape.js").ReportShape>} shape
  * @returns {string[]} the labels of the buttons the view's header draws */
 function viewActions(view, shape) {
-  if (view === "repair") return shape.files ? ["Download fix files"] : [];
+  if (view === "repair") return (shape.files ?? shape.strip === "paid") ? ["Download fix files"] : [];
   if (view !== "share") return [];
   return shape.shareLink ? ["Download PDF", "Copy client link"] : ["Download PDF"];
 }
@@ -286,13 +315,14 @@ function ViewSkeleton({ label, title, view = "", id = "" }) {
   const { Body = null } = VIEW_SHAPES[view] || {};
   const shape = rememberedReportShape(id);
   const actions = viewActions(view, shape);
+  const meta = shape.meta || (shape.listed ? viewMetaLine(...shape.listed) : UNSEEN_META);
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-view" role="status">
       <div className="nl-skel-view-head" data-files={(view === "repair" && actions.length > 0) || undefined}>
         <div className="nl-skel-view-title">
           <h1>{title}</h1>
           <p aria-hidden="true" className="nl-skel-view-meta">
-            <span>{shape.meta || UNSEEN_META}</span>
+            <span>{meta}</span>
           </p>
         </div>
         {actions.length > 0 && (

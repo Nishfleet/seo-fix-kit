@@ -93,3 +93,7 @@ export function filterJumpItems(items, query, limit = 12) {
   scored.sort((a, b) => a.rank - b.rank || a.index - b.index);
   return scored.slice(0, limit).map((entry) => entry.item);
 }
+
+/** @param {string} tab a report tab or view @description Asks the open report to switch to it, which also moves focus
+ * there with the shortcut ring. */
+export const showReportTab = (tab) => window.dispatchEvent(new CustomEvent("report:tab", { detail: tab }));

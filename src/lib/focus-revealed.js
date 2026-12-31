@@ -33,7 +33,7 @@ export function handOnFocus(node) {
       const home = homes.find((each) => each.isConnected);
       if (!home) return;
       if (!home.hasAttribute("tabindex")) home.tabIndex = -1;
-      focusInPlace(home);
+      focusInPlace(home, { reveal: false });
     });
   };
 }
@@ -50,7 +50,7 @@ export function focusWhatReplaced(homes) {
       const heading = /** @type {HTMLElement | null} */ (own || document.querySelector("main h1"));
       if (!heading) return;
       if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
-      focusInPlace(heading);
+      focusInPlace(heading, { reveal: false });
     })
   );
 }

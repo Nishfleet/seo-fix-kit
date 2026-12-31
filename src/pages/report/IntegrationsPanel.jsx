@@ -48,7 +48,8 @@ const HELP = {
 
 async function call(path, init) {
   const { ok, payload } = await apiRequest(path, init);
-  if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "That didn’t work. Try again."));
+  if (!ok || !payload.ok)
+    throw Object.assign(new Error(apiErrorMessage(payload, "That didn’t work. Try again.")), { field: payload.field });
   return payload;
 }
 
@@ -75,15 +76,16 @@ const missingMessage = (label) => `${label.replace(/ \(.*\)$/, "")} is required.
 /** @param {{ reportId: string, fieldRef?: import("react").MutableRefObject<any> }} props */
 export function GitLabSignIn({ reportId, fieldRef }) {
   const [project, setProject] = useState("");
-  const [missing, setMissing] = useState(false);
+  const [fieldError, setFieldError] = useState("");
   const [error, setError] = useState("");
   const errorId = useId();
   const input = useRef(/** @type {HTMLInputElement | null} */ (null));
   async function start(event) {
     event.preventDefault();
     setError("");
+    setFieldError("");
     if (!project.trim()) {
-      setMissing(true);
+      setFieldError(missingMessage(FIELD_LABELS.project));
       input.current?.focus();
       return;
     }
@@ -91,22 +93,20 @@ export function GitLabSignIn({ reportId, fieldRef }) {
       const result = await call("/api/channels/gitlab/connect", { method: "POST", body: { project, reportId } });
       window.location.assign(result.url);
     } catch (failure) {
-      setError(failure.message);
+      if (failure.field !== "project") return setError(failure.message);
+      setFieldError(failure.message);
+      input.current?.focus();
     }
   }
   return (
     <form className="content-score-form" noValidate onSubmit={start}>
-      <ConnectField
-        errorId={errorId}
-        error={missing ? missingMessage(FIELD_LABELS.project) : ""}
-        label={FIELD_LABELS.project}
-      >
+      <ConnectField errorId={errorId} error={fieldError} label={FIELD_LABELS.project}>
         <input
-          aria-describedby={missing ? errorId : undefined}
-          aria-invalid={missing || undefined}
+          aria-describedby={fieldError ? errorId : undefined}
+          aria-invalid={Boolean(fieldError) || undefined}
           onChange={(event) => {
             setProject(event.target.value);
-            if (event.target.value.trim()) setMissing(false);
+            if (event.target.value.trim()) setFieldError("");
           }}
           ref={(node) => {
             input.current = node;
@@ -128,7 +128,7 @@ export function GitLabSignIn({ reportId, fieldRef }) {
 export function ConnectTracker({ providers, onSaved, only = "", fieldRef }) {
   const [provider, setProvider] = useState(only || "github");
   const [config, setConfig] = useState({});
-  const [missing, setMissing] = useState(() => new Set());
+  const [fieldErrors, setFieldErrors] = useState(/** @type {Record<string, string>} */ ({}));
   const [error, setError] = useState("");
   const baseId = useId();
   const inputs = useRef(/** @type {Record<string, HTMLInputElement | null>} */ ({}));
@@ -138,9 +138,10 @@ export function ConnectTracker({ providers, onSaved, only = "", fieldRef }) {
   async function submit(event) {
     event.preventDefault();
     setError("");
+    setFieldErrors({});
     const empty = spec.fields.filter((field) => required(field) && !String(config[field] || "").trim());
     if (empty.length) {
-      setMissing(new Set(empty));
+      setFieldErrors(Object.fromEntries(empty.map((field) => [field, missingMessage(labelFor(field))])));
       inputs.current[empty[0]]?.focus();
       return;
     }
@@ -149,7 +150,9 @@ export function ConnectTracker({ providers, onSaved, only = "", fieldRef }) {
       setConfig({});
       onSaved();
     } catch (failure) {
-      setError(failure.message);
+      if (!spec.fields.includes(failure.field)) return setError(failure.message);
+      setFieldErrors({ [failure.field]: failure.message });
+      inputs.current[failure.field]?.focus();
     }
   }
   return (
@@ -160,7 +163,7 @@ export function ConnectTracker({ providers, onSaved, only = "", fieldRef }) {
           <select
             onChange={(event) => {
               setProvider(event.target.value);
-              setMissing(new Set());
+              setFieldErrors({});
             }}
             ref={fieldRef}
             value={provider}
@@ -176,22 +179,16 @@ export function ConnectTracker({ providers, onSaved, only = "", fieldRef }) {
       <p className="connect-tracker-help">{HELP[provider]}</p>
       {spec.fields.map((field, index) => {
         const errorId = `${baseId}-${field}-error`;
-        const invalid = missing.has(field);
+        const invalid = Boolean(fieldErrors[field]);
         return (
-          <ConnectField
-            error={invalid ? missingMessage(labelFor(field)) : ""}
-            errorId={errorId}
-            key={field}
-            label={labelFor(field)}
-          >
+          <ConnectField error={fieldErrors[field]} errorId={errorId} key={field} label={labelFor(field)}>
             <input
               aria-describedby={invalid ? errorId : undefined}
               aria-invalid={invalid || undefined}
               autoComplete="off"
               onChange={(event) => {
                 setConfig({ ...config, [field]: event.target.value });
-                if (invalid && event.target.value.trim())
-                  setMissing((current) => new Set([...current].filter((name) => name !== field)));
+                if (invalid && event.target.value.trim()) setFieldErrors((current) => ({ ...current, [field]: "" }));
               }}
               placeholder={provider === "gitlab" && field === "site" ? "gitlab.com" : undefined}
               ref={(node) => {

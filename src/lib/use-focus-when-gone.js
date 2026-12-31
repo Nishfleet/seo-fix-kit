@@ -13,7 +13,7 @@ export function useFocusWhenGone(present) {
     const gone = now < was.current;
     was.current = now;
     const active = document.activeElement;
-    if (gone && (!active || active === document.body)) focusInPlace(target.current);
+    if (gone && (!active || active === document.body)) focusInPlace(target.current, { reveal: false });
   }, [present]);
   return target;
 }
