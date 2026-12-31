@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { ClickRow } from "../../components/look/ClickRow.jsx";
 import { PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
-import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
+import { useFetchWhileShort, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
@@ -590,10 +590,10 @@ export function SiteReportsNew({ reports }) {
   const [page, setPage] = useUrlPage();
   const [sort, setSort] = useUrlSort(REPORT_SORT_FIRST, REPORT_SORT_KEYS);
   const needAll = sort.key !== "date" || sort.dir !== "desc";
-  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = reports;
-  useEffect(() => {
-    if (needAll && hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
-  }, [needAll, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+  const loaded = (reports.data?.pages || []).flatMap((part) => part.reports || []);
+  const total = Number(reports.data?.pages[0]?.total ?? loaded.length);
+  const first = firstOnPage(page, total);
+  useFetchWhileShort(reports, needAll || first + PAGE_SIZE > loaded.length);
   const onSort = (key) => {
     setSort((current) =>
       current.key === key
@@ -605,20 +605,11 @@ export function SiteReportsNew({ reports }) {
   if (reports.isError) {
     return <LoadError message="This site’s reports didn’t load." onRetry={() => reports.refetch()} />;
   }
-  const items = reportOrder(
-    reports.data.pages.flatMap((part) => part.reports || []),
-    sort
-  );
-  const total = Number(reports.data.pages[0]?.total ?? items.length);
+  const items = reportOrder(loaded, sort);
   if (!items.length) {
     return <EmptyState art="report" text="No reports for this site yet." />;
   }
-  const first = page * PAGE_SIZE;
   const shown = items.slice(first, first + PAGE_SIZE);
-  const onPage = (next) => {
-    setPage(next);
-    if ((next + 1) * PAGE_SIZE > items.length && reports.hasNextPage) reports.fetchNextPage();
-  };
   if (!shown.length) return <LoadingState label="Loading older reports" rows={4} />;
   return (
     <>
@@ -672,7 +663,7 @@ export function SiteReportsNew({ reports }) {
         first={first}
         more={Boolean(reports.hasNextPage)}
         noun="reports"
-        onPage={onPage}
+        onPage={setPage}
         shown={shown.length}
         total={Math.max(total, items.length)}
       />
