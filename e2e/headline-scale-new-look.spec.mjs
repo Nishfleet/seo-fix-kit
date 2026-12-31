@@ -24,7 +24,7 @@ const MARKETING = [
 const READING = ["/docs", "/docs/api", "/glossary", "/issues/broken-links", "/security", "/terms", "/support"];
 
 const SCALE = {
-  320: { marketing: 30, reading: 32, lines: 4 },
+  320: { marketing: 30, reading: 28, lines: 4 },
   1180: { marketing: 56, reading: 40, lines: 3 },
   1440: { marketing: 56, reading: 40, lines: 3 }
 };

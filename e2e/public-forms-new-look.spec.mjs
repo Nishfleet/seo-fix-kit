@@ -5,14 +5,34 @@ const look = async (page, path) => {
   await page.waitForFunction(() => document.documentElement.classList.contains("nl-ready"));
 };
 
-test("an empty closing-form submit lands on the page check with an inline error", async ({ page }) => {
-  await look(page, "/tools");
-  await page.locator("form.nl-end-check").getByRole("button", { name: "Check this page" }).click();
-  await expect(page).toHaveURL(/\/check\?url=$/);
+for (const path of ["/tools", "/blog", "/issues/broken-links", "/tools/meta-tags"]) {
+  test(`an empty closing-form submit on ${path} shows the error beside the field and stays on the page`, async ({
+    page
+  }) => {
+    await look(page, path);
+    const form = page.locator("form.nl-end-check");
+    const field = form.locator("input");
+    const error = page.locator("#end-check-error");
+    await expect(error).toBeHidden();
+    for (const value of ["", "   "]) {
+      await field.fill(value);
+      await form.getByRole("button", { name: "Check this page" }).click();
+      await expect(error).toHaveText("Enter the address of a public page, like example.com/about.");
+      await expect(field).toBeFocused();
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(new URL(page.url()).pathname).toBe(path);
+    }
+    await field.fill("e");
+    await expect(error).toBeHidden();
+    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  });
+}
+
+test("an empty page address on the check page's own link shows its error there", async ({ page }) => {
+  await look(page, "/check?url=");
   await expect(page.locator("#url-field-error")).toHaveText(
     "Enter the address of a public page, like example.com/about."
   );
-  await expect(page.locator("#url-input")).toBeFocused();
   await expect(page.locator("#url-input")).toHaveAttribute("aria-invalid", "true");
 });
 

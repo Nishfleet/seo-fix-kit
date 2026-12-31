@@ -720,8 +720,9 @@
   display: grid;
   gap: 24px 40px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-column: 1 / -1;
   list-style: none;
-  margin: 56px 0 0;
+  margin: 16px 0 0;
   padding: 24px 0 0;
 }
 
@@ -1250,7 +1251,7 @@
 
   .nh .home-steps {
     grid-template-columns: minmax(0, 1fr);
-    margin-top: 40px;
+    margin-top: 12px;
   }
 
   .nh .rw-overview {
@@ -1654,4 +1655,73 @@
 .nh .crawl-demo-badge {
   min-width: 80px;
   text-align: center;
+}
+
+/* Two columns: the form and the three steps stack beside the crawl map, so both columns end near the same line and the
+   fix's code and rerun stay on a 900px screen. The map gives up height by naming each section on one line. */
+@media (min-width: 1180px) {
+  .nh .home-hero {
+    padding-top: 32px;
+  }
+
+  .nh .hero-ticker {
+    margin-bottom: 20px;
+  }
+
+  .nh .home-hero-grid {
+    grid-template-areas:
+      "head head"
+      "copy map"
+      "steps map";
+    grid-template-rows: auto auto 1fr;
+    row-gap: 24px;
+  }
+
+  .nh .home-hero-head {
+    grid-area: head;
+  }
+
+  .nh .home-hero-copy {
+    grid-area: copy;
+    margin-top: 0;
+  }
+
+  .nh .home-hero-map {
+    grid-area: map;
+  }
+
+  .nh .home-steps {
+    align-content: start;
+    gap: 14px;
+    grid-area: steps;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    padding-top: 20px;
+  }
+
+  .nh .crawl-demo-card {
+    gap: 12px;
+    padding: 20px 20px 4px;
+  }
+
+  .nh .crawl-demo-map {
+    gap: 6px;
+  }
+
+  .nh .crawl-demo-row {
+    grid-template-columns: 164px minmax(0, 1fr);
+  }
+
+  .nh .crawl-demo-row p {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+    white-space: nowrap;
+  }
+
+  .nh .crawl-demo-fix-title,
+  .nh .crawl-demo-fix pre,
+  .nh .crawl-demo-rerun {
+    padding-block: 8px;
+  }
 }

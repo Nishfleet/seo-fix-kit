@@ -133,34 +133,42 @@
     }
   };
 
+  const askForAddress = (form, input, note) => {
+    const clear = () => {
+      note.hidden = true;
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+    };
+    const show = (message) => {
+      note.textContent = message;
+      note.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", note.id);
+    };
+    form.noValidate = true;
+    form.addEventListener(
+      "submit",
+      (event) => {
+        if (input.value.trim()) return clear();
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        show("Enter the address of a public page, like example.com/about.");
+        input.focus();
+      },
+      true
+    );
+    input.addEventListener("input", clear);
+    return show;
+  };
+
   const roundThree = () => {
+    const endForm = document.querySelector("main .nl-end-check");
+    if (endForm) askForAddress(endForm, endForm.querySelector("input"), document.getElementById("end-check-error"));
     const checkForm = document.querySelector("main #check-form");
     const input = checkForm?.querySelector("input");
     const note = document.getElementById("url-field-error");
     if (checkForm && input && note) {
-      const clear = () => {
-        note.hidden = true;
-        input.removeAttribute("aria-invalid");
-        input.removeAttribute("aria-describedby");
-      };
-      const show = (message) => {
-        note.textContent = message;
-        note.hidden = false;
-        input.setAttribute("aria-invalid", "true");
-        input.setAttribute("aria-describedby", "url-field-error");
-      };
-      checkForm.addEventListener(
-        "submit",
-        (event) => {
-          if (input.value.trim()) return clear();
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          show("Enter the address of a public page, like example.com/about.");
-          input.focus();
-        },
-        true
-      );
-      input.addEventListener("input", clear);
+      const show = askForAddress(checkForm, input, note);
       const result = document.querySelector("main .result");
       const moveError = () => {
         const error = result.querySelector(".error-box");

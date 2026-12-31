@@ -201,8 +201,6 @@ export function NewHomePage() {
             <div className="home-hero-map">
               <CrawlDemo />
             </div>
-          </div>
-          <div className="home-wrap">
             <ol className="home-steps" aria-label="What the crawl map shows">
               {STEPS.map((step) => withPullRequests(step, extras)).map((step, index) => (
                 <li key={step.title}>
