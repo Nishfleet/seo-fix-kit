@@ -99,7 +99,7 @@ test("a web address with a bad website name is described as that, not as a missi
     robotsTxt({ disallow: url })
   ])
     assert.ok(
-      result.notes.some((note) => note.level === "error" && note.text.includes("typo in its website name")),
+      result.notes.some((note) => note.level === "error" && note.text.includes("typo in its domain")),
       JSON.stringify(result.notes)
     );
 });
@@ -120,6 +120,7 @@ test("the robots.txt tester gives no verdict for a web address typed without its
     "localhost/checkout",
     "localhost:3000/checkout",
     "192.168.0.1/checkout",
+    "[2001:db8::1]/checkout",
     "http//example.com/checkout",
     "https:/x",
     "https:x",

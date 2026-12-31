@@ -12,7 +12,7 @@ test("the robots.txt tester gives no verdict for a value that is neither a path 
     const result = robotsTest({ robots, path });
     assert.equal(result.preview, null, path);
     const html = renderOutput(result);
-    assert.match(html, /Enter a path starting with \/ or a full http or https URL\./, path);
+    assert.match(html, /Enter a path starting with \/ or a full http\(s\) URL\./, path);
     assert.doesNotMatch(html, /No problems found|Allowed:|Blocked:/, path);
   }
   for (const [path, shown] of [

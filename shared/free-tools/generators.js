@@ -227,8 +227,7 @@ function lengthNotes(label, value, { min, max }) {
 const absoluteOnly = (value) => (isAbsoluteUrl(clean(value)) ? clean(value) : "");
 
 /** @param {string} typed @param {string} otherwise */
-const addressFault = (typed, otherwise) =>
-  /^https?:\/\/[^/?#]/i.test(typed) ? "has a typo in its website name" : otherwise;
+const addressFault = (typed, otherwise) => (/^https?:\/\/[^/?#]/i.test(typed) ? "has a typo in its domain" : otherwise);
 
 /** @param {string} label @param {unknown} value */
 function urlNote(label, value) {
@@ -927,7 +926,7 @@ export function agentDecision(groups, agent, path) {
 }
 
 const FILE_NAME = /\.(?:html?|php|aspx?|jsp|xml|txt|json|css|js|pdf|png|jpe?g|gif|svg|webp|ico|csv)$/i;
-const HOST_NAME = /^(?:www\..+|localhost|[\d.]+\.\d+|(?:[^.\s:@]+\.)+(?:\p{L}{2,}|xn--[\w-]+))$/iu;
+const HOST_NAME = /^(?:www\..+|localhost|\[.+|[\d.]+\.\d+|(?:[^.\s:@]+\.)+(?:\p{L}{2,}|xn--[\w-]+))$/iu;
 
 /** @param {string} typed */
 function startsWithHost(typed) {
@@ -956,7 +955,7 @@ export function robotsTest(values) {
   if (!path)
     return result({
       empty: !clean(values.robots),
-      notes: [{ ...error("Enter a path starting with / or a full http or https URL."), field: "path" }]
+      notes: [{ ...error("Enter a path starting with / or a full http(s) URL."), field: "path" }]
     });
   const { allowed, winner, matchedAgent, usageToken } = agentDecision(groups, agent, path);
   const notes = [];
@@ -1160,7 +1159,7 @@ export function hreflang(values) {
       notes.push(
         error(`"${typed}" should be ${code.replace("UK", "GB")}. The region code for the United Kingdom is GB.`)
       );
-    if (!isAbsoluteUrl(url)) notes.push(error(`The URL for ${typed} ${addressFault(url, "must be a full address")}.`));
+    if (!isAbsoluteUrl(url)) notes.push(error(`The URL for ${typed} ${addressFault(url, "must be a full URL")}.`));
     if (seen.has(code)) notes.push(error(`${typed} is listed twice. Each language needs exactly one URL.`));
     if (notes.length > before) continue;
     seen.add(code);
@@ -1308,7 +1307,7 @@ function lineProblem(platform, rule) {
     rule.from.includes("#")
   )
     return `"${rule.from}" must be a path like /old-page.`;
-  if (!safeRedirectTarget(rule.to)) return `"${rule.to}" must be a path like /new-page or a full https:// address.`;
+  if (!safeRedirectTarget(rule.to)) return `"${rule.to}" must be a path like /new-page or an https:// address.`;
   return unmatchable(platform, rule);
 }
 
@@ -1587,9 +1586,7 @@ export function sitemapXml(values) {
     notes.push(error(`"${url}" ${addressFault(url, "must be a full URL")}, so it was left out.`));
   if (skipped.length)
     notes.push(
-      warn(
-        `${skipped.length} line${skipped.length === 1 ? "" : "s"} skipped. Only full http or https URLs go in the file.`
-      )
+      warn(`${skipped.length} line${skipped.length === 1 ? "" : "s"} skipped. Only full http(s) URLs go in the file.`)
     );
   const encoded = urls.filter((url) => sitemapLoc(url) && UNSAFE_IN_LOC.test(url)).length;
   if (encoded)

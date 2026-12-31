@@ -13,7 +13,7 @@ test("the robots.txt tester marks a junk address on its field and shows no verdi
   const error = page.locator("#tool-path-error");
   const output = page.locator("[data-tool-output]");
   await path.fill("not a url");
-  await expect(error).toHaveText("Enter a path starting with / or a full http or https URL.");
+  await expect(error).toHaveText("Enter a path starting with / or a full http(s) URL.");
   await expect(path).toHaveAttribute("aria-invalid", "true");
   await expect(output.locator(".verdict")).toHaveCount(0);
   await path.fill("/checkout");
