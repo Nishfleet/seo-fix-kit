@@ -33,7 +33,7 @@ export default function SearchTermSharingCard({ asRow = false, ghost = false }) 
           <div className="email-updates-row">
             <div>
               <div className="settings-title-row">
-                <h3 id="term-sharing-title">Share search terms anonymously</h3>
+                <h3 id={ghost ? undefined : "term-sharing-title"}>Share search terms anonymously</h3>
                 <SettingsHint label="What we share">
                   We store only the query and its impressions and clicks, never your site or email. A query shows up
                   only once 3 different sites report it, and branded queries, numbers, emails and links are left out.
@@ -46,7 +46,7 @@ export default function SearchTermSharingCard({ asRow = false, ghost = false }) 
             </div>
             <BusyButton
               aria-checked={on}
-              aria-labelledby="term-sharing-title"
+              aria-labelledby={ghost ? undefined : "term-sharing-title"}
               className={`app-switch${on ? " on" : ""}`}
               disabled={save.isPending}
               onClick={() => save.mutate(!on)}

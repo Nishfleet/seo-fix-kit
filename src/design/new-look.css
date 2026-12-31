@@ -2443,7 +2443,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > input,
+:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row input,
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > select {
   min-height: var(--control-h);
 }
@@ -2990,7 +2990,7 @@
   max-width: 450px;
 }
 
-:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > input,
+:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row input,
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > select,
 :root[data-look="new"] .settings-panel .audit-row button {
   min-height: var(--control-h);

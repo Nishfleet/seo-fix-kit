@@ -130,42 +130,47 @@ export default function RecoveryContactCard({ ghost = false }) {
             >
               <label htmlFor="recovery-contact-email">{contact ? "Replace with" : "Their email"}</label>
               <div className="audit-row">
-                <input
-                  {...checks.fieldProps("recovery-contact-email", "Email")}
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  inputMode="email"
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    setCode("");
-                  }}
-                  placeholder="Like a personal email"
-                  required
-                  spellCheck={false}
-                  type="email"
-                  value={email}
-                />
+                <div className="audit-field">
+                  <input
+                    {...checks.fieldProps("recovery-contact-email", "Email")}
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    inputMode="email"
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      setCode("");
+                    }}
+                    placeholder="Like a personal email"
+                    required
+                    spellCheck={false}
+                    type="email"
+                    value={email}
+                  />
+                  {checks.errorFor("recovery-contact-email")}
+                </div>
                 {!askingCode && (
                   <BusyButton className="app-button-secondary" disabled={busy} ref={continueButton} type="submit">
                     {invite.isPending ? "Sending…" : "Continue"}
                   </BusyButton>
                 )}
               </div>
-              {checks.errorFor("recovery-contact-email")}
               {askingCode && (
                 <>
                   <label htmlFor="recovery-contact-code">Code sent to your email</label>
                   <div className="audit-row">
-                    <input
-                      {...checks.fieldProps("recovery-contact-code", "Code")}
-                      autoComplete="one-time-code"
-                      inputMode="numeric"
-                      maxLength={7}
-                      onChange={(event) => setCode(event.target.value)}
-                      ref={codeField}
-                      required
-                      value={code}
-                    />
+                    <div className="audit-field">
+                      <input
+                        {...checks.fieldProps("recovery-contact-code", "Code")}
+                        autoComplete="one-time-code"
+                        inputMode="numeric"
+                        maxLength={7}
+                        onChange={(event) => setCode(event.target.value)}
+                        ref={codeField}
+                        required
+                        value={code}
+                      />
+                      {checks.errorFor("recovery-contact-code")}
+                    </div>
                     <BusyButton className="app-button-secondary" disabled={busy} type="submit">
                       {invite.isPending ? "Checking…" : "Send invite"}
                     </BusyButton>
@@ -178,7 +183,6 @@ export default function RecoveryContactCard({ ghost = false }) {
                       Send a new code
                     </BusyButton>
                   </div>
-                  {checks.errorFor("recovery-contact-code")}
                 </>
               )}
             </form>
