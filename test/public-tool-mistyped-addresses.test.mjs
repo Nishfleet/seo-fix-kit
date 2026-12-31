@@ -199,7 +199,7 @@ test("the redirect generator quotes the line as typed and names a broken website
     assert.ok(texts(result, "error").includes(`"${line}" has a typo in its domain.`), line);
     assert.doesNotMatch(result.code, /RewriteRule/, line);
   }
-  assert.match(texts(redirects({ rules: "/old => /new" }), "error")[0], /^"\/old => \/new" has extra text/);
+  assert.match(texts(redirects({ rules: "/old to /new" }), "error")[0], /^"\/old to \/new" has extra text/);
   assert.match(redirects({ rules: "https://a.example /new\n/o https://new.example" }).code, /RewriteRule/);
 });
 

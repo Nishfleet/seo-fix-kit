@@ -22,6 +22,21 @@ test("the robots.txt tester marks a junk address on its field and shows no verdi
   await expect(output.locator(".verdict")).toContainText("Blocked");
 });
 
+test("several paths, crawlers and arrow redirects typed in the generators are written one per rule", async ({
+  page
+}) => {
+  await open(page, "/tools/robots-txt", "new", 1440);
+  const output = page.locator("[data-tool-output]");
+  await page.getByLabel("Paths to block").fill("/cart, /checkout");
+  await page.getByLabel("Other crawlers to block").fill("PetalBot, SemrushBot");
+  await expect(output.locator("[data-code]")).toContainText("Disallow: /cart\nDisallow: /checkout");
+  await expect(output.locator("[data-code]")).toContainText("User-agent: PetalBot\nUser-agent: SemrushBot");
+  await open(page, "/tools/redirects", "new", 1440);
+  await page.getByLabel("Redirects").fill("Redirect 301 /a /b\n/c -> /d");
+  await expect(output.locator("[data-code]")).toContainText("RewriteRule ^a$ /b [R=301,L]\nRewriteRule ^c$ /d");
+  await expect(output.locator(".tool-status")).toHaveText("Ready to use");
+});
+
 for (const slug of ["meta-tags", "open-graph", "schema", "llms-txt"]) {
   test(`after Clear, ${slug} has nothing to copy or download until Example fills it again`, async ({ page }) => {
     await open(page, `/tools/${slug}`);

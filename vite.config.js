@@ -77,7 +77,7 @@ function workerPageScripts() {
 // The browser's free-tools script never reads a tool's page copy (the Worker
 // renders it), so the assets build leaves that copy out of the catalog.
 const TOOL_PAGE_COPY = ["title", "description", "lead", "short", "related", "name", "category"];
-const FIELD_PAGE_COPY = ["faq", "howTo", "help", "placeholder"];
+const FIELD_PAGE_COPY = ["faq", "howTo", "help", "placeholder", "label", "rows", "wide", "lines"];
 const FIELD_BUILDERS = ["text", "url", "area", "select"];
 
 function slimToolCatalog() {
@@ -94,12 +94,14 @@ function slimToolCatalog() {
         if (node.type === "CallExpression" && node.callee.name === "opts")
           cuts.push(...node.arguments.map((pair) => pair.elements[1]));
         if (node.type === "ObjectExpression") {
-          const isTool = node.properties.some((property) => property.key?.name === "slug");
-          for (const { key, value } of node.properties) {
+          const isTool = node.properties.some((property) => ["slug", "live"].includes(property.key?.name));
+          node.properties.forEach((property, index) => {
+            const { key, value, start } = property;
             const name = key?.name;
-            if (FIELD_PAGE_COPY.includes(name) && ["ArrayExpression", "Literal"].includes(value.type)) cuts.push(value);
-            else if (isTool && TOOL_PAGE_COPY.includes(name)) cuts.push(value);
-          }
+            const copy = FIELD_PAGE_COPY.includes(name) && ["ArrayExpression", "Literal"].includes(value.type);
+            if (copy || (isTool && TOOL_PAGE_COPY.includes(name)))
+              cuts.push({ start, end: node.properties[index + 1]?.start ?? property.end, text: "" });
+          });
         }
         for (const value of Object.values(node)) {
           if (Array.isArray(value)) value.forEach(visit);
@@ -109,7 +111,7 @@ function slimToolCatalog() {
       visit(this.parse(code));
       let out = code;
       for (const node of cuts.sort((a, b) => b.start - a.start))
-        out = out.slice(0, node.start) + '""' + out.slice(node.end);
+        out = out.slice(0, node.start) + (node.text ?? '""') + out.slice(node.end);
       return { code: out, map: null };
     }
   };

@@ -167,7 +167,12 @@ export function lines(value) {
   return String(value ?? "")
     .replace(UNSEEN, "")
     .split(/\r?\n/)
-    .map((line) => line.trim())
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^[-*•]\s+|[\s,;]+$/g, "")
+        .replace(/^(["'])(.*)\1$/, "$2")
+    )
     .filter((line) => line && !line.startsWith("#"));
 }
 
@@ -183,7 +188,7 @@ const WEB_ADDRESS =
 
 const PUBLIC_NAME = /^((?!-)[^.]{1,63}(?<!-)\.)+([a-z]{2,}|xn--[a-z\d-]+)$/;
 const BROKEN_SCHEME = /^(?:(?:[htps]{3,7}(?:\s*[:;]+[/\\]*|[.,]?[/\\]{2,}:?)|:[/\\]{2,})\s*)+/i;
-const TWO_ADDRESSES = /^https?:.*[\s|,;]https?:\/\//i;
+const TWO_ADDRESSES = /^https?:(.*[\s|,;](https?:\/\/|www\.)|\/\/[^\s/|,;]+\/.*([\s|]\/|\s[\w-]+(\.[\w-]+)+\/))/i;
 const UNSEEN = /[\u200B\u2060\uFEFF]/g;
 const FILE_NAME =
   /\.(?:html?|php|aspx?|jsp|xml|txt|json|css|js|pdf|png|jpe?g|gif|svg|webp|avif|heic|bmp|tiff?|ico|csv|mp4|webm)$/i;
@@ -299,13 +304,16 @@ const addressNotes = (typed, oneEach = true) =>
 
 /** @param {string} line @param {string} url */
 const extraText = (line, url) =>
-  isAbsoluteUrl(url) && /[\s|]/.test(url)
+  isAbsoluteUrl(url) && (/[\s|]/.test(url) || TWO_ADDRESSES.test(url))
     ? `"${line}" has extra text after the URL. Write a space as %20 and | as %7C.`
     : "";
 
+/** @param {string} line */
+const twoAddresses = (line) => error(`"${line}" has two addresses on one line, so it was left out.`);
+
 /** @param {string} line @param {string} what */
 function joinedFault(line, what) {
-  const joined = !line.includes("|") && /^(.+?)\s*[\s;,=:>–—｜¦-]\s*(https?:\/\/\S+)$/i.exec(line);
+  const joined = !line.includes("|") && /^(.+?)[\s;,=:>→–—｜¦-]+(https?:\/\/\S+)$/i.exec(line);
   return joined ? `Put | between ${what} and URL: ${joined[1]} | ${joined[2]}` : "";
 }
 
@@ -616,7 +624,7 @@ export function schemaMarkup(values) {
   const image = absoluteOnly(typedImage);
   const description = clean(values.description);
   const profiles = lines(values.sameAs);
-  const sameAs = profiles.filter(isAbsoluteUrl);
+  const sameAs = profiles.filter((link) => isAbsoluteUrl(link) && !TWO_ADDRESSES.test(link));
   const notes = [];
   let data;
   let incomplete = false;
@@ -818,8 +826,10 @@ export function schemaMarkup(values) {
     ["image URL", typedImage]
   ])
     notes.push(...urlNote(label, value));
-  for (const link of profiles) if (!isAbsoluteUrl(link)) notes.push(badAddress(`Profile link "${link}"`, link));
-  notes.push(...addressNotes([typedUrl, typedImage, type === "Article" && values.authorUrl, ...profiles]));
+  for (const link of profiles)
+    if (TWO_ADDRESSES.test(link)) notes.push(twoAddresses(link));
+    else if (!isAbsoluteUrl(link)) notes.push(badAddress(`Profile link "${link}"`, link));
+  notes.push(...addressNotes([typedUrl, typedImage, type === "Article" && values.authorUrl, ...sameAs]));
   for (const key of ["datePublished", "dateModified", "startDate", "endDate"]) {
     const value = clean(values[key]);
     if (value && !schemaDate(value))
@@ -866,24 +876,37 @@ export function robotsTxt(values) {
   const typedSitemaps = lines(values.sitemaps)
     .map((line) => line.replace(/^sitemap\s*:\s*/i, ""))
     .filter(Boolean);
-  const sitemaps = typedSitemaps.map((url) => (isAbsoluteUrl(url) ? new URL(url).href : url));
-  /** @param {unknown} text */
-  const paths = (text) =>
-    lines(text).flatMap((line) => {
-      const typed = line.replace(/^(?:dis)?allow\s*:\s*/i, "");
-      if (!isAbsoluteUrl(typed) && looksLikeAddress(typed)) {
-        notes.push(badAddress(`"${typed}"`, typed, "must be a path or a full URL", ", so it was left out"));
-        return [];
+  const sitemaps = typedSitemaps.flatMap((url) => {
+    if (!TWO_ADDRESSES.test(url)) return [isAbsoluteUrl(url) ? new URL(url).href : url];
+    notes.push(twoAddresses(url));
+    return [];
+  });
+  /** @type {{ allow: string[], disallow: string[] }} */
+  const rules = { allow: [], disallow: [] };
+  for (const box of /** @type {const} */ (["disallow", "allow"]))
+    for (const line of lines(values[box])) {
+      const directive = /^((?:dis)?allow)(\s*:|\s)/i.exec(line);
+      const list = rules[/** @type {typeof box} */ (directive?.[1].toLowerCase() ?? box)];
+      const rest = line.slice(directive?.[0].length).replace(/\s#.*/, "").trim();
+      const parts = rest.split(/["']?[\s,;|]+["']?/);
+      for (const typed of parts.every((part) => /^([/*]|https?:)/i.test(part)) ? parts : [rest]) {
+        if (!BROKEN_SCHEME.test(typed) && /[\s,;|>]\*?\/|[\s,;|]https?:|[,;]\s|<|^[a-z-]+:\s/i.test(typed)) {
+          notes.push(error(`"${typed}" was left out. Write one per line.`));
+          continue;
+        }
+        if (!isAbsoluteUrl(typed) && looksLikeAddress(typed)) {
+          notes.push(badAddress(`"${typed}"`, typed, "must be a path or a full URL", ", so it was left out"));
+          continue;
+        }
+        const full = isAbsoluteUrl(typed);
+        let path = full ? pathAndQuery(typed) : typed;
+        if (path && !/^[/*]/.test(path)) path = `/${path}`;
+        path = path.replace(/\s/g, "%20");
+        if (!full && path !== typed) notes.push(warn(`"${typed}" was written as "${path}".`));
+        if (path) list.push(path);
       }
-      let path = isAbsoluteUrl(typed) ? pathAndQuery(typed) : typed;
-      if (path && !/^[/*]/.test(path)) {
-        notes.push(warn(`"${typed}" was written as "/${path}".`));
-        path = `/${path}`;
-      }
-      return path.replace(/\s/g, "%20");
-    });
-  const disallow = paths(values.disallow);
-  const allow = paths(values.allow);
+    }
+  const { allow, disallow } = rules;
   const blockAll = values.access === "block";
   const groups = [];
   const main = ["User-agent: *"];
@@ -897,9 +920,17 @@ export function robotsTxt(values) {
   const blocked = [
     ...(values.aiSearch === "block" ? AI_SEARCH_BOTS : []),
     ...(values.aiTraining === "block" ? AI_TRAINING_BOTS : []),
-    ...lines(values.customBlocked)
-      .map((line) => line.replace(/^user-agent\s*:\s*/i, ""))
-      .filter(Boolean)
+    ...lines(values.customBlocked).flatMap((line) => {
+      const rest = line.replace(/^user-agent\s*:|\s#.*/gi, "").trim();
+      const names = /[/(:<]/.test(rest) ? [rest] : rest.split(/["']?\s*[,;|]\s*["']?|(?<=bot)\s+(?=\S*bot)/i);
+      return names.filter((name) => {
+        if (!name) return false;
+        const bad = /[/(:<*]/.test(name) || looksLikeAddress(name);
+        if (bad) notes.push(error(`"${name}" is not a crawler name, so it was left out.`));
+        else if (/\s/.test(name)) notes.push(warn(`"${name}" is read as one crawler name. Write one per line.`));
+        return !bad;
+      });
+    })
   ];
   if (blocked.length)
     groups.push(`${[...new Set(blocked)].map((bot) => `User-agent: ${bot}`).join("\n")}\nDisallow: /`);
@@ -1349,9 +1380,14 @@ function withQuery(url, query) {
 /** @param {unknown} text @param {unknown} [defaultStatus] */
 export function parseRedirects(text, defaultStatus = "301") {
   return lines(text).map((line) => {
-    let parts = line.split(/\s+/);
-    if (parts.length === 1) parts = line.split(",");
-    parts = parts.map((part) => part.replace(/^,+|,+$/g, "")).filter(Boolean);
+    const apache = /^redirect(permanent|temp)?\s+(?:(30[1278]|permanent|temp)\s+)?(?=\/)/i.exec(line);
+    const rest = line.slice(apache?.[0].length).replace(/\s*([-=]+>|→|\|)\s*(?=["']?(\/|https?:))/g, " ");
+    let parts = rest.split(/\s+/);
+    if (parts.length === 1) parts = rest.split(",");
+    parts = parts.map((part) => part.replace(/^[,;"']+|[,;"']+$/g, "")).filter(Boolean);
+    if (/^30[1278]$/.test(parts[0])) parts.push(/** @type {string} */ (parts.shift()));
+    if (apache)
+      parts.splice(2, 0, (apache[2] || apache[1] || "temp").replace(/permanent/i, "301").replace(/temp/i, "302"));
     const [from = "", to = "", typed, ...more] = parts;
     const known = /^30[1278]$/.test(typed ?? "");
     const extra = [...(typed && !known ? [typed] : []), ...more].join(" ");
@@ -1415,8 +1451,8 @@ function unmatchable(platform, rule) {
 function lineProblem(platform, rule) {
   if (rule.typo) return `"${rule.line}" has a typo in its domain.`;
   if (!rule.to) return `"${rule.from || rule.line}" has no destination. Write: /old-page /new-page`;
-  if (rule.extra)
-    return `"${rule.line}" has extra text: "${rule.extra}". Write spaces in a URL as %20, and use 301, 302, 307 or 308 as the type.`;
+  if (rule.extra || /,(\/|https?:)/.test(`${rule.from} ${rule.to}`))
+    return `"${rule.line}" has extra text${rule.extra && `: "${rule.extra}"`}. Write one per line: /old-page /new-page.`;
   if (
     !rule.from.startsWith("/") ||
     rule.from.startsWith("//") ||
@@ -1709,9 +1745,7 @@ export function sitemapXml(values) {
     );
   for (const url of skipped.slice(0, 5))
     notes.push(
-      TWO_ADDRESSES.test(url)
-        ? error(`"${url}" has two addresses on one line, so it was left out.`)
-        : badAddress(`"${url}"`, url, undefined, ", so it was left out")
+      TWO_ADDRESSES.test(url) ? twoAddresses(url) : badAddress(`"${url}"`, url, undefined, ", so it was left out")
     );
   notes.push(...addressNotes(urls.filter(loc), false));
   if (skipped.length)
@@ -1955,7 +1989,13 @@ export function disavow(values) {
       entry = values.mode === "domain" ? domainEntry(typed) : typed.replace(/\s/g, percentEncode);
     else if (asDomain || !/[/?#@]/.test(typed)) entry = domainEntry(typed);
     if (!entry) {
-      notes.push(error(`"${line}" is not a URL or domain, so it was left out.${meant(typed)}`));
+      notes.push(
+        TWO_ADDRESSES.test(typed)
+          ? twoAddresses(line)
+          : error(
+              `"${line}" is not a URL or domain, so it was left out.${/[\s,;|]/.test(line) ? " Write one per line." : meant(typed)}`
+            )
+      );
       continue;
     }
     if (seen.has(entry)) continue;
