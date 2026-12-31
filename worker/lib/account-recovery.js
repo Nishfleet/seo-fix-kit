@@ -385,8 +385,10 @@ async function cancelWaitingRecovery(env, accountEmail, now) {
 export async function askToRecover(env, { accountEmail, contactEmail, origin, now = new Date() }) {
   const account = normalizeEmail(accountEmail);
   const contact = normalizeEmail(contactEmail);
-  if (!cleanNewEmail(account) || !cleanNewEmail(contact))
-    return { ok: false, status: 400, error: "Enter both email addresses." };
+  if (!cleanNewEmail(account) || !cleanNewEmail(contact)) {
+    const typed = String(accountEmail || "").trim() && String(contactEmail || "").trim();
+    return { ok: false, status: 400, error: typed ? "Enter two full email addresses." : "Enter both email addresses." };
+  }
   const row = await env.WAITLIST_DB.prepare(
     "SELECT contact_email FROM account_recovery_contacts WHERE owner_email = ? AND contact_email = ? AND status = 'active'"
   )

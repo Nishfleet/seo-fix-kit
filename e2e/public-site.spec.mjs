@@ -643,7 +643,9 @@ test.describe("new public look", () => {
     test.skip(isMobile, "phones list the endpoints above the page instead");
     await page.goto("/docs/api?look=new");
     const nav = page.getByRole("navigation", { name: "API sections" });
-    await expect(nav.locator("li[data-filter-item] a")).toHaveCount(await page.locator("main article.api-op").count());
+    await expect(nav.locator("details[data-filter-group] li[data-filter-item] a")).toHaveCount(
+      await page.locator("main article.api-op").count()
+    );
     await nav.locator("summary", { hasText: "Sites" }).click();
     await nav.locator("details[data-group='tag-sites'] a").nth(2).click();
     await expect(nav).toBeInViewport();

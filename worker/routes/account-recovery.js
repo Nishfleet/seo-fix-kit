@@ -162,11 +162,11 @@ const askForm = (url, error = "", typed) => {
   const first = fields.find(({ value }) => !cleanNewEmail(value))?.name || "";
   const attrs = (/** @type {"account" | "contact"} */ name) =>
     typed ? ` value="${escapeHtml(typed[name])}"${refusedAttrs({ name, value: typed[name] }, first)}` : "";
-  return `${error ? `<p role="alert" id="recovery-error">${escapeHtml(error)}</p>` : ""}<form method="post" action="/account/recovery" style="display:grid;gap:12px">
+  return `${error ? `<p role="alert" id="recovery-error" class="field-error">${escapeHtml(error)}</p>` : ""}<form method="post" action="/account/recovery" class="stacked-form">
   <label for="recovery-account">The account’s email</label>
-  <input id="recovery-account" name="account" type="email" autocomplete="off" required${attrs("account")} />
+  <input id="recovery-account" class="field" name="account" type="email" autocomplete="off" required${attrs("account")} />
   <label for="recovery-contact">Your email</label>
-  <input id="recovery-contact" name="contact" type="email" autocomplete="email" required${attrs("contact")} />
+  <input id="recovery-contact" class="field" name="contact" type="email" autocomplete="email" required${attrs("contact")} />
   <button class="btn btn-primary" type="submit">Email me a link</button>
 </form>`;
 };
