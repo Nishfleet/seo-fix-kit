@@ -152,14 +152,6 @@
   }
 }
 
-.nh .home-title {
-  font-size: clamp(38px, 5.4vw, 72px);
-  font-weight: var(--weight-semibold);
-  letter-spacing: -0.038em;
-  line-height: 1.02;
-  max-width: 15.5em;
-}
-
 .nh .home-lede {
   color: var(--ink-2);
   font-size: clamp(17px, 1.5vw, 20px);
@@ -692,24 +684,31 @@
   }
 }
 
-/* Hero: headline and form beside the crawl map, the one thing nobody else has. */
+/* Hero: the headline across the page, then the form beside the crawl map, the one thing nobody else has. A headline
+   at the marketing size needs more than half the width to keep to three lines. */
 
 .nh .home-hero-grid {
   align-items: start;
   display: grid;
-  gap: 40px clamp(40px, 5vw, 72px);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: var(--hero-gap) clamp(40px, 5vw, 72px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  --hero-gap: 40px;
+}
+
+.nh .home-hero-head {
+  grid-column: 1 / -1;
 }
 
 .nh .home-hero-copy {
-  padding-top: 8px;
+  margin-top: calc(-1 * var(--hero-gap));
 }
 
-.nh .home-title {
-  font-size: clamp(38px, 5vw, 56px) !important;
+.nh main .home-title {
+  max-width: 18em !important;
+  font-size: var(--headline-marketing) !important;
   font-weight: 700;
-  letter-spacing: -0.032em !important;
-  line-height: 1.04 !important;
+  letter-spacing: var(--headline-marketing-tracking) !important;
+  line-height: var(--headline-marketing-leading) !important;
 }
 
 .nh .home-lede {
@@ -1246,7 +1245,7 @@
   }
 
   .nh .home-hero-grid {
-    gap: 28px;
+    --hero-gap: 28px;
   }
 
   .nh .home-steps {
@@ -1502,10 +1501,6 @@
 }
 
 @media (max-width: 360px) {
-  .nh .home-title {
-    font-size: 32px !important;
-  }
-
   .nh .crawl-demo-score strong {
     font-size: 30px;
   }
@@ -1526,8 +1521,8 @@
   transition: none;
 }
 
-/* Below 1180px the headline and the crawl map stack, so the headline keeps to three lines and the fix's code to one
-   line each, instead of both squeezing into half the width. */
+/* Below 1180px the form and the crawl map stack, so the fix's code keeps to one line each instead of squeezing into
+   half the width. */
 @media (max-width: 1179.98px) {
   .nh .home-hero-grid {
     grid-template-columns: minmax(0, 1fr);
