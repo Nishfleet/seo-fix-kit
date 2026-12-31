@@ -145,49 +145,184 @@ const barredPair = (line) =>
         .join(" | ")
     : line;
 
-/** @param {string[]} out */
-function withoutHeader(out) {
-  const at = out.findIndex((line) => !line.startsWith("#"));
-  const names = (out[at] ?? "")
-    .split(/[|,]/)
-    .map((cell) => plain(unquote(cell)))
-    .filter(Boolean);
-  if (out.length < at + 2 || !names.length || !names.every((name) => COLUMN.test(name))) return out;
-  out.splice(at, 1);
-  if (names.length < 2) return out;
-  return out.map((line) => (/^#|\|/.test(line) ? line : barred(csvCells(line, names.length).map(plain))));
+/** @typedef {{ names: RegExp, ok: (value: string) => unknown, optional?: boolean, loose?: boolean, anyText?: boolean }} Column */
+
+const VALUE_CELL =
+  /^([\d\s.,:%+$€£-]*|\d{4}-\d\d-\d\d\S*|true|false|yes|no|ok|(non-)?indexable|always|hourly|daily|weekly|monthly|yearly|never)$/i;
+const PATH_LIKE = /^\/|\/\//;
+
+/** @param {string} value */
+const isText = (value) => !VALUE_CELL.test(value) && !PATH_LIKE.test(value);
+/** @param {string} value */
+const isPath = (value) => /^(\/|https?:)/i.test(value);
+/** @param {string} value */
+const isHost = (value) => isAbsoluteUrl(value) || domainEntry(value.replace(/^domain:/i, ""));
+
+/** @param {RegExp} names @param {(value: string) => unknown} ok @param {Partial<Column>} [more] @returns {Column} */
+const column = (names, ok, more) => ({ names, ok, ...more });
+const ADDRESS_NAMES = /^(?!.*(target|redirect|canonical|title)).*(url|address|loc|link|page|profile|site|domain|href)/i;
+const ADDRESS = column(ADDRESS_NAMES, isAbsoluteUrl);
+const ADDRESSES = [ADDRESS];
+const DISAVOWED = [column(ADDRESS_NAMES, isHost)];
+const PATHS = [column(/path|url|address|page|allow/i, isPath)];
+const CRAWLERS = [
+  column(
+    /^((user.?)?agent|(ro)?bot|crawler|name)s?\b/i,
+    (value) => /^\S*(bot|spider|crawl|gpt|agent|-user|-extended)\S*$/i.test(value),
+    {
+      anyText: true
+    }
+  )
+];
+const REDIRECT_COLUMNS = [
+  column(/^(?!.*(target|new|dest|final|redirect.?(ur|to))).*(old|from|source|original|address|url|path|link)/i, isPath),
+  column(/new|^to\b|target|dest|redirect|final/i, isPath),
+  column(/status|code|type|http/i, (value) => /^3\d\d$/.test(value), { optional: true })
+];
+const LANGUAGE_COLUMNS = [
+  column(/lang|locale|code/i, (value) => HREFLANG_PATTERN.test(normalizeHreflang(value))),
+  ADDRESS
+];
+const NAME_NAMES = /^(page )?(name|title|label|breadcrumb|anchor)( text| 1)?$/i;
+const PROSE = { optional: true, loose: true };
+const CRUMB_COLUMNS = [column(NAME_NAMES, isText, { loose: true }), { ...ADDRESS, optional: true }];
+const LINK_COLUMNS = [column(NAME_NAMES, isText, PROSE), ADDRESS, column(/note|desc|summary/i, isText, PROSE)];
+const FAQ_COLUMNS = [/question/i, /answer/i].map((names) => column(names, Boolean, { loose: true }));
+
+/** @param {string} cell */
+const bare = (cell) => unwrap(unlink(plain(cell.trim()).replace(MARKER, ""), "$2"));
+
+/** @param {string} line */
+function tableCells(line) {
+  const piped = /^\|(.*)\|$/.exec(line);
+  return piped ? piped[1].split("|") : QUOTED_ROW.test(line) ? csvCells(line) : line.split("\t").map(unquote);
 }
 
-/** @param {unknown} value */
-export function rows(value) {
+/** @param {string[]} cells @param {number[]} used @param {Column["ok"]} ok */
+const firstFit = (cells, used, ok) => cells.findIndex((cell, i) => !used.includes(i) && ok(bare(cell)));
+
+/** @param {string[]} header @param {string[][]} body @param {Column[]} columns */
+function pickColumns(header, body, columns) {
+  /** @type {number[]} */
+  const used = [];
+  return columns.map(({ names, ok, optional }) => {
+    const named = header.map((name, i) => (!used.includes(i) && names.test(name) ? i : -1)).filter((i) => i >= 0);
+    let at = named.find((i) => body.some((cells) => ok(bare(cells[i] ?? ""))));
+    if (at === undefined && !optional) at = named[0];
+    if (at !== undefined) used.push(at);
+    return at ?? -1;
+  });
+}
+
+/** @param {string} line @param {Column[]} columns @param {boolean} several */
+function looseColumns(line, columns, several) {
+  if (columns.every(({ loose }) => loose)) return null;
+  const piped = /^\||\t|^".*"$/.test(line);
+  const cells = piped ? tableCells(line) : csvCells(line);
+  /** @type {number[]} */
+  const used = [];
+  for (const { ok, optional } of columns) {
+    const at = firstFit(cells, used, ok);
+    if (at >= 0) used.push(at);
+    else if (!optional) return null;
+  }
+  const rest = cells.filter((cell, i) => !used.includes(i) && cell.trim()).map(bare);
+  const picked = used.map((at) => cells[at].trim());
+  const unclear =
+    !piped &&
+    !(several && columns[0].anyText) &&
+    (picked.some((cell) => cell.includes("?")) ||
+      !rest.every((cell) => VALUE_CELL.test(cell) || (/\s/.test(cell) && !PATH_LIKE.test(cell))));
+  const second = columns.some(({ ok, loose, optional }) => !loose && !optional && firstFit(rest, [], ok) >= 0);
+  return (!rest.length && !piped) || second || unclear ? null : { picked, piped };
+}
+
+/** @param {string} line */
+function barredLine(line) {
+  const cells = tableCells(line);
+  return (/^\|.*\|$/.test(line) || cells.length > 1 ? barred(cells) : line)
+    .split("|")
+    .map((cell) => cell.replace(cell.trim(), () => plain(cell.trim())))
+    .join("|");
+}
+
+/** @param {string} line */
+const isData = (line) => !/^#(?![\t,|])/.test(line);
+
+/** @param {unknown} value @param {Column[]} [columns] @param {ToolNote[]} [notes] */
+export function rows(value, columns, notes = []) {
   /** @type {string[]} */
-  const out = [];
-  let bar = false;
+  const all = [];
+  let ruled = false;
   for (const raw of String(value ?? "")
     .replace(UNSEEN, "")
     .replace(/[^\S\t\r\n]/g, " ")
     .split(/\r\n?|\n/)) {
-    let line = raw.trim().replace(/<(https?:\/\/[^<>\s]*)>/gi, "$1");
+    const line = raw.trim().replace(/<(https?:\/\/[^<>\s]*)>/gi, "$1");
     if (/^[|:\s-]*---[|:\s-]*$/.test(line)) {
-      if (bar && line.includes("|")) out.pop();
-      continue;
-    }
-    const piped = /^\|(.*)\|$/.exec(line);
-    const cells = piped ? piped[1].split("|") : QUOTED_ROW.test(line) ? csvCells(line) : line.split("\t");
-    if (piped || cells.length > 1) line = barred(cells);
-    line = line
-      .split("|")
-      .map((cell) => cell.replace(cell.trim(), () => plain(cell.trim())))
-      .join("|");
-    bar = line.includes("|");
-    if (line) out.push(line);
+      if (line.includes("|") && all.at(-1)?.includes("|")) {
+        if (all.filter(isData).length > 1) all.pop();
+        else ruled = true;
+      }
+    } else if (line) all.push(line);
   }
-  return withoutHeader(out);
+  const data = all.filter(isData);
+  const top = data[0] ?? "";
+  const by = /^\|.*\|$/.test(top) ? "" : [..."\t,|"].find((mark) => top.includes(mark));
+  const split = (/** @type {string} */ line, /** @type {number | undefined} */ limit = undefined) =>
+    by === "," ? csvCells(line, limit) : by ? line.split(by).map(unquote) : tableCells(line);
+  const header = split(top).map((cell) => plain(cell.trim()));
+  const labels = header.filter(Boolean);
+  const headed =
+    data.length > 1 &&
+    labels.length > 0 &&
+    (ruled ||
+      labels.every((name) => COLUMN.test(name)) ||
+      (labels.every((name) => name.length < 40 && !/[?:\/]|\.\w/.test(name)) &&
+        labels.some((name) => columns?.some(({ names, optional }) => !optional && names.test(name)))));
+  if (headed) all.splice(all.indexOf(top), 1);
+  const body = headed ? data.slice(1) : data;
+  let table = null;
+  if (headed && columns && header.length > 1) {
+    const cells = body.map((line) => split(line, header.length));
+    const picks = pickColumns(header, cells, columns);
+    if (picks[columns.findIndex(({ optional }) => !optional)] >= 0) table = picks;
+  }
+  let level = "";
+  const out = all.map((line) => {
+    if (columns && isData(line)) {
+      if (table) {
+        const cells = split(line, header.length);
+        if (cells.length > 1) {
+          const rest = cells.filter((cell, i) => cell.trim() && !table.includes(i));
+          if (rest.length) level = rest.some((cell) => isPath(cell.trim())) ? "warn" : level || "info";
+          const picked = table.map((at, i) => {
+            const cell = plain((cells[at] ?? "").trim());
+            return columns[i].loose ? cell.replace(/\|/g, "-") : cell;
+          });
+          return barred(picked) || barred(cells);
+        }
+      } else {
+        const found = looseColumns(line, columns, body.length > 1);
+        if (found && (!found.piped || body.length > 1)) {
+          level = found.piped ? level || "info" : "warn";
+          return barred(found.picked.map(plain));
+        }
+      }
+    }
+    return barredLine(line);
+  });
+  if (level)
+    notes.push({
+      level: /** @type {ToolNote["level"]} */ (level),
+      text: "Some columns of your paste were left out. Check the result."
+    });
+  return out.filter(Boolean);
 }
 
-/** @param {unknown} value @param {string} [link] */
-export function lines(value, link = "$2") {
-  return rows(value)
+/** @param {unknown} value @param {Column[]} [columns] @param {ToolNote[]} [notes] @param {string} [link] */
+export function lines(value, columns, notes, link = "$2") {
+  return rows(value, columns, notes)
     .map((line) => (link === "$2" ? line : barredPair(line)))
     .map((line) => unwrap(unlink(line.replace(MARKER, ""), link)))
     .filter((line) => line && !line.startsWith("#"));
@@ -322,7 +457,7 @@ const addressNotes = (typed, oneEach = true) =>
     .filter(isAbsoluteUrl)
     .flatMap((url) => {
       if (hostDoubt(url)) return [warn(`Check "${url}": its website name looks mistyped.`)];
-      if (/[,;]$|,(\d{3}$|[A-Z])/.test(url) || (oneEach && /[\s|]/.test(url)))
+      if (/[,;]$|^[^?]*,[^,/]*$|,(\d{3}$|\d{4}-|[A-Z])/.test(url) || (oneEach && /[\s|]/.test(url)))
         return [warn(`Check "${url}": it has an extra space, | or separator.`)];
       return [];
     })
@@ -575,11 +710,13 @@ const ASKED = /^(?:q|question)\s*(?:\d*\s*:|\d+[.)])\s*/i;
 const ANSWERED = /^(?:a|answer)\s*(?:\d*\s*:|\d+[.)])\s*/i;
 
 /** @param {unknown} text */
-export function parseFaq(text) {
+export function parseFaq(text, /** @type {ToolNote[]} */ notes = []) {
   /** @type {{ q: string, a: string, also?: string }[]} */
   const entries = [];
   let paired = false;
-  const all = rows(text).map((row) => unlink(row, "$1 ($2)").replace(/\*\*/g, "").replace(BULLET, ""));
+  const all = rows(text, FAQ_COLUMNS, notes).map((row) =>
+    unlink(row, "$1 ($2)").replace(/\*\*/g, "").replace(BULLET, "")
+  );
   const block = all.some((line) => ASKS.test(line) || ASKED.test(line.replace(MARKER, "")));
   for (const line of all) {
     const bare = unwrap(line.replace(MARKER, ""));
@@ -683,9 +820,9 @@ export function schemaMarkup(values) {
   const url = absoluteOnly(typedUrl);
   const image = absoluteOnly(typedImage);
   const description = prose(values.description);
-  const profiles = lines(values.sameAs);
-  const sameAs = profiles.filter((link) => isAbsoluteUrl(link) && !listFault(link));
   const notes = columnNotes(values.name, values.description);
+  const profiles = lines(values.sameAs, ADDRESSES, notes);
+  const sameAs = profiles.filter((link) => isAbsoluteUrl(link) && !listFault(link));
   let data;
   let incomplete = false;
   /** @param {string} text */
@@ -759,7 +896,7 @@ export function schemaMarkup(values) {
       break;
     }
     case "FAQPage": {
-      const faq = parseFaq(values.faq);
+      const faq = parseFaq(values.faq, notes);
       data = {
         "@type": "FAQPage",
         mainEntity: faq
@@ -791,7 +928,7 @@ export function schemaMarkup(values) {
       break;
     }
     case "BreadcrumbList": {
-      const crumbs = lines(values.breadcrumbs, "$1 | $2")
+      const crumbs = lines(values.breadcrumbs, CRUMB_COLUMNS, notes, "$1 | $2")
         .flatMap((line) => (/\||:\/\//.test(line) ? line : line.split(/\s+[>›»]\s+/)))
         .map((line) => {
           const [crumbName, item] = splitPair(line);
@@ -946,8 +1083,9 @@ export const AI_TRAINING_BOTS = [
 
 /** @param {ToolValues} values */
 export function robotsTxt(values) {
+  /** @type {ToolNote[]} */
   const notes = [];
-  const typedSitemaps = lines(values.sitemaps)
+  const typedSitemaps = lines(values.sitemaps, ADDRESSES, notes)
     .map((line) => line.replace(/^sitemap\s*:\s*/i, ""))
     .filter(Boolean);
   const sitemaps = typedSitemaps.flatMap((url) => {
@@ -959,7 +1097,7 @@ export function robotsTxt(values) {
   /** @type {{ allow: string[], disallow: string[] }} */
   const rules = { allow: [], disallow: [] };
   for (const box of /** @type {const} */ (["disallow", "allow"]))
-    for (const line of lines(values[box])) {
+    for (const line of lines(values[box], PATHS, notes)) {
       const directive = /^((?:dis)?allow)(\s*:|\s)/i.exec(line);
       const list = rules[/** @type {typeof box} */ (directive?.[1].toLowerCase() ?? box)];
       const rest = line.slice(directive?.[0].length).replace(/\s#.*/, "").trim();
@@ -992,10 +1130,13 @@ export function robotsTxt(values) {
     if (!allow.length && !disallow.length) main.push("Disallow:");
   }
   groups.push(main.join("\n"));
+  const before = notes.length;
+  const names = lines(values.customBlocked, CRAWLERS, notes, "$1");
+  const whole = notes.length === before;
   const blocked = [
     ...(values.aiSearch === "block" ? AI_SEARCH_BOTS : []),
     ...(values.aiTraining === "block" ? AI_TRAINING_BOTS : []),
-    ...lines(values.customBlocked, "$1").flatMap((line) => {
+    ...names.flatMap((line) => {
       const rest = line.replace(/^user-agent\s*:|\s#.*/gi, "").trim();
       const names = /[/(:<]/.test(rest) ? [rest] : rest.split(/["']?\s*[,;|]\s*["']?|(?<=bot)\s+(?=\S*bot)/i);
       return names.filter((name) => {
@@ -1009,7 +1150,7 @@ export function robotsTxt(values) {
   ];
   if (blocked.length)
     groups.push(`${[...new Set(blocked)].map((bot) => `User-agent: ${bot}`).join("\n")}\nDisallow: /`);
-  if (/\t|^\s*\|/m.test(String(values.customBlocked ?? "")))
+  if (whole && /\t|^\s*\||,.*\n.*,/m.test(String(values.customBlocked ?? "")))
     notes.push(warn("Every table cell was read as a crawler name. Check the list."));
   if (blockAll) notes.push(error("This blocks every search engine from the whole site. Use it only on staging sites."));
   for (const sitemap of sitemaps) if (!isAbsoluteUrl(sitemap)) notes.push(badAddress(`Sitemap "${sitemap}"`, sitemap));
@@ -1193,6 +1334,7 @@ function llmsLink(line) {
   if (markdown) return { title: markdown[1] || markdown[2], url: markdown[2], note: markdown[3] || "" };
   if (isAbsoluteUrl(line) && !line.includes("|")) return { title: line, url: line, note: "" };
   const [title, rest] = splitPair(line);
+  if (isAbsoluteUrl(title) && rest && !rest.includes("://")) return { title, url: title, note: rest };
   const [url, note] = splitPair(rest);
   return { title: title || url, url, note };
 }
@@ -1205,6 +1347,7 @@ export function llmsTxt(values) {
   const out = [`# ${name || "Your site"}`, ""];
   if (summary) out.push(`> ${summary}`, "");
   if (details) out.push(details, "");
+  /** @type {ToolNote[]} */
   const notes = [];
   let section = null;
   let sectionStart = 0;
@@ -1217,7 +1360,7 @@ export function llmsTxt(values) {
     sectionLinks = 0;
     sectionLeft = 0;
   };
-  for (const line of rows(values.links)) {
+  for (const line of rows(values.links, LINK_COLUMNS, notes)) {
     if (line.startsWith("#")) {
       const heading = line.replace(/^#+\s*/, "");
       if (!heading) continue;
@@ -1349,13 +1492,14 @@ function hreflangEntry(typed, url, barred = "") {
 
 /** @param {ToolValues} values */
 export function hreflang(values) {
-  const entries = lines(values.entries, "$1 | $2").map((line) => {
+  /** @type {ToolNote[]} */
+  const notes = [];
+  const entries = lines(values.entries, LANGUAGE_COLUMNS, notes, "$1 | $2").map((line) => {
     const [code, url] = splitPair(line);
     return hreflangEntry(code, url, hreflangShape(line, code, url));
   });
   const xDefault = clean(values.xDefault);
   if (xDefault) entries.push(hreflangEntry("x-default", xDefault, extraText(xDefault, xDefault)));
-  const notes = [];
   const seen = new Set();
   const kept = [];
   for (const { typed, code, valid, url, barred } of entries) {
@@ -1464,8 +1608,8 @@ function withQuery(url, query) {
 }
 
 /** @param {unknown} text @param {unknown} [defaultStatus] */
-export function parseRedirects(text, defaultStatus = "301") {
-  return lines(text).map((line) => {
+export function parseRedirects(text, defaultStatus = "301", /** @type {ToolNote[]} */ notes = []) {
+  return lines(text, REDIRECT_COLUMNS, notes).map((line) => {
     const apache = /^redirect(permanent|temp)?\s+(?:(30[1278]|permanent|temp)\s+)?(?=\/)/i.exec(line);
     const rest = line.slice(apache?.[0].length).replace(/\s*([-=]+>|→|\|)\s*(?=["'“]?(\/|https?:|30[1278]\b))/g, " ");
     let parts = rest.split(/\s+/);
@@ -1554,12 +1698,13 @@ function lineProblem(platform, rule) {
 /** @param {ToolValues} values */
 export function redirects(values) {
   const platform = String(values.platform || "apache");
-  const parsed = parseRedirects(values.rules, values.status || "301");
+  /** @type {ToolNote[]} */
+  const notes = [];
+  const parsed = parseRedirects(values.rules, values.status || "301", notes);
   const rules = parsed.map((rule) => redirectRule(platform, rule));
   const siteHosts = [...new Set(rules.map((rule) => rule.host).filter(Boolean))];
   const siteHost = siteHosts.length === 1 ? siteHosts[0] : "";
   const keepsQuery = platform in PLATFORM_NAMES;
-  const notes = [];
   /** @type {Map<string, ReturnType<typeof redirectRule>>} */
   const bySource = new Map();
   const extraSpellings = [];
@@ -1816,11 +1961,12 @@ function sitemapLoc(value) {
 
 /** @param {ToolValues} values */
 export function sitemapXml(values) {
-  const urls = lines(values.urls);
+  /** @type {ToolNote[]} */
+  const notes = [];
+  const urls = lines(values.urls, ADDRESSES, notes);
   const typed = clean(values.lastmod);
   const date = isoDate(typed);
   const lastmod = date && (!date.time || date.zone) ? date.text : "";
-  const notes = [];
   const fault = (/** @type {string} */ url) => listFault(url, /\|/);
   const loc = (/** @type {string} */ url) => (fault(url) ? "" : sitemapLoc(url));
   const skipped = urls.filter((url) => !loc(url));
@@ -2068,8 +2214,9 @@ function domainEntry(typed) {
 
 /** @param {ToolValues} values */
 export function disavow(values) {
+  /** @type {ToolNote[]} */
   const notes = [];
-  const typedLines = lines(values.entries);
+  const typedLines = lines(values.entries, DISAVOWED, notes);
   const empty = !typedLines.length;
   const out = [];
   const seen = new Set();

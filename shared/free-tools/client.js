@@ -1,6 +1,7 @@
 import { exampleValues, isFieldVisible, toolBySlug } from "./catalog.js";
 import { SERP_LIMITS, estimateTextWidth } from "./generators.js";
 import { renderOutput } from "./render.js";
+import { loadChecks } from "./live-lazy.js";
 import { deadline } from "../deadline.js";
 import { publicUrlError } from "../public-check/url.js";
 
@@ -87,7 +88,16 @@ function wireTool(root, tool) {
   let liveFor = "";
   let busy = false;
 
+  let loaded = !tool.live;
+  const loading = tool.live
+    ? loadChecks().then(() => {
+        loaded = true;
+        update();
+      })
+    : null;
+
   function update() {
+    if (!loaded) return;
     const values = readValues(form, tool);
     if (tool.live && values.url !== liveFor) liveData = null;
     for (const field of tool.fields) {
@@ -163,6 +173,7 @@ function wireTool(root, tool) {
       update();
       return agentResult();
     }
+    await loading;
     const button = form.querySelector("[data-tool-run]");
     const values = readValues(form, tool);
     const address = String(values.url || "").trim();
