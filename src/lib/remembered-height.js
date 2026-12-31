@@ -11,9 +11,15 @@ function stored(key) {
 }
 
 /** @param {string} key a storage key
- * @returns {Record<string, number>} the heights the blocks under it were last drawn at in a window this wide, so their
- *   placeholders can take the same room; empty when they were never drawn at this width */
-export const rememberedHeights = (key) => stored(key)[window.innerWidth] || {};
+ * @returns {Record<string, number>} the heights the blocks under it were last drawn at in a window this wide, or else
+ *   in the nearest width within a tenth of it, so their placeholders can take the same room; empty when they were never
+ *   drawn at a width that near */
+export function rememberedHeights(key) {
+  const all = stored(key);
+  const width = window.innerWidth;
+  const [nearest] = Object.keys(all).sort((a, b) => Math.abs(Number(a) - width) - Math.abs(Number(b) - width));
+  return Math.abs(Number(nearest) - width) <= width / 10 ? all[nearest] : {};
+}
 
 /** @param {number | undefined} height the height a block was last drawn at, if known
  * @returns the style that holds its placeholder at that height, whatever its column would stretch or shrink it to */
@@ -28,7 +34,7 @@ export function useRememberedHeight(key, name) {
       if (!node || !key) return undefined;
       const observer = new ResizeObserver(() => {
         if (!node.offsetHeight) return;
-        const heights = { ...rememberedHeights(key), [name]: node.offsetHeight };
+        const heights = { ...stored(key)[window.innerWidth], [name]: node.offsetHeight };
         storageSet(key, JSON.stringify({ ...stored(key), [window.innerWidth]: heights }), "local");
       });
       observer.observe(node);

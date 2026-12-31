@@ -113,9 +113,9 @@ const SITE_PARAMS = ["view", "questions"];
 
 const shapeKey = () => `seofixkit_aiv_shape:${storageGet(BETA_EMAIL_KEY) || ""}`;
 
-/** @returns the asks the single-run note offered when this page was last drawn here: 0 for no note, 1 before the first
- *   look */
-const rememberedAsk = () => Number(storageGet(`${shapeKey()}:ask`, "local") || 1);
+/** @returns the asks the single-run note offered when this page was last drawn here: 0 for no note; before the first
+ *   look, the note with its button, as most plans draw it */
+const rememberedAsk = () => Number(storageGet(`${shapeKey()}:ask`, "local") || 2);
 
 const heightsKey = () => `${shapeKey()}:heights`;
 
@@ -179,12 +179,19 @@ const HeadActionsLoading = () => (
 /** @description The cold-load placeholder while it isn't known whether the account tracks a site: it claims neither the first-use page nor the dashboard. */
 const AiUnknownLoading = () => (
   <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
-    <div aria-hidden="true" className="nl-card aiv-nl-loading-unknown">
-      {bar("22%")}
-      {bar("58%")}
-      {bar("40%")}
+    <div aria-hidden="true" className="aiv-nl-loading-unknown">
+      {bar("", "aiv-nl-loading-art")}
+      {bar("220px", "aiv-nl-loading-title")}
+      {bar("min(100%, 440px)")}
+      {bar("min(100%, 440px)", "aiv-nl-loading-field")}
     </div>
   </div>
+);
+
+const unseen = (text) => (
+  <span>
+    <span>{text}</span>
+  </span>
 );
 
 const LOADING_SHAPES = { sites: AiLoading, first: AiFirstLoading, locked: AiLockedLoading };
@@ -238,16 +245,29 @@ function AiLoading() {
         <div className="nl-cols">
           <div className="nl-cols-main">
             <div className="nl-card aiv-nl-loading-card" style={heldAt(heights.named)}>
-              {bar("22%")}
-              {bar("36%", "aiv-nl-loading-figure")}
-              {bar("58%")}
+              <div className="aiv-nl-loading-figures">
+                {unseen("Named in AI answers")}
+                {unseen("00%")}
+              </div>
+              <div className="aiv-nl-loading-named">
+                {unseen("Who gets named")}
+                {unseen("Each brand’s share of all brand mentions in these answers.")}
+                {unseen("Your brand")}
+                {unseen("First competitor")}
+                {unseen("Second competitor")}
+              </div>
             </div>
           </div>
           <div className="nl-card aiv-nl-loading-card aiv-nl-loading-side" style={heldAt(heights.side)}>
-            {bar("48%")}
-            {bar("80%")}
-            {bar("40%")}
-            {bar("66%")}
+            <div>
+              {unseen("Cited as a source")}
+              {unseen("00 of 00 answers link to your-site.example.")}
+            </div>
+            <div>
+              {unseen("Next step")}
+              {unseen("Get covered on the sites that AI answers quote for your questions")}
+              {unseen("See what to do")}
+            </div>
           </div>
         </div>
         <div className="aiv-nl-loading-questions">
@@ -289,12 +309,10 @@ export function AiVisibilityPage() {
   }, [checked, ask]);
   if (!data)
     return (
-      <div className={`app-page nl-page aiv-page aiv-nl${shape === "first" ? " aiv-first" : ""}`}>
+      <div className={`app-page nl-page aiv-page aiv-nl${shape === "first" || !shape ? " aiv-first" : ""}`}>
         <Head
           actions={newLook && query.isPending && shape === "sites" ? <HeadActionsLoading /> : null}
-          description={
-            newLook && query.isPending && (shape === "sites" || shape === "first") ? headLoading(shape) : null
-          }
+          description={newLook && query.isPending && shape !== "locked" ? headLoading(shape) : null}
           title="AI visibility"
         />
         {query.isPending && (newLook ? <Loading /> : <SkeletonRows rows={3} label="Loading AI visibility" />)}
