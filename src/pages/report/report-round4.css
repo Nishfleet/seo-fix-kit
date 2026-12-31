@@ -213,12 +213,6 @@
   border-color: var(--error);
 }
 
-/* Repair board: the Teammates form sits on the page with a hairline, not on a tinted panel. */
-:root[data-look="new"] .report-layout .team-member-card {
-  background: none;
-  border: 1px solid var(--line-1);
-}
-
 :root[data-look="new"] .report-layout .team-board-count {
   color: var(--ink-2);
   font-size: 13px;

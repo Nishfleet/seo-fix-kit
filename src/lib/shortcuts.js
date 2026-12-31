@@ -14,7 +14,14 @@ export const GO_TARGETS = Object.freeze({
 
 export const ROW_KEYS = Object.freeze({ x: "Select", a: "Assign", s: "Set status", i: "Ignore" });
 
-export const SHORTCUT_GROUPS = Object.freeze([
+const goTo = (reportViews) =>
+  Object.entries(GO_TARGETS)
+    .filter(([, target]) => "tab" in target === reportViews)
+    .map(([key, target]) => ({ keys: ["G", key.toUpperCase()], label: target.label }));
+
+/** @param {boolean} onReport
+ * @returns the shortcuts that work on this screen, in the groups the sheet lists; the report's views only on a report */
+export const shortcutGroups = (onReport) => [
   {
     title: "Anywhere",
     items: [
@@ -24,10 +31,8 @@ export const SHORTCUT_GROUPS = Object.freeze([
       { keys: ["Esc"], label: "Leave a field or close a menu" }
     ]
   },
-  {
-    title: "Go to",
-    items: Object.entries(GO_TARGETS).map(([key, target]) => ({ keys: ["G", key.toUpperCase()], label: target.label }))
-  },
+  { title: "Go to", items: goTo(false) },
+  ...(onReport ? [{ title: "On a report", items: goTo(true) }] : []),
   {
     title: "Lists of problems",
     items: [
@@ -37,7 +42,7 @@ export const SHORTCUT_GROUPS = Object.freeze([
       ...Object.entries(ROW_KEYS).map(([key, label]) => ({ keys: [key.toUpperCase()], label }))
     ]
   }
-]);
+];
 
 export const SEQUENCE_MS = 1200;
 

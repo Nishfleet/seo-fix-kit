@@ -92,7 +92,7 @@ test("Repair board opens as its own view without a fifth tab, with the same coun
   await expect(board.locator(".team-board-count")).toHaveText("Showing 1–12 of 17 page fixes");
   await expect(board.getByText(/Showing the first/)).toHaveCount(0);
   await expect(board.locator(".team-board-summary")).not.toContainText("Problems");
-  await expect(board.locator(".team-member-card")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(board.locator(".team-member-card")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   const rows = await board
     .locator(".issue-board-title")
     .evaluateAll((titles) =>

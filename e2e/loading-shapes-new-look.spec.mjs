@@ -27,7 +27,7 @@ test("in the new look the report loads in its own shape, flush with the page edg
   await expect(skeleton).toBeVisible();
   await expect(skeleton.locator(".nl-skel-card").first()).toBeVisible();
   await expect(skeleton.locator(".nl-skel-tab")).toHaveCount(4);
-  expect(await left(skeleton.locator(".nl-skel-title"))).toBe(
+  expect(await left(skeleton.locator(".nl-skel-report-title"))).toBe(
     await left(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Reports" }))
   );
   release();
