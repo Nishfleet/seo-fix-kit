@@ -77,7 +77,9 @@ function Evidence({ finding, affected }) {
           </ul>
           {paths.length > SHOWN_PAGES && (
             <details className="rnl-evidence-more">
-              <summary>{`${paths.length - SHOWN_PAGES} more pages`}</summary>
+              <summary>
+                {paths.length === SHOWN_PAGES + 1 ? "1 more page" : `${paths.length - SHOWN_PAGES} more pages`}
+              </summary>
               <ul className="rnl-evidence-pages">
                 {paths.slice(SHOWN_PAGES).map((path) => (
                   <li key={path}>{path}</li>

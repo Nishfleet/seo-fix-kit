@@ -149,6 +149,8 @@ export async function getProof(
     () =>
       /** @type {Awaited<ReturnType<typeof proofSearchData>>} */ ({
         connected: false,
+        searchConsole: false,
+        hasAnalytics: false,
         daily: [],
         analytics: [],
         history: []
@@ -157,8 +159,8 @@ export async function getProof(
   const calls = await callRailRows(env, ownerEmail, loaded.host, isoDay(earliest)).catch(() => []);
   return jsonNoStore({
     ok: true,
-    connected: data.connected,
-    hasAnalytics: Boolean(/** @type {{ hasAnalytics?: boolean }} */ (data).hasAnalytics),
+    connected: Boolean(data.searchConsole),
+    hasAnalytics: data.hasAnalytics,
     hasCalls: calls.length > 0,
     impact: impactCalls(fixImpact(applied, data.daily, { now }), applied, calls, loaded.host).map((row) => {
       const test = workedIfFor(applied.find((item) => item.id === row.id)?.fields || []);
@@ -173,7 +175,13 @@ export async function getProof(
       controlPages: test.controlPages.length,
       ...splitTestResult(test, data.daily, { now })
     })),
-    goals: siteGoals.map((goal) => goalProgress(goal, { history: data.history, analytics: data.analytics, now }))
+    goals: siteGoals.map((goal) =>
+      goalProgress(goal, {
+        history: data.searchConsole ? data.history : null,
+        analytics: data.hasAnalytics ? data.analytics : null,
+        now
+      })
+    )
   });
 }
 

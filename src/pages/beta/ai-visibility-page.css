@@ -710,6 +710,23 @@
   padding-top: 20px;
 }
 
+/* Where the empty state fits one line it is shorter than three brands' shares, so wide screens give both one height and
+   centre it there: the placeholder can't know which is coming. */
+@media (min-width: 721px) {
+  :root[data-look="new"] .aiv-nl-named {
+    min-height: 159px;
+  }
+
+  :root[data-look="new"] .aiv-nl-named:has(> .app-empty-state) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :root[data-look="new"] .aiv-nl-named > .app-empty-state {
+    margin-block: auto;
+  }
+}
+
 :root[data-look="new"] .aiv-nl-named ul {
   display: grid;
   gap: 12px;

@@ -59,6 +59,9 @@ import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
 import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
+import { focusInPlace } from "../../lib/focus-in-place.js";
+import { afterOverlayLeaves } from "../../lib/overlay-history.js";
+import { toast } from "../../lib/toast.js";
 import { BETA_EMAIL_KEY } from "../../lib/constants.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { heldAt, rememberedHeights, useRememberedHeight } from "../../lib/remembered-height.js";
@@ -381,7 +384,6 @@ export function AiVisibilityPage() {
   const hosts = data?.sites.map((row) => row.host) || [];
   const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
   const [view, setView] = useUrlState("view", "", { values: Object.keys(VIEWS) });
-  const [pressed, setPressed] = useState("");
   const shape = useLoadingShape();
   const Loading = LOADING_SHAPES[shape] || AiUnknownLoading;
   useEffect(() => {
@@ -393,6 +395,10 @@ export function AiVisibilityPage() {
   const shownSite = data?.sites.find((row) => row.host === siteHost) || data?.sites[0];
   const ask = shownSite?.latest?.summary && (shownSite.repeats || 1) <= 1 ? data.plan?.repeatLimit || 1 : 0;
   const checked = Boolean(shownSite?.latest?.summary);
+  const shownId = data?.plan.included ? shownSite?.id || "" : undefined;
+  const [shown, setShown] = useState({ id: shownId, changes: 0 });
+  if (shownId !== undefined && shown.id !== shownId)
+    setShown({ id: shownId, changes: shown.id === undefined ? 0 : shown.changes + 1 });
   const named = mentionTotal(shownSite?.latest?.summary?.shareOfVoice) ? "shares" : "none";
   useEffect(() => {
     if (!checked) return;
@@ -412,19 +418,16 @@ export function AiVisibilityPage() {
       </div>
     );
   if (!data.plan.included) return <Locked newLook={newLook} />;
-  if (!data.sites.length) return <FirstSite engines={engines} limit={data.plan.siteLimit} ready={data.ready} />;
+  if (!data.sites.length)
+    return <FirstSite engines={engines} focusRequest={shown.changes} limit={data.plan.siteLimit} ready={data.ready} />;
   const site = data.sites.find((row) => row.host === siteHost) || data.sites[0];
   return (
     <SiteView
       data={data}
       engines={engines}
-      focusSite={pressed === site.host}
+      focusRequest={shown.changes}
       key={site.id}
-      onSite={(host) => {
-        setPressed(host);
-        setSite(host);
-      }}
-      onSiteFocused={() => setPressed("")}
+      onSite={setSite}
       onView={setView}
       site={site}
       sites={data.sites}
@@ -433,8 +436,11 @@ export function AiVisibilityPage() {
   );
 }
 
-function Head({ title, description = null, actions = null, children = null }) {
+/** @param {{ title: import("react").ReactNode, description?: import("react").ReactNode, actions?: import("react").ReactNode, children?: import("react").ReactNode, focusRequest?: number, current?: { current: HTMLElement | null } }} props
+ *   focusRequest counts the times the shown site changed; each one focuses current, else the heading */
+function Head({ title, description = null, actions = null, children = null, focusRequest = 0, current = undefined }) {
   const heading = useArrivalHeading();
+  useFocusRequest(focusRequest, () => focusInPlace(current?.current || heading.current, { reveal: false }));
   return (
     <header className="aiv-head">
       <div className="aiv-head-text">
@@ -519,11 +525,11 @@ function TrackFirstSite({ limit, ready }) {
 const firstSiteLede = (engines) =>
   `See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`;
 
-function FirstSite({ engines, limit, ready }) {
+function FirstSite({ engines, limit, ready, focusRequest }) {
   const newLook = useNewLook();
   return (
     <div className="app-page nl-page aiv-page aiv-nl aiv-first">
-      <Head title="AI visibility" description={firstSiteLede(engines)} />
+      <Head title="AI visibility" description={firstSiteLede(engines)} focusRequest={focusRequest} />
       {newLook ? (
         <TrackFirstSite limit={limit} ready={ready} />
       ) : (
@@ -538,6 +544,7 @@ function FirstSite({ engines, limit, ready }) {
   );
 }
 
+/** @param {{ full?: boolean, onAdded?: (host: string) => void }} props */
 function AddSiteForm({ full = false, onAdded = () => {} }) {
   const queryClient = useQueryClient();
   const [url, setUrl] = useState("");
@@ -545,12 +552,12 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
   const [focus, setFocus] = useState("");
   const add = useMutation({
     mutationFn: addAiVisibilitySite,
-    onSuccess: () => {
+    onSuccess: async (result) => {
       setUrl("");
       setCompetitors("");
       setFocus("");
-      queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
-      onAdded();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
+      onAdded(/** @type {{ site: { host: string } }} */ (result).site.host);
     },
     onError: (error) => {
       if (isFieldError(error)) checks.setError("aiv-url", error.message);
@@ -609,6 +616,17 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
   );
 }
 
+/** @param {number} questions @param {number} rivals @returns {string} what a site with no check yet tracks */
+function trackingText(questions, rivals) {
+  if (questions === 1)
+    return rivals === 1
+      ? "Tracking 1 question against 1 competitor."
+      : `Tracking 1 question against ${rivals} competitors.`;
+  return rivals === 1
+    ? `Tracking ${questions} questions against 1 competitor.`
+    : `Tracking ${questions} questions against ${rivals} competitors.`;
+}
+
 const answered = (row) => Object.values(row.providers || {}).filter((cell) => cell && !cell.error);
 
 function mostNamed(cells) {
@@ -627,12 +645,16 @@ function questionRows(summary) {
   });
 }
 
-function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteFocused, onView }) {
+function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onView }) {
   const currentSite = useRef(/** @type {HTMLButtonElement | null} */ (null));
-  useFocusRequest(focusSite, () => {
-    currentSite.current?.focus();
-    onSiteFocused();
-  });
+  const added = useRef("");
+  useEffect(() => {
+    const host = added.current;
+    if (!host || view) return;
+    added.current = "";
+    const show = () => onSite(host);
+    queueMicrotask(() => afterOverlayLeaves(show) || show());
+  }, [view, onSite]);
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
@@ -658,7 +680,7 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
   const every = cadence === 7 ? "every week" : cadence === 1 ? "every day" : `every ${cadence} days`;
   const count = site.prompts.length + (site.local?.areas?.length || 0) * 2;
   const status = site.running
-    ? `Checking now: ${site.running.progress.done} of ${site.running.progress.total} answers`
+    ? `Checking now: ${site.running.progress.done} of ${site.running.progress.total} ${site.running.progress.total === 1 ? "answer" : "answers"}`
     : site.dailyRunning
       ? "Checking your top questions now"
       : site.latest?.finishedAt
@@ -684,6 +706,11 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
     onView(key);
   };
   const close = () => onView((current) => (current === view ? "" : current));
+  const showAdded = (host) => {
+    toast(`${host} added.`);
+    added.current = host;
+    close();
+  };
   const canRun = data.ready && site.canRunNow && !run.isPending;
   const runHint = !data.ready
     ? "Checks are not switched on yet"
@@ -729,6 +756,8 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
   return (
     <div className={newLook ? "app-page nl-page aiv-page aiv-nl" : "app-page aiv-page"}>
       <Head
+        current={currentSite}
+        focusRequest={focusRequest}
         actions={
           <>
             <MoreMenu items={items} />
@@ -787,7 +816,12 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
                 </button>
               }
               minHeight={240}
-              text={`Tracking ${count} questions against ${site.competitors.length} competitors. Who gets named shows here after the first check.`}
+              text={
+                <>
+                  {trackingText(count, site.competitors.length)}
+                  {" Who gets named shows here after the first check."}
+                </>
+              }
               title="Waiting for the first check"
               visual={<EmptyVisual kind="bars" />}
             />
@@ -802,7 +836,10 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
             />
           </>
         ) : (
-          <p className="aiv-waiting">{`Tracking ${count} questions against ${site.competitors.length} competitors. Results show here after the first check.`}</p>
+          <p className="aiv-waiting">
+            {trackingText(count, site.competitors.length)}
+            {" Results show here after the first check."}
+          </p>
         )}
       </section>
       {view && (
@@ -811,6 +848,7 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
             data={data}
             engines={engines}
             focusField={focusField}
+            onAdded={showAdded}
             onDone={close}
             onOpen={open}
             site={site}
@@ -1055,12 +1093,12 @@ function NewOverview({ site, summary, onOpen }) {
               coverage={missingText || "Every engine answered this check."}
               detail={
                 <>
-                  {`${counts.named} of ${counts.answers} answers`}
+                  {`${counts.named} of ${counts.answers} ${counts.answers === 1 ? "answer" : "answers"}`}
                   {change !== null &&
                     change !== 0 &&
                     (change > 0
-                      ? ` · up ${change} points since ${lookDate(trend[0].at)}`
-                      : ` · down ${Math.abs(change)} points since ${lookDate(trend[0].at)}`)}
+                      ? ` · up ${change} ${change === 1 ? "point" : "points"} since ${lookDate(trend[0].at)}`
+                      : ` · down ${Math.abs(change)} ${change === -1 ? "point" : "points"} since ${lookDate(trend[0].at)}`)}
                 </>
               }
               label="Named in AI answers"
@@ -1125,7 +1163,9 @@ function NewOverview({ site, summary, onOpen }) {
           <div className="aiv-nl-side-part">
             <h2 className="nl-card-title">Cited as a source</h2>
             <p className="aiv-nl-side-text">
-              {`${brand?.citations ?? 0} of ${counts.answers} answers link to ${site.host}.`}
+              {counts.answers === 1
+                ? `${brand?.citations ?? 0} of 1 answer links to ${site.host}.`
+                : `${brand?.citations ?? 0} of ${counts.answers} answers link to ${site.host}.`}
             </p>
           </div>
           {next && (
@@ -1387,14 +1427,14 @@ function OldDrawer({ title, onClose, children }) {
 
 const Loading = ({ children }) => <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>{children}</Suspense>;
 
-function ViewBody({ view, site, sites, data, engines, onDone, onOpen, focusField = "" }) {
+function ViewBody({ view, site, sites, data, engines, onAdded, onDone, onOpen, focusField = "" }) {
   const summary = site.latest?.summary;
   const brand = summary?.shareOfVoice?.find((row) => row.isBrand);
   if (view === "add")
     return (
       <>
         <p className="app-card-subtle">{`Up to ${data.plan.siteLimit} sites on your plan.`}</p>
-        <AddSiteForm full={sites.length >= data.plan.siteLimit} onAdded={onDone} />
+        <AddSiteForm full={sites.length >= data.plan.siteLimit} onAdded={onAdded} />
       </>
     );
   if (view === "settings")
@@ -1971,7 +2011,7 @@ function AllowanceLine({ allowanceUsd, cap, costPerSite, engines, prompts, repea
   });
   if (!(usd > 0)) return null;
   const coverage = allowanceCoverage(usd, allowanceUsd);
-  const lead = `These settings ask about ${answersPerRun} answers a check, about $${usd.toFixed(2)} a month from your data allowance.`;
+  const lead = `These settings ask about ${answersPerRun} ${answersPerRun === 1 ? "answer" : "answers"} a check, about $${usd.toFixed(2)} a month from your data allowance.`;
   if (!coverage) return <p className="app-card-subtle">{lead}</p>;
   if (coverage.over)
     return (
