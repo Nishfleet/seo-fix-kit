@@ -375,7 +375,7 @@ test("the report route reads the saved crawl, Search Console rows and the compet
   assert.equal(response.status, 200);
   const { assets } = await response.json();
   assert.equal(assets.status, "ready");
-  assert.equal(assets.ideas[0].title, "Dog beds price index 2026");
+  assert.equal(assets.ideas[0].title, `Dog beds price index ${new Date().getUTCFullYear()}`);
   const stats = assets.ideas.find((idea) => idea.type === "stats-page");
   assert.equal(stats.competitorProof[0].url, rivalPage.url, "the stored playbook adds rivals' linked pages");
   assert.equal(assets.sources.pricePoints, 12);
