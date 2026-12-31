@@ -69,7 +69,7 @@ test.describe("homepage", () => {
     const screen = panel.getByRole("img", { name: /pages table/ });
     await screen.scrollIntoViewIfNeeded();
     await expect(screen).toBeVisible();
-    expect(await screen.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(() => screen.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
   });
 
   test("motion turns off for people who ask for reduced motion", async ({ page }) => {
