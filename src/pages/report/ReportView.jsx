@@ -18,7 +18,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
-import { focusInPlace } from "../../lib/focus-in-place.js";
+import { focusArrival, focusInPlace } from "../../lib/focus-in-place.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
@@ -1810,8 +1810,10 @@ function ReportTabs({
   const listRef = useSelectedTabVisible(active);
   const viewRef = useRef(null);
   const focusNext = useRef("");
+  const byShortcut = useRef(false);
   const view = isView(shownView) ? tabs.find((tab) => tab.key === shownView) : null;
-  const ViewHeading = crumbSlot ? "h1" : "h2";
+  const inShell = crumbSlot !== undefined;
+  const ViewHeading = inShell ? "h1" : "h2";
 
   const offsets = useRef(/** @type {Record<string, number>} */ ({}));
   const lastShown = useRef(shownView);
@@ -1846,7 +1848,7 @@ function ReportTabs({
       if (shownView !== target) return;
       focusNext.current = "";
       if (!document.getElementById(`report-panel-${target}`)?.contains(document.activeElement))
-        viewRef.current?.focus();
+        focusArrival(viewRef.current, byShortcut.current);
     } else if (!isView(shownView)) {
       focusNext.current = "";
       listRef.current?.querySelector(`#report-tab-${target}`)?.focus();
@@ -1864,7 +1866,7 @@ function ReportTabs({
       focusInPlace(viewRef.current, { reveal: false });
   });
 
-  function select(key, focus = false) {
+  function select(key, focus = false, shortcut = false) {
     const hash = key === keys[0] ? "" : `#${key}`;
     const opensView = isView(key) && !isView(active);
     if (newLook && key !== active && !isView(key) && !isView(active)) heldAt.current = window.scrollY;
@@ -1874,7 +1876,10 @@ function ReportTabs({
     });
     if (key === active) {
       if (focus) listRef.current?.querySelector(`#report-tab-${key}`)?.focus();
-    } else if (isView(key) || focus) focusNext.current = key;
+    } else if (isView(key) || focus) {
+      focusNext.current = key;
+      byShortcut.current = shortcut;
+    }
   }
 
   function leaveView() {
@@ -1901,7 +1906,7 @@ function ReportTabs({
 
   useEffect(() => {
     function onTab(event) {
-      if (event instanceof CustomEvent && keys.includes(event.detail)) select(event.detail, true);
+      if (event instanceof CustomEvent && keys.includes(event.detail)) select(event.detail, true, true);
     }
     window.addEventListener("report:tab", onTab);
     return () => window.removeEventListener("report:tab", onTab);
@@ -1980,7 +1985,7 @@ function ReportTabs({
       {view && (
         <div className="rr5-view-head">
           <div className="rr5-view-title">
-            {!crumbSlot && (
+            {!inShell && (
               <button className="rr5-view-back" onClick={leaveView} type="button">
                 <span aria-hidden="true">←</span> Back to report
               </button>

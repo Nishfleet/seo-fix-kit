@@ -1431,12 +1431,6 @@
   margin-top: 24px;
 }
 
-@media (max-width: 860px) {
-  :root[data-look="new"] .aiv-nl-loading-card:not(.aiv-nl-loading-side) {
-    min-height: 318px;
-  }
-}
-
 /* "Track a site" sits under the page-level drawing: its form reads left to right inside the centred composition, and
    the loading shape is the same composition, unseen. */
 :root[data-look="new"] .aiv-nl .app-empty-action .aiv-form {
@@ -1470,20 +1464,100 @@
   visibility: visible;
 }
 
-:root[data-look="new"] :is(.aiv-nl-loading-card, .aiv-nl-loading-unknown) {
+:root[data-look="new"] .aiv-nl-loading-card {
   border: 1px solid var(--line-1);
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-height: 210px;
 }
 
-:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-figure {
-  height: 24px;
+/* The summary cards lay out typical words unseen, each as a bar, so they are as tall as the drawn cards before this
+   browser has measured them, at any width. */
+:root[data-look="new"] .aiv-nl-loading-card :is(div, span) {
+  min-width: 0;
+}
+
+:root[data-look="new"] .aiv-nl-loading-card div > span {
+  display: block;
+}
+
+:root[data-look="new"] .aiv-nl-loading-card span > span {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  box-decoration-break: clone;
+  color: transparent;
+  user-select: none;
+}
+
+:root[data-look="new"] .aiv-nl-loading-figures {
+  display: grid;
+  gap: 4px;
+}
+
+:root[data-look="new"] .aiv-nl-loading-figures > span:first-child {
+  font-size: 12px;
+}
+
+:root[data-look="new"] .aiv-nl-loading-figures > span:last-child {
+  font-size: 32px;
+  line-height: 40px;
+}
+
+:root[data-look="new"] .aiv-nl-loading-named {
+  border-top: 1px solid var(--line-2);
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+}
+
+:root[data-look="new"] .aiv-nl-loading-named > span:first-child {
+  font-size: 16px;
+}
+
+:root[data-look="new"] .aiv-nl-loading-named > span:nth-child(2) {
+  font-size: 12px;
+  margin-bottom: 4px;
 }
 
 :root[data-look="new"] .aiv-nl-loading-side {
-  min-height: 0;
+  align-self: start;
+}
+
+:root[data-look="new"] .aiv-nl-loading-side > div + div {
+  border-top: 1px solid var(--line-2);
+  margin-top: 12px;
+  padding-top: 24px;
+}
+
+:root[data-look="new"] .aiv-nl-loading-side > div > span:first-child {
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .aiv-nl-loading-figures > span:last-child {
+    font-size: 28px;
+    line-height: 36px;
+  }
+}
+
+:root[data-look="new"] .aiv-nl-loading-unknown {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  margin-top: 56px;
+}
+
+:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-art {
+  height: 120px;
+  width: 176px;
+}
+
+:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-unknown .aiv-nl-loading-title {
+  height: 20px;
+  margin: 0;
+}
+
+:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-field {
+  height: var(--control-h);
 }
 
 :root[data-look="new"] .aiv-nl-loading-questions {

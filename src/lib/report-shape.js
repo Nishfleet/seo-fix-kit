@@ -3,7 +3,7 @@ import { BETA_EMAIL_KEY } from "./constants.js";
 
 /** @typedef {{ title: string, share: boolean, change: string, fixes: string, problems: string, rest: string, path: boolean, empty: boolean, why: string }} HeroWords the words of the report's score card */
 
-/** @typedef {{ hero: HeroWords, rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, moving: boolean, insights: number[], insightsHeight: number, meta: string, shareLink: boolean }} ReportShape */
+/** @typedef {{ hero: HeroWords, rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, moving: boolean, tiles: string[][][], meta: string, shareLink: boolean }} ReportShape */
 
 const shapeKey = (/** @type {string} */ id) => `sfk-report-shape:${id}`;
 

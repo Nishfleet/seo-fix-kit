@@ -50,6 +50,7 @@ test("a page-level empty state is one centred composition with a large drawing, 
   await expect(empty.locator(".app-empty")).toHaveCount(1);
   await expect(empty.locator(".app-empty-action > *"), "one action").toHaveCount(1);
   await expect(empty.locator(".app-empty-art")).toHaveAttribute("data-kind", "report");
+  await expect(empty.locator(".app-empty-art")).toBeVisible();
   const picture = await empty.locator(".app-empty-art").boundingBox();
   expect(picture?.width, "the drawing is at page scale, not a thumbnail").toBeGreaterThanOrEqual(isMobile ? 170 : 210);
   const layout = await empty.evaluate((element) => {
@@ -74,6 +75,7 @@ test("a page-level empty state is one centred composition with a large drawing, 
   const keys = page.locator(".app-empty-state").filter({ hasText: "No API keys yet" });
   await expect(keys).not.toHaveAttribute("data-size", "page");
   await expect(keys.locator(".app-empty-art")).toHaveAttribute("data-kind", "key");
+  await expect(keys.locator(".app-empty-art")).toBeVisible();
   const small = await keys.locator(".app-empty-art").boundingBox();
   expect(small?.width, "in a card the drawing stays small").toBeLessThan(100);
 });

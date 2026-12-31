@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { GhostView } from "../../components/GhostView.jsx";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect.jsx";
 import { UI_LANGUAGES } from "../../../shared/ui-language.js";
 import { DATE_LOCALES, browserLocale, browserTimeZone, localeName, sampleDate } from "../../lib/regional.js";
@@ -18,7 +19,9 @@ const SAVED = "Saved. Scheduled emails now follow this time zone.";
 
 const KEY = ["regional-settings"];
 
-function RegionalForm({ settings }) {
+function RegionalForm({ settings, placeholder = false }) {
+  const Tag = placeholder ? "div" : "form";
+  const fieldId = (name) => (placeholder ? undefined : `regional-${name}`);
   const queryClient = useQueryClient();
   const detectedLocale = browserLocale();
   const newLook = useNewLook();
@@ -59,7 +62,7 @@ function RegionalForm({ settings }) {
   };
 
   return (
-    <form
+    <Tag
       className="regional-form"
       onSubmit={(event) => {
         event.preventDefault();
@@ -68,12 +71,16 @@ function RegionalForm({ settings }) {
     >
       <div className="regional-grid">
         <div className="regional-field">
-          <label htmlFor="regional-zone">Time zone</label>
-          <TimeZoneSelect id="regional-zone" onChange={update("timeZone")} value={draft.timeZone} />
+          <label htmlFor={fieldId("zone")}>Time zone</label>
+          <TimeZoneSelect id={fieldId("zone")} onChange={update("timeZone")} value={draft.timeZone} />
         </div>
         <div className="regional-field">
-          <label htmlFor="regional-locale">{newLook ? "Date format in emails" : "Date format"}</label>
-          <select id="regional-locale" onChange={(event) => update("locale")(event.target.value)} value={draft.locale}>
+          <label htmlFor={fieldId("locale")}>{newLook ? "Date format in emails" : "Date format"}</label>
+          <select
+            id={fieldId("locale")}
+            onChange={(event) => update("locale")(event.target.value)}
+            value={draft.locale}
+          >
             {locales.map((tag) => (
               <option key={tag} lang={tag} value={tag}>
                 {localeName(tag)} · {tag}
@@ -94,9 +101,9 @@ function RegionalForm({ settings }) {
           )}
         </div>
         <div className="regional-field">
-          <label htmlFor="regional-language">Email and report language</label>
+          <label htmlFor={fieldId("language")}>Email and report language</label>
           <select
-            id="regional-language"
+            id={fieldId("language")}
             onChange={(event) => update("language")(event.target.value)}
             value={draft.language}
           >
@@ -136,7 +143,7 @@ function RegionalForm({ settings }) {
           {SAVED}
         </StatusMessage>
       )}
-    </form>
+    </Tag>
   );
 }
 
@@ -145,6 +152,7 @@ export default function RegionalSettingsCard() {
     queryKey: KEY,
     queryFn: () => apiFetch("/api/account/regional", { fallbackError: "Your settings didn’t load." })
   });
+  const newLook = useNewLook();
   return (
     <section className="app-card" aria-labelledby="regional-title">
       <div className="app-card-head">
@@ -160,7 +168,13 @@ export default function RegionalSettingsCard() {
         </div>
       </div>
       {settings.isPending ? (
-        <SkeletonRows rows={2} label="Loading language and region" />
+        newLook ? (
+          <GhostView label="Loading language and region">
+            <RegionalForm placeholder settings={{}} />
+          </GhostView>
+        ) : (
+          <SkeletonRows rows={2} label="Loading language and region" />
+        )
       ) : settings.isError ? (
         <LoadError error={settings.error} onRetry={() => settings.refetch()} />
       ) : (

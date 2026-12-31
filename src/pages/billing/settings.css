@@ -75,10 +75,25 @@
   padding: 12px 0;
 }
 
-.settings-list li span {
+.settings-list li span:not(.confirm-inline) {
   display: grid;
   gap: 2px;
   min-width: 0;
+}
+
+/* A row with a confirm keeps "Confirm remove" and Cancel at their own width. The name wraps anywhere, and when it and
+   the confirm no longer fit on one line the confirm drops under it, so neither is pushed off a phone screen. */
+.settings-list li:has(> .confirm-inline) {
+  flex-wrap: wrap;
+}
+
+.settings-list li:has(> .confirm-inline) > span:first-child {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+
+.settings-list li > .confirm-inline {
+  flex: none;
 }
 
 .settings-list small {

@@ -54,10 +54,12 @@ function isClient(environment) {
 
 // Worker-rendered pages load their scripts under fixed names, so the Worker
 // can link them without reading a build manifest: /tools.js for the free tools,
-// /check.js for the free page check and /api-reference.js for the API reference.
+// /check.js for the free page check, /api-reference.js for the API reference and /address.js for the address
+// check in a page's closing form.
 const WORKER_PAGE_SCRIPTS = {
   "tools.js": "shared/free-tools/client.js",
   "check.js": "shared/public-check/client.js",
+  "address.js": "shared/public-check/address-global.js",
   "api-reference.js": "shared/api-reference/client.js"
 };
 

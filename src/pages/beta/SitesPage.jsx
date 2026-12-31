@@ -423,6 +423,11 @@ function useReport(path) {
   return useQuery({ queryKey: queryKeys.report(id), queryFn: () => fetchReport(id), enabled: Boolean(id) });
 }
 
+const latestReportError = (latest) =>
+  latest.isError && !latest.data ? (
+    <LoadError message="The latest report didn’t load." onRetry={() => latest.refetch()} />
+  ) : null;
+
 function useSiteReports(host, enabled) {
   return useInfiniteQuery({
     queryKey: [...queryKeys.reports, "site", host],
@@ -442,6 +447,7 @@ function SiteOverview({ entry, onRunAudit }) {
   const latest = useReport(latestPath);
   const previous = useReport(previousPath);
   const newLook = useNewLook();
+  const latestFailed = latestReportError(latest);
   if (newLook) {
     const pagesNow = pagesOf(latest.data);
     const pagesBefore = previous.data ? pagesOf(previous.data) : [];
@@ -452,6 +458,7 @@ function SiteOverview({ entry, onRunAudit }) {
           mapPages={pagesNow}
           mapPrevious={pagesBefore.length ? pagesBefore : null}
           loadingPages={latest.isLoading}
+          mapError={latestFailed}
           onRunAudit={onRunAudit}
           report={latest.data}
           markers={
@@ -515,6 +522,8 @@ function SiteOverview({ entry, onRunAudit }) {
       {progress.notes?.length > 0 && <SparkNotesList notes={progress.notes} />}
       {latest.isLoading ? (
         <SkeletonRows rows={3} label="Loading every page" />
+      ) : latestFailed ? (
+        latestFailed
       ) : pages.length ? (
         <Suspense fallback={<SkeletonRows rows={3} label="Loading every page" />}>
           <CrawlMap pages={pages} previous={before.length ? before : null} />
@@ -588,6 +597,8 @@ function SitePages({ entry }) {
       </Suspense>
     );
   }
+  const latestFailed = latestReportError(latest);
+  if (latestFailed) return latestFailed;
   const pages = pagesOf(latest.data)
     .map((page) => ({ ...page, problems: (page.critical || 0) + (page.warnings || 0) + (page.notices || 0) }))
     .sort((a, b) => b.critical - a.critical || b.problems - a.problems || String(a.url).localeCompare(b.url));

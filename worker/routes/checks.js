@@ -61,7 +61,7 @@ export function checksIndexHtml(/** @type {string} */ origin, { newLook = false 
         .map(
           (area) => `
         <details class="check-area" id="${area.id}"${newLook ? " data-filter-group" : ""}>
-          <summary><h2>${escapeHtml(area.title)}</h2><span>${area.count} checks</span></summary>
+          <summary><h2>${escapeHtml(area.title)}</h2><span${newLook ? ` class="group-count" data-total="${area.count}"` : ""}>${area.count} checks</span></summary>
           <ul class="check-list">${CHECK_CATALOGUE.filter((check) => check.area === area.id)
             .map((check) => item(check, origin, newLook))
             .join("")}

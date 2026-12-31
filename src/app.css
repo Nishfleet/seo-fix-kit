@@ -7498,7 +7498,7 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
   outline: none;
 }
 
-.app-shell :where(form label:not([class]):not(:has(input[type="checkbox"], input[type="radio"]))) {
+.app-shell :where(:is(form, .regional-form) label:not([class]):not(:has(input[type="checkbox"], input[type="radio"]))) {
   color: var(--ink-soft);
   display: block;
   font-size: 13px;

@@ -473,11 +473,13 @@ function PageMapPlaceholder({ sections, counts }) {
   );
 }
 
-/** @param {{ pages: any[], previous: any[] | null, pagesNow: number, loading: boolean }} props
+/** @param {{ pages: any[], previous: any[] | null, pagesNow: number, loading: boolean,
+ *   error: import("react").ReactNode }} props
  * The site's page map, full width under the score and Fix next. Its code loads on its own (lazy), and until then,
  * or while the report loads, a stand-in of the map's own size holds its place.
  */
-function SitePageMap({ pages, previous, pagesNow, loading }) {
+function SitePageMap({ pages, previous, pagesNow, loading, error }) {
+  if (error) return error;
   if (!loading && !pages.length) return null;
   const sections = pages.length
     ? crawlMapSections(pages, previous)
@@ -492,7 +494,7 @@ function SitePageMap({ pages, previous, pagesNow, loading }) {
 }
 
 /** @param {{ progress: any, latestPath: string, report?: any, mapPages: any[], mapPrevious: any[] | null,
- *   loadingPages: boolean, notes: import("react").ReactNode, markers?: import("react").ReactNode,
+ *   loadingPages: boolean, mapError: import("react").ReactNode, notes: import("react").ReactNode, markers?: import("react").ReactNode,
  *   onRunAudit?: () => void }} props
  * With a trend line the score card and Fix next sit side by side (flow columns, so the card fills beside a taller
  * Fix next). Before the third check the card is only figures and a line, so it and Fix next stack full width instead
@@ -505,6 +507,7 @@ export function SiteOverviewNew({
   mapPages,
   mapPrevious,
   loadingPages,
+  mapError,
   notes,
   markers = null,
   onRunAudit
@@ -592,7 +595,7 @@ export function SiteOverviewNew({
       ) : (
         <Columns flow main={fixNext} side={score} sideLabel="Site summary" />
       )}
-      <SitePageMap loading={loadingPages} pages={mapPages} pagesNow={pages} previous={mapPrevious} />
+      <SitePageMap error={mapError} loading={loadingPages} pages={mapPages} pagesNow={pages} previous={mapPrevious} />
     </div>
   );
 }

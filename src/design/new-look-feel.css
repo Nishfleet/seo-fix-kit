@@ -344,8 +344,8 @@
   z-index: 90;
 }
 
-.toaster:empty {
-  display: none;
+.toaster-holder {
+  display: contents;
 }
 
 .toast {

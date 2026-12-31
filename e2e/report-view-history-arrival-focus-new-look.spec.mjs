@@ -18,3 +18,29 @@ test("going back or forward into a report view puts focus on the view's heading"
   await expect(heading).toBeFocused();
   expect(await page.evaluate(() => window.scrollY), "the view opens at its top").toBeLessThan(120);
 });
+
+for (const [hash, name] of [
+  ["repair", "Repair board"],
+  ["share", "Share"],
+  ["insights", "Insights"]
+]) {
+  test(`going Back to ${name} from another page puts focus on its heading once the report has loaded`, async ({
+    page,
+    request
+  }, testInfo) => {
+    const id = await busyReport(page, request, testInfo, `view-back-focus-${hash}`);
+    await page.goto(`/beta/reports/${id}#${hash}`);
+    const heading = page.locator(`#report-view-${hash}`);
+    await expect(heading).toBeVisible();
+    await page.evaluate(() => {
+      const link = /** @type {HTMLElement} */ (
+        [...document.querySelectorAll('a[href="/beta"], a[href="/beta/sites"]')].find((a) => a.getClientRects().length)
+      );
+      link.click();
+    });
+    await expect(heading).toBeHidden();
+    await page.goBack();
+    await expect(heading).toBeVisible();
+    await expect(heading).toBeFocused();
+  });
+}

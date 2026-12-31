@@ -1,13 +1,16 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "../../../components/Icon.jsx";
 import { useRestoreFocus } from "../../../lib/use-restore-focus.js";
+import { holdToasts } from "../../../lib/toast.js";
 
 export function Dialog({ label, className = "", onClose, children, onKeyDown = undefined }) {
   useRestoreFocus();
   const ref = useRef(/** @type {HTMLDialogElement | null} */ (null));
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog) return undefined;
+    if (!dialog.open) dialog.showModal();
+    return holdToasts(dialog);
   }, []);
   return (
     <dialog

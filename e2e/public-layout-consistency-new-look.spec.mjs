@@ -41,13 +41,15 @@ test.describe("public pages keep one layout across widths", () => {
     }
   });
 
-  test("a template page's download buttons stack at one width and keep the item count whole", async ({ page }) => {
+  test("a template page's two buttons share a row on a desktop width and keep the item count whole", async ({
+    page
+  }) => {
     await open(page, "/templates/technical-seo-checklist", 1024);
     const buttons = page.locator("main .growth-actions .btn");
     await expect
       .poll(async () => {
         const [first, second] = await boxes(buttons);
-        return second.top > first.bottom && Math.abs(first.width - second.width) < 1;
+        return Math.abs(second.top - first.top) < 1 && second.left > first.right;
       })
       .toBe(true);
     await page.setViewportSize({ width: 320, height: 900 });
