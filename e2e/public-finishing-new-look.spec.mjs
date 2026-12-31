@@ -55,7 +55,7 @@ test.describe("a refused sign-up address", { tag: "@public" }, () => {
     await page.locator("#sfk-chat .sfk-chat-send").click();
     await expect(email).toHaveAttribute("aria-invalid", "true");
     await expect(email).toBeFocused();
-    await expect(email).toHaveAccessibleDescription("Enter your email so we can reply.");
+    await expect(email).toHaveAccessibleDescription("Enter a full email address.");
   });
 });
 

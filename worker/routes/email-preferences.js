@@ -186,6 +186,11 @@ const unsubscribePageHtml = (origin, { title, message, action = "" }) => `<!doct
       p { color: var(--ink-soft); font-size: 17px; line-height: 1.6; margin: 0 0 24px; overflow-wrap: anywhere; }
       form { margin: 0 0 16px; }
       .links { display: flex; flex-wrap: wrap; gap: 12px; }
+      .stacked-form { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); max-width: 516px; }
+      .stacked-form .field { width: 100%; }
+      .field[aria-invalid="true"] { border-color: var(--bad, #b42318); }
+      p.field-error { color: var(--bad, #b42318); font-size: 14px; }
+      p.field-error + .stacked-form { margin-top: 12px; }
     </style>
   </head>
   <body data-site-header>

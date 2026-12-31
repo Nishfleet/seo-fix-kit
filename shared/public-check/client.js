@@ -182,7 +182,7 @@ export function renderResult(payload) {
   if (serious.length) tally.appendChild(el("span", `${plural(serious.length, "problem")} to fix`, "tally bad"));
   if (notices) tally.appendChild(el("span", `${plural(notices, "notice")} to review`, "tally notice"));
   if (!findings.length) tally.appendChild(el("span", "No problems found", "tally good"));
-  tally.appendChild(el("span", `${plural(guards.length, "false alarm")} ruled out`, "tally good"));
+  if (guards.length) tally.appendChild(el("span", `${plural(guards.length, "false alarm")} ruled out`, "tally good"));
   head.appendChild(tally);
   card.appendChild(head);
 

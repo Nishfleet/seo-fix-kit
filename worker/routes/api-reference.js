@@ -437,7 +437,7 @@ export function apiSideNavHtml(groups) {
       )
       .join("")}</ul></details>`;
   const total = groups.reduce((sum, { operations }) => sum + operations.length, 0);
-  return `<nav class="side-nav side-api" aria-label="API sections"><details class="api-jump"><summary>All endpoints<span class="api-jump-here"></span><span class="side-count">${total}</span></summary><p class="side-title">Endpoints</p>${filterBoxHtml("Find an endpoint")}<ul><li><a href="#start">Start here</a></li><li><a href="#errors">Common errors</a></li></ul>${groups.map(group).join("")}</details></nav>`;
+  return `<nav class="side-nav side-api" aria-label="API sections"><details class="api-jump"><summary>All endpoints<span class="api-jump-here"></span><span class="side-count">${total}</span></summary><p class="side-title">Endpoints</p>${filterBoxHtml("Find an endpoint")}<ul data-filter-group><li data-filter-item><a href="#start">Start here</a></li><li data-filter-item><a href="#errors">Common errors</a></li></ul>${groups.map(group).join("")}</details></nav>`;
 }
 
 const STYLE = `
