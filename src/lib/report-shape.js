@@ -1,7 +1,7 @@
 import { storageGet, storageSet } from "../storage.js";
 import { BETA_EMAIL_KEY } from "./constants.js";
 
-/** @typedef {{ rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, insights: number[], insightsHeight: number }} ReportShape */
+/** @typedef {{ rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, moving: boolean, insights: number[], insightsHeight: number }} ReportShape */
 
 const shapeKey = (/** @type {string} */ id) => `sfk-report-shape:${id}`;
 

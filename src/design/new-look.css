@@ -3617,6 +3617,13 @@
   }
 }
 
+/* On a phone the report's score note takes a third line under the figures, so the first card holds that room. */
+@media (max-width: 560px) {
+  :root[data-look="new"] .nl-skel-card {
+    min-height: 234px;
+  }
+}
+
 /* A list page's header buttons and search field while its list loads, at the sizes they draw. */
 :root[data-look="new"] :is(.nl-skel-action-menu, .nl-skel-action-main) {
   border-radius: 6px;
@@ -3743,6 +3750,24 @@
     column-gap: 8px;
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+}
+
+/* A board with nothing moving draws two lines of words in the room its counts keep. */
+:root[data-look="new"] .nl-skel-board-counts[data-empty] {
+  align-content: start;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  height: 49px;
+  padding-top: 3px;
+}
+
+:root[data-look="new"] .nl-skel-board-zero-line {
+  height: 14px;
+  width: 170px;
+}
+
+:root[data-look="new"] .nl-skel-board-zero-line:last-child {
+  width: 250px;
 }
 
 :root[data-look="new"] .nl-skel-board-line {

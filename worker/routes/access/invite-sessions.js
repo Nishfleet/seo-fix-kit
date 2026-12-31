@@ -84,6 +84,15 @@ const offeredIntegrations = (env) =>
     "github"
   ].filter(Boolean);
 
+/** @param {Env} env @param {string} ownerEmail
+ * @returns {Promise<boolean | undefined>} whether the account tracks a site in AI visibility, so that page can draw the
+ *   right loading shape on a browser that has never opened it; undefined when the lookup failed */
+const tracksAiSites = (env, ownerEmail) =>
+  env.WAITLIST_DB.prepare(`SELECT 1 FROM ai_visibility_sites WHERE owner_email = ? LIMIT 1`)
+    .bind(ownerEmail)
+    .first()
+    .then(Boolean, () => undefined);
+
 /** @param {Request} request @param {Env} env */
 export async function betaSession(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -97,7 +106,8 @@ export async function betaSession(request, env) {
     inviteId: access.inviteId,
     accessMode: access.accessMode,
     expiresAt: access.expiresAt,
-    integrations: offeredIntegrations(env)
+    integrations: offeredIntegrations(env),
+    aiSites: await tracksAiSites(env, access.ownerEmail)
   });
 }
 

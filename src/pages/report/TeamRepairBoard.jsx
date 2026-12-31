@@ -36,6 +36,7 @@ import {
   withProblemStatus
 } from "../../lib/repair-board.js";
 import { useNewLook } from "../../lib/new-look.js";
+import { rememberReportShape, rememberedReportShape } from "../../lib/report-shape.js";
 import { queryKeys } from "../../lib/queries.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
 import { useFocusRequest, useFocusResult } from "../../lib/use-focus-result.js";
@@ -290,10 +291,15 @@ export function TeamRepairBoard({ report }) {
   }
 
   const boardCounts = useMemo(() => repairBoardCounts(issues), [issues]);
+  const [wasMoving] = useState(() => rememberedReportShape(report.id).moving);
   const nothingMoving =
     newLook &&
-    !board.isPending &&
-    ["in_progress", "drafted", "approved", "applied", "fixed"].every((key) => boardCounts[key] === 0);
+    (board.isPending
+      ? !wasMoving
+      : ["in_progress", "drafted", "approved", "applied", "fixed"].every((key) => boardCounts[key] === 0));
+  useEffect(() => {
+    if (newLook && board.isSuccess) rememberReportShape(report.id, { moving: !nothingMoving });
+  }, [newLook, board.isSuccess, nothingMoving, report.id]);
   const assigneeFilter = boardFilters.assignee;
   const visibleIssues = useMemo(
     () => boardIssues(issues, { status: statusFilter, assignee: assigneeFilter, me: myEmail }),
@@ -775,7 +781,11 @@ export function TeamRepairBoard({ report }) {
 
       <div className="team-board-summary" data-empty={nothingMoving || undefined}>
         {nothingMoving && (
-          <p className="team-board-zero">
+          <p
+            aria-hidden={board.isPending || undefined}
+            className="team-board-zero"
+            data-loading={board.isPending || undefined}
+          >
             <StatusLabel>Nothing in progress yet</StatusLabel>
             <span>Approve a fix below to start the counts.</span>
           </p>

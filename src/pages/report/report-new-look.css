@@ -1826,6 +1826,18 @@
   text-wrap: pretty;
 }
 
+/* While the queue loads, a board that had nothing moving draws those two lines as bars, not as words. */
+:root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > .team-board-zero[data-loading] > span {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  color: transparent;
+  justify-self: start;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > .team-board-zero[data-loading] * {
+  visibility: hidden;
+}
+
 /* Each row's status is a toned dot and words, like other status lists: open stays neutral. */
 :root[data-look="new"] .report-layout .issue-board-meta .status-pill.nl-status {
   background: none;

@@ -128,12 +128,17 @@ export function InsightsViewShape({ label = "", id = "" }) {
   );
 }
 
-/** @description The Repair board while it loads: its filters, its counts, the count line, "Select all" and the rows. */
-function RepairViewShape() {
+/** @description The Repair board while it loads: its filters, its counts (or, for a board with nothing moving yet, the
+ * two lines it draws in their place), the count line, "Select all" and the rows.
+ * @param {{ id?: string }} props */
+function RepairViewShape({ id = "" }) {
+  const { moving = false } = rememberedReportShape(id);
   return (
     <div aria-hidden="true" className="nl-skel-board">
       <div className="nl-skel-board-filters">{bars(3, "nl-skel-board-filter")}</div>
-      <div className="nl-skel-board-counts">{bars(5, "nl-skel-board-count")}</div>
+      <div className="nl-skel-board-counts" data-empty={!moving || undefined}>
+        {moving ? bars(5, "nl-skel-board-count") : bars(2, "nl-skel-board-zero-line")}
+      </div>
       {bar("nl-skel-board-line")}
       <div className="nl-skel-board-list">
         {bar("nl-skel-board-all")}
