@@ -58,10 +58,25 @@ export function wireChecklist(root) {
     for (const box of boxes) box.checked = ticks.has(box.name);
     refresh();
   };
+  const held = root.querySelector(".checklist-progress");
+  new ResizeObserver(() => root.style.setProperty("--held", `${held.offsetHeight}px`)).observe(held);
+
+  let clearedAt = 0;
+  const phone = window.matchMedia("(max-width: 640px)");
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (!phone.matches || undo.contains(document.activeElement)) return;
+      if (Math.abs(window.scrollY - clearedAt) > window.innerHeight / 2) undo.replaceChildren();
+    },
+    { passive: true }
+  );
+
   reset?.addEventListener("click", () => {
     const cleared = [...ticks];
     if (!cleared.length) return;
     setTicks([]);
+    clearedAt = window.scrollY;
     const back = document.createElement("button");
     back.type = "button";
     back.className = "btn btn-secondary btn-sm";

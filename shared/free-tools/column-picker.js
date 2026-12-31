@@ -12,7 +12,7 @@ function make(tag, attributes = {}, text = "") {
 /** @param {PickerTable} table @param {string} title @param {Choose} choose */
 function build(table, title, choose) {
   const id = `columns-${table.field}`;
-  const set = make("fieldset", { class: "column-picker", "data-picker": table.field });
+  const set = make("fieldset", { class: "column-picker", id, "data-picker": table.field });
   const grid = make("div", { class: "column-picker-grid" });
   const heading = /** @type {HTMLInputElement} */ (make("input", { type: "checkbox" }));
   const selects = table.roles.map((role, i) => {
@@ -30,13 +30,16 @@ function build(table, title, choose) {
     grid.append(wrapper);
     return select;
   });
+  const state = make("p", { class: "tool-help column-picker-state", id: `${id}-state` });
+  heading.setAttribute("aria-describedby", state.id);
   const tick = make("label", { class: "column-picker-heading" });
   tick.append(heading, make("span", {}, "First row is a heading"));
   set.append(
     make("legend", {}, `Match your columns: ${title}`),
     make("p", { class: "tool-help" }, `Your paste has ${table.names.length} columns. Say which one is which.`),
     grid,
-    tick
+    tick,
+    state
   );
   set.addEventListener("change", () =>
     choose(table.field, {
@@ -52,6 +55,10 @@ function build(table, title, choose) {
 function fill(set, table) {
   set.dataset.sig = table.sig;
   /** @type {HTMLInputElement} */ (set.querySelector("input")).checked = table.heading;
+  const first = /** @type {string[]} */ (JSON.parse(table.sig)).filter(Boolean).join(", ");
+  /** @type {Element} */ (set.querySelector(".column-picker-state")).textContent = table.heading
+    ? `Row 1 (${first}) is read as a heading and left out of the result.`
+    : `Row 1 (${first}) is read as data and goes into the result. Tick the box above if it is a heading.`;
   set.querySelectorAll("select").forEach((select, i) => {
     table.names.forEach((name, column) => {
       select.options[column + 1].textContent = name;
@@ -61,6 +68,19 @@ function fill(set, table) {
     const sample = table.samples[pick];
     /** @type {Element} */ (select.nextElementSibling).textContent = sample ? `First value: ${sample}` : "";
   });
+}
+
+/** @param {HTMLElement} box @param {PickerTable[]} tables */
+function pointDown(box, tables) {
+  const form = /** @type {Element} */ (box.closest("[data-tool]"));
+  for (const link of form.querySelectorAll(".column-picker-jump")) link.remove();
+  for (const table of tables)
+    if (table.roles.some(({ optional }, i) => !optional && !(table.picks[i] >= 0)))
+      form
+        .querySelector(`#tool-${table.field}`)
+        ?.after(
+          make("a", { class: "column-picker-jump", href: `#columns-${table.field}` }, "Choose your columns below")
+        );
 }
 
 /** @param {HTMLElement} box @param {PickerTable[]} tables @param {(field: string) => string} titleOf @param {Choose} choose */
@@ -78,4 +98,5 @@ export function showColumnPickers(box, tables, titleOf, choose) {
     }
     fill(set, table);
   }
+  pointDown(box, tables);
 }

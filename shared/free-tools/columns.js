@@ -1,4 +1,4 @@
-/** @typedef {{ label: string, names: RegExp[], ok: (value: string) => unknown, content?: boolean, optional?: boolean, blank?: boolean }} Role */
+/** @typedef {{ label: string, names: RegExp[], ok: (value: string) => unknown, content?: boolean, loose?: boolean, optional?: boolean, blank?: boolean }} Role */
 /** @typedef {{ roles: Role[], simple: (cells: string[], line: string) => unknown, compose: (picked: string[], notes: any[]) => string, prose?: boolean, skip?: (header: string[], cells: string[]) => unknown, skipped?: string }} Spec */
 /** @typedef {{ sig: string, heading: boolean, picks: number[] }} Choice */
 /** @typedef {Choice & { names: string[], samples: string[], roles: { label: string, optional: boolean }[] }} Table */
@@ -77,7 +77,7 @@ function suggest(roles, header, body) {
 function looksHeaded(top, rest, roles) {
   if (top.some((name) => isColumnName(roles, name))) return true;
   const holds = (/** @type {string[]} */ cells) =>
-    cells.some((cell) => cell && roles.some(({ ok, content }) => content && ok(cell)));
+    cells.some((cell) => cell && roles.some(({ ok, content, loose }) => content && !loose && ok(cell)));
   return !holds(top) && rest.some(holds);
 }
 

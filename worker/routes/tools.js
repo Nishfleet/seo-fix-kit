@@ -53,6 +53,7 @@ const TOOLS_STYLE = `
       .column-picker .field { max-width: 100%; min-width: 0; }
       .column-picker .tool-help { overflow-wrap: anywhere; }
       .column-picker-heading { align-items: center; cursor: pointer; display: flex; font-size: 14px; gap: 10px; margin-top: 8px; min-height: 44px; }
+      .column-picker-jump { display: none; font-size: 14px; }
       .column-picker-heading input { accent-color: var(--accent-strong); flex: none; height: 18px; width: 18px; }
       .tool-status { align-items: center; color: var(--success); display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; margin: 0 0 14px; }
       .tool-status::before { background: currentColor; border-radius: 50%; content: ""; height: 7px; width: 7px; }
@@ -141,7 +142,9 @@ const TOOLS_STYLE = `
       .back-link { display: inline-block; font-size: 14px; margin: 0 0 8px; }
       .checklist { display: grid; gap: 16px; margin: 0 0 48px; }
       .checklist-progress { align-items: center; background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 16px 20px; position: sticky; top: calc(var(--header-height) + 8px); z-index: 2; }
-      .checklist-progress p { margin: 0; }
+      .checklist-progress::before { background: var(--bg); bottom: 100%; content: ""; height: 9px; left: -1px; position: absolute; right: -1px; }
+      .checklist-progress p { margin: 0; white-space: nowrap; }
+      .checklist :is(input, a) { scroll-margin-top: var(--held, 80px); }
       .checklist-bar { background: var(--surface-sunken); border-radius: 999px; flex: 1 1 160px; height: 8px; overflow: hidden; }
       .checklist-undo { flex-basis: 100%; font-size: 14px; margin: 0; }
       .checklist-undo:empty { display: none; }
@@ -157,8 +160,9 @@ const TOOLS_STYLE = `
       .auto-tag { background: var(--accent-surface); border-radius: 999px; color: var(--accent-strong); font-size: 12px; font-style: normal; font-weight: 600; margin-left: 4px; padding: 1px 8px; white-space: nowrap; }
       .checklist-item a { font-size: 13px; margin-left: 4px; white-space: nowrap; }
       .sr-live { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
-      @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { position: static; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      @media (max-width: 640px) { .tool-panel-head .actions { margin-inline-start: -15px; } .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } }`;
+      @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { position: static; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .column-picker-jump { align-items: center; display: flex; min-height: 44px; } }
+      @media (max-width: 640px) { .tool-panel-head .actions { margin-inline-start: -15px; } .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } .checklist-progress { gap: 8px 12px; padding: 8px 12px; } .checklist-bar { flex: 1 1 32px; } }
+      @media (max-width: 360px) { .checklist-progress p { margin-inline-end: auto; } .checklist-bar { flex-basis: 100%; order: 1; } .checklist-undo { order: 2; } }`;
 
 const toolCard = (
   /** @type {string} */ origin,

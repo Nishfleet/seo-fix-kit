@@ -246,3 +246,20 @@ test("an error is counted in the status even when nothing else was entered", () 
   const result = redirects({ rules: "From,To\n,/new" });
   assert.equal(status(result), "1 thing to fix");
 });
+
+test("an unrecognised heading row is left out when the rows below are clearly data", () => {
+  const faq = schemaMarkup({
+    schemaType: "FAQPage",
+    faq: "Query\tReply\nDo you ship abroad?\tYes.\nCan I return it?\tWithin 30 days."
+  });
+  assert.doesNotMatch(faq.code, /Query|Reply/);
+  assert.match(faq.code, /Do you ship abroad\?/);
+  const crumbs = schemaMarkup({ schemaType: "BreadcrumbList", breadcrumbs: `Step,Where\nStart,${A}/\nShoes,${A}/s` });
+  assert.doesNotMatch(crumbs.code, /Step|Where/);
+  assert.doesNotMatch(texts(crumbs), /needs a URL/);
+});
+
+test("a first row of data is still written", () => {
+  const faq = schemaMarkup({ schemaType: "FAQPage", faq: "Do you ship abroad?\tYes.\nCan I return it?\tSure." });
+  assert.match(faq.code, /Do you ship abroad\?/);
+});

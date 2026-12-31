@@ -171,7 +171,7 @@ const isQuestion = (value) => ASKS.test(value);
 const isLanguage = (value) => HREFLANG_PATTERN.test(normalizeHreflang(value));
 
 /** @param {string} label @param {(value: string) => unknown} ok @param {RegExp[]} names @param {Partial<Role>} [more] @returns {Role} */
-const role = (label, ok, names, more) => ({ label, ok, names, content: true, ...more });
+const role = (label, ok, names, more) => ({ label, ok, names, content: true, loose: ok === isText, ...more });
 const ADDRESS_NAMES =
   /^((top|final|landing|profile|sitemap|page|social|web) )*(urls?|address(es)?|loc|links?|pages?|sites?|hrefs?|profiles?|websites?)( 1)?$/i;
 const PLAIN_ADDRESS = /^(urls?|address(es)?|loc)$/i;

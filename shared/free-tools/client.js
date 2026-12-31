@@ -101,7 +101,7 @@ function wireTool(root, tool) {
   };
   const titleOf = (field) => form.querySelector(`label[for="tool-${field}"]`)?.textContent || field;
   const showColumns = () => {
-    if (!tables.length) return columns.replaceChildren();
+    if (!tables.length && !columns.firstChild) return;
     import("./column-picker.js").then(
       (picker) => picker.showColumnPickers(columns, tables, titleOf, choose),
       () => (columns.textContent = "The column choices could not load. Reload the page to try again.")
@@ -311,8 +311,7 @@ function wireTool(root, tool) {
 
   function announceResult() {
     const status = String(output.querySelector(".tool-status")?.textContent || "").trim();
-    const errors = output.querySelectorAll(".note-error").length;
-    if (status) live.textContent = `${status}.${errors ? ` ${errors} thing${errors === 1 ? "" : "s"} to fix.` : ""}`;
+    if (status) live.textContent = `${status}.`;
   }
 
   function agentResult() {
