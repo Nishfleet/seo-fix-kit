@@ -12,7 +12,8 @@ import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
-import { formatDate, formatShortDate, hostKey, safeHostnameLabel } from "../../lib/format.js";
+import { formatDate, formatShortDate, hostKey } from "../../lib/format.js";
+import { siteEntries } from "../../lib/site-entries.js";
 import { auditScheduleDetail, expiryDetail, keyPageDetail, uptimeDetail } from "../../lib/labels.js";
 import { queryClient, queryKeys } from "../../lib/queries.js";
 import { fetchReport, fetchReportsPage } from "../../lib/requests.js";
@@ -94,28 +95,6 @@ const reportIdOf = (path) => String(path || "").match(/^\/beta\/reports\/([^/?#]
 
 function scheduleFor(schedules, host) {
   return schedules.find((schedule) => hostKey(schedule.targetHost || schedule.targetUrl) === hostKey(host));
-}
-
-function siteEntries(accountData) {
-  const sites = accountData?.sites || [];
-  const schedules = accountData?.schedules || [];
-  const progress = accountData?.progress || [];
-  const byHost = new Map();
-  for (const site of sites) byHost.set(hostKey(site.host), { host: site.host, site });
-  for (const schedule of schedules) {
-    const host = schedule.targetHost || safeHostnameLabel(schedule.targetUrl);
-    const key = hostKey(host);
-    if (!key) continue;
-    const entry = byHost.get(key);
-    if (entry?.site?.status === "verified" || !entry) byHost.set(key, { host, ...entry, schedule });
-  }
-  for (const row of progress) {
-    const key = hostKey(row.host);
-    const entry = byHost.get(key);
-    if (entry) entry.progress = row;
-    else if (key) byHost.set(key, { host: row.host, progress: row });
-  }
-  return [...byHost.values()];
 }
 
 function auditedOnly(accountData, host) {

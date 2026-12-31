@@ -160,9 +160,21 @@
   white-space: nowrap;
 }
 
+.security-phone-facts {
+  display: none;
+}
+
+/* Phones drop the middle columns, so their facts sit under the name. */
 @media (max-width: 560px) {
   .app-table-row-security > :nth-child(4) {
     display: block;
+  }
+
+  .security-phone-facts {
+    color: var(--ink-muted, #666);
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
   }
 }
 

@@ -12,7 +12,9 @@ const watchPanel = (page, panel) =>
     Object.defineProperty(window, "panelFrames", { value: frames });
     const frame = () => {
       const drawn = [
-        ...document.querySelectorAll(`${selector} :is(h2, h3, .integrations-list strong):not([role=status] *)`)
+        ...document.querySelectorAll(
+          `${selector} :is(h2, h3, .integrations-list strong):not([role=status] *, .nl-ghost *)`
+        )
       ]
         .filter((node) => node.getBoundingClientRect().height > 0)
         .map((node) => node.textContent.trim());

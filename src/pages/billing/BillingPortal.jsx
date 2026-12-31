@@ -532,7 +532,22 @@ const TAB_SKELETONS = {
 /** @param {{ tab: string, newLook: boolean }} props */
 function TabSkeleton({ tab, newLook }) {
   const { cards, label } = TAB_SKELETONS[tab];
-  return newLook ? <CardSkeletons cards={cards} label={label} /> : <SkeletonRows rows={2} label={label} />;
+  if (!newLook) return <SkeletonRows rows={2} label={label} />;
+  if (tab === "privacy") return <CardSkeletons cards={cards} label={label} />;
+  return (
+    <Suspense fallback={<CardSkeletons cards={cards} label={label} />}>
+      <span aria-label={label} className="nl-visually-hidden" role="status" />
+      {tab === "notifications" ? (
+        <EmailUpdatesCard ghost />
+      ) : (
+        <>
+          <SecurityCard ghost />
+          <RecoveryContactCard ghost />
+          <ActivityCard ghost />
+        </>
+      )}
+    </Suspense>
+  );
 }
 
 export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, onSignedOut = () => {} }) {

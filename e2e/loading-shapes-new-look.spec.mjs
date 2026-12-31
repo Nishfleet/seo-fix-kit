@@ -627,3 +627,85 @@ test("in the new look the lead widget's loading shape has no solid button", asyn
   });
   expect(fill).toBe(bar);
 });
+
+/** @param {import("@playwright/test").Locator} locator @returns {Promise<number[][]>} where each match sits and how tall
+ * it is */
+const places = (locator) =>
+  locator.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const box = node.getBoundingClientRect();
+      return [Math.round(box.top + window.scrollY), Math.round(box.height)];
+    })
+  );
+
+test("in the new look site Connections loads as the rows it then draws", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "connections-shape");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/site", { data: { ownerEmail: email, host: "connections-shape.example" } });
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, reportUrl: "https://connections-shape.example/" }
+  });
+  const release = await holdRequests(page, "**/api/callrail");
+  await page.goto("/beta/sites/connections-shape.example?look=new#connections");
+  const loading = page.locator('.site-connections [aria-label="Loading connections"]');
+  await expect(loading.locator("li").first()).toBeVisible();
+  await settle(page);
+  const shapeHeads = await places(loading.locator("h2"));
+  const shapeRows = await places(loading.locator("li"));
+  release();
+  await expect(loading).toHaveCount(0);
+  await settle(page);
+  const heads = await places(page.locator(".site-connection-group h2"));
+  const rows = await places(page.locator(".site-connection-group li"));
+  expect(Math.abs(shapeHeads[0][0] - heads[0][0]), "first group heading").toBeLessThanOrEqual(2);
+  expect(Math.abs(shapeRows[0][0] - rows[0][0]), "first row top").toBeLessThanOrEqual(2);
+  expect(Math.abs(shapeRows[0][1] - rows[0][1]), "first row height").toBeLessThanOrEqual(2);
+});
+
+test("in the new look Settings, Notifications loads as its heading and switch rows", async ({
+  page,
+  request
+}, testInfo) => {
+  await signIn(page, request, uniqueEmail(testInfo, "notifications-shape"), { look: "new" });
+  const release = await holdRequests(page, "**/api/account/email-preferences");
+  await page.goto("/beta/settings/notifications?look=new");
+  const loading = page.locator("#settings-panel > .nl-skel-section");
+  await expect(loading.locator(".email-updates-row").first()).toBeVisible();
+  await settle(page);
+  const shape = await places(loading.locator("h2, .email-updates-row"));
+  release();
+  await expect(loading).toHaveCount(0);
+  const card = page.locator('#settings-panel > [aria-labelledby="email-updates-title"]');
+  await expect(card.locator(".email-updates-row").first()).toBeVisible();
+  await settle(page);
+  const drawn = await places(card.locator("h2, .email-updates-row"));
+  expect(shape.length, "a heading and every row").toBe(drawn.length);
+  drawn.forEach(([top, height], index) => {
+    expect(Math.abs(shape[index][0] - top), `block ${index} top`).toBeLessThanOrEqual(2);
+    expect(Math.abs(shape[index][1] - height), `block ${index} height`).toBeLessThanOrEqual(2);
+  });
+});
+
+test("in the new look Settings, Security loads at the height its cards then take", async ({
+  page,
+  request
+}, testInfo) => {
+  await signIn(page, request, uniqueEmail(testInfo, "security-shape"), { look: "new" });
+  const release = await holdRequests(page, "**/api/account/security");
+  await page.goto("/beta/settings/security?look=new");
+  const shape = page.locator("#settings-panel > .nl-skel-section");
+  await expect(shape.first().locator(".app-table-row").nth(1)).toBeVisible();
+  await expect(shape.nth(1).locator("form")).toBeVisible();
+  await settle(page);
+  const loading = await places(shape);
+  release();
+  await expect(shape).toHaveCount(0);
+  const cards = page.locator("#settings-panel > .app-card");
+  await expect(cards.nth(1).locator("form")).toBeVisible();
+  await settle(page);
+  const drawn = await places(cards);
+  for (const index of [0, 1]) {
+    expect(Math.abs(loading[index][0] - drawn[index][0]), `card ${index} top`).toBeLessThanOrEqual(8);
+    expect(Math.abs(loading[index][1] - drawn[index][1]), `card ${index} height`).toBeLessThanOrEqual(8);
+  }
+});

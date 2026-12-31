@@ -5,13 +5,18 @@ import { auditLogQuery } from "../../lib/settings-tab-queries.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { ghostCard } from "../../lib/ghost-card.js";
 
-export default function ActivityCard() {
-  const log = useInfiniteQuery(auditLogQuery);
+const NOTHING_YET = { pages: [{ events: [] }], pageParams: [] };
+
+/** @param {{ ghost?: boolean }} props `ghost` draws the card as its own loading shape, with nothing logged yet. */
+export default function ActivityCard({ ghost = false }) {
+  const live = useInfiniteQuery(auditLogQuery);
+  const log = ghost ? { ...live, data: NOTHING_YET, isPending: false, isError: false } : live;
   const events = log.data?.pages.flatMap((page) => page.events) || [];
 
   return (
-    <section className="app-card" aria-labelledby="activity-title">
+    <section {...ghostCard(ghost, "activity-title")}>
       <div className="app-card-head">
         <div>
           <div className="settings-title-row">

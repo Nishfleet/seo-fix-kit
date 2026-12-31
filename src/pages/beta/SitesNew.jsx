@@ -233,7 +233,7 @@ export function SitesListNew({
           <Card>
             <EmptyState
               minHeight={addPanel ? undefined : 200}
-              text="Add your first site above. Its first check runs straight away."
+              text="Add your first site above. Then verify it, and you can turn on weekly checks."
               title="No sites yet"
               art="site"
             />

@@ -6,6 +6,7 @@ import { useConnectionStates, useSourceStates } from "../../lib/connection-state
 import { useNewLook } from "../../lib/new-look.js";
 import { Icon } from "../../components/Icon.jsx";
 import { StatusLabel } from "../../components/look/Look.jsx";
+import { GhostView } from "../../components/GhostView.jsx";
 import { hostKey } from "../../lib/format.js";
 
 const GoogleDataCard = lazy(() =>
@@ -284,6 +285,50 @@ function RankedRow({ row, recommended }) {
   );
 }
 
+const notYetConnected = (group) => ({
+  ...group,
+  rows: group.rows.map((row) => ({ ...row, state: { label: "Not connected" } }))
+});
+
+/** @param {{ groups: any[], newLook: boolean, open?: string, onOpen?: (key: string) => void }} props */
+function ConnectionGroups({ groups, newLook, open = "", onOpen }) {
+  return groups.map((group) => (
+    <section
+      aria-label={group.title}
+      className="site-connection-group"
+      data-recommended={group.recommended || undefined}
+      key={group.title}
+    >
+      <h2>{group.title}</h2>
+      <ul>
+        {group.rows.map((row) => (
+          <li key={row.key}>
+            <button
+              aria-current={open === row.key ? "true" : undefined}
+              className="site-connection-row"
+              onClick={() => onOpen?.(row.key)}
+              type="button"
+            >
+              {newLook ? (
+                <RankedRow recommended={group.recommended} row={row} />
+              ) : (
+                <>
+                  <strong>{row.title}</strong>
+                  <span className="site-source-detail">{row.detail}</span>
+                  {row.state && (
+                    <span className={`site-source-state${row.state.on ? " on" : ""}`}>{row.state.label}</span>
+                  )}
+                </>
+              )}
+              <span aria-hidden="true" className="site-connection-chevron" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ));
+}
+
 export function SiteConnections({ entry, reportId }) {
   const newLook = useNewLook();
   const site = entry.site;
@@ -297,6 +342,10 @@ export function SiteConnections({ entry, reportId }) {
   const listed = connectionGroups({ host, reportId, siteList, sources, states });
   const groups = newLook ? rankedGroups(listed) : listed.map((group) => ({ ...group, recommended: false }));
   const current = groups.flatMap((group) => group.rows).find((row) => row.key === open);
+  const shape = () => {
+    const unanswered = connectionGroups({ host, reportId, siteList, sources: {}, states: {} });
+    return rankedGroups(unanswered.map(notYetConnected));
+  };
   return (
     <div className="site-connections">
       <p className="site-setting-note">
@@ -309,44 +358,16 @@ export function SiteConnections({ entry, reportId }) {
           history.
         </p>
       )}
-      {loading ? (
-        <SkeletonRows rows={6} label="Loading connections" />
+      {!loading ? (
+        <ConnectionGroups groups={groups} newLook={newLook} onOpen={setOpen} open={open} />
+      ) : newLook ? (
+        <GhostView label="Loading connections">
+          <div className="site-connections">
+            <ConnectionGroups groups={shape()} newLook />
+          </div>
+        </GhostView>
       ) : (
-        groups.map((group) => (
-          <section
-            aria-label={group.title}
-            className="site-connection-group"
-            data-recommended={group.recommended || undefined}
-            key={group.title}
-          >
-            <h2>{group.title}</h2>
-            <ul>
-              {group.rows.map((row) => (
-                <li key={row.key}>
-                  <button
-                    aria-current={open === row.key ? "true" : undefined}
-                    className="site-connection-row"
-                    onClick={() => setOpen(row.key)}
-                    type="button"
-                  >
-                    {newLook ? (
-                      <RankedRow recommended={group.recommended} row={row} />
-                    ) : (
-                      <>
-                        <strong>{row.title}</strong>
-                        <span className="site-source-detail">{row.detail}</span>
-                        {row.state && (
-                          <span className={`site-source-state${row.state.on ? " on" : ""}`}>{row.state.label}</span>
-                        )}
-                      </>
-                    )}
-                    <span aria-hidden="true" className="site-connection-chevron" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))
+        <SkeletonRows rows={6} label="Loading connections" />
       )}
       {current && (
         <SidePanel className="site-connection-panel" onClose={() => setOpen("")} title={current.title}>

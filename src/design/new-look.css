@@ -3670,6 +3670,11 @@
   box-shadow: none;
 }
 
+:root[data-look="new"] .nl-ghost :is([role="columnheader"], [role="cell"]:not(:last-child)) {
+  background: var(--surface-strong);
+  border-radius: 4px;
+}
+
 :root[data-look="new"] .nl-ghost :is(input, svg, .app-switch > span, p > span, label > span) {
   visibility: hidden;
 }
