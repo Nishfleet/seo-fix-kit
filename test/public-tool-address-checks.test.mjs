@@ -168,7 +168,7 @@ test("an hreflang line with no | between the code and the URL is told where to p
     const { notes } = hreflang({ entries: line });
     assert.deepEqual(
       notes.filter((note) => note.level === "error").map((note) => note.text),
-      [`Put | between the code and the URL: ${fixed}`],
+      [`Put | between code and URL: ${fixed}`],
       line
     );
   }

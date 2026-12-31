@@ -228,7 +228,7 @@ const absoluteOnly = (value) => (isAbsoluteUrl(clean(value)) ? clean(value) : ""
 
 /** @param {string} typed @param {string} otherwise */
 const addressFault = (typed, otherwise) =>
-  /^https?:\/\/[^/?#]/i.test(typed) ? "has a space or typo in its website name" : otherwise;
+  /^https?:\/\/[^/?#]/i.test(typed) ? "has a typo in its website name" : otherwise;
 
 /** @param {string} label @param {unknown} value */
 function urlNote(label, value) {
@@ -1121,7 +1121,7 @@ const CODE_THEN_ADDRESS = /^([a-z]+(?:[-_][a-z0-9]+)*)[\s,;=:>–—-]+(\S+)$/i;
 
 /** @param {string} line */
 function missingBar(line) {
-  const match = !/\||^(?:https?:|www\.)/i.test(line) && CODE_THEN_ADDRESS.exec(line);
+  const match = !/\||^(https?:|www\.)/i.test(line) && CODE_THEN_ADDRESS.exec(line);
   return match && /[./]/.test(match[2]) ? `${match[1]} | ${match[2]}` : "";
 }
 
@@ -1145,7 +1145,7 @@ export function hreflang(values) {
   const kept = [];
   for (const { typed, code, valid, url, barred } of entries) {
     if (barred) {
-      notes.push(error(`Put | between the code and the URL: ${barred}`));
+      notes.push(error(`Put | between code and URL: ${barred}`));
       continue;
     }
     const before = notes.length;

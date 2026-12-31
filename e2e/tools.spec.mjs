@@ -145,11 +145,11 @@ test("a website name with a space in it is refused and kept out of the generated
   await page.goto("/tools/meta-tags");
   await page.getByLabel("Canonical URL").fill("https://exa mple.com/x");
   const output = page.locator("[data-tool-output]");
-  await expect(output).toContainText("The canonical URL has a space or typo in its website name.");
+  await expect(output).toContainText("The canonical URL has a typo in its website name.");
   await expect(output.locator("[data-code]")).not.toContainText("mple.com");
   await page.goto("/tools/hreflang");
   await page.getByRole("textbox").first().fill("en | https://exa mple.com/x");
-  await expect(output).toContainText("The URL for en has a space or typo in its website name.");
+  await expect(output).toContainText("The URL for en has a typo in its website name.");
   await expect(output).not.toContainText("exa%20mple.com");
 });
 
