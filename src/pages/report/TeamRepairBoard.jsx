@@ -198,6 +198,7 @@ export function TeamRepairBoard({ report }) {
   );
   const myEmail = String(session?.userEmail || session?.ownerEmail || "").toLowerCase();
   const [lastEdited, setLastEdited] = useState("");
+  const [lastActed, setLastActed] = useState("");
   const [editing, setEditing] = useState(
     /** @type {{ id: string, role: string, all: boolean, hosts: string[] } | null} */ (null)
   );
@@ -473,6 +474,8 @@ export function TeamRepairBoard({ report }) {
   async function onActionUpdate(issue, patch, { pendingMessage, successMessage }) {
     if (!issue.latestAction?.id) return;
     setActingIssueId(issue.issueId);
+    setLastActed(issue.issueId);
+    rowFocus.removing(issue.issueId);
     showResult("loading", pendingMessage);
     try {
       const payload = await updateRepairAction(report.id, issue.latestAction.id, patch);
@@ -1078,6 +1081,7 @@ export function TeamRepairBoard({ report }) {
                             <BusyButton
                               className="action-link paid-action"
                               disabled={actingIssueId === issue.issueId || status === "loading"}
+                              ref={lastActed === issue.issueId ? focusIfLost : undefined}
                               onClick={() =>
                                 onActionUpdate(
                                   issue,
@@ -1096,6 +1100,7 @@ export function TeamRepairBoard({ report }) {
                               className="action-link paid-action"
                               disabled={actingIssueId === issue.issueId || status === "loading"}
                               onClick={() => onActionRerun(issue, "fixed")}
+                              ref={lastActed === issue.issueId ? focusIfLost : undefined}
                               type="button"
                             >
                               Mark fixed

@@ -14,6 +14,7 @@ import { AccountMenu } from "./look/AccountMenu.jsx";
 import { moveInTablist } from "../lib/tablist-keys.js";
 import { useTabStrips } from "../lib/use-tab-strips.js";
 import { useArrivalHeading } from "../lib/use-arrival-heading.js";
+import { keepFocusOffPage } from "../lib/keep-focus.js";
 
 const TopBar = lazy(() => import("./look/TopBarNew.jsx").then((module) => ({ default: module.TopBar })));
 const HelpSheet = lazy(() => import("./look/HelpMenuNew.jsx").then((module) => ({ default: module.HelpMenu })));
@@ -26,6 +27,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
   const who = userEmail || ownerEmail;
   const newLook = useNewLook();
   useTabStrips(newLook);
+  useEffect(() => keepFocusOffPage(), []);
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.dataset.theme;

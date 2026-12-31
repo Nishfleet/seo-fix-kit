@@ -967,7 +967,9 @@
   --bulk-bar-bottom: 76px;
 }
 
-:root:has(.bulk-bar) {
+/* The padding is for what the bar covers. The bar sticks inside it, so it comes off while focus is in the bar, or
+   the browser scrolls the board to bring the bar clear of its own padding. */
+:root:has(.bulk-bar):not(:has(.bulk-bar :focus-within)) {
   scroll-padding-bottom: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
 }
 
