@@ -78,7 +78,8 @@ function workerPageScripts() {
 
 // The browser's free-tools script never reads a tool's page copy (the Worker
 // renders it), so the assets build leaves that copy out of the catalog. Typed
-// examples are left out too: the Example button reads them back from the form.
+// examples and select choices are left out too: the Example button reads them
+// back from the form.
 const TOOL_PAGE_COPY = ["title", "description", "lead", "short", "related", "name", "category"];
 const FIELD_PAGE_COPY = ["faq", "howTo", "help", "placeholder", "label", "rows", "wide", "lines"];
 const FIELD_BUILDERS = ["text", "url", "area", "select"];
@@ -94,13 +95,13 @@ function slimToolCatalog() {
       const visit = (node) => {
         if (!node || typeof node.type !== "string") return;
         if (node.type === "CallExpression" && FIELD_BUILDERS.includes(node.callee.name)) {
-          cuts.push(node.arguments[1]);
-          const typed = node.arguments[2];
-          if (node.callee.name !== "select" && (typed?.type === "Literal" || typed?.name === "SAMPLE_TEXT"))
-            cuts.push(typed);
+          const [, label, typed, chosen] = node.arguments;
+          cuts.push(label);
+          if (node.callee.name === "select") {
+            cuts.push({ start: typed.start, end: typed.end, text: "[{}]" });
+            if (chosen?.type === "Literal") cuts.push(chosen);
+          } else if (typed?.type === "Literal" || typed?.name === "SAMPLE_TEXT") cuts.push(typed);
         }
-        if (node.type === "CallExpression" && node.callee.name === "opts")
-          cuts.push(...node.arguments.map((pair) => pair.elements[1]));
         if (node.type === "ObjectExpression") {
           const isTool = node.properties.some((property) => ["slug", "live"].includes(property.key?.name));
           node.properties.forEach((property, index) => {

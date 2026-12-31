@@ -159,3 +159,19 @@ test("the robots.txt tester asks for a path when a website name has no scheme", 
   await expect(page.locator("#tool-path-error")).toContainText("Enter a path starting with / or a full http(s) URL.");
   await expect(page.locator(".verdict")).toHaveCount(0);
 });
+
+test("a pasted header row and bold cells are read as data, and Example keeps the chosen type", async ({ page }) => {
+  await page.goto("/tools/schema");
+  const code = page.locator("[data-tool-output] [data-code]");
+  await page.getByLabel("Type", { exact: true }).selectOption("BreadcrumbList");
+  await page.getByLabel("Breadcrumbs").fill("Name,URL\n**Home**,https://a.example/\nShoes,https://a.example/shoes");
+  await expect(code).toContainText('"name": "Home"');
+  await expect(code).not.toContainText('"name": "Name"');
+  await expect(code).not.toContainText("**");
+  await page.getByRole("button", { name: "Example" }).click();
+  await expect(code).toContainText('"name": "Trail shoes"');
+  await page.getByLabel("Type", { exact: true }).selectOption("Product");
+  await page.getByRole("button", { name: "Example" }).click();
+  await expect(code).toContainText('"price": "129.00"');
+  await expect(code).toContainText('"availability": "https://schema.org/InStock"');
+});

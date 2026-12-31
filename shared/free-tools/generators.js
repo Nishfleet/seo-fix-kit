@@ -107,42 +107,88 @@ const unlink = (text, to) => text.replace(/!?\[([^\]]*)\]\(\s*<?([^()\s]*)>?\s*\
 /** @param {string} text */
 const unwrap = (text) => text.replace(/[\s,;]+$/, "").replace(/^(["'`“‘])(.*)["'`”’]$/, "$2");
 
+const WRAPPED = /^(\*\*\*|\*\*|___|__|_|`|\*(?=[\p{L}\p{N}]))((?:(?!\1(?![\p{L}\p{N}])).)+)\1(?=[,;]*$)/u;
+const CSV_CELL = /( *"(?:[^"]|"")*" *|[^,]*)(?:,|$)/g;
+const COLUMN =
+  /^((old|new|from|to|source|target|destination|redirect|page|profile|sitemap|language|status|link(ing)?|crawler|bot|user|agent|url|address|path|code|name|title|lang|locale|hreflang|notes?|description|domain|question|answer|last|mod(ified)?|(dis)?allow)s?[ _-]?)+$/i;
+const NAME_THEN_URL = /^(?![*_`]*https?:)((?:"[^"]*"|[^,|"])+),(?=[*_`"]*https?:)/i;
+
+/** @param {string} cell */
+function plain(cell) {
+  const marker = MARKER.exec(cell)?.[0] ?? "";
+  return marker + cell.slice(marker.length).replace(WRAPPED, "$2").replace(WRAPPED, "$2");
+}
+
+/** @param {string} cell */
+const unquote = (cell) => cell.trim().replace(/^"(.*)"$/, (_, text) => text.replace(/""/g, '"'));
+
+/** @param {string} line @param {number} [columns] */
+const csvCells = (line, columns) =>
+  [...line.matchAll(CSV_CELL)]
+    .slice(0, columns)
+    .map((match, i) => unquote(i + 1 === columns ? line.slice(match.index) : match[1]));
+
+/** @param {string[]} cells */
+const barred = (cells) =>
+  cells
+    .map((cell) => cell.trim())
+    .filter(Boolean)
+    .join(" | ");
+
+/** @param {string} line */
+const barredPair = (line) =>
+  NAME_THEN_URL.test(line)
+    ? line
+        .replace(NAME_THEN_URL, "$1 | ")
+        .split(" | ")
+        .map((cell) => plain(unquote(cell)))
+        .join(" | ")
+    : line;
+
+/** @param {string[]} out */
+function withoutHeader(out) {
+  const at = out.findIndex((line) => !line.startsWith("#"));
+  const names = (out[at] ?? "")
+    .split(/[|,]/)
+    .map((cell) => plain(unquote(cell)))
+    .filter(Boolean);
+  if (out.length < at + 2 || !names.length || !names.every((name) => COLUMN.test(name))) return out;
+  out.splice(at, 1);
+  if (names.length < 2) return out;
+  return out.map((line) => (/^#|\|/.test(line) ? line : barred(csvCells(line, names.length).map(plain))));
+}
+
 /** @param {unknown} value */
 export function rows(value) {
   /** @type {string[]} */
   const out = [];
-  let barred = false;
+  let bar = false;
   for (const raw of String(value ?? "")
     .replace(UNSEEN, "")
     .replace(/[^\S\t\r\n]/g, " ")
     .split(/\r\n?|\n/)) {
     let line = raw.trim().replace(/<(https?:\/\/[^<>\s]*)>/gi, "$1");
     if (/^[|:\s-]*---[|:\s-]*$/.test(line)) {
-      if (barred && line.includes("|")) out.pop();
+      if (bar && line.includes("|")) out.pop();
       continue;
     }
     const piped = /^\|(.*)\|$/.exec(line);
-    const cells = piped
-      ? piped[1].split("|")
-      : QUOTED_ROW.test(line)
-        ? /** @type {string[]} QUOTED_ROW found a cell */ (line.match(/"(?:[^"]|"")*"/g)).map((cell) =>
-            cell.slice(1, -1).replace(/""/g, '"')
-          )
-        : line.split("\t");
-    if (piped || cells.length > 1)
-      line = cells
-        .map((cell) => cell.trim())
-        .filter(Boolean)
-        .join(" | ");
-    barred = line.includes("|");
+    const cells = piped ? piped[1].split("|") : QUOTED_ROW.test(line) ? csvCells(line) : line.split("\t");
+    if (piped || cells.length > 1) line = barred(cells);
+    line = line
+      .split("|")
+      .map((cell) => cell.replace(cell.trim(), () => plain(cell.trim())))
+      .join("|");
+    bar = line.includes("|");
     if (line) out.push(line);
   }
-  return out;
+  return withoutHeader(out);
 }
 
 /** @param {unknown} value @param {string} [link] */
 export function lines(value, link = "$2") {
   return rows(value)
+    .map((line) => (link === "$2" ? line : barredPair(line)))
     .map((line) => unwrap(unlink(line.replace(MARKER, ""), link)))
     .filter((line) => line && !line.startsWith("#"));
 }
@@ -537,13 +583,13 @@ export function parseFaq(text) {
   const block = all.some((line) => ASKS.test(line) || ASKED.test(line.replace(MARKER, "")));
   for (const line of all) {
     const bare = unwrap(line.replace(MARKER, ""));
-    if (/^(q|question)s?( \| |,\s*)(a|answer)s?$/i.test(bare)) continue;
+    if (/^q( \| |,\s*)a$/i.test(bare)) continue;
     const last = entries.at(-1);
     const asked = ASKED.exec(bare);
     const answered = last && ANSWERED.exec(bare);
     const pair =
       (!ASKS.test(bare) && /^("?)(.*?[?？؟])\1\s*[|,]\s*()(.+)$/.exec(bare)) ||
-      ((!block || paired) && /^()(.*?[?？؟])()\s+(.+)$/.exec(bare)) ||
+      ((!block || paired) && /^()(.*?[?？؟])()\s+(?:(?:[-–—]|[-=]*>|→)\s+)?(.+)$/.exec(bare)) ||
       ((!block || paired) && /^()(.*?)() \| (.+)$/.exec(bare));
     if (asked) {
       const [q, ...a] = bare.slice(asked[0].length).split(/\s+(?:a|answer)\s*\d*\s*:\s*/i);
@@ -1187,7 +1233,9 @@ export function llmsTxt(values) {
       sectionStart = out.length;
       out.push("## Docs", "");
     }
-    const entry = unwrap(line.replace(MARKER, "").replace(/\*\*/g, ""));
+    const typed = unwrap(line.replace(MARKER, "").replace(/\*\*/g, ""));
+    const paired = barredPair(typed);
+    const entry = paired === typed ? typed : paired.replace(/,(?!.*\|)/, " | ");
     const { title, url, note } = llmsLink(entry);
     const fault = extraText(entry, url) || (isAbsoluteUrl(url) ? "" : joinedFault(entry, "title"));
     if (fault || !isAbsoluteUrl(url)) {
@@ -1422,7 +1470,7 @@ export function parseRedirects(text, defaultStatus = "301") {
     const rest = line.slice(apache?.[0].length).replace(/\s*([-=]+>|→|\|)\s*(?=["'“]?(\/|https?:|30[1278]\b))/g, " ");
     let parts = rest.split(/\s+/);
     if (parts.length === 1) parts = rest.split(",");
-    parts = parts.map((part) => part.replace(/^[,;"'“”‘’`]+|[,;"'“”‘’`]+$/g, "")).filter(Boolean);
+    parts = parts.map((part) => plain(part.replace(/^[,;"'“”‘’]+|[,;"'“”‘’]+$/g, ""))).filter(Boolean);
     if (/^30[1278]$/.test(parts[0])) parts.push(/** @type {string} */ (parts.shift()));
     if (apache)
       parts.splice(2, 0, (apache[2] || apache[1] || "temp").replace(/permanent/i, "301").replace(/temp/i, "302"));
