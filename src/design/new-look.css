@@ -3617,10 +3617,33 @@
   }
 }
 
-/* On a phone the report's score note takes a third line under the figures, so the first card holds that room. */
-@media (max-width: 560px) {
-  :root[data-look="new"] .nl-skel-card {
-    min-height: 234px;
+/* On a phone the report's first card is as tall as its words wrap, so its loading shape lays out those words unseen
+   in place of bars. */
+:root[data-look="new"] .nl-skel-words {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .nl-skel-hero > .nl-loading-bar {
+    display: none;
+  }
+
+  :root[data-look="new"] .nl-skel-card.nl-skel-hero {
+    min-height: 0;
+  }
+
+  :root[data-look="new"] .nl-skel-words {
+    display: contents;
+  }
+
+  :root[data-look="new"] .nl-skel-words * {
+    color: transparent;
+  }
+
+  :root[data-look="new"] .nl-skel-word {
+    background: var(--surface-strong);
+    border-radius: 4px;
+    box-decoration-break: clone;
   }
 }
 

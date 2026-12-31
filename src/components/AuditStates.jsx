@@ -11,11 +11,67 @@ import "../design/audit-form-new.css";
 const bar = (className, key) => <span aria-hidden="true" className={`nl-loading-bar ${className}`} key={key} />;
 const bars = (count, className) => Array.from({ length: count }, (_, index) => bar(className, index));
 
+/** @type {import("../lib/report-shape.js").HeroWords} */
+const UNSEEN_HERO = {
+  title: "Score after the first 3 fixes",
+  share: false,
+  change: "",
+  fixes: "",
+  problems: "7",
+  rest: "open problems: 1 critical · 3 warnings · 3 notices",
+  path: true,
+  empty: false,
+  why: "The site score counts every problem on every page, so it sits below most page scores (the middle page scores 100)."
+};
+
+const unseen = (text) => <span className="nl-skel-word">{text}</span>;
+
+/** @description The score card's own words, unseen, so on a phone its loading shape wraps as the card does in whatever
+ * font and width draw it.
+ * @param {{ words: import("../lib/report-shape.js").HeroWords }} props */
+const ScoreWords = ({ words }) => (
+  <div aria-hidden="true" className="nl-skel-words" inert>
+    <div className="rnl-hero-head">
+      <h2 className="nl-card-title">{unseen(words.title)}</h2>
+      <div className="rnl-hero-links">
+        <button className="text-button rnl-link" type="button">
+          {unseen("History")}
+        </button>
+        {words.share && (
+          <button className="text-button rnl-link" type="button">
+            {unseen("Share this win")}
+          </button>
+        )}
+      </div>
+    </div>
+    <p className="rnl-path-figure">{unseen(words.path ? "00 → 00" : "00/100")}</p>
+    <p className="rnl-hero-facts">
+      {words.change && <span className="rnl-change">{unseen(words.change)}</span>}
+      {words.fixes && (
+        <button className="text-button rnl-link rnl-fixes-phone" type="button">
+          {unseen(words.fixes)}
+        </button>
+      )}
+      <span>
+        <span className="nl-skel-word">
+          <strong>{words.problems}</strong> {words.rest}
+        </span>
+      </span>
+    </p>
+    {words.empty && (
+      <p className="rnl-path-empty">
+        {unseen("None of the open problems moves the score on its own. Work down the list below.")}
+      </p>
+    )}
+    {words.why && <p className="nl-caption rnl-why">{unseen(words.why)}</p>}
+  </div>
+);
+
 /** @description The report's loading shape. It holds a place for the "Pages by section" map, and for the payment
  * strip when this report showed one before.
  * @param {{ label: string, id?: string }} props */
 function ReportSkeleton({ label, id = "" }) {
-  const { rows = 6, offer = false, strip = "" } = rememberedReportShape(id);
+  const { rows = 6, offer = false, strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
   const map = rows > 0 && (
     <div className="nl-skel-map">
       {bar("nl-skel-head")}
@@ -27,12 +83,12 @@ function ReportSkeleton({ label, id = "" }) {
       {bar("nl-skel-title")}
       {bar("nl-skel-meta")}
       <div className="nl-cols nl-skel-cols">
-        <div className="nl-card nl-skel-card" data-offer={offer || undefined}>
+        <div className={`nl-card nl-skel-card ${offer ? "" : "nl-skel-hero rnl-hero"}`} data-offer={offer || undefined}>
           {bar("nl-skel-head")}
           {bar("nl-skel-big")}
           {bar("nl-skel-meter")}
           {bars(3, "nl-skel-line")}
-          {offer && map}
+          {offer ? map : <ScoreWords words={hero} />}
         </div>
         <div className="nl-card nl-skel-card">
           {bar("nl-skel-head")}

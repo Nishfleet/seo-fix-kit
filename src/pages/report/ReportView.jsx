@@ -1097,6 +1097,7 @@ function ReportPage({
         {newLook && reportServedError(report) ? null : newLook ? (
           <ReportOnly>
             <ReportOverview
+              reportId={report.id}
               areas={problemAreas}
               onSection={(label) => {
                 setSection(label);

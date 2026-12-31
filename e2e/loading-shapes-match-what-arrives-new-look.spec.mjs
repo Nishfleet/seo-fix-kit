@@ -51,31 +51,34 @@ test("in the new look AI visibility claims neither first use nor a dashboard unt
   await expect(loading.locator(".app-empty-art, .aiv-nl-loading-card")).toHaveCount(0);
 });
 
-test("in the new look the report's first loading card is as tall on a phone as the one with a score note", async ({
-  page,
-  request,
-  isMobile
-}, testInfo) => {
-  test.skip(!isMobile, "the score note takes three lines only on a phone");
-  const email = uniqueEmail(testInfo, "score-note-shape");
-  await signIn(page, request, email, { look: "new" });
-  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
-  await request.post("/__e2e/site", { data: { ownerEmail: email, host: "orbitbikes.example" } });
-  let id = "";
-  for (const [index, score] of [61, 58, 58, 53].entries()) {
-    const busy = index >= 2 ? { busy: true, busyDrop: { "Breadcrumb schema is invalid": 9999 } } : {};
-    const data = { ownerEmail: email, score, daysAgo: (3 - index) * 7 + 1, reportUrl: "https://orbitbikes.example/" };
-    ({ id } = await (await request.post("/__e2e/reports", { data: { ...data, ...busy } })).json());
-  }
-  await page.goto(`/beta/reports/${id}?look=new`);
-  await expect(page.locator(".rnl-why")).toBeVisible();
-  const drawn = await box(page.locator(".rnl-hero"));
-  await hold(page, `**/api/reports/${id}`);
-  await page.reload();
-  const card = page.getByRole("status", { name: "Loading report" }).locator(".nl-skel-card").first();
-  await expect(card).toBeVisible();
-  expect(Math.abs((await box(card)).height - drawn.height)).toBeLessThanOrEqual(3);
-});
+for (const width of [412, 360, 320]) {
+  test(`in the new look the report's first loading card is as tall as the drawn one at ${width} px`, async ({
+    page,
+    request,
+    isMobile
+  }, testInfo) => {
+    test.skip(!isMobile, "the card's words wrap onto extra lines on a phone");
+    await page.setViewportSize({ width, height: 860 });
+    const email = uniqueEmail(testInfo, "score-note-shape");
+    await signIn(page, request, email, { look: "new" });
+    await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+    await request.post("/__e2e/site", { data: { ownerEmail: email, host: "orbitbikes.example" } });
+    let id = "";
+    for (const [index, score] of [61, 58, 58, 53].entries()) {
+      const busy = index >= 2 ? { busy: true, busyDrop: { "Breadcrumb schema is invalid": 9999 } } : {};
+      const data = { ownerEmail: email, score, daysAgo: (3 - index) * 7 + 1, reportUrl: "https://orbitbikes.example/" };
+      ({ id } = await (await request.post("/__e2e/reports", { data: { ...data, ...busy } })).json());
+    }
+    await page.goto(`/beta/reports/${id}?look=new`);
+    await expect(page.locator(".rnl-why")).toBeVisible();
+    const drawn = await box(page.locator(".rnl-hero"));
+    await hold(page, `**/api/reports/${id}`);
+    await page.reload();
+    const card = page.getByRole("status", { name: "Loading report" }).locator(".nl-skel-card").first();
+    await expect(card).toBeVisible();
+    expect(Math.abs((await box(card)).height - drawn.height)).toBeLessThanOrEqual(3);
+  });
+}
 
 test("in the new look a Repair board with nothing moving loads with two lines, not five count tiles", async ({
   page,
