@@ -103,6 +103,17 @@ test("AI visibility: the day field reads a day, not a US mask", async ({ page, r
   await expect(field).toHaveAttribute("aria-invalid", "true");
 });
 
+test("AI visibility: checking an unreadable day moves focus to the day field", async ({ page, request }, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-day-focus");
+  await page.goto("/beta/ai-visibility?look=new&view=changes");
+  const dialog = page.getByRole("dialog", { name: "Did a change move AI answers?" });
+  const field = dialog.getByLabel("Or judge a day");
+  await field.fill("someday");
+  await dialog.getByRole("button", { name: "Check" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Write the day like");
+  await expect(field).toBeFocused();
+});
+
 test("AI visibility: the Scores intent control is one row of plain, readable segments", async ({
   page,
   request,

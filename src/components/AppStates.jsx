@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useRef } from "react";
-import { focusWhatReplaced, homesOf } from "../lib/focus-revealed.js";
+import { lazy, Suspense } from "react";
+import { retryKeepingFocus, takeRetryFocus } from "../lib/focus-revealed.js";
 import { loadErrorText } from "../lib/load-error.js";
 import { useNewLook } from "../lib/new-look.js";
 import { Icon } from "./Icon.jsx";
@@ -43,25 +43,14 @@ export function CardSkeletons({ cards, label }) {
  * `retryLabel` names what the button does when another retry action shares the screen, such as "Reload reports". */
 export function LoadError({ message, error, what, onRetry, retryLabel = "Try again" }) {
   const text = error === undefined ? message : loadErrorText(error, what);
-  const retried = useRef(false);
-  const retryRef = useCallback((/** @type {HTMLButtonElement | null} */ node) => {
-    if (!node) return undefined;
-    const homes = homesOf(node);
-    return () => {
-      if (retried.current) focusWhatReplaced(homes);
-    };
-  }, []);
   return (
     <div className="app-load-error" role="alert">
       <p>{text || "This didn’t load. Check your connection."}</p>
       {onRetry && (
         <button
           className="app-button-secondary"
-          onClick={() => {
-            retried.current = true;
-            onRetry();
-          }}
-          ref={retryRef}
+          onClick={(event) => retryKeepingFocus(event.currentTarget, onRetry)}
+          ref={takeRetryFocus}
           type="button"
         >
           {retryLabel}

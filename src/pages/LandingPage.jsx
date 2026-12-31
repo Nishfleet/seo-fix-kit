@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EarlyBird } from "../components/EarlyBird.jsx";
 import { Icon } from "../components/Icon.jsx";
 import { ProofField } from "../components/ProofField.jsx";
@@ -477,6 +477,8 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
   const [formStartedAt] = useState(pageStartedAt);
   const [funnelKey] = useState(() => readOrCreateFunnelKey());
   const [inputFired, setInputFired] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const field = useRef(null);
 
   useEffect(() => {
     if (!focusOnArrival) return undefined;
@@ -498,8 +500,13 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
     });
   }, [funnelKey]);
 
+  useEffect(() => {
+    if (refused) field.current?.focus();
+  }, [refused]);
+
   function handleEmailChange(event) {
     setEmail(event.target.value);
+    setRefused(false);
     if (!inputFired && event.target.value) {
       setInputFired(true);
       sendAccessBeacon("beta_input", {
@@ -523,6 +530,7 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
   async function sendAccess(address) {
     setStatus("submitting");
     setMessage("");
+    setRefused(false);
 
     try {
       const payload = await postAccessRequest({
@@ -544,6 +552,7 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
       return sent;
     } catch (error) {
       const failed = error.message || "We couldn’t send the link. Check the address and try again.";
+      setRefused(error.status === 400);
       setStatus("error");
       setMessage(failed);
       return failed;
@@ -565,12 +574,15 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
       </label>
       <div className="landing-form-row">
         <input
+          aria-describedby={refused ? "access-message" : undefined}
+          aria-invalid={refused || undefined}
           autoComplete="email"
           id="email"
           inputMode="email"
           name="email"
           onChange={handleEmailChange}
           placeholder="you@company.com"
+          ref={field}
           required
           toolparamdescription="The email address that gets the sign-in link"
           type="email"
@@ -591,7 +603,7 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
           value={company}
         />
       </label>
-      <p className={`form-message ${status}`} aria-live="polite">
+      <p className={`form-message ${status}`} aria-live="polite" id="access-message">
         {message || "We’ll email you a sign-in link. No password, no card."}
         {status === "success" && codeEmail && (
           <>

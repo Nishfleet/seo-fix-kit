@@ -110,8 +110,9 @@ export async function saveSupportMessage(
 ) {
   const access = await betaAccessStatus(request, env).catch(() => ({ ok: false }));
   const from = normalizeEmail(email) || (access.ok ? normalizeEmail(access.userEmail || access.ownerEmail) : "");
-  if (!from) return { ok: false, status: 400, body: { error: "Enter your email so we can reply." } };
-  if (message.length < 2) return { ok: false, status: 400, body: { error: "Write a message first." } };
+  if (!from) return { ok: false, status: 400, body: { error: "Enter your email so we can reply.", field: "email" } };
+  if (message.length < 2)
+    return { ok: false, status: 400, body: { error: "Write a message first.", field: "message" } };
   const hour = hourWindow(new Date());
   const quota = await checkQuotaSet(env, [
     {

@@ -556,7 +556,7 @@ function IdeaList({ id, onAdd, chosen }) {
           {volumes.isPending ? "Loading…" : "Show how often people ask AI (about a cent each)"}
         </BusyButton>
       )}
-      {volumes.error && <LoadError error={volumes.error} onRetry={() => volumes.mutate()} />}
+      {volumes.error && <LoadError error={volumes.error} onRetry={() => volumes.mutateAsync()} />}
       {shown.length > 0 && branded.length > 0 && <h4>Questions people ask</h4>}
       {shown.length > 0 && (
         <ul

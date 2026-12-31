@@ -21,6 +21,7 @@ export function AuditWidgetCard() {
   const locked = widgetQuery.data?.unlocked === false;
   const leads = widgetQuery.data?.leads || [];
   const error = turnOn.error || turnOff.error;
+  const failure = error && <StatusMessage tone="error">{error.message}</StatusMessage>;
 
   return (
     <section className="app-card audit-widget-card" aria-labelledby="audit-widget-title">
@@ -66,10 +67,10 @@ export function AuditWidgetCard() {
           <SkeletonRows rows={1} label="Loading your audit widget" />
         ))}
       {widgetQuery.isError && <LoadError error={widgetQuery.error} onRetry={() => widgetQuery.refetch()} />}
-      {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {!widget && failure}
       {widget && (
         <>
-          <CodeBlock code={widget.embedCode} />
+          <CodeBlock code={widget.embedCode} copy={false} />
           <div className="audit-widget-actions">
             <CopyButton className="app-button" label="Copy embed code" value={widget.embedCode} />
             <a className="app-button-secondary" href={widget.url} rel="noreferrer" target="_blank">
@@ -84,6 +85,7 @@ export function AuditWidgetCard() {
               Turn off widget
             </BusyButton>
           </div>
+          {failure}
           <h3 className="audit-widget-leads-title">{`Leads (${leads.length})`}</h3>
           {leads.length ? (
             <ul className="audit-widget-leads" aria-label="Widget leads">

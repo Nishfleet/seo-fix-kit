@@ -67,6 +67,7 @@ import { newLookOn, useNewLook } from "../../lib/new-look.js";
 import { isFieldError } from "../../lib/use-field-errors.jsx";
 import { ProblemBoundary } from "../../components/look/ProblemBoundary.jsx";
 import { StartupFallback } from "../../components/StartupGuard.jsx";
+import { retryKeepingFocus, takeRetryFocus } from "../../lib/focus-revealed.js";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
@@ -998,7 +999,12 @@ export function BetaApp() {
                 title="Report unavailable"
               >
                 {reportQuery.error?.status === 503 && (
-                  <button className="app-button-secondary" onClick={() => reportQuery.refetch()} type="button">
+                  <button
+                    className="app-button-secondary"
+                    onClick={(event) => retryKeepingFocus(event.currentTarget, () => reportQuery.refetch())}
+                    ref={takeRetryFocus}
+                    type="button"
+                  >
                     Try again
                   </button>
                 )}

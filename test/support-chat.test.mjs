@@ -153,3 +153,9 @@ test("a message from a paying customer is marked with their plan so support answ
   assert.match(sent[0].subject, /^\[Pro\] Chat: /);
   assert.match(sent[0].text, /Plan: Pro/);
 });
+
+test("a refused chat message names the field that was wrong", async () => {
+  const { post } = world();
+  assert.equal((await (await post({ ...message, email: "a@b" })).json()).field, "email");
+  assert.equal((await (await post({ ...message, message: " " })).json()).field, "message");
+});

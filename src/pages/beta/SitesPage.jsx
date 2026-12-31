@@ -663,12 +663,12 @@ function SiteSettings({ entry, accountData, ...props }) {
   const site = entry.site;
   const verified = !site || site.status === "verified";
   const monitor = entry.schedule;
+  const [removing, setRemoving] = useState(false);
   const siteList = site ? [site] : [];
   return (
     <>
       <section className="site-setting" aria-labelledby="weekly-title">
         <h2 id="weekly-title">Weekly checks</h2>
-        <StatusMessage tone={scheduleStatus}>{scheduleMessage}</StatusMessage>
         {verified && monitor ? (
           <>
             <p>
@@ -729,6 +729,7 @@ function SiteSettings({ entry, accountData, ...props }) {
             </BusyButton>
           </>
         )}
+        <StatusMessage tone={scheduleStatus}>{scheduleMessage}</StatusMessage>
         {site && verified && (
           <SourceRow title="Large crawl" detail="Every page of a big site, in the background">
             <LargeCrawlCard sites={siteList} />
@@ -743,12 +744,15 @@ function SiteSettings({ entry, accountData, ...props }) {
           <BusyButton
             className="app-button-secondary"
             disabled={siteStatus === "loading"}
-            onClick={() => onSiteVerify(site.id)}
+            onClick={() => {
+              setRemoving(false);
+              onSiteVerify(site.id);
+            }}
             type="button"
           >
             Verify
           </BusyButton>
-          <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>
+          {!removing && <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>}
         </section>
       )}
       {site && onSiteRemove && (
@@ -760,11 +764,13 @@ function SiteSettings({ entry, accountData, ...props }) {
             disabled={siteStatus === "loading"}
             label="Remove"
             onConfirm={async () => {
-              const removed = await onSiteRemove(site.host);
-              navigate("/beta/sites", removed === false ? undefined : { state: { focusHeading: true } });
-              if (removed !== false) toast(`${site.host} removed.`);
+              setRemoving(true);
+              if ((await onSiteRemove(site.host)) === false) return;
+              navigate("/beta/sites", { state: { focusHeading: true } });
+              toast(`${site.host} removed.`);
             }}
           />
+          {removing && <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>}
         </section>
       )}
     </>

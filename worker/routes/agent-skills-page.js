@@ -37,7 +37,7 @@ export function agentSkillsHtml(/** @type {string} */ origin, { newLook = false 
             <h3>${escapeHtml(skill.title)}</h3>
             <p>${escapeHtml(skill.line)}</p>
             <p class="skill-ask">“${escapeHtml(skill.ask)}”</p>
-            <p><code>${skill.name}</code> · <a href="${origin}/.well-known/agent-skills/${skill.name}/SKILL.md">Read the skill</a></p>
+            <p${newLook ? ' class="skill-foot"' : ""}><code>${skill.name}</code>${newLook ? "" : " · "}<a href="${origin}/.well-known/agent-skills/${skill.name}/SKILL.md">Read the skill</a></p>
           </li>`
           )
           .join("")}
