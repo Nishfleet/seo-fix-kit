@@ -44,6 +44,7 @@ test("disconnecting WordPress asks first, then hands focus to the connect form w
 
   const connect = panel.getByRole("button", { name: "Connect WordPress" });
   await expect(connect).toBeFocused();
+  await expect(connect).toBeInViewport({ ratio: 1 });
   await expect(page.getByText("WordPress disconnected.")).toBeVisible();
   await expect(panel.getByText(/Connected to WordPress/)).toHaveCount(0);
   await expect(panel.getByText("Access approved.", { exact: false })).toHaveCount(0);

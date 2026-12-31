@@ -80,8 +80,11 @@
 }
 
 :root[data-look="new"] :is(.rnl-hero-facts, .nl-skel-score-facts) strong {
-  color: var(--ink);
   font-weight: 600;
+}
+
+:root[data-look="new"] .rnl-hero-facts strong {
+  color: var(--ink);
 }
 
 :root[data-look="new"] :is(.rnl-why, .nl-skel-score-why) {

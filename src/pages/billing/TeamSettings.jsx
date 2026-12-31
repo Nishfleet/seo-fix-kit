@@ -11,6 +11,7 @@ import { toast } from "../../lib/toast.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { InviteTeammateForm, SeatTags } from "../../components/TeammateInvite.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 
@@ -23,7 +24,7 @@ const noTeammates = (
   </EmptyState>
 );
 
-function AddTeammate({ onDone }) {
+function AddTeammate({ sites, onDone }) {
   const newLook = useNewLook();
   const [open, setOpen] = useState(false);
   const { openerProps, region, field } = useInPlaceForm(open, setOpen);
@@ -32,9 +33,7 @@ function AddTeammate({ onDone }) {
   const add = useMutation({
     mutationFn: () => createTeamMember({ ...draft, hosts: [] }),
     onSuccess: () => {
-      toast(
-        newLook ? "Invite sent." : `Added ${draft.email.trim()} as ${(ROLES[draft.role] || draft.role).toLowerCase()}.`
-      );
+      toast(`Added ${draft.email.trim()} as ${(ROLES[draft.role] || draft.role).toLowerCase()}.`);
       setDraft({ email: "", name: "", role: "editor" });
       setOpen(false);
       onDone();
@@ -53,6 +52,18 @@ function AddTeammate({ onDone }) {
       <button {...openerProps} className="app-button" onClick={openForm} type="button">
         {newLook ? "Invite" : "Add a teammate"}
       </button>
+    );
+  if (newLook)
+    return (
+      <InviteTeammateForm
+        className="settings-form"
+        fieldRef={field}
+        formRef={region}
+        idPrefix="settings-team"
+        onClose={() => setOpen(false)}
+        onSent={onDone}
+        sites={sites}
+      />
     );
   return (
     <form
@@ -99,7 +110,7 @@ function AddTeammate({ onDone }) {
       </p>
       <div className="settings-form-actions">
         <BusyButton busy={add.isPending} className="app-button" type="submit">
-          {newLook ? (add.isPending ? "Sending…" : "Send invite") : add.isPending ? "Adding…" : "Add teammate"}
+          {add.isPending ? "Adding…" : "Add teammate"}
         </BusyButton>
         <button className="text-button" onClick={() => setOpen(false)} type="button">
           Cancel
@@ -147,7 +158,7 @@ export default function TeamSettings() {
         (newLook && wasEmpty ? (
           <GhostView label="Loading teammates">
             {noTeammates}
-            <AddTeammate onDone={refresh} />
+            <AddTeammate onDone={refresh} sites={[]} />
           </GhostView>
         ) : (
           <SkeletonRows rows={2} label="Loading teammates" />
@@ -160,7 +171,10 @@ export default function TeamSettings() {
               {members.map((member) => (
                 <li key={member.id}>
                   <span>
-                    <strong>{member.name || member.email}</strong>
+                    <strong>
+                      <bdi>{member.name || member.email}</bdi>
+                      {newLook && <SeatTags member={member} />}
+                    </strong>
                     <small>
                       {teammateDetails(
                         member,
@@ -168,8 +182,8 @@ export default function TeamSettings() {
                         member.hosts?.length
                           ? `${member.hosts.length} site${member.hosts.length === 1 ? "" : "s"}`
                           : "All sites",
-                        member.status === "invited" && "Invited, not joined yet",
-                        member.overLimit && "No seat on your plan"
+                        !newLook && member.status === "invited" && "Invited, not joined yet",
+                        !newLook && member.overLimit && "No seat on your plan"
                       )}
                     </small>
                   </span>
@@ -190,7 +204,7 @@ export default function TeamSettings() {
           ) : (
             noTeammates
           )}
-          <AddTeammate onDone={refresh} />
+          <AddTeammate onDone={refresh} sites={team.data?.sites || []} />
           {remove.isError && <StatusMessage tone="error">{remove.error.message}</StatusMessage>}
         </>
       )}

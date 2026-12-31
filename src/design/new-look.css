@@ -2447,6 +2447,16 @@
     scrollbar-width: none;
   }
 
+  /* A scrolling strip clips at its own edge, so it keeps room for the focus ring of its first and last tab. */
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more] {
+    margin-inline: -2px;
+    padding-inline: 2px;
+  }
+
+  :root[data-look="new"] .app-shell [data-more] [role="tab"]:last-child:focus-visible::after {
+    inset-inline-end: 0;
+  }
+
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs):dir(rtl) {
     --nl-tab-dir: 270deg;
   }
