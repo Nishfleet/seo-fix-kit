@@ -605,10 +605,3 @@ export function lowerFirst(text) {
     return value;
   return value.charAt(0).toLowerCase() + value.slice(1);
 }
-
-/** @param {unknown} term */
-export function shortTerm(term) {
-  return String(term || "")
-    .replace(/\s*\([^)]*\)\s*/g, " ")
-    .trim();
-}
