@@ -46,6 +46,7 @@ for (const path of ["/tools", "/tools/meta-tags", "/blog"]) {
       await expect(field).toHaveAttribute("aria-invalid", "true");
       expect(new URL(page.url()).pathname).toBe(path);
     }
+    await page.route(/\/check\?url=/, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
     await field.fill("example.com/about");
     await field.press("Enter");
     await expect(page).toHaveURL(/\/check\?url=example\.com%2Fabout/);
