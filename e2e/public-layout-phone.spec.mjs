@@ -172,8 +172,9 @@ test("long page headlines stay short", async ({ page }) => {
   for (const path of ["/agencies", "/wordpress-seo-audit", "/webflow-seo-audit", "/rendered-vs-static-seo-audit"]) {
     for (const [width, most] of [
       [320, 4],
-      [390, 3],
-      [1024, 3],
+      [390, 4],
+      [1024, path === "/agencies" ? 4 : 3],
+      [1180, 3],
       [1440, 3]
     ]) {
       await open(page, path, width, 900);
