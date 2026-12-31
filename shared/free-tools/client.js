@@ -5,7 +5,6 @@ import { loadChecks } from "./live-lazy.js";
 import { deadline } from "../deadline.js";
 import { publicUrlError } from "../public-check/url.js";
 
-const STORAGE_KEY = "seofixkit.checklist.v1";
 export const LIVE_CHECK_WAIT_MS = 60_000;
 const UNREACHED = "We could not reach SEO Fix Kit. Check your connection and try again.";
 const LIVE_CHECK_TOO_SLOW = `That site took longer than ${LIVE_CHECK_WAIT_MS / 1000} seconds to check, so we stopped waiting. Try again, or check that it loads in a browser.`;
@@ -90,6 +89,25 @@ function wireTool(root, tool) {
   let liveFor = "";
   let busy = false;
 
+  let choices = {};
+  let tables = [];
+  const columns = document.createElement("div");
+  columns.className = "tool-columns";
+  output.before(columns);
+  const choose = (field, choice) => {
+    edited = true;
+    choices[field] = choice;
+    update();
+  };
+  const titleOf = (field) => form.querySelector(`label[for="tool-${field}"]`)?.textContent || field;
+  const showColumns = () => {
+    if (!tables.length) return columns.replaceChildren();
+    import("./column-picker.js").then(
+      (picker) => picker.showColumnPickers(columns, tables, titleOf, choose),
+      () => (columns.textContent = "The column choices could not load. Reload the page to try again.")
+    );
+  };
+
   let loaded = !tool.live;
   let loading = null;
   const load = () => {
@@ -115,7 +133,9 @@ function wireTool(root, tool) {
       const wrapper = form.querySelector(`[data-field="${field.name}"]`);
       if (wrapper) wrapper.hidden = !isFieldVisible(field, values);
     }
-    const result = tool.generate(values, measure, liveData);
+    const result = tool.generate({ ...values, columns: choices }, measure, liveData);
+    tables = result.tables || [];
+    showColumns();
     for (const field of tool.fields)
       if (field.refusable)
         showFieldError(field.name, result.notes.find((note) => note.field === field.name)?.text || "");
@@ -133,9 +153,11 @@ function wireTool(root, tool) {
         ? "Couldn’t check that address."
         : failedRun
           ? "The check didn’t run."
-          : errors
-            ? `Updated. ${errors} thing${errors === 1 ? "" : "s"} to fix.`
-            : "Updated.";
+          : result.pending
+            ? "Choose your columns, above the result."
+            : errors
+              ? `Updated. ${errors} thing${errors === 1 ? "" : "s"} to fix.`
+              : "Updated.";
   }
 
   function showUnreached() {
@@ -256,14 +278,24 @@ function wireTool(root, tool) {
     busy = false;
     button.removeAttribute("aria-disabled");
     button.innerHTML = label;
-    if (document.activeElement === document.body) button.focus();
+    const held = document.activeElement;
+    const inResult = output.contains(held);
+    if (held === document.body) button.focus();
     edited = true;
     lastHtml = "";
     if (loaded) update();
     else showUnreached();
+    if (inResult && !held.isConnected) focusResult();
     revealResult();
     if (newLook) announceResult();
     return agentResult();
+  }
+
+  function focusResult() {
+    const next = output.querySelector("[data-tool-retry]") || output.querySelector(".tool-status");
+    if (!next) return;
+    if (!next.matches("button")) next.tabIndex = -1;
+    next.focus({ preventScroll: true });
   }
 
   function revealResult() {
@@ -297,6 +329,7 @@ function wireTool(root, tool) {
       const control = form.elements.namedItem(field.name);
       if (control && control.tagName !== "SELECT") control.value = "";
     }
+    choices = {};
     fitAll();
     update();
     form.querySelector("input, textarea")?.focus();
@@ -304,6 +337,7 @@ function wireTool(root, tool) {
   root.querySelector("[data-tool-example]")?.addEventListener("click", () => {
     if (busy) return;
     const values = exampleValues(tool, readValues(form, tool));
+    choices = {};
     for (const field of tool.fields) {
       const control = form.elements.namedItem(field.name);
       if (control) control.value = values[field.name] || control.defaultValue || "";
@@ -342,61 +376,8 @@ function wireTool(root, tool) {
   update();
 }
 
-function readTicks() {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
-  } catch {
-    return new Set();
-  }
-}
-
-function writeTicks(ticks) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([...ticks]));
-  } catch {
-    // upstream: https://developer.mozilla.org/en-US/docs/Web/API/Storage_API#private_browsing_incognito_mode — private windows can refuse storage, so ticks then last for this visit only.
-  }
-}
-
-function wireChecklist(root) {
-  const ticks = readTicks();
-  const boxes = [...root.querySelectorAll('input[type="checkbox"]')];
-  const done = root.querySelector("[data-done]");
-  const bar = root.querySelector("[data-bar]");
-  const progress = root.querySelector('[role="progressbar"]');
-
-  function refresh() {
-    const checked = boxes.filter((box) => box.checked).length;
-    done.textContent = String(checked);
-    bar.style.width = `${(checked / boxes.length) * 100}%`;
-    progress.setAttribute("aria-valuenow", String(checked));
-    for (const group of root.querySelectorAll("[data-group]")) {
-      const inGroup = [...group.querySelectorAll('input[type="checkbox"]')];
-      group.querySelector("[data-group-count]").textContent =
-        `${inGroup.filter((box) => box.checked).length}/${inGroup.length}`;
-    }
-  }
-
-  for (const box of boxes) {
-    box.checked = ticks.has(box.name);
-    box.addEventListener("change", () => {
-      if (box.checked) ticks.add(box.name);
-      else ticks.delete(box.name);
-      writeTicks(ticks);
-      refresh();
-    });
-  }
-  root.querySelector("[data-reset-checklist]")?.addEventListener("click", () => {
-    ticks.clear();
-    writeTicks(ticks);
-    for (const box of boxes) box.checked = false;
-    refresh();
-  });
-  refresh();
-}
-
 const root = document.querySelector("[data-tool]");
 const tool = root && toolBySlug(root.dataset.tool);
 if (tool?.generate) wireTool(root, tool);
 const checklist = document.querySelector("[data-checklist]");
-if (checklist) wireChecklist(checklist);
+if (checklist) import("./checklist-client.js").then(({ wireChecklist }) => wireChecklist(checklist));

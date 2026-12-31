@@ -1,10 +1,11 @@
 import { robotsRuleMatches } from "../robots-match.js";
+import { csvCells, isColumnName, readTable, unquote } from "./columns.js";
 import { words } from "../words.js";
 
 export { words };
 
 /** @typedef {Record<string, unknown>} ToolValues */
-/** @typedef {{ level: "warn" | "error" | "info", text: string, field?: string, refused?: boolean }} ToolNote */
+/** @typedef {{ level: "warn" | "error" | "info", text: string, field?: string, refused?: boolean, table?: import("./columns.js").Table & { field: string } }} ToolNote */
 /** @typedef {(text: string, font?: string) => number} TextMeasure */
 /** @typedef {{ type: string, path: string }} RobotsRule */
 /** @typedef {{ agents: string[], rules: RobotsRule[] }} RobotsGroup */
@@ -108,9 +109,6 @@ const unlink = (text, to) => text.replace(/!?\[([^\]]*)\]\(\s*<?([^()\s]*)>?\s*\
 const unwrap = (text) => text.replace(/[\s,;]+$/, "").replace(/^(["'`“‘])(.*)["'`”’]$/, "$2");
 
 const WRAPPED = /^(\*\*\*|\*\*|___|__|_|`|\*(?=[\p{L}\p{N}]))((?:(?!\1(?![\p{L}\p{N}])).)+)\1(?=[,;]*$)/u;
-const CSV_CELL = /( *"(?:[^"]|"")*" *|[^,]*)(?:,|$)/g;
-const COLUMN =
-  /^((old|new|from|to|source|target|destination|redirect|page|profile|sitemap|language|status|link(ing)?|crawler|bot|user|agent|url|address|path|code|name|title|lang|locale|hreflang|note|description|domain|question|answer|last|mod(ified)?|(dis)?allow)s?[ _-]?)+$/i;
 const NAME_THEN_URL = /^(?![*_`]*https?:)((?:"[^"]*"|[^,|"])+),(?=[*_`"]*https?:)/i;
 
 /** @param {string} cell */
@@ -118,15 +116,6 @@ function plain(cell) {
   const marker = MARKER.exec(cell)?.[0] ?? "";
   return marker + cell.slice(marker.length).replace(WRAPPED, "$2").replace(WRAPPED, "$2");
 }
-
-/** @param {string} cell */
-const unquote = (cell) => cell.trim().replace(/^"(.*)"$/, (_, text) => text.replace(/""/g, '"'));
-
-/** @param {string} line @param {number} [columns] */
-const csvCells = (line, columns) =>
-  [...line.matchAll(CSV_CELL)]
-    .slice(0, columns)
-    .map((match, i) => unquote(i + 1 === columns ? line.slice(match.index) : match[1]));
 
 /** @param {string[]} cells */
 const barred = (cells) =>
@@ -145,105 +134,6 @@ const barredPair = (line) =>
         .join(" | ")
     : line;
 
-/** @typedef {{ names: RegExp, ok: (value: string) => unknown, optional?: boolean, loose?: boolean, anyText?: boolean, prefer?: RegExp[], expect?: string, heading?: RegExp, guard?: (value: string) => string }} Column */
-
-const VALUE_CELL =
-  /^([\d\s.,:%+$€£-]*|\d{4}-\d\d-\d\d\S*|true|false|yes|no|ok|(non-)?indexable|always|hourly|daily|weekly|monthly|yearly|never)$/i;
-const PATH_LIKE = /^\/|\/\//;
-
-/** @param {string} value */
-const isText = (value) => !VALUE_CELL.test(value) && !PATH_LIKE.test(value);
-/** @param {string} value */
-const isPath = (value) => /^(\/|https?:)/i.test(value);
-/** @param {string} value */
-const isHost = (value) => isAbsoluteUrl(value) || domainEntry(value.replace(/^domain:/i, ""));
-
-/** @param {RegExp} names @param {(value: string) => unknown} ok @param {Partial<Column>} [more] @returns {Column} */
-const column = (names, ok, more) => ({ names, ok, ...more });
-const ADDRESS_NAMES =
-  /^((top|referring|linking|source|final|landing|profile|sitemap|page|social|web) )*(urls?|address(es)?|loc|links?|pages?|domains?|sites?|hrefs?|profiles?|websites?)$/i;
-const PLAIN_ADDRESS = /^(urls?|address(es)?|loc)$/i;
-const ADDRESS = column(ADDRESS_NAMES, isAbsoluteUrl, { prefer: [PLAIN_ADDRESS], expect: "URL" });
-const ADDRESSES = [ADDRESS];
-const DISAVOWED = [column(ADDRESS_NAMES, isHost, { prefer: [/referring|linking|source/i], expect: "URL or Domain" })];
-const PATHS = [
-  column(/^((url|page) )?(paths?|urls?|address(es)?|pages?|folders?|director(y|ies)|(dis)?allow(ed)?)$/i, isPath, {
-    expect: "Path"
-  })
-];
-const CRAWLERS = [
-  column(
-    /^(user[ _-]?agent|agent|(ro)?bot|crawler|name)s?( name)?$/i,
-    (value) => /^\S*(bot|spider|crawl|gpt|agent|-user|-extended)\S*$/i.test(value),
-    {
-      anyText: true,
-      expect: "User-agent",
-      heading: /(\b(bots|crawlers|user[ _-]?agents|block(ed)?|names?)\b|:$)(?!\s*\S)/i
-    }
-  )
-];
-
-/** @param {string} value */
-function homeGuard(value) {
-  if (!isAbsoluteUrl(value)) return "";
-  const { pathname, search } = new URL(value);
-  return pathname === "/" && !search
-    ? `"${value}" would redirect your home page, so it was left out. Write / if you mean that.`
-    : "";
-}
-
-/** @param {string} value */
-function isStatus(value) {
-  return /^3\d\d$/.test(value);
-}
-
-const REDIRECT_COLUMNS = [
-  column(
-    /^((old|from|source|original|broken) ?)?(url|path|address|page|link|slug)( 1)?$|^(old|from|source|broken|redirect(ed)? from)$/i,
-    isPath,
-    {
-      prefer: [/^(old|from|original|broken|redirect)/i, /^(url|path|address|page|link|slug)$/i, /^(?!source)/i],
-      expect: "Old URL and New URL",
-      guard: homeGuard
-    }
-  ),
-  column(
-    /^(new|to|target|destination|replacement|redirect(ed)?|final)( to)?( ?(url|uri|path|address|page|link|slug))?( 1)?$/i,
-    isPath,
-    { prefer: [/^final/i] }
-  ),
-  column(/^((http|status|redirect) )?(status|code|type)( code)?( 1)?$/i, isStatus, {
-    optional: true
-  })
-];
-const NOT_THE_LINKING_PAGE = /^(address|(redirect(ed)?|final) (url|uri|address))( 1)?$/i;
-const LINK_LIST = /^(anchor( text)?|alt( text)?|link (type|position|path|origin)|follow|rel)$/i;
-const LANGUAGE_COLUMNS = [
-  column(
-    /^((html )?hreflang|lang(uage)?|locale)( code)?( 1)?$|^code$/i,
-    (value) => HREFLANG_PATTERN.test(normalizeHreflang(value)),
-    { expect: "hreflang and URL" }
-  ),
-  column(new RegExp(`${ADDRESS_NAMES.source}|^(alternate( url)?s?|hreflang (url|href))$`, "i"), isAbsoluteUrl, {
-    prefer: [/alternate|href/i, PLAIN_ADDRESS]
-  })
-];
-const NAME_NAMES = /^((page )?(name|title|label|breadcrumb|anchor|heading)|page)( text| 1)?$/i;
-const PROSE = { optional: true, loose: true, prefer: [/name|title|label|breadcrumb/i] };
-const CRUMB_COLUMNS = [
-  column(NAME_NAMES, isText, { loose: true, prefer: PROSE.prefer, expect: "Name and URL" }),
-  { ...ADDRESS, optional: true }
-];
-const LINK_COLUMNS = [
-  column(NAME_NAMES, isText, { ...PROSE, expect: "Title and URL" }),
-  ADDRESS,
-  column(/^((meta )?description|note|desc|summary|about)s?( 1)?$/i, isText, PROSE)
-];
-const FAQ_COLUMNS = [/^(faq )?questions?( text)?$/i, /^answers?( text)?$/i].map((names) =>
-  column(names, Boolean, { loose: true, expect: "Question and Answer" })
-);
-const LOOKS_LIKE_ADDRESS = /:\/|^\s*[/*]|\s\/|^www\.|[\p{L}\d-]\.[a-z]{2,}(?![a-z])|\/\S*[-_.\d]/iu;
-
 /** @param {string} cell */
 const bare = (cell) => unwrap(unlink(plain(cell.trim()).replace(MARKER, ""), "$2"));
 
@@ -251,55 +141,6 @@ const bare = (cell) => unwrap(unlink(plain(cell.trim()).replace(MARKER, ""), "$2
 function tableCells(line) {
   const piped = /^\|(.*)\|$/.exec(line);
   return piped ? piped[1].split("|") : QUOTED_ROW.test(line) ? csvCells(line) : line.split("\t").map(unquote);
-}
-
-/** @param {string[]} cells @param {number[]} used @param {Column["ok"]} ok */
-const firstFit = (cells, used, ok) => cells.findIndex((cell, i) => !used.includes(i) && ok(bare(cell)));
-
-/** @param {string[]} header @param {string[][]} body @param {Column[]} columns */
-function pickColumns(header, body, columns) {
-  /** @type {number[]} */
-  const used = [];
-  return columns.map(({ names, ok, optional, prefer = [] }) => {
-    const rank = (/** @type {number} */ i) => {
-      const tier = prefer.findIndex((wanted) => wanted.test(header[i]));
-      return tier < 0 ? prefer.length : tier;
-    };
-    const named = header
-      .map((name, i) => (!used.includes(i) && names.test(name) ? i : -1))
-      .filter((i) => i >= 0)
-      .sort((a, b) => rank(a) - rank(b));
-    const holds = (/** @type {number} */ i, /** @type {Column["ok"]} */ test) =>
-      body.some((cells) => test(bare(cells[i] ?? "")));
-    let at = named.find((i) => holds(i, ok));
-    if (at === undefined && !optional) at = named.find((i) => !holds(i, isAbsoluteUrl));
-    if (at !== undefined) used.push(at);
-    return at ?? -1;
-  });
-}
-
-/** @param {string} line @param {Column[]} columns @param {boolean} several */
-function looseColumns(line, columns, several) {
-  if (columns.every(({ loose }) => loose)) return null;
-  const piped = /^\||\t|^".*"$/.test(line);
-  const cells = piped ? tableCells(line) : csvCells(line);
-  /** @type {number[]} */
-  const used = [];
-  for (const { ok, optional } of columns) {
-    const at = firstFit(cells, used, ok);
-    if (at >= 0) used.push(at);
-    else if (!optional) return null;
-  }
-  const dropped = cells.map((cell, i) => (!used.includes(i) && cell.trim() ? i : -1)).filter((i) => i >= 0);
-  const rest = dropped.map((i) => bare(cells[i]));
-  const picked = used.map((at) => cells[at].trim());
-  const unclear =
-    !piped &&
-    !(several && columns[0].anyText) &&
-    (picked.some((cell) => cell.includes("?")) ||
-      !rest.every((cell) => VALUE_CELL.test(cell) || (/\s/.test(cell) && !PATH_LIKE.test(cell))));
-  const second = columns.some(({ ok, loose, optional }) => !loose && !optional && firstFit(rest, [], ok) >= 0);
-  return (!rest.length && !piped) || second || unclear ? null : { picked, piped, dropped, rest };
 }
 
 /** @param {string} line */
@@ -311,116 +152,193 @@ function barredLine(line) {
     .join("|");
 }
 
+/** @typedef {import("./columns.js").Spec} Spec */
+/** @typedef {import("./columns.js").Role} Role */
+
+/** @param {string} value */
+const isPath = (value) => /^(\/|https?:)/i.test(value);
+/** @param {string} value */
+const isHost = (value) => isAbsoluteUrl(value) || domainEntry(value.replace(/^domain:/i, ""));
+/** @param {string} value */
+const isStatus = (value) => /^3\d\d$/.test(value);
+/** @param {string} value */
+const isText = (value) => !/^([\d\s.,:%+$€£/-]*|\d{4}-\d\d-\d\d\S*|true|false|yes|no|ok)$|^\/|\/\//i.test(value);
+/** @param {string} value */
+const isBot = (value) => /^(user-agent:\s*)?\S*(bot|spider|crawl|gpt|agent|-user|-extended)\S*$/i.test(value);
+/** @param {string} value */
+const isQuestion = (value) => ASKS.test(value);
+/** @param {string} value */
+const isLanguage = (value) => HREFLANG_PATTERN.test(normalizeHreflang(value));
+
+/** @param {string} label @param {(value: string) => unknown} ok @param {RegExp[]} names @param {Partial<Role>} [more] @returns {Role} */
+const role = (label, ok, names, more) => ({ label, ok, names, content: true, ...more });
+const ADDRESS_NAMES =
+  /^((top|final|landing|profile|sitemap|page|social|web) )*(urls?|address(es)?|loc|links?|pages?|sites?|hrefs?|profiles?|websites?)( 1)?$/i;
+const PLAIN_ADDRESS = /^(urls?|address(es)?|loc)$/i;
+const PROSE = { content: false, optional: true };
+
+const NUMBER_COLUMN = /,(\s*(\d[\d.%:T+-]*|true|false)?\s*)(,|$)/i;
 /** @param {string} line */
-const isData = (line) => !/^#(?![\t,|])/.test(line);
+const oneAddress = (line) => /^[^\s|]+$/.test(line) && (/^[^,]*[?#]/.test(line) || !NUMBER_COLUMN.test(line));
 
-/** @param {string} line */
-function lineCells(line) {
-  const cells = tableCells(line);
-  return cells.length > 1 || /^\|.*\|$/.test(line) ? cells : csvCells(line);
-}
+/** @param {(string | undefined)[]} picked */
+const joined = (picked) => barred(picked.map((cell) => String(cell).replace(/\|/g, "-")));
 
-/** @param {string} line */
-const asks = (line) => lineCells(line).some((cell) => ASKS.test(bare(cell)) || ASKED.test(bare(cell)));
-
-/** @param {string} line @param {Column[]} columns */
-function holdsValue(line, columns) {
-  return lineCells(line).some(
-    (cell) =>
-      LOOKS_LIKE_ADDRESS.test(bare(cell)) ||
-      columns.some(({ ok, loose }) => !loose && ok !== isStatus && ok(bare(cell))) ||
-      (columns === PATHS && /^(dis)?allow\b|^\S*[-_]\S*$/i.test(bare(cell)))
-  );
-}
-
-/** @param {string[]} data @param {Column[]} columns */
-function isHeading(data, columns) {
-  const [top, ...later] = data;
-  const labels = lineCells(top)
-    .map((cell) => bare(cell))
-    .filter(Boolean);
-  if (!later.length || labels.some((name) => columns.some(({ names }) => names.test(name)))) return false;
-  if (columns === FAQ_COLUMNS) {
-    if (asks(top)) return false;
-    return labels.length > 1 ? labels.every((name) => name.length < 40) && later.some(asks) : asks(later[0]);
-  }
-  const { heading } = columns[0];
-  if (labels.length > 1 && !holdsValue(top, columns) && later.every((line) => holdsValue(line, columns))) return true;
-  if (heading) return labels.length === 1 && heading.test(top);
-  if (columns.some(({ loose, optional }) => loose && !optional)) return false;
-  return !holdsValue(top, columns) && later.some((line) => holdsValue(line, columns));
-}
-
-/** @param {string} why @param {Column[]} columns @returns {ToolNote} */
-const refusal = (why, columns) => ({
-  level: "error",
-  refused: true,
-  text: `Nothing was written, because ${why}. Head the columns ${columns[0].expect}.`
+/** @param {string} label @returns {Spec} */
+const addressList = (label) => ({
+  roles: [role(label, isAbsoluteUrl, [PLAIN_ADDRESS, ADDRESS_NAMES])],
+  simple: (cells, line) => isAbsoluteUrl(line) && oneAddress(line),
+  compose: ([url]) => url
 });
 
-/** @param {string[]} data @param {Column[]} columns */
-function unheaded(data, columns) {
-  const addresses = columns === ADDRESSES || columns === DISAVOWED;
-  if (data.length < 2 || !(addresses || columns === LINK_COLUMNS || columns === CRUMB_COLUMNS)) return "";
-  const table = data.map((line) =>
-    line.includes("|") || (!line.includes("\t") && /,\s/.test(line))
-      ? []
-      : (line.includes("\t") ? line.split("\t").map(unquote) : csvCells(line)).map(bare)
-  );
-  if (!table.every((cells) => cells.length > 1)) return "";
-  const { ok } = /** @type {Column} every one of these boxes has an address column */ (
-    columns.find((c) => c.ok === isAbsoluteUrl || c.ok === isHost)
-  );
-  if (table.every((cells) => cells.filter((cell) => ok(cell)).length > 1)) return "lines hold several addresses";
-  if (addresses) return "";
-  const slots = columns.filter((c) => c.ok === isText).length;
-  const unclear = table.some((cells) => {
-    const at = cells.findIndex((cell) => ok(cell));
-    const text = cells.map((cell, i) => (cell && isText(cell) && !ok(cell) ? i : -1)).filter((i) => i >= 0);
-    return at >= 0 && (text.length > slots || text.filter((i) => i < at).length > 1);
-  });
-  return unclear ? "more than one column could be the name" : "";
+const SITEMAP_LIST = {
+  ...addressList("Page address"),
+  /** @param {string[]} header @param {string[]} cells */
+  skip: (header, cells) =>
+    header.some(
+      (name, i) =>
+        (/^(http )?status code$/i.test(name) && /^(?!200$)\d{3}$/.test(cells[i] ?? "")) ||
+        (/^indexability$/i.test(name) && /^non-indexable$/i.test(cells[i] ?? ""))
+    ),
+  skipped: "their Status Code isn't 200 or they are Non-Indexable"
+};
+const PROFILE_LIST = addressList("Profile link");
+const SITEMAP_ADDRESSES = addressList("Sitemap address");
+
+/** @type {Spec} */
+const DISAVOW_LIST = {
+  roles: [
+    role("Link or domain", isHost, [
+      /^(referring|linking|source)( (page|site))?( (urls?|address|links?|domains?))?$/i,
+      /^((top|linking|root|ref\.?) )*(urls?|address(es)?|links?|pages?|domains?|sites?|hrefs?|websites?)$/i
+    ])
+  ],
+  simple: (cells, line) => isHost(line) && oneAddress(line),
+  compose: ([entry]) => entry
+};
+
+/** @type {Spec} */
+const PATH_LIST = {
+  roles: [
+    role("Path", isPath, [
+      /^((url|page) )?(paths?|urls?|address(es)?|pages?|folders?|director(y|ies)|(dis)?allow(ed)?)$/i
+    ])
+  ],
+  simple: (cells, line) =>
+    (/^([/*]|https?:)/i.test(line) && oneAddress(line)) ||
+    cells
+      .join(" ")
+      .replace(/^(dis)?allow(\s*:|\s)|\s#.*/gi, " ")
+      .split(/["']?[\s,;|]+["']?/)
+      .every((part) => !part || /^([/*]|https?:)/i.test(part)),
+  compose: ([path]) => path
+};
+
+/** @type {Spec} */
+const BOT_LIST = {
+  roles: [role("Crawler name", isBot, [/^(user[ _-]?agent|agent|(ro)?bot|crawler)s?( name)?$/i, /^names?$/i])],
+  simple: (cells) => cells.every((cell) => isBot(cell) || !cell),
+  compose: ([name]) => name
+};
+
+/** @type {Spec} */
+const REDIRECT_LIST = {
+  roles: [
+    role("Old address", isPath, [
+      /^((old|from|original|broken)( ?(url|uri|path|address|page|link|slug))?|redirect(ed)? from)( 1)?$/i,
+      /^(url|path|address|page|link|slug|origin( url)?)$/i,
+      /^address 1$/i,
+      /^source( (url|uri|path|address|page))?$/i
+    ]),
+    role("New address", isPath, [
+      /^final (url|address)$/i,
+      /^(new|to|target|destination|replacement|redirect(ed)?)( to)?( ?(url|uri|path|address|page|link|slug))?( 1)?$/i
+    ]),
+    role("Status code", isStatus, [/^((http|status|redirect) )?(status|code|type)( code)?( 1)?$/i], { optional: true })
+  ],
+  simple: (cells) => {
+    const parts = cells
+      .join(" ")
+      .replace(/^redirect(permanent|temp)?(\s+(30[1278]|permanent|temp))?\s+/i, "")
+      .split(/(?:\s|,|;|\||["'“”‘’]|[-=]+>|→)+/)
+      .filter((part) => part && !isStatus(part));
+    return parts.length === 2 && parts.every(isPath);
+  },
+  compose: ([from, to, status], notes) => {
+    const fault = homeFault(from);
+    if (fault) notes.push(error(fault));
+    return fault ? "" : [slashed(from), slashed(to), status].filter(Boolean).join(" ");
+  }
+};
+
+/** @param {string} value */
+const slashed = (value) => (/^[\p{L}\p{N}_%~-][^\s:]*$/u.test(value) && !looksLikeAddress(value) ? `/${value}` : value);
+
+/** @param {string} value */
+function homeFault(value) {
+  if (!isAbsoluteUrl(value)) return "";
+  const { pathname, search } = new URL(value);
+  return pathname === "/" && !search
+    ? `"${value}" would redirect your home page, so it was left out. Write / if you mean that.`
+    : "";
 }
 
-/** @param {string[]} header @param {string[][]} body @param {Column[]} columns */
-function tableColumns(header, body, columns) {
-  const redirecting = columns === REDIRECT_COLUMNS;
-  const addressed = redirecting && header.some((name) => NOT_THE_LINKING_PAGE.test(name));
-  if (redirecting && !addressed && header.some((name) => /^source/i.test(name))) {
-    const typed = header.findIndex((name) => /^type$/i.test(name));
-    if (
-      header.some((name) => LINK_LIST.test(name)) ||
-      (typed >= 0 && body.some((cells) => /[a-z]/i.test(cells[typed] ?? "")))
-    )
-      return { why: "this lists links: Source is the page holding each link" };
-  }
-  const picks = pickColumns(
-    header.map((name) => (addressed && /^source/i.test(name) ? "" : name)),
-    body,
-    columns
-  );
-  if (!body.some((cells) => cells.length > 1)) return { picks };
-  const loose = columns.every((c) => c.loose);
-  const filled = header.map((_, i) => i).filter((i) => body.some((cells) => cells[i]?.trim()));
-  if (loose && picks[0] < 0) {
-    const asking = filled.filter((i) => i !== picks[1] && body.some((cells) => ASKS.test(bare(cells[i] ?? ""))));
-    if (asking.length === 1) picks[0] = asking[0];
-  }
-  for (const [index, { ok, optional }] of columns.entries()) {
-    if ((optional && ok !== isAbsoluteUrl) || picks[index] >= 0) continue;
-    const free = filled.filter((i) => !picks.includes(i) && body.some((cells) => ok(bare(cells[i] ?? ""))));
-    const paired = columns.some((other, i) => i !== index && other.ok === ok && !loose);
-    if (free.length === 1 && !paired) picks[index] = free[0];
-    else if (free.length && (!loose || filled.length > 2))
-      return {
-        why: `it can't tell these columns apart: ${filled.map((i) => header[i] || `column ${i + 1}`).join(", ")}`
-      };
-  }
-  return { picks };
-}
+/** @type {Spec} */
+const LANGUAGE_LIST = {
+  roles: [
+    role("Language code", isLanguage, [/^((html )?hreflang|lang(uage)?|locale)( code)?( 1)?$|^code$/i]),
+    role("Page address", isAbsoluteUrl, [
+      /^(alternate( url)?s?|hreflang (url|href))$|^href$/i,
+      PLAIN_ADDRESS,
+      ADDRESS_NAMES
+    ])
+  ],
+  simple: ([code, url = "", ...more]) =>
+    /^[\w-]+$/.test(code) && isAbsoluteUrl(url) && (!more.length || /[?#]/.test(url)),
+  compose: joined
+};
 
-/** @param {string[]} header @param {string[][]} body @param {Set<string>} left */
-function hreflangPairs(header, body, left) {
+const NAME_NAMES = [/^((page )?(name|title|label|breadcrumb|anchor|heading))( text| 1)?$/i, /^page$/i];
+
+/** @type {Spec} */
+const CRUMB_LIST = {
+  prose: true,
+  roles: [
+    role("Name", isText, NAME_NAMES),
+    role("Page address", isAbsoluteUrl, [PLAIN_ADDRESS, ADDRESS_NAMES], { optional: true })
+  ],
+  simple: (cells) => cells.length < 2 || (cells.length === 2 && isAbsoluteUrl(cells[1])),
+  compose: ([name, url]) => joined([name, url])
+};
+
+/** @type {Spec} */
+const LINK_LIST = {
+  prose: true,
+  roles: [
+    role("Title", isText, NAME_NAMES, PROSE),
+    role("Page address", isAbsoluteUrl, [PLAIN_ADDRESS, ADDRESS_NAMES]),
+    role("Note", isText, [/^((meta )?description|note|desc|summary|about)s?( 1)?$/i], PROSE)
+  ],
+  simple: (cells) =>
+    isAbsoluteUrl(cells[0] ?? "") ? cells.length < 3 : cells.length < 4 && isAbsoluteUrl(cells[1] ?? ""),
+  compose: ([title, url, note]) => joined([title || url, url, note])
+};
+
+const PAIR = "\u0001";
+
+/** @type {Spec} */
+const FAQ_LIST = {
+  prose: true,
+  roles: [
+    role("Question", isQuestion, [/^(faq )?questions?( text)?$/i]),
+    role("Answer", isText, [/^answers?( text)?$/i], { blank: true })
+  ],
+  simple: (cells) => isQuestion(cells[0] ?? "") || /[?？؟]\s/.test(cells[0] ?? "") || ASKED.test(cells[0] ?? ""),
+  compose: ([question, answer]) => `${question}${PAIR}${answer}`
+};
+
+/** @param {string[]} header @param {string[][]} body */
+function hreflangPairs(header, body) {
   const lower = header.map((name) => name.toLowerCase());
   const pairs = lower.flatMap((name, code) => {
     const url = /hreflang \d+$/.test(name) ? lower.indexOf(`${name} url`) : -1;
@@ -433,170 +351,127 @@ function hreflangPairs(header, body, left) {
   /** @type {Set<string>} */
   const entries = new Set();
   let mixed = false;
-  for (const cells of body) {
-    header.forEach((name, i) => {
-      if (!used.includes(i) && cells[i]?.trim()) left.add(name || `column ${i + 1}`);
-    });
+  for (const cells of body)
     for (const [code, url] of pairs) {
-      const pair = [code, url].map((i) => bare(cells[i] ?? ""));
+      const pair = [cells[code] ?? "", cells[url] ?? ""];
       if (!pair.some(Boolean)) continue;
       const key = pair[0].toLowerCase();
       if (body.length > 1 && found.has(key) && found.get(key) !== pair[1]) mixed = true;
       found.set(key, pair[1]);
       entries.add(barred(pair));
     }
-  }
-  return { entries: [...entries], mixed };
+  return { entries: [...entries], mixed, used };
 }
 
-/** @param {unknown} value @param {Column[]} [columns] @param {ToolNote[]} [notes] */
-export function rows(value, columns, notes = []) {
+/** @param {string[]} header @param {string[][]} body @param {number[]} used @param {ToolNote[]} notes */
+function noteUnused(header, body, used, notes, level = info) {
+  const unused = header.flatMap((name, i) => (!used.includes(i) && body.some((cells) => cells[i]) ? [name] : []));
+  if (unused.length) notes.push(level(`Some columns of your paste were left out: ${unused.join(", ")}.`));
+}
+
+/** @param {ToolNote[]} notes */
+const isPending = (notes) => notes.some((note) => note.field === "columns");
+
+/** @param {number} count */
+const rowsWord = (count) => `${count} row${count === 1 ? "" : "s"}`;
+
+/** @param {NonNullable<ReturnType<typeof readTable>>} read @param {string} field @param {Spec} spec @param {ToolNote[]} notes */
+function tableLines({ table, header, body, raw }, field, spec, notes) {
+  const { picks, names, roles } = table;
+  if (spec === LANGUAGE_LIST) {
+    const pairs = hreflangPairs(header, body);
+    if (pairs) {
+      noteUnused(names, body, pairs.used, notes);
+      if (!pairs.mixed) return pairs.entries;
+      notes.push({
+        ...error("Nothing was written, because this holds several pages. Paste one page's row."),
+        refused: true
+      });
+      return [];
+    }
+  }
+  notes.push({ level: "info", text: "", table: { ...table, field } });
+  const needed = roles.flatMap((item, i) => (!item.optional && !(picks[i] >= 0) ? [item.label] : []));
+  if (needed.length) {
+    notes.push({ ...info(`Choose the column for ${needed.join(" and ")} above.`), refused: true, field: "columns" });
+    return [];
+  }
+  /** @type {{ wide: string[], empty: string[], skipped: string[] }} */
+  const left = { wide: [], empty: [], skipped: [] };
+  const out = body.flatMap((cells, index) => {
+    const shown = barred(cells);
+    if (cells.length > names.length && cells.slice(names.length).some(Boolean)) left.wide.push(shown);
+    else {
+      const picked = spec.roles.map(({ content }, i) =>
+        picks[i] >= 0 ? (content ? cells[picks[i]] : plain((raw[index][picks[i]] ?? "").trim())) || "" : ""
+      );
+      if (spec.roles.some(({ optional, blank }, i) => !optional && !blank && !picked[i])) left.empty.push(shown);
+      else if (spec.skip?.(header, cells)) left.skipped.push(picked[0]);
+      else return spec.compose(picked, notes) || [];
+    }
+    return [];
+  });
+  noteUnused(names, body, picks, notes, table.heading ? info : warn);
+  for (const [list, why] of /** @type {const} */ ([
+    ["wide", "with more cells than the first row"],
+    ["empty", "with an empty cell in a column you need"],
+    ["skipped", `left out, because ${spec.skipped}`]
+  ]))
+    if (left[list].length)
+      notes.push(
+        (list === "skipped" || out.length ? warn : error)(
+          `${rowsWord(left[list].length)} ${why}${list === "skipped" ? "" : " left out"}, such as "${left[list][0]}".`
+        )
+      );
+  return out;
+}
+
+/** @param {unknown} value @param {Spec} [spec] @param {ToolNote[]} [notes] @param {string} [field] @param {Record<string, any>} [choices] */
+export function rows(value, spec, notes = [], field = "", choices = {}) {
   /** @type {string[]} */
   const all = [];
-  let ruled = false;
+  let ruled = "";
   for (const raw of String(value ?? "")
     .replace(UNSEEN, "")
     .replace(/[^\S\t\r\n]/g, " ")
     .split(/\r\n?|\n/)) {
-    const line = raw.trim().replace(/<(https?:\/\/[^<>\s]*)>/gi, "$1");
+    const line = raw.replace(/^ +| +$/g, "").replace(/<(https?:\/\/[^<>\s]*)>/gi, "$1");
     if (/^[|:\s-]*---[|:\s-]*$/.test(line)) {
-      if (line.includes("|") && all.at(-1)?.includes("|")) {
-        if (all.filter((row) => isData(row) && row.includes("|")).length > 1) all.pop();
-        else ruled = true;
-      }
-    } else if (line) all.push(line);
+      if (line.includes("|") && all.at(-1)?.includes("|")) ruled ||= /** @type {string} */ (all.at(-1));
+    } else if (line.trim()) all.push(line);
   }
-  const data = all.filter(isData);
-  let unnamed = false;
-  for (
-    let found = 0;
-    found < 2 && columns && data.length && (columns !== FAQ_COLUMNS || all[0] === data[0]) && isHeading(data, columns);
-    found++
-  ) {
-    const [top] = data;
-    const labels = lineCells(top).filter((cell) => cell.trim());
-    notes.push(info(`"${barred(labels.map((cell) => bare(cell)))}" was read as a heading and left out.`));
-    if ((ruled && /^\|.*\|$/.test(top)) || (labels.length > 1 && !isHeading(data.slice(1), columns))) {
-      unnamed = true;
-      break;
-    }
-    all.splice(all.indexOf(top), 1);
-    data.shift();
+  if (!spec) return all.map((line) => barredLine(line.trim())).filter(Boolean);
+  const data = all.filter((line) => !/^\s*#(?![\t,|])/.test(line));
+  const read = readTable(data, spec, choices[field], bare);
+  if (read) {
+    const titles = all.filter((line) => !data.includes(line)).map((line) => line.trim());
+    return [...titles, ...tableLines(read, field, spec, notes)];
   }
-  const top = data[0] ?? "";
-  const by = /^\|.*\|$/.test(top) ? "" : [..."\t,|"].find((mark) => top.includes(mark));
-  const split = (/** @type {string} */ line, /** @type {number | undefined} */ limit = undefined) =>
-    by === "," ? csvCells(line, limit) : by ? line.split(by).map(unquote) : tableCells(line);
-  const header = split(top).map((cell) => bare(cell));
-  const labels = header.filter(Boolean);
-  const headed =
-    unnamed ||
-    (data.length > 1 &&
-      labels.length > 0 &&
-      (ruled ||
-        labels.every((name) => COLUMN.test(name)) ||
-        (labels.every((name) => name.length < 40 && !/[?:/]|\.\w/.test(name)) &&
-          labels.some((name) => columns?.some(({ names }) => names.test(name))))));
-  if (headed) all.splice(all.indexOf(top), 1);
-  const body = headed ? data.slice(1) : data;
-  /** @type {Set<string>} */
-  const left = new Set();
-  let leftAddress = false;
-  const noteLeft = () => {
-    if (left.size)
-      notes.push({
-        level: leftAddress ? "warn" : "info",
-        text: `Some columns of your paste were left out: ${[...left].join(", ")}. Check the result.`
-      });
-  };
-  let table = null;
-  const unclear = !headed && columns ? unheaded(body, columns) : "";
-  if (columns && unclear) {
-    notes.push(refusal(unclear, columns));
-    return [];
+  const top = data[0]?.trim() ?? "";
+  const label = barred(tableCells(top).map((cell) => bare(cell)));
+  if (data.length > 1 && (data[0] === ruled || isColumnName(spec.roles, label))) {
+    notes.push(info("The first line was read as a heading and left out."));
+    all.splice(all.indexOf(data[0]), 1);
   }
-  if (headed && columns && header.length > 1) {
-    const cells = body.map((line) => split(line, header.length));
-    if (columns === LANGUAGE_COLUMNS) {
-      const pairs = hreflangPairs(header, cells, left);
-      if (pairs?.mixed) {
-        notes.push(refusal("it holds several pages. Paste one page's row", columns));
-        return [];
-      }
-      if (pairs) {
-        noteLeft();
-        return pairs.entries;
-      }
-    }
-    const { picks, why } = tableColumns(header, cells, columns);
-    if (why) {
-      notes.push(refusal(why, columns));
-      return [];
-    }
-    if (picks?.some((at, i) => at >= 0 && !columns[i].optional)) table = picks;
-  }
-  const guard = columns?.[0].guard;
-  /** @type {string[]} */
-  const unfilled = [];
-  let written = 0;
-  /** @param {string} from */
-  const guarded = (from) => {
-    const fault = guard?.(bare(from));
-    if (fault) notes.push(error(fault));
-    return fault;
-  };
-  const out = all.map((line) => {
-    if (columns && isData(line)) {
-      if (table) {
-        const cells = split(line, header.length);
-        if (cells.length > 1) {
-          cells.forEach((cell, i) => {
-            if (!cell.trim() || table.includes(i)) return;
-            left.add(header[i] || `column ${i + 1}`);
-            leftAddress ||= Boolean(isPath(cell.trim()));
-          });
-          const picked = table.map((at, i) => {
-            const cell = plain((cells[at] ?? "").trim());
-            return columns[i].loose ? cell.replace(/\|/g, "-") : cell;
-          });
-          const needed = picked.filter((_, i) => !columns[i].optional);
-          const paired = columns.some((c, i) => i && !c.optional && c.ok === columns[0].ok && !c.loose);
-          if (paired ? needed.some((cell) => !cell) : !picked.some(Boolean)) {
-            unfilled.push(barred(cells));
-            return "";
-          }
-          if (guarded(picked[0])) return "";
-          written += 1;
-          return barred(picked);
-        }
-      } else {
-        const found = looseColumns(line, columns, body.length > 1);
-        if (found && (!found.piped || body.length > 1)) {
-          found.dropped.forEach((i) => left.add(`column ${i + 1}`));
-          leftAddress ||= !found.piped || found.rest.some(isPath);
-          return guarded(found.picked[0]) ? "" : barred(found.picked.map(plain));
-        }
-        if (guard && /\t|^\||^\S+,\S+$/.test(line)) {
-          const from = lineCells(line).find((cell) => isPath(bare(cell)));
-          if (from && guarded(from)) return "";
+  return all
+    .map((raw) => {
+      const line = raw.trim();
+      if (spec === REDIRECT_LIST && /\t|^\||^[^\s,]+,\S+$/.test(line)) {
+        const from = bare(/^\|/.test(line) ? tableCells(line)[0] : line.split(/[\t,]/)[0]);
+        const fault = homeFault(from);
+        if (fault) {
+          notes.push(error(fault));
+          return "";
         }
       }
-    }
-    return barredLine(line);
-  });
-  noteLeft();
-  if (unfilled.length)
-    notes.push(
-      (written ? warn : error)(
-        `${unfilled.length} row${unfilled.length === 1 ? "" : "s"} with an empty address left out, such as "${unfilled[0]}".`
-      )
-    );
-  return out.filter(Boolean);
+      return barredLine(line);
+    })
+    .filter(Boolean);
 }
 
-/** @param {unknown} value @param {Column[]} [columns] @param {ToolNote[]} [notes] @param {string} [link] */
-export function lines(value, columns, notes, link = "$2") {
-  return rows(value, columns, notes)
+/** @param {unknown} value @param {Spec} [spec] @param {ToolNote[]} [notes] @param {string} [field] @param {ToolValues} [values] @param {string} [link] */
+export function lines(value, spec, notes, field, values, link = "$2") {
+  return rows(value, spec, notes, field, /** @type {Record<string, any>} */ (values?.columns))
     .map((line) => (link === "$2" ? line : barredPair(line)))
     .map((line) => unwrap(unlink(line.replace(MARKER, ""), link)))
     .filter((line) => line && !line.startsWith("#"));
@@ -682,11 +557,14 @@ const result = ({
   unusable = false
 }) => {
   const refused = notes.some((note) => note.refused);
+  const tables = notes.flatMap((note) => note.table ?? []);
   return {
     code: refused ? "" : code,
     language,
     filename,
-    notes,
+    notes: notes.filter((note) => !note.table),
+    ...(tables.length ? { tables } : {}),
+    ...(notes.some((note) => note.field === "columns") ? { pending: true } : {}),
     preview: preview ?? null,
     ...(empty && !refused ? { empty } : {}),
     ...(unusable || refused ? { unusable: true } : {})
@@ -987,15 +865,21 @@ const ASKED = /^(?:q|question)\s*(?:\d*\s*:|\d+[.)])\s*/i;
 const ANSWERED = /^(?:a|answer)\s*(?:\d*\s*:|\d+[.)])\s*/i;
 
 /** @param {unknown} text */
-export function parseFaq(text, /** @type {ToolNote[]} */ notes = []) {
+export function parseFaq(text, /** @type {ToolNote[]} */ notes = [], /** @type {ToolValues} */ values = {}) {
   /** @type {{ q: string, a: string, also?: string }[]} */
   const entries = [];
   let paired = false;
-  const all = rows(text, FAQ_COLUMNS, notes).map((row) =>
+  const all = rows(text, FAQ_LIST, notes, "faq", /** @type {Record<string, any>} */ (values.columns)).map((row) =>
     unlink(row, "$1 ($2)").replace(/\*\*/g, "").replace(BULLET, "")
   );
   const block = all.some((line) => ASKS.test(line) || ASKED.test(line.replace(MARKER, "")));
   for (const line of all) {
+    if (line.includes(PAIR)) {
+      const [q, a] = line.split(PAIR).map((cell) => unwrap(cell.replace(MARKER, "")));
+      entries.push({ q, a });
+      paired = true;
+      continue;
+    }
     const bare = unwrap(line.replace(MARKER, ""));
     if (/^q( \| |,\s*)a$/i.test(bare)) continue;
     const last = entries.at(-1);
@@ -1098,7 +982,7 @@ export function schemaMarkup(values) {
   const image = absoluteOnly(typedImage);
   const description = prose(values.description);
   const notes = columnNotes(values.name, values.description);
-  const profiles = lines(values.sameAs, ADDRESSES, notes);
+  const profiles = lines(values.sameAs, PROFILE_LIST, notes, "sameAs", values);
   const sameAs = profiles.filter((link) => isAbsoluteUrl(link) && !listFault(link));
   let data;
   let incomplete = false;
@@ -1173,7 +1057,7 @@ export function schemaMarkup(values) {
       break;
     }
     case "FAQPage": {
-      const faq = parseFaq(values.faq, notes);
+      const faq = parseFaq(values.faq, notes, values);
       data = {
         "@type": "FAQPage",
         mainEntity: faq
@@ -1185,7 +1069,7 @@ export function schemaMarkup(values) {
           }))
       };
       if (!faq.some(({ a }) => a)) incomplete = true;
-      if (!faq.length) notes.push(error("Add at least one question and answer."));
+      if (!faq.length && !isPending(notes)) notes.push(error("Add at least one question and answer."));
       for (const { q, a, also } of faq) {
         if (!a) notes.push(error(`"${q}" has no answer and was left out.`));
         else if (!ASKS.test(q) || /^\[|\|/.test(q + a))
@@ -1205,7 +1089,7 @@ export function schemaMarkup(values) {
       break;
     }
     case "BreadcrumbList": {
-      const crumbs = lines(values.breadcrumbs, CRUMB_COLUMNS, notes, "$1 | $2")
+      const crumbs = lines(values.breadcrumbs, CRUMB_LIST, notes, "breadcrumbs", values, "$1 | $2")
         .flatMap((line) => (/\||:\/\//.test(line) ? line : line.split(/\s+[>›»]\s+/)))
         .map((line) => {
           const [crumbName, item] = splitPair(line);
@@ -1222,7 +1106,7 @@ export function schemaMarkup(values) {
         }))
       };
       if (!crumbs.some(([crumbName]) => crumbName)) incomplete = true;
-      if (crumbs.length < 2) notes.push(warn("Breadcrumbs usually have at least two levels."));
+      if (crumbs.length < 2 && !isPending(notes)) notes.push(warn("Breadcrumbs usually have at least two levels."));
       crumbs.forEach(([crumbName, item, fault], index) => {
         if (fault) notes.push(error(fault));
         else if (index < crumbs.length - 1 && !item)
@@ -1362,7 +1246,7 @@ export const AI_TRAINING_BOTS = [
 export function robotsTxt(values) {
   /** @type {ToolNote[]} */
   const notes = [];
-  const typedSitemaps = lines(values.sitemaps, ADDRESSES, notes)
+  const typedSitemaps = lines(values.sitemaps, SITEMAP_ADDRESSES, notes, "sitemaps", values)
     .map((line) => line.replace(/^sitemap\s*:\s*/i, ""))
     .filter(Boolean);
   const sitemaps = typedSitemaps.flatMap((url) => {
@@ -1374,7 +1258,7 @@ export function robotsTxt(values) {
   /** @type {{ allow: string[], disallow: string[] }} */
   const rules = { allow: [], disallow: [] };
   for (const box of /** @type {const} */ (["disallow", "allow"]))
-    for (const line of lines(values[box], PATHS, notes)) {
+    for (const line of lines(values[box], PATH_LIST, notes, box, values)) {
       const directive = /^((?:dis)?allow)(\s*:|\s)/i.exec(line);
       const list = rules[/** @type {typeof box} */ (directive?.[1].toLowerCase() ?? box)];
       const rest = line.slice(directive?.[0].length).replace(/\s#.*/, "").trim();
@@ -1408,7 +1292,7 @@ export function robotsTxt(values) {
   }
   groups.push(main.join("\n"));
   const before = notes.length;
-  const names = lines(values.customBlocked, CRAWLERS, notes, "$1");
+  const names = lines(values.customBlocked, BOT_LIST, notes, "customBlocked", values, "$1");
   const whole = notes.length === before;
   const blocked = [
     ...(values.aiSearch === "block" ? AI_SEARCH_BOTS : []),
@@ -1427,7 +1311,7 @@ export function robotsTxt(values) {
   ];
   if (blocked.length)
     groups.push(`${[...new Set(blocked)].map((bot) => `User-agent: ${bot}`).join("\n")}\nDisallow: /`);
-  if (whole && /\t|^\s*\||,.*\n.*,/m.test(String(values.customBlocked ?? "")))
+  if (whole && /^[^\n]*(\t|\|)[^\n]*$/.test(clean(values.customBlocked)))
     notes.push(warn("Every table cell was read as a crawler name. Check the list."));
   if (blockAll) notes.push(error("This blocks every search engine from the whole site. Use it only on staging sites."));
   for (const sitemap of sitemaps) if (!isAbsoluteUrl(sitemap)) notes.push(badAddress(`Sitemap "${sitemap}"`, sitemap));
@@ -1637,7 +1521,13 @@ export function llmsTxt(values) {
     sectionLinks = 0;
     sectionLeft = 0;
   };
-  for (const line of rows(values.links, LINK_COLUMNS, notes)) {
+  for (const line of rows(
+    values.links,
+    LINK_LIST,
+    notes,
+    "links",
+    /** @type {Record<string, any>} */ (values.columns)
+  )) {
     if (line.startsWith("#")) {
       const heading = line.replace(/^#+\s*/, "");
       if (!heading) continue;
@@ -1686,7 +1576,7 @@ export function llmsTxt(values) {
     );
   if (!name) notes.push(error("Add the site name. It becomes the file's only H1."));
   if (!summary) notes.push(warn("Add a one-line summary. Tools read it first."));
-  if (!linkCount) notes.push(warn("Add the pages that matter most, one per line."));
+  if (!linkCount && !isPending(notes)) notes.push(warn("Add the pages that matter most, one per line."));
   notes.push(
     info(
       "llms.txt is a proposed standard (llmstxt.org). No major AI search engine has said it reads it yet, so treat it as cheap insurance, not a ranking lever."
@@ -1771,7 +1661,7 @@ function hreflangEntry(typed, url, barred = "") {
 export function hreflang(values) {
   /** @type {ToolNote[]} */
   const notes = [];
-  const entries = lines(values.entries, LANGUAGE_COLUMNS, notes, "$1 | $2").map((line) => {
+  const entries = lines(values.entries, LANGUAGE_LIST, notes, "entries", values, "$1 | $2").map((line) => {
     const [code, url] = splitPair(line);
     return hreflangEntry(code, url, hreflangShape(line, code, url));
   });
@@ -1813,8 +1703,9 @@ export function hreflang(values) {
     notes.push(warn(`${left} language version${left === 1 ? "" : "s"} left out, so the code holds only valid tags.`));
   if (entries.length && !entries.some(({ code }) => code === "x-default"))
     notes.push(info("Add an x-default URL for visitors whose language you don't serve."));
-  if (!entries.length) notes.push(info("Add one language version per line, like en-GB | https://example.com/uk/."));
-  else if (kept.length < 2) notes.push(warn("hreflang needs at least two language versions."));
+  if (!entries.length) {
+    if (!isPending(notes)) notes.push(info("Add one language version per line, like en-GB | https://example.com/uk/."));
+  } else if (kept.length < 2) notes.push(warn("hreflang needs at least two language versions."));
   notes.push(info("Every version must list all the others and itself. Paste the same block on each page."));
   const format = values.format || "html";
   let code;
@@ -1885,8 +1776,13 @@ function withQuery(url, query) {
 }
 
 /** @param {unknown} text @param {unknown} [defaultStatus] */
-export function parseRedirects(text, defaultStatus = "301", /** @type {ToolNote[]} */ notes = []) {
-  return lines(text, REDIRECT_COLUMNS, notes).map((line) => {
+export function parseRedirects(
+  text,
+  defaultStatus = "301",
+  /** @type {ToolNote[]} */ notes = [],
+  /** @type {ToolValues} */ values = {}
+) {
+  return lines(text, REDIRECT_LIST, notes, "rules", values).map((line) => {
     const apache = /^redirect(permanent|temp)?\s+(?:(30[1278]|permanent|temp)\s+)?(?=\/)/i.exec(line);
     const rest = line.slice(apache?.[0].length).replace(/\s*([-=]+>|→|\|)\s*(?=["'“]?(\/|https?:|30[1278]\b))/g, " ");
     let parts = rest.split(/\s+/);
@@ -1966,7 +1862,9 @@ function lineProblem(platform, rule) {
     UNSAFE_REDIRECT_CHARS.test(rule.from) ||
     rule.from.includes("#")
   )
-    return `"${rule.from.includes("/") ? rule.from : rule.line}" must be a path like /old-page.${meant(rule.from)}`;
+    return slashed(rule.from) === `/${rule.from}`
+      ? `"${rule.from}" has no leading /. Write /${rule.from}.`
+      : `"${rule.from.includes("/") ? rule.from : rule.line}" must be a path like /old-page.${meant(rule.from)}`;
   if (!safeRedirectTarget(rule.to))
     return `"${rule.to}" must be a path like /new-page or an https:// address.${meant(rule.to)}`;
   return unmatchable(platform, rule);
@@ -1977,7 +1875,7 @@ export function redirects(values) {
   const platform = String(values.platform || "apache");
   /** @type {ToolNote[]} */
   const notes = [];
-  const parsed = parseRedirects(values.rules, values.status || "301", notes);
+  const parsed = parseRedirects(values.rules, values.status || "301", notes, values);
   const rules = parsed.map((rule) => redirectRule(platform, rule));
   const siteHosts = [...new Set(rules.map((rule) => rule.host).filter(Boolean))];
   const siteHost = siteHosts.length === 1 ? siteHosts[0] : "";
@@ -2103,7 +2001,7 @@ export function redirects(values) {
     .filter((rule) => !broken(bySource.get(`${rule.key}?${rule.query}`) ?? rule))
     .sort((a, b) => Number(!a.query) - Number(!b.query) || b.params.length - a.params.length);
   const left = rejected + looping.size + leadsToLoop.size;
-  if (!rules.length) notes.push(info("Add one redirect per line: /old-page /new-page"));
+  if (!rules.length && !isPending(notes)) notes.push(info("Add one redirect per line: /old-page /new-page"));
   if (left)
     notes.push(
       warn(`Left out ${left} line${left === 1 ? "" : "s"} with errors, so the file holds only working rules.`)
@@ -2240,7 +2138,7 @@ function sitemapLoc(value) {
 export function sitemapXml(values) {
   /** @type {ToolNote[]} */
   const notes = [];
-  const urls = lines(values.urls, ADDRESSES, notes);
+  const urls = lines(values.urls, SITEMAP_LIST, notes, "urls", values);
   const typed = clean(values.lastmod);
   const date = isoDate(typed);
   const lastmod = date && (!date.time || date.zone) ? date.text : "";
@@ -2280,7 +2178,7 @@ export function sitemapXml(values) {
   if (unique.length > 50000)
     notes.push(error("A sitemap holds at most 50,000 URLs. Split it and add a sitemap index."));
   if (typed && !lastmod) notes.push(error("The last-modified date must look like 2026-10-13, so it was left out."));
-  if (!urls.length) notes.push(info("Paste your page URLs, one per line."));
+  if (!urls.length && !isPending(notes)) notes.push(info("Paste your page URLs, one per line."));
   notes.push(
     info(
       "Google ignores <priority> and <changefreq>, so this file leaves them out. An accurate <lastmod> is what it uses."
@@ -2493,7 +2391,7 @@ function domainEntry(typed) {
 export function disavow(values) {
   /** @type {ToolNote[]} */
   const notes = [];
-  const typedLines = lines(values.entries, DISAVOWED, notes);
+  const typedLines = lines(values.entries, DISAVOW_LIST, notes, "entries", values);
   const empty = !typedLines.length;
   const out = [];
   const seen = new Set();
@@ -2521,7 +2419,7 @@ export function disavow(values) {
     notes.push(...addressNotes([entry.replace(/^domain:/, "https://")], false));
   }
   const comment = clean(values.note);
-  if (empty) notes.push(info("Paste the links or domains to disavow, one per line."));
+  if (empty && !isPending(notes)) notes.push(info("Paste the links or domains to disavow, one per line."));
   notes.push(
     warn(
       "Google says most sites never need a disavow file and it can hurt if used wrongly. Use it only for links you were paid for or warned about."

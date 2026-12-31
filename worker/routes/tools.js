@@ -39,12 +39,21 @@ const TOOLS_STYLE = `
       .tool-field label { color: var(--ink); font-size: 14px; font-weight: 500; }
       .tool-field .field { width: 100%; }
       .tool-textarea { font-family: var(--font-mono); font-size: 14px; line-height: 1.55; min-height: 0; padding: 12px 14px; resize: vertical; }
-      .tool-textarea.is-prose { font-family: inherit; font-size: 16px; max-height: 32em; }
+      .tool-textarea.is-prose { field-sizing: content; font-family: inherit; font-size: 16px; max-height: 32em; min-height: calc(var(--rows, 5) * 1.55em + 26px); width: 100%; }
       @media (pointer: coarse) { .tool-textarea { font-size: 16px; } }
       .tool-textarea.is-lines { overflow-x: auto; overflow-wrap: normal; white-space: pre; }
       :root:not(.js) :is(.tool-panel-head .actions, .tool-code-actions, [data-reset-checklist]) { display: none; }
       :root:not(.js) .tool-run [data-tool-run] { display: none !important; }
       .tool-help { color: var(--ink-muted); font-size: 13px; line-height: 1.45; }
+      .column-picker { border: 1px solid var(--line); border-radius: var(--radius-lg); margin: 0 0 16px; min-width: 0; padding: 12px 14px; }
+      .column-picker legend { color: var(--ink); font-size: 14px; font-weight: 600; padding: 0 4px; }
+      .column-picker p { margin: 0 0 10px; }
+      .column-picker-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+      .column-picker-grid .tool-field { align-content: start; }
+      .column-picker .field { max-width: 100%; min-width: 0; }
+      .column-picker .tool-help { overflow-wrap: anywhere; }
+      .column-picker-heading { align-items: center; cursor: pointer; display: flex; font-size: 14px; gap: 10px; margin-top: 8px; min-height: 44px; }
+      .column-picker-heading input { accent-color: var(--accent-strong); flex: none; height: 18px; width: 18px; }
       .tool-status { align-items: center; color: var(--success); display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; margin: 0 0 14px; }
       .tool-status::before { background: currentColor; border-radius: 50%; content: ""; height: 7px; width: 7px; }
       .tool-status.has-errors { color: var(--error); }
@@ -134,6 +143,9 @@ const TOOLS_STYLE = `
       .checklist-progress { align-items: center; background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 16px 20px; position: sticky; top: calc(var(--header-height) + 8px); z-index: 2; }
       .checklist-progress p { margin: 0; }
       .checklist-bar { background: var(--surface-sunken); border-radius: 999px; flex: 1 1 160px; height: 8px; overflow: hidden; }
+      .checklist-undo { flex-basis: 100%; font-size: 14px; margin: 0; }
+      .checklist-undo:empty { display: none; }
+      .checklist-undo button { margin-inline-start: 8px; }
       .checklist-bar span { background: var(--accent-strong); display: block; height: 100%; transition: width var(--duration) var(--ease-out); width: 0; }
       .checklist-group { background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-lg); margin: 0; min-width: 0; padding: 8px 20px 12px; }
       .checklist-group legend { color: var(--ink); float: left; font-size: 17px; font-weight: 600; margin: 12px 0 8px; width: 100%; }

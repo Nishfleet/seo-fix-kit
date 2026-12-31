@@ -12,7 +12,7 @@ import { isFieldVisible } from "./catalog.js";
 /** @typedef {import("./catalog.js").ToolField} Field */
 /** @typedef {{ slug: string, title: string, description: string, live?: unknown, fields: Field[] }} Tool */
 /** @typedef {{ empty?: boolean, unusable?: boolean, notes: Note[], code?: string, filename?: string, language?: string,
- *   countsTips?: boolean, checked?: boolean, unreached?: boolean, preview?: Preview | null }} ToolResult */
+ *   countsTips?: boolean, checked?: boolean, unreached?: boolean, pending?: boolean, preview?: Preview | null }} ToolResult */
 /** @typedef {import("./generators.js").TextMeasure} Measure */
 
 /** @param {unknown} value */
@@ -38,7 +38,7 @@ function fieldControl(field, value, id) {
   if (field.type === "textarea") {
     const prose = /^(description|summary|text|faq)$/.test(field.name) ? " is-prose" : "";
     const lines = field.lines ? " is-lines" : "";
-    return `<textarea class="field tool-textarea${prose}${lines}"${lines ? ' wrap="off"' : ""} ${common} rows="${field.rows ?? 5}" spellcheck="false">${esc(value)}</textarea>`;
+    return `<textarea class="field tool-textarea${prose}${lines}"${lines ? ' wrap="off"' : ""} ${common} rows="${field.rows ?? 5}"${prose ? ` style="--rows:${field.rows ?? 5}"` : ""} spellcheck="false">${esc(value)}</textarea>`;
   }
   if (field.type === "select") {
     const options = /** @type {NonNullable<Field["options"]>} */ (field.options)
@@ -253,23 +253,25 @@ export function renderOutput(result, { measure = estimateTextWidth, countTips = 
     ? "Couldn’t check that address"
     : failedRun
       ? "The check didn’t run"
-      : empty
-        ? "Waiting for input"
-        : errors
-          ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
-          : warnings
-            ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
-            : waiting
-              ? "Ready to check"
-              : tips
-                ? `${tips} tip${tips === 1 ? "" : "s"}`
-                : result.checked
-                  ? "Checked"
-                  : "Ready to use";
+      : errors
+        ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
+        : result.pending
+          ? "Choose your columns"
+          : empty
+            ? "Waiting for input"
+            : warnings
+              ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
+              : waiting
+                ? "Ready to check"
+                : tips
+                  ? `${tips} tip${tips === 1 ? "" : "s"}`
+                  : result.checked
+                    ? "Checked"
+                    : "Ready to use";
   const notes = renderNotes(result.notes, empty);
-  const lead = !empty && (failedRun || errors || warnings);
+  const lead = errors || (!empty && (failedRun || warnings));
   const preview = empty && result.preview?.kind === "verdict" ? null : result.preview;
-  return `<p class="tool-status${failedRun || result.unreached ? " is-failed" : empty || waiting ? " is-waiting" : errors ? " has-errors" : ""}">${esc(status)}</p>
+  return `<p class="tool-status${failedRun || result.unreached ? " is-failed" : errors ? " has-errors" : empty || waiting || result.pending ? " is-waiting" : ""}">${esc(status)}</p>
         ${lead ? notes : ""}
         ${renderPreview(preview, measure)}
         ${code}

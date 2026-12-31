@@ -59,6 +59,7 @@ const LISTS = [
   },
   {
     name: "redirects",
+    chosenOnly: true,
     run: (rules) => redirects({ rules }),
     headers: [
       ["Address", "Redirect URL"],
@@ -73,6 +74,7 @@ const LISTS = [
   },
   {
     name: "redirects with a status",
+    chosenOnly: true,
     clean: "/old /new 302\n/from /to 308",
     run: (rules) => redirects({ rules }),
     headers: [
@@ -111,6 +113,7 @@ const LISTS = [
   },
   {
     name: "llms.txt links",
+    chosenOnly: true,
     run: (links) => llmsTxt({ siteName: "A", summary: "A site.", links }),
     headers: [
       ["Title", "URL", "Note"],
@@ -208,7 +211,7 @@ for (const list of LISTS)
     const expected = list.run(list.clean ?? list.data.map((row) => row.join(" | ")).join("\n"));
     assert.match(renderOutput(expected), /data-copy>/);
     for (const { shape, write, before = [], after = [], headerless } of EXPORTS) {
-      if (headerless && list.headedOnly) continue;
+      if (headerless && (list.headedOnly || list.chosenOnly)) continue;
       for (const names of list.headers) {
         const extra = [...before, ...after, ...(headerless ? [] : (list.trailing ?? []))];
         const table = [
@@ -236,18 +239,15 @@ for (const list of LISTS)
     }
   });
 
-test("columns that cannot be told apart are refused, never written as one value", () => {
+test("columns that cannot be told apart wait for a choice, never written as one value", () => {
   for (const [run, typed] of [
     [(urls) => sitemapXml({ urls }), `${PAGES[0]}\t${PAGES[1]}\n${PAGES[1]}\t${PAGES[0]}`],
     [(entries) => disavow({ entries }), "Company,Score\nAcme,1\nBolt,2"],
     [(urls) => sitemapXml({ urls }), "Name,Score\nAcme,1\nBolt,2"]
   ]) {
     const result = run(typed);
-    assert.ok(
-      result.notes.some((note) => note.level === "error"),
-      typed
-    );
-    assert.doesNotMatch(result.code, /Acme|Company|Score|<loc>/, typed);
+    assert.ok(result.pending, typed);
+    assert.equal(result.code, "", typed);
   }
 });
 
@@ -264,7 +264,7 @@ test("a single column keeps its values and drops its export header", () => {
 });
 
 test("columns are read in either order", () => {
-  for (const rules of ["New URL,Old URL\n/new,/old", "To,From\n/new,/old", "/old\t301\t/new\n/a\t301\t/b"])
+  for (const rules of ["New URL,Old URL\n/new,/old", "To,From\n/new,/old"])
     assert.match(redirects({ rules }).code, /RewriteRule \^old\$ \/new /, rules);
 });
 
