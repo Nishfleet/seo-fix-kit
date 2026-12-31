@@ -8,7 +8,6 @@ import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath } from "../pa
 import { PageHeader } from "./AppShell.jsx";
 import { SkeletonRows } from "./AppStates.jsx";
 import { Unseen } from "./Unseen.jsx";
-import "../design/audit-form-new.css";
 
 const bar = (className, key) => <span aria-hidden="true" className={`nl-loading-bar ${className}`} key={key} />;
 const bars = (count, className) => Array.from({ length: count }, (_, index) => bar(className, index));

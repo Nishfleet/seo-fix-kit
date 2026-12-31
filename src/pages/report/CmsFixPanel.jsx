@@ -540,7 +540,8 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
             </>
           ) : rerunStatus === "completed" ? (
             <>
-              {fixed} of {application.rerun.issues.length} problems fixed
+              {fixed} of {application.rerun.issues.length}{" "}
+              {application.rerun.issues.length === 1 ? "problem" : "problems"} fixed
             </>
           ) : (
             RERUN_WAITING[rerunStatus]

@@ -1,3 +1,4 @@
+import "../../app.css";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -6,7 +7,6 @@ import { shortDate } from "../../lib/look-date.js";
 import { scoreDraft } from "../../../shared/content-score.js";
 import { BriefNotes, BriefPlan, LiveScore } from "../report/BriefScore.jsx";
 import { DraftConflict, DraftVersions } from "../report/DraftVersions.jsx";
-import "../../app.css";
 import { formatDay } from "../../lib/format.js";
 import { useNewLook } from "../../lib/new-look.js";
 import "./brief-new.css";

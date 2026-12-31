@@ -309,7 +309,7 @@
       const refused = { email: "signedIn" in form.dataset ? null : email, message }[payload.field];
       if (!response.ok && refused) {
         status.textContent = "";
-        fieldError(refused, payload.error);
+        fieldError(refused, refused === email && email.value ? "Enter a full email address." : payload.error);
         refused.focus();
         return;
       }

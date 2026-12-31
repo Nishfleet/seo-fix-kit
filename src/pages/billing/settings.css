@@ -76,7 +76,8 @@
   padding: 12px 0;
 }
 
-.settings-list li span:not(.confirm-inline) {
+/* Stacks a row's words. It weighs no more than the bare elements, so a row or tag that lays itself out by class wins. */
+:where(.settings-list) li span:where(:not(.confirm-inline)) {
   display: grid;
   gap: 2px;
   min-width: 0;

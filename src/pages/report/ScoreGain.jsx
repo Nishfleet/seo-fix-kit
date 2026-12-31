@@ -1,7 +1,10 @@
 export function ScoreGain({ fix }) {
   const pages = fix.sameIssueCount > 1 ? ` on all ${fix.sameIssueCount} pages` : "";
   return (
-    <small className="score-gain" title={`About +${fix.scoreGain} points once fixed${pages}`}>
+    <small
+      className="score-gain"
+      title={`About +${fix.scoreGain} ${fix.scoreGain === 1 ? "point" : "points"} once fixed${pages}`}
+    >
       +{fix.scoreGain} pts{pages ? <> · {fix.sameIssueCount} pages</> : ""}
     </small>
   );
@@ -12,7 +15,7 @@ export function SearchValue({ fix }) {
   if (!value || !(value.clicks || value.keyEvents)) return null;
   const parts = [
     value.keyEvents ? `${value.keyEvents.toLocaleString("en-US")} conversions` : "",
-    value.clicks ? `${value.clicks.toLocaleString("en-US")} clicks` : ""
+    value.clicks ? `${value.clicks.toLocaleString("en-US")} ${value.clicks === 1 ? "click" : "clicks"}` : ""
   ].filter(Boolean);
   const where =
     value.scope === "site" ? "across the site" : value.scope === "pages" ? "on these pages" : "on this page";

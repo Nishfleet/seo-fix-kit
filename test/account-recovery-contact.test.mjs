@@ -789,5 +789,15 @@ test("a refused recovery request keeps both addresses and marks the one that is 
   );
   assert.match(input("recovery-account"), new RegExp(`value="${OWNER}"`));
   assert.doesNotMatch(input("recovery-account"), /aria-invalid/);
-  assert.match(refused.text, /<p role="alert" id="recovery-error">/);
+  assert.match(
+    refused.text,
+    /<p role="alert" id="recovery-error" class="field-error">Enter two full email addresses\./
+  );
+});
+
+test("a recovery request with an address left empty says both are needed", async () => {
+  const { env } = world();
+  const refused = await call(env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: " " } });
+  assert.equal(refused.status, 400);
+  assert.match(refused.text, /Enter both email addresses\./);
 });

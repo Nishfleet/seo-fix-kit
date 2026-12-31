@@ -8771,3 +8771,24 @@
     padding-block: calc(23px - 0.6em);
   }
 }
+
+/* API reference menu bar: "All endpoints" stays on one line, and the narrowest phones close up the gaps so the current
+   group's name fits beside it. */
+:root[data-look="new"] body[data-site-header] main .side-api .api-jump > summary {
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump > summary {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+}
+
+/* Blog cards in a row share their tracks, so dates, titles and summaries line up whatever each guide list holds. */
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main .post-grid > .post-row:not(:first-child) {
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+  }
+}

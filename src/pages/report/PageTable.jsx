@@ -21,9 +21,10 @@ function inlinksLabel(page) {
 
 function inlinksTitle(page) {
   if (page.inlinks == null) return "";
+  const linking = page.inlinks === 1 ? "1 page links here" : `${page.inlinks} pages link here`;
   return page.contentInlinks == null
-    ? `${page.inlinks} pages link here`
-    : `${page.inlinks} pages link here, ${page.contentInlinks} from their main text rather than menus or footers`;
+    ? linking
+    : `${linking}, ${page.contentInlinks} from their main text rather than menus or footers`;
 }
 
 function indexableLabel(page) {
@@ -372,7 +373,7 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
       </div>
       {paged && (
         <div className="page-table-footer">
-          <span aria-live="polite">{`${formatCount(first + 1)}–${formatCount(first + rows.length)} of ${formatCount(pages.length)} pages`}</span>
+          <span aria-live="polite">{`${formatCount(first + 1)}–${formatCount(first + rows.length)} of ${formatCount(pages.length)} ${pages.length === 1 ? "page" : "pages"}`}</span>
           <span className="page-table-pager">
             <BusyButton
               className="app-button-secondary"

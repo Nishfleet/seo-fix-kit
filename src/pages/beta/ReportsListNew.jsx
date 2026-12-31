@@ -499,9 +499,9 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                           {!pageRows.length
                             ? reportPages.isFetchingNextPage
                               ? "Loading…"
-                              : `0 of ${count(total)} reports`
+                              : `0 of ${count(total)} ${total === 1 ? "report" : "reports"}`
                             : words && listed <= PAGE_SIZE
-                              ? `${count(shown.length)} of ${count(total)} reports`
+                              ? `${count(shown.length)} of ${count(total)} ${total === 1 ? "report" : "reports"}`
                               : `${count(first + 1)} – ${count(first + pageRows.length)} of ${count(listed)} ${words ? "matching reports" : "reports"}`}
                         </span>
                         {listed > PAGE_SIZE && (

@@ -259,6 +259,8 @@ test("proof routes: locked without the Fix Pack; paid owners save goals and star
   const proof = await (await paid.call("GET", "/proof")).json();
   assert.equal(proof.connected, false);
   assert.equal(proof.goals[0].target, 500);
+  assert.equal(proof.goals[0].current, null, "no Search Console, so no click count");
+  assert.equal(proof.goals[0].percent, null);
   assert.equal(proof.splitTests[0].status, "running");
   assert.equal((await paid.call("POST", `/split-tests/${body.splitTest.id}/end`)).status, 200);
   assert.equal((await paid.call("POST", `/split-tests/${body.splitTest.id}/end`)).status, 404);

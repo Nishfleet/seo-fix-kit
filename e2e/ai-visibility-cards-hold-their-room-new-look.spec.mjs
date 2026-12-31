@@ -61,7 +61,7 @@ test("on a wide screen the cards stay put when a workspace's AI visibility loads
   }
 });
 
-test("Who gets named with no brand named ends below its button, with no blank room held, and loads that tall", async ({
+test("Who gets named with no brand named takes the room of the brand shares, stored or not, so it loads that tall", async ({
   page,
   request,
   isMobile
@@ -69,26 +69,36 @@ test("Who gets named with no brand named ends below its button, with no blank ro
   test.skip(isMobile, "the empty state fits one line only on a wide screen");
   await unnamedSite(page, request, testInfo, "aiv-wide-named");
   const card = page.locator(".aiv-nl .nl-cols-main .nl-card");
-  const below = () =>
-    card.evaluate((node) => {
-      const button = [...node.querySelectorAll("button")].find((item) => item.textContent === "See what to do");
-      return node.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom;
-    });
-  const gaps = {};
   for (const width of [1440, 1710]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/beta/ai-visibility?look=new");
     await expect(card.getByRole("button", { name: "See what to do" })).toBeVisible();
     await page.waitForLoadState("networkidle");
-    gaps[width] = await below();
-  }
-  expect.soft(Math.abs(gaps[1710] - gaps[1440]), "blank room below the button").toBeLessThanOrEqual(2);
+    const drawn = await box(card);
+    const [above, below] = await card.locator(".aiv-nl-named").evaluate((section) => {
+      const head = section.querySelector(".nl-card-head").getBoundingClientRect();
+      const empty = section.querySelector(".app-empty-state").getBoundingClientRect();
+      return [empty.top - head.bottom, section.getBoundingClientRect().bottom - empty.bottom];
+    });
+    expect.soft(Math.abs(above - below), `empty state centred at ${width}`).toBeLessThanOrEqual(2);
 
-  const drawn = await box(card);
-  const release = await holdData(page);
-  await page.reload();
-  const stand = page.getByRole("status", { name: "Loading AI visibility" }).locator(".aiv-nl-loading-card").first();
-  await expect(stand).toBeVisible();
-  expect(Math.abs((await box(stand)).height - drawn.height), "placeholder height").toBeLessThanOrEqual(3);
-  await release();
+    for (const stored of ["as last drawn", "nothing stored"]) {
+      await page.goto("/robots.txt");
+      if (stored === "nothing stored")
+        await page.evaluate(() => {
+          for (const key of Object.keys(localStorage))
+            if (/^seofixkit_aiv_shape:.*:(named|heights)$/.test(key)) localStorage.removeItem(key);
+        });
+      const release = await holdData(page);
+      await page.goto("/beta/ai-visibility?look=new");
+      const stand = page.getByRole("status", { name: "Loading AI visibility" }).locator(".aiv-nl-loading-card").first();
+      await expect(stand).toBeVisible();
+      expect
+        .soft(Math.abs((await box(stand)).height - drawn.height), `placeholder at ${width}, ${stored}`)
+        .toBeLessThanOrEqual(3);
+      await release();
+      await expect(card.getByRole("button", { name: "See what to do" })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+    }
+  }
 });

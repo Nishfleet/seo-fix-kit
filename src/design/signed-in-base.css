@@ -1,0 +1,4 @@
+/* The signed-in app's base styles, inlined into its own stylesheet ahead of everything that overrides them. Importing
+   app.css directly would let the bundler give it a stylesheet of its own, since the shared brief page imports it too,
+   and the order the two load in would then follow how the JavaScript happens to be split. */
+@import "../app.css";
