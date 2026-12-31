@@ -8660,7 +8660,11 @@
     max-width: none;
   }
 
-  :root[data-look="new"] body[data-site-header] main > section.prompt-connect > p {
+  :root[data-look="new"] body[data-site-header] main > section.band.prompt-connect > h2 {
+    grid-row: 1;
+  }
+
+  :root[data-look="new"] body[data-site-header] main > section.band.prompt-connect > p {
     grid-column: 2;
     grid-row: 1;
     margin: 0;

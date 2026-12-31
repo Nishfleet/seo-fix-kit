@@ -7,6 +7,12 @@
       "since": 1
     },
     {
+      "id": "a-category-on-your-google-profile-has-no-matching-page-on-your-s",
+      "title": "A category on your Google profile has no matching page on your site",
+      "since": 1,
+      "aliases": ["… categories on your Google profile have no matching page on your site"]
+    },
+    {
       "id": "a-deadline-on-the-page-has-already-passed",
       "title": "A deadline on the page has already passed",
       "since": 1
@@ -22,9 +28,33 @@
       "since": 1
     },
     {
+      "id": "a-rival-is-gaining-google-reviews-faster-than-you",
+      "title": "A rival is gaining Google reviews faster than you",
+      "since": 1,
+      "aliases": ["… rivals are gaining Google reviews faster than you"]
+    },
+    {
       "id": "a-section-looks-like-third-party-content-hosted-for-your-ranking",
       "title": "A section looks like third-party content hosted for your rankings",
       "since": 1
+    },
+    {
+      "id": "a-service-in-town-page-is-missing-what-converts-local-visitors",
+      "title": "A service-in-town page is missing what converts local visitors",
+      "since": 1,
+      "aliases": ["… service-in-town pages are missing what converts local visitors"]
+    },
+    {
+      "id": "a-service-page-asks-only-for-a-call-or-a-free-consultation",
+      "title": "A service page asks only for a call or a free consultation",
+      "since": 1,
+      "aliases": ["… service pages ask only for a call or a free consultation"]
+    },
+    {
+      "id": "a-service-page-has-no-matching-category-on-your-google-profile",
+      "title": "A service page has no matching category on your Google profile",
+      "since": 1,
+      "aliases": ["… service pages have no matching category on your Google profile"]
     },
     {
       "id": "accessibility-accesskey-attribute-value-should-be-unique",
@@ -1104,11 +1134,6 @@
     {
       "id": "fake-googlebot-traffic",
       "title": "Fake Googlebot traffic",
-      "since": 1
-    },
-    {
-      "id": "faster-length-1-a-rival-is",
-      "title": "${faster.length === 1 ? \"A rival is\" :",
       "since": 1
     },
     {
@@ -2877,18 +2902,8 @@
       "since": 1
     },
     {
-      "id": "uncovered-length-1-a-service-page-has",
-      "title": "${uncovered.length === 1 ? \"A service page has\" :",
-      "since": 1
-    },
-    {
       "id": "unknown-urls-return-200-instead-of-404-soft-404",
       "title": "Unknown URLs return 200 instead of 404 (soft 404)",
-      "since": 1
-    },
-    {
-      "id": "unmatched-length-1-a-category",
-      "title": "${unmatched.length === 1 ? \"A category\" :",
       "since": 1
     },
     {
@@ -2964,16 +2979,6 @@
     {
       "id": "visitors-from-google-are-redirected-to-another-site",
       "title": "Visitors from Google are redirected to another site",
-      "since": 1
-    },
-    {
-      "id": "weak-length-1-a-service-in-town-page-is",
-      "title": "${weak.length === 1 ? \"A service-in-town page is\" :",
-      "since": 1
-    },
-    {
-      "id": "weak-length-1-a-service-page-asks",
-      "title": "${weak.length === 1 ? \"A service page asks\" :",
       "since": 1
     },
     {

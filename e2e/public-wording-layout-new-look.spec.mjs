@@ -79,3 +79,16 @@ test("on a wide screen the prompt library's rows run to the page's right edge", 
   await expect.poll(async () => (await gaps()).every((gap) => gap.short <= 1 && gap.beside)).toBe(true);
   expect((await gaps()).length).toBeGreaterThan(3);
 });
+
+test("on a wide screen the prompt library's connect heading sits beside its instructions", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ai-prompts?look=new");
+  await page.evaluate(() => document.fonts.ready);
+  const places = () =>
+    page.locator("main .prompt-connect").evaluate((section) => {
+      const heading = section.querySelector("h2").getBoundingClientRect();
+      const text = section.querySelector("p").getBoundingClientRect();
+      return { level: Math.abs(Math.round(text.top - heading.top)) <= 12, beside: text.left >= heading.right };
+    });
+  await expect.poll(places).toEqual({ level: true, beside: true });
+});
