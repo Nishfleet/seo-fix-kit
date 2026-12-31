@@ -10,7 +10,6 @@ import { NEW_LOOK_HEAD_SCRIPT } from "../../lib/new-look.js";
 /** @typedef {{ title?: string, text?: string, primary?: CtaLink, secondary?: CtaLink | null }} CtaOptions */
 /** @typedef {{ q: string, a: string }} FaqItem */
 
-export const SOCIAL_IMAGE_PATH = "/og-image.png";
 export const SOCIAL_IMAGE_WIDTH = 1200;
 export const SOCIAL_IMAGE_HEIGHT = 630;
 

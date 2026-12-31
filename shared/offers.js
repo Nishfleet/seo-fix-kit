@@ -331,12 +331,6 @@ const hasFixFileSubscription = (entitlements = []) =>
     (row) => FIX_FILE_SUBSCRIPTION_OFFERS.includes(String(row.offer_key || row.offerKey)) && row.status === "active"
   );
 
-/** @param {{ checkoutLive?: boolean, entitlementStatus?: string }[]} [offers]
- * @returns {{ checkoutLive?: boolean, entitlementStatus?: string }[]}
- */
-const sellableOffers = (offers = []) =>
-  offers.filter((offer) => offer.checkoutLive || offer.entitlementStatus === "active");
-
 /** @param {unknown} value
  * @returns {Record<string, number>}
  */
@@ -371,6 +365,5 @@ export {
   offerCatalog,
   monitoringAccessFromEntitlements,
   planListPriceLabel,
-  repairSprintEligibilityFromProposals,
-  sellableOffers
+  repairSprintEligibilityFromProposals
 };

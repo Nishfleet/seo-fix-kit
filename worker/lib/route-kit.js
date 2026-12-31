@@ -47,10 +47,6 @@ export function textResponse(body, contentType, extraHeaders = {}) {
   return new Response(body, { headers: secureHeaders({ "content-type": contentType, ...defaults, ...extraHeaders }) });
 }
 
-export function htmlPage(render) {
-  return (c) => textResponse(render(originOf(c)), "text/html; charset=utf-8");
-}
-
 const IMMUTABLE_ASSET = /^\/assets\//;
 const LONG_LIVED_ASSET = /^\/fonts\/|\.(?:png|webp|jpe?g|svg|ico|avif|woff2)$/;
 const SHORT_LIVED_ASSET = /\.(?:css|js|txt|xml|json|webmanifest)$/;

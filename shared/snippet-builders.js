@@ -2,7 +2,6 @@ import { detectLanguage } from "./technical-rules.js";
 
 /** @typedef {import("./audit/types").SnippetFacts} SnippetFacts */
 
-export const PLACEHOLDER_VALUE = /^\[[^\]]+\]$/;
 export const DESCRIPTION_PLACEHOLDER =
   "[Describe this page in 120 to 155 characters: what it offers and who it is for]";
 export const TITLE_PLACEHOLDER = "[Name what this page offers in about 50 to 60 characters]";

@@ -25,11 +25,6 @@ export interface PrecheckResult {
   error?: string;
 }
 
-export interface AfterApplyResult {
-  ok: boolean;
-  published: boolean;
-}
-
 /** @description A stored CMS connection: meta is public settings, credentials are the decrypted secrets. */
 export interface PlatformConnection<Meta, Credentials> {
   id?: string | number | null;

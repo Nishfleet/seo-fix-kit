@@ -1,5 +1,5 @@
 import { headWithJsonLd, jsonLdFromHead, nullable } from "./head-html.js";
-import { ALT_PREFIX, altSource, comparableHost, imageSrcKey, isAltKey, versionConflict } from "./ops.js";
+import { ALT_PREFIX, altSource, imageSrcKey, isAltKey, versionConflict } from "./ops.js";
 
 /** @typedef {import("./types").FixRequest} FixRequest */
 /** @typedef {import("./types").StatusError} StatusError */
@@ -117,11 +117,6 @@ export async function ghostJson(request, connection, method, path, body = undefi
     throw error;
   }
   return data;
-}
-
-/** @param {{ url?: string } | null} [site] */
-export function ghostSiteHost(site = {}) {
-  return comparableHost(site?.url || "");
 }
 
 /** @param {GhostResponse | null} data
