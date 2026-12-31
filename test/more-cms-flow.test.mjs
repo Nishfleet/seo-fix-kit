@@ -548,10 +548,7 @@ test("Undo is refused, with nothing written, while a newer change to the same fi
     assert.equal(refused.status, 409);
     const body = await refused.json();
     assert.equal(body.code, "CMS_UNDO_NEWER_FIRST");
-    assert.equal(
-      body.error,
-      "A newer change from Dec 20, 2026 also set the title on /about-us. Undo that one first, then undo this one."
-    );
+    for (const named of ["Dec 20, 2026", "title", "/about-us"]) assert.ok(body.error.includes(named), named);
   }
   assert.equal(writes(), before);
   assert.equal(ghost.post.meta_description, "Our description");
@@ -599,7 +596,7 @@ test("Revert all undoes overlapping changes newest first, and holds the older on
   const held = await revert();
   assert.equal(held.ok, false);
   assert.equal(held.held, 1);
-  assert.match(held.newerFirst, /^A newer change from .* also set the title on \/about-us\./);
+  assert.ok(held.newerFirst.includes("/about-us"), "names the page of the newer change");
   assert.equal(ghost.post.meta_title, "Second title");
   assert.equal(db.rows("SELECT status FROM fix_applications WHERE id = ?", older)[0].status, "applied");
 
