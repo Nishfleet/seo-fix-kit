@@ -164,7 +164,6 @@ GET /api/channels/etsy/audit <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /ap
 GET /api/connect/:provider/callback <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/connect/:provider/callback
 GET /api/developer <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/developer
 GET /api/developer/webhooks/:id/deliveries <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/developer/webhooks/:id/deliveries
-GET /api/edge-check <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/edge-check
 GET /api/extension/page <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/extension/page
 GET /api/feeds/:token/:view <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/feeds/:token/:view
 GET /api/fix-connections <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/fix-connections
