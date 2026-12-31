@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, use, useEffect, useRef, useState } from "react";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
 import { lazyRetry } from "../../lib/lazy-retry.js";
+import { developerPanel, preloadDeveloperPanel } from "../../lib/developer-panel.js";
 import { guardRepeatSubmits } from "../../lib/submit-guard.js";
 import { OfflineNotice } from "../../components/OfflineNotice.jsx";
 import { Toaster } from "../../components/Toaster.jsx";
@@ -15,6 +16,7 @@ import { apiFetch, apiRequest, isAbortError, SIGNED_OUT_EVENT } from "../../api.
 import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { AuditFormShape, LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
+import { SkeletonRows } from "../../components/AppStates.jsx";
 import { loadErrorText } from "../../lib/load-error.js";
 import { pageStartedAt, reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
@@ -48,7 +50,7 @@ import {
   delay,
   loadAdmin
 } from "../../lib/requests.js";
-import { DeveloperApiPanel, ReportsPage } from "./CustomerDashboard.jsx";
+import { ReportsPage } from "./CustomerDashboard.jsx";
 import { Overview } from "./HomePage.jsx";
 import { SitesPage } from "./SitesPage.jsx";
 import { siteHostFromPath, sitePath, wantsNewAccount } from "../../lib/site-paths.js";
@@ -106,6 +108,8 @@ const SocialLeadsCard = lazyRetry(() =>
 const AiVisibilityPage = lazyRetry(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
 );
+
+const DeveloperApiPanel = developerPanel.Component;
 
 const awaitingData = new Promise(() => {});
 
@@ -403,6 +407,12 @@ export function BetaApp() {
 
   useEffect(() => {
     if (isAuthed) registerAppWorker();
+  }, [isAuthed]);
+
+  useEffect(() => {
+    if (!isAuthed) return;
+    if (window.requestIdleCallback) window.requestIdleCallback(preloadDeveloperPanel);
+    else preloadDeveloperPanel();
   }, [isAuthed]);
 
   useEffect(() => {
@@ -1135,28 +1145,30 @@ export function BetaApp() {
     return shell(
       <div className={newLookOn() ? "app-page nl-page settings-page" : "app-page settings-page"}>
         <PageHeader title="Developers" />
-        <DeveloperApiPanel
-          apiTokenSecret={apiTokenSecret}
-          developerData={developerData}
-          developerMessage={developerMessage}
-          developerStatus={developerStatus}
-          loadError={developerQuery.isError ? loadErrorText(developerQuery.error) : ""}
-          loading={developerQuery.isLoading}
-          onApiTokenCapSave={saveApiTokenCap}
-          onApiTokenCreate={createApiToken}
-          onApiTokenRevoke={revokeApiToken}
-          onRetry={() => developerQuery.refetch()}
-          onWebhookCreate={createWebhook}
-          onWebhookRevoke={revokeWebhook}
-          onWebhookUpdate={updateWebhook}
-          onWebhookSitesChange={setWebhookSites}
-          onWebhookRotate={rotateWebhookSecret}
-          onWebhookUrlChange={setWebhookUrl}
-          webhookSecret={webhookSecret}
-          webhookSiteOptions={webhookSiteChoices(accountData)}
-          webhookSites={webhookSites}
-          webhookUrl={webhookUrl}
-        />
+        <Suspense fallback={<SkeletonRows rows={2} label="Loading developer settings" />}>
+          <DeveloperApiPanel
+            apiTokenSecret={apiTokenSecret}
+            developerData={developerData}
+            developerMessage={developerMessage}
+            developerStatus={developerStatus}
+            loadError={developerQuery.isError ? loadErrorText(developerQuery.error) : ""}
+            loading={developerQuery.isLoading}
+            onApiTokenCapSave={saveApiTokenCap}
+            onApiTokenCreate={createApiToken}
+            onApiTokenRevoke={revokeApiToken}
+            onRetry={() => developerQuery.refetch()}
+            onWebhookCreate={createWebhook}
+            onWebhookRevoke={revokeWebhook}
+            onWebhookUpdate={updateWebhook}
+            onWebhookSitesChange={setWebhookSites}
+            onWebhookRotate={rotateWebhookSecret}
+            onWebhookUrlChange={setWebhookUrl}
+            webhookSecret={webhookSecret}
+            webhookSiteOptions={webhookSiteChoices(accountData)}
+            webhookSites={webhookSites}
+            webhookUrl={webhookUrl}
+          />
+        </Suspense>
       </div>
     );
   }
