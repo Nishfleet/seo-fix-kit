@@ -136,3 +136,18 @@ test("reports are stamped with the rule set and scoring method, and findings wit
     corpus.close();
   }
 });
+
+test("a finding that counts what it found has the same rule id for one and for several", () => {
+  for (const [one, several] of [
+    ["A service page has no matching category", "3 service pages have no matching category"],
+    ["A category", "2 categories"],
+    ["A service page asks only", "4 service pages ask only"],
+    ["A service-in-town page is", "5 service-in-town pages are"],
+    ["A rival is", "2 rivals are"]
+  ]) {
+    const rule = REGISTRY.rules.find((item) => item.title.startsWith(`${one} `));
+    const rest = rule.aliases[0].slice(rule.aliases[0].indexOf(several.slice(2)) + several.length - 2);
+    assert.equal(ruleIdFor(rule.title), rule.id, rule.title);
+    assert.equal(ruleIdFor(`${several}${rest}`), rule.id, several);
+  }
+});
