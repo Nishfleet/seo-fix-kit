@@ -161,3 +161,46 @@ test("the chat panel shows a missing question under the question field", async (
   await expect(page.locator("#sfk-chat-email-error")).toHaveText("Enter your email so we can reply.");
   await expect(page.locator("#sfk-chat-email")).toBeFocused();
 });
+
+const CHECKED = {
+  url: "https://shop.example/",
+  finalUrl: "https://shop.example/",
+  status: 200,
+  chain: [],
+  headers: {}
+};
+
+test("a live tool shows it is checking while its code is still loading", async ({ page }) => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(/\/live-[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.route("**/api/tools/live", (route) => route.fulfill({ json: CHECKED }));
+  await page.goto("/tools/redirect-checker?look=new", { waitUntil: "commit" });
+  await page.getByLabel("Page URL").fill("https://shop.example/");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Checking…" })).toHaveAttribute("aria-disabled", "true");
+  release();
+  await expect(page.locator("[data-tool-output] .tool-status")).toHaveText("Checked");
+});
+
+test.describe("a broken connection", () => {
+  test.use({ allowFailedRequests: true });
+
+  test("a live tool whose code fails to load says so and works on Try again", async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/live-[^/]*\.js$/, (route) => (blocked ? route.abort() : route.continue()));
+    await page.route("**/api/tools/live", (route) => route.fulfill({ json: CHECKED }));
+    await page.goto("/tools/redirect-checker?look=new");
+    await page.getByLabel("Page URL").fill("https://shop.example/");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    const output = page.locator("[data-tool-output]");
+    await expect(output).toContainText("We could not reach SEO Fix Kit.");
+    await expect(page.getByRole("button", { name: "Check", exact: true })).not.toHaveAttribute("aria-disabled", "true");
+    blocked = false;
+    await output.getByRole("button", { name: "Try again" }).click();
+    await expect(output.locator(".tool-status")).toHaveText("Checked");
+  });
+});

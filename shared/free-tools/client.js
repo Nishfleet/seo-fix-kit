@@ -7,6 +7,7 @@ import { publicUrlError } from "../public-check/url.js";
 
 const STORAGE_KEY = "seofixkit.checklist.v1";
 export const LIVE_CHECK_WAIT_MS = 60_000;
+const UNREACHED = "We could not reach SEO Fix Kit. Check your connection and try again.";
 const LIVE_CHECK_TOO_SLOW = `That site took longer than ${LIVE_CHECK_WAIT_MS / 1000} seconds to check, so we stopped waiting. Try again, or check that it loads in a browser.`;
 
 function canvasMeasure() {
@@ -76,6 +77,7 @@ function wireTool(root, tool) {
   const form = root.querySelector("[data-tool-form]");
   const output = root.querySelector("[data-tool-output]");
   const live = root.querySelector("[data-tool-live]");
+  const waitingHtml = output.innerHTML;
   const measure = canvasMeasure();
   const newLook = document.documentElement.dataset.look === "new";
   let timer = 0;
@@ -89,12 +91,21 @@ function wireTool(root, tool) {
   let busy = false;
 
   let loaded = !tool.live;
-  const loading = tool.live
-    ? loadChecks().then(() => {
+  let loading = null;
+  const load = () => {
+    loading ||= loadChecks().then(
+      () => {
         loaded = true;
         update();
-      })
-    : null;
+      },
+      (error) => {
+        loading = null;
+        throw error;
+      }
+    );
+    return loading;
+  };
+  if (tool.live) load().catch(() => {});
 
   function update() {
     if (!loaded) return;
@@ -125,6 +136,14 @@ function wireTool(root, tool) {
           : errors
             ? `Updated. ${errors} thing${errors === 1 ? "" : "s"} to fix.`
             : "Updated.";
+  }
+
+  function showUnreached() {
+    output.innerHTML = renderOutput({
+      checked: false,
+      notes: [{ level: "fail", text: liveData.error }]
+    });
+    live.textContent = "The check didn’t run.";
   }
 
   function showFieldError(name, text) {
@@ -173,7 +192,6 @@ function wireTool(root, tool) {
       update();
       return agentResult();
     }
-    await loading;
     const button = form.querySelector("[data-tool-run]");
     const values = readValues(form, tool);
     const address = String(values.url || "").trim();
@@ -200,6 +218,11 @@ function wireTool(root, tool) {
       status.textContent = "Checking…";
     }
     try {
+      if (!loaded)
+        await Promise.race([
+          load(),
+          new Promise((_, reject) => limit.signal.addEventListener("abort", reject, { once: true }))
+        ]);
       const response = await fetch("/api/tools/live", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -212,7 +235,7 @@ function wireTool(root, tool) {
       if (response.status === 429) liveData.limited = 1;
       if (response.status === 400) liveData.invalid = 1;
     } catch {
-      liveData = { error: "We could not reach SEO Fix Kit. Check your connection and try again.", server: 1 };
+      liveData = { error: UNREACHED, server: 1 };
     }
     limit.clear();
     if (cancel) cancel.hidden = true;
@@ -222,7 +245,8 @@ function wireTool(root, tool) {
       button.innerHTML = label;
       button.focus();
       lastHtml = "";
-      update();
+      if (loaded) update();
+      else output.innerHTML = waitingHtml;
       live.textContent = "Check cancelled.";
       return "Check cancelled.";
     }
@@ -235,7 +259,8 @@ function wireTool(root, tool) {
     if (document.activeElement === document.body) button.focus();
     edited = true;
     lastHtml = "";
-    update();
+    if (loaded) update();
+    else showUnreached();
     revealResult();
     if (newLook) announceResult();
     return agentResult();

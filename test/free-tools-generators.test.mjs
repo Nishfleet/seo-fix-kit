@@ -529,7 +529,7 @@ test("llms.txt leaves lines it flags out of the file and says how many", () => {
 });
 
 test("redirects: a bad line gets one message", () => {
-  const result = redirects({ rules: "badline\n/has space/ /y\nold new\n/ok /fine" });
+  const result = redirects({ rules: "/has space/ /y\nbadline\nold new\n/ok /fine" });
   assert.equal(texts(result, "error").length, 3);
   assert.ok(has(result, "error", /"badline" has no destination/));
   assert.ok(has(result, "error", /has extra text: "\/y"/));
