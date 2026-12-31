@@ -1346,6 +1346,7 @@
 
 @media (hover: none) {
   :root[data-look="new"] .agency-nl-rowactions {
+    gap: 8px;
     opacity: 1;
   }
 }
@@ -1798,4 +1799,8 @@
     inset: -4px;
     position: absolute;
   }
+}
+
+:root[data-look="new"] .agency-nl-setting-control > .audit-widget-preview {
+  flex-basis: 100%;
 }

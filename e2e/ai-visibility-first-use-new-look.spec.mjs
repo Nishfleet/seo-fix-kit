@@ -28,6 +28,10 @@ for (const [length, keep] of /** @type {const} */ ([
     const loading = page.getByRole("status", { name: "Loading AI visibility" });
     await expect(loading).toBeVisible();
     await expect(loading.locator(".aiv-nl-loading-card"), "no dashboard cards").toHaveCount(0);
+    await expect(
+      loading.locator('.app-empty-art[data-kind="answers"]'),
+      "the drawing itself has arrived"
+    ).toBeAttached();
     const before = {
       art: await top(loading.locator(".app-empty-art")),
       title: await top(loading.locator(".app-empty-title"))

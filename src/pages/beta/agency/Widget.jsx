@@ -136,9 +136,9 @@ export function WidgetNew({ ghost = false }) {
         <div>
           <h2>Problems it shows</h2>
           <p>Pick the areas you sell. With none picked, visitors see their biggest problems from any area.</p>
-          <WidgetPreview areas={data.areas} newLook />
         </div>
         <div className="agency-nl-setting-control">
+          <WidgetPreview areas={data.areas} newLook />
           <div className="agency-nl-area-groups">
             {areaGroups(data.allAreas).map(({ title, areas }) => (
               <fieldset className="agency-nl-areas" {...busyControl(save.isPending)} key={title}>

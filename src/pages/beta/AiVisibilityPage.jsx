@@ -1277,7 +1277,14 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen, focusField
       </>
     );
   if (!summary) return <p className="app-card-text">Results show here after the first check.</p>;
-  if (view === "insights")
+  if (view === "insights") {
+    /** @type {Record<string, string>} */
+    const figures = {
+      scores: summary.mentionRate == null ? "" : `${summary.mentionRate}%`,
+      competitors: brand && mentionTotal(summary.shareOfVoice) ? `${brand.share}%` : "",
+      sources: summary.citedSources?.length ? String(summary.citedSources.length) : "",
+      answers: site.answers?.length ? String(site.answers.length) : ""
+    };
     return (
       <ul className="aiv-insights">
         {Object.entries(INSIGHTS)
@@ -1287,11 +1294,16 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen, focusField
               <button onClick={() => onOpen(key)} type="button">
                 <strong>{VIEWS[key]}</strong>
                 <span>{text}</span>
+                <span aria-hidden="true" className="aiv-insight-end">
+                  {figures[key]}
+                  <Icon name="chevron" size={16} />
+                </span>
               </button>
             </li>
           ))}
       </ul>
     );
+  }
   if (view === "scores")
     return (
       <>

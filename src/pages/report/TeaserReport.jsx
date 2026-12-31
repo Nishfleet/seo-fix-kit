@@ -14,7 +14,7 @@ import { ScoreRing, ServedErrorNotice } from "./ScoreRing.jsx";
 import { Card, Columns, Panel } from "../../components/look/Look.jsx";
 import { HostName } from "../../components/look/HostName.jsx";
 import { newLookOn, wholePrice } from "../../lib/new-look.js";
-import { shortDate } from "../../lib/look-date.js";
+import { longDate } from "../../lib/look-date.js";
 import { useLocationSelector } from "../../lib/router-hooks.js";
 import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
@@ -435,7 +435,7 @@ function NewTeaser({
             {pages > 0 && <span className="rnl-h1-pages"> {plural(pages, "page")}</span>}
           </h1>
           <p className="report-header-meta">
-            <span>Checked {report.scannedAt ? shortDate(report.scannedAt) : "just now"}</span>
+            <span>Checked {report.scannedAt ? longDate(report.scannedAt) : "just now"}</span>
           </p>
         </div>
       </header>

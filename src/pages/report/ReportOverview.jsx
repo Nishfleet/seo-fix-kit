@@ -94,6 +94,7 @@ function medianScore(pages) {
  *   score: number,
  *   problems: number,
  *   severityCounts: number[],
+ *   projected?: { from: number, to: number } | null,
  *   steps: { label: string, gain: number }[],
  *   areas: { label: string, count: number, severity?: string }[],
  *   delta: any,
@@ -110,6 +111,7 @@ export function ReportOverview({
   score,
   problems,
   severityCounts,
+  projected = null,
   steps,
   areas,
   delta,
@@ -127,7 +129,9 @@ export function ReportOverview({
   const fixed = ready ? Number(delta.summary?.fixedIssuesCount || 0) : 0;
   const hasScore = Number.isFinite(score);
   const gain = steps.reduce((sum, step) => sum + step.gain, 0);
-  const target = hasScore ? Math.min(100, score + gain) : null;
+  const combined = projected?.from === score ? projected.to : Math.min(100, score + gain);
+  const target = hasScore ? combined : null;
+  const share = hasScore && gain > 0 ? (combined - score) / gain : 0;
   const largest = Math.max(1, ...areas.map((area) => area.count));
   const median = medianScore(pages);
   const why = hasScore && median !== null && median - score >= 15;
@@ -215,7 +219,7 @@ export function ReportOverview({
                       <span
                         className={`rnl-bar-step rnl-bar-step-${index + 1}`}
                         key={step.label}
-                        style={{ width: `${Math.max(0, Math.min(step.gain, 100 - score))}%` }}
+                        style={{ width: `${Math.max(0, step.gain * share)}%` }}
                       />
                     ))}
                   </div>
