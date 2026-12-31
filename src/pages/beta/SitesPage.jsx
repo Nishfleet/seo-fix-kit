@@ -52,6 +52,7 @@ const LargeCrawlCard = lazy(() =>
 );
 const loadSitesNew = () => import("./SitesNew.jsx");
 const SiteReportsNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteReportsNew })));
+const SiteTableLoading = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteTableLoading })));
 const SitePagesNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitePagesNew })));
 const SiteNoAuditNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteNoAuditNew })));
 const SitesListNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitesListNew })));
@@ -578,7 +579,15 @@ function SitePages({ entry }) {
         Run an audit to list this site’s pages.
       </EmptyState>
     );
-  if (latest.isLoading) return <SkeletonRows rows={4} label="Loading pages" />;
+  if (latest.isLoading) {
+    const bars = <SkeletonRows rows={4} label="Loading pages" />;
+    if (!newLook) return bars;
+    return (
+      <Suspense fallback={bars}>
+        <SiteTableLoading view="pages" />
+      </Suspense>
+    );
+  }
   const pages = pagesOf(latest.data)
     .map((page) => ({ ...page, problems: (page.critical || 0) + (page.warnings || 0) + (page.notices || 0) }))
     .sort((a, b) => b.critical - a.critical || b.problems - a.problems || String(a.url).localeCompare(b.url));
@@ -865,6 +874,9 @@ function SitePage({ host, ...props }) {
         </EmptyState>
       ) : (
         <>
+          {newLook && unverified && current !== "settings" && (
+            <StatusMessage tone={props.siteStatus}>{props.siteMessage}</StatusMessage>
+          )}
           <div className="report-tabs" ref={tabList} role="tablist" aria-label="Site sections">
             {tabs.map(([key, label]) => (
               <button
@@ -909,7 +921,7 @@ function SitePage({ host, ...props }) {
                   )}
                   <p>Add one of these to your site, then click Verify. Most people use the homepage tag.</p>
                   <Verification site={entry.site} />
-                  <StatusMessage tone={props.siteStatus}>{props.siteMessage}</StatusMessage>
+                  {!newLook && <StatusMessage tone={props.siteStatus}>{props.siteMessage}</StatusMessage>}
                 </section>
               ) : (
                 <SiteOverview entry={entry} onRunAudit={runAudit} />

@@ -86,8 +86,10 @@
   }
 }
 
+/* The box itself draws the focus ring, so the field inside it draws none. */
 :root[data-look="new"] .app-shell .rl-search input:focus-visible {
   box-shadow: none;
+  outline: none !important;
 }
 
 :root[data-look="new"] .rl-scroll {

@@ -8,6 +8,7 @@ import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
 import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
+import { GhostView } from "../../components/GhostView.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
@@ -57,6 +58,60 @@ function ListSearch({ label, placeholder, value, onChange, ref = undefined }) {
         value={value}
       />
     </label>
+  );
+}
+
+const REPORT_COLUMNS = [
+  ["Date", ""],
+  ["Score", "nl-num"],
+  ["Change", "nl-num"],
+  ["To fix", "nl-num"],
+  ["Pages", "nl-num nl-wide-only"]
+];
+const PAGE_COLUMNS = [
+  ["Page", ""],
+  ["Score", "nl-num"],
+  ["Problems", "nl-num"],
+  ["Words", "nl-num nl-wide-only"]
+];
+
+/** @param {{ view: "reports" | "pages" }} props the site's Reports or Pages table drawn as its loading shape */
+export function SiteTableLoading({ view }) {
+  const pages = view === "pages";
+  const columns = pages ? PAGE_COLUMNS : REPORT_COLUMNS;
+  return (
+    <GhostView label={pages ? "Loading pages" : "Loading this site’s reports"}>
+      {pages && <ListSearch label="Search pages" onChange={() => {}} placeholder="" value="" />}
+      <div className="nl-table-wrap">
+        <table className={`nl-table ${pages ? "nl-site-pages" : "nl-site-reports"}`}>
+          <colgroup>
+            {columns.map(([name, className]) => (
+              <col className={className ? className.replace("nl-num", "nl-sites-col-num") : undefined} key={name} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr>
+              {columns.map(([name, className]) => (
+                <th className={className} key={name}>
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[1, 2, 3, 4, 5, 6].map((row) => (
+              <tr key={row}>
+                {columns.map(([name, className]) => (
+                  <td className={className} key={name}>
+                    <span>{name}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </GhostView>
   );
 }
 
@@ -427,7 +482,7 @@ function SitePageMap({ pages, previous, pagesNow, loading }) {
   const sections = pages.length
     ? crawlMapSections(pages, previous)
     : [{ label: "", pages: Array.from({ length: Math.max(1, pagesNow) }) }];
-  const placeholder = <PageMapPlaceholder counts={pages.length ? countBy(sections) : {}} sections={sections} />;
+  const placeholder = <PageMapPlaceholder counts={pages.length ? countBy(sections) : null} sections={sections} />;
   if (loading || !pages.length) return placeholder;
   return (
     <Suspense fallback={placeholder}>
@@ -587,6 +642,7 @@ function reportOrder(items, sort) {
 
 /** @param {{ reports: import("@tanstack/react-query").UseInfiniteQueryResult<any, any> }} props */
 export function SiteReportsNew({ reports }) {
+  const navigate = useNavigate();
   const [page, setPage] = useUrlPage();
   const [sort, setSort] = useUrlSort(REPORT_SORT_FIRST, REPORT_SORT_KEYS);
   const needAll = sort.key !== "date" || sort.dir !== "desc";
@@ -601,7 +657,7 @@ export function SiteReportsNew({ reports }) {
         : { key, dir: key === "score" ? "asc" : "desc" }
     );
   };
-  if (reports.isPending) return <LoadingState label="Loading this site’s reports" rows={4} />;
+  if (reports.isPending) return <SiteTableLoading view="reports" />;
   if (reports.isError) {
     return <LoadError message="This site’s reports didn’t load." onRetry={() => reports.refetch()} />;
   }
@@ -645,9 +701,9 @@ export function SiteReportsNew({ reports }) {
               const change = changeCell(item.notScored ? null : item.scoreChange);
               const path = reportPath(item);
               return (
-                <tr key={item.id}>
+                <ClickRow key={item.id} onOpen={() => navigate(item.reportPath)}>
                   <td className="nl-sites-name">
-                    <Link className="nl-home-site" to={item.reportPath}>
+                    <Link className="nl-home-site" data-row-link="" to={item.reportPath}>
                       {shortDate(item.createdAt)}
                     </Link>
                     {path && (
@@ -662,7 +718,7 @@ export function SiteReportsNew({ reports }) {
                     {item.notScored || item.toFixPending ? "–" : count(item.toFix ?? item.totalFindings)}
                   </td>
                   <td className="nl-num nl-wide-only">{item.pagesScanned ? count(item.pagesScanned) : "–"}</td>
-                </tr>
+                </ClickRow>
               );
             })}
           </tbody>
