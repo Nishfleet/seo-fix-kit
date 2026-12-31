@@ -414,7 +414,7 @@ const integrationArt = (item, others = []) =>
       ? `${item.name} ${item.status === "soon" ? "coming soon" : "connected"} to SEO Fix Kit. Setup: ${setupLine(item)}`
       : `Data sources connected to SEO Fix Kit: ${others.map((other) => other.name).join(", ")}`,
     head: `<span>${site.host}</span><span>${item?.status === "soon" ? "Coming soon" : "Connected"}</span>`,
-    body: `<div class="art-connect"><span class="art-tile art-tile-brand"><i></i>SEO Fix Kit</span><span class="art-wire"></span><span class="art-tiles">${(item
+    body: `<div class="art-connect"><span class="art-tile art-tile-brand"><i></i>SEO Fix Kit</span><span class="art-wire"></span><span class="art-tiles${item ? "" : " art-bracket"}">${(item
       ? [item]
       : others
     )
