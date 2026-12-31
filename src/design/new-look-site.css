@@ -8502,7 +8502,7 @@
 /* Phones: the raw HTML sample fits its pane, and wraps where it still cannot, so no tag is cut off. */
 @media (max-width: 480px) {
   :root[data-look="new"] body[data-site-header] main .split-pane pre {
-    font-size: 12px;
+    font-size: 13px;
     overflow-wrap: anywhere;
     padding-inline: 12px;
     white-space: pre-wrap;
