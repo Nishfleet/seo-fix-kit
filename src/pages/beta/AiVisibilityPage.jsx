@@ -160,7 +160,9 @@ const headLoading = (shape) =>
       <SiteLede line={rememberedLede()} />
     </span>
   ) : (
-    bar("90%")
+    <span aria-hidden="true" className="aiv-nl-loading-lede">
+      {firstSiteLede([])}
+    </span>
   );
 
 /** @description Holds the places of the header's "more" menu and primary button. */
@@ -366,14 +368,14 @@ function TrackFirstSite({ limit, ready }) {
   );
 }
 
+const firstSiteLede = (engines) =>
+  `See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`;
+
 function FirstSite({ engines, limit, ready }) {
   const newLook = useNewLook();
   return (
     <div className="app-page nl-page aiv-page aiv-nl aiv-first">
-      <Head
-        title="AI visibility"
-        description={`See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`}
-      />
+      <Head title="AI visibility" description={firstSiteLede(engines)} />
       {newLook ? (
         <TrackFirstSite limit={limit} ready={ready} />
       ) : (

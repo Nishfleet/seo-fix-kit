@@ -1832,15 +1832,24 @@
   padding: 0;
 }
 
-:root[data-look="new"] .report-layout .issue-board-meta .status-pill.nl-status[data-tone="good"] {
+:root[data-look="new"]
+  .report-layout
+  :is(.issue-board-meta, .proposal-row-pills)
+  .status-pill.nl-status[data-tone="good"] {
   color: var(--tone-good);
 }
 
-:root[data-look="new"] .report-layout .issue-board-meta .status-pill.nl-status[data-tone="warning"] {
+:root[data-look="new"]
+  .report-layout
+  :is(.issue-board-meta, .proposal-row-pills)
+  .status-pill.nl-status[data-tone="warning"] {
   color: var(--tone-warning);
 }
 
-:root[data-look="new"] .report-layout .issue-board-meta .status-pill.nl-status[data-tone="bad"] {
+:root[data-look="new"]
+  .report-layout
+  :is(.issue-board-meta, .proposal-row-pills)
+  .status-pill.nl-status[data-tone="bad"] {
   color: var(--tone-bad);
 }
 
@@ -2681,12 +2690,12 @@
   border-bottom: 1px solid var(--line-1);
   display: flex;
   gap: 16px;
-  padding: 10px 0;
+  padding: 10px 0 10px 12px;
 }
 
+/* The bar down a decided row takes the tone of its status: approved is amber, applied and fixed green. */
 :root[data-look="new"] .report-layout .repair-proposal-row.approved {
-  box-shadow: inset 2px 0 var(--accent);
-  padding-left: 12px;
+  box-shadow: inset 2px 0 var(--warn);
 }
 
 :root[data-look="new"] .report-layout .repair-proposal-row > details {
@@ -2924,13 +2933,8 @@
   height: 24px;
 }
 
-:root[data-look="new"] .report-layout .proposal-row-pills .status-pill:is(.approved, .applied, .fixed) {
-  color: var(--accent);
-}
-
 :root[data-look="new"] .report-layout .repair-proposal-row:is(.applied, .fixed) {
-  box-shadow: inset 2px 0 var(--accent);
-  padding-left: 12px;
+  box-shadow: inset 2px 0 var(--tone-good);
 }
 
 /* Hand it off: with no proof column beside it, Next steps uses the full width on a phone. */

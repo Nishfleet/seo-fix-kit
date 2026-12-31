@@ -19,6 +19,20 @@ export function centreOffset(strip, tab) {
   return tab.left + tab.width / 2 - (strip.left + strip.width / 2);
 }
 
+/** @param {{ left: number, width: number }} strip
+ * @param {{ left: number, width: number }} tab
+ * @param {number} fade the width of the strip's faded ends
+ * @returns {number} how far the strip must scroll for the tab to show whole, clear of the fades
+ */
+export function revealOffset(strip, tab, fade) {
+  if (tab.width > strip.width - 2 * fade) return centreOffset(strip, tab);
+  const before = tab.left - (strip.left + fade);
+  if (before < 0) return before;
+  return Math.max(0, tab.left + tab.width - (strip.left + strip.width - fade));
+}
+
+const FADE = 48;
+
 /** @param {boolean} enabled
  */
 export function useTabStrips(enabled) {
@@ -39,6 +53,13 @@ export function useTabStrips(enabled) {
       else delete strip.dataset.more;
     };
     const onScroll = (event) => mark(event.currentTarget);
+    const onFocus = (event) => {
+      const tab = event.target;
+      if (!(tab instanceof HTMLElement) || !tab.matches(":focus-visible")) return;
+      const strip = tab.closest(STRIPS);
+      if (!strip || strip.scrollWidth <= strip.clientWidth + 1) return;
+      strip.scrollLeft += revealOffset(strip.getBoundingClientRect(), tab.getBoundingClientRect(), FADE);
+    };
     const update = () => {
       frame = 0;
       for (const strip of root.querySelectorAll(STRIPS)) {
@@ -66,10 +87,12 @@ export function useTabStrips(enabled) {
       subtree: true
     });
     window.addEventListener("resize", schedule);
+    root.addEventListener("focusin", onFocus);
     schedule();
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", schedule);
+      root.removeEventListener("focusin", onFocus);
       if (frame) cancelAnimationFrame(frame);
       for (const strip of watched) strip.removeEventListener("scroll", onScroll);
     };
