@@ -93,9 +93,9 @@ test.describe("the preview paints from its HTML", () => {
     test(`the filter box on ${path} keeps its place before the preview script wires it up`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript(() => {
-        window.__shift = 0;
+        window.__shifts = [];
         new PerformanceObserver((list) => {
-          for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__shift += entry.value;
+          for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__shifts.push(entry);
         }).observe({ type: "layout-shift", buffered: true });
       });
       const release = await holdScript(page, "**/new-look-site.js");
@@ -104,12 +104,18 @@ test.describe("the preview paints from its HTML", () => {
       await expect(filter).toHaveCSS("visibility", "hidden");
       await page.waitForFunction(() => document.readyState !== "loading");
       const before = await page.locator("main > :last-child").boundingBox();
+      /** Only shifts from here on are the script's: a half-parsed header can move while the HTML is still arriving. */
+      const released = await page.evaluate(() => new Event("released").timeStamp);
       release();
       await expect(filter).toHaveClass(/is-wired/);
       await expect(filter.locator("input")).toBeVisible();
       const after = await page.locator("main > :last-child").boundingBox();
       expect(after.y).toBe(before.y);
-      expect(await page.evaluate(() => window.__shift)).toBe(0);
+      const moved = await page.evaluate(
+        (from) => window.__shifts.filter((entry) => entry.startTime >= from).map((entry) => entry.value),
+        released
+      );
+      expect(moved).toEqual([]);
     });
   }
 });
