@@ -337,18 +337,17 @@ function freeFixSection(origin, price, freeFix = {}, inHero = false) {
   const sent = freeFix.sent ? freeFixSent(origin, inHero) : "";
   return `
       <section class="${inHero ? "free-fix hero-aside" : "band free-fix"}" id="free-fix" aria-labelledby="free-fix-title">
-        <h2 id="free-fix-title">One client site, fixed free</h2>${sent ? `\n        ${sent}` : ""}
-        <p class="free-fix-offer">For the first 10 agencies, we fix one client site free. ${price ? `Then Agency Workspace is ${price}, cancel any time.` : `Then it moves to the Agency Workspace plan on the <a href="${origin}/pricing#plans">pricing page</a>.`}</p>
+        <h2 id="free-fix-title">One client site, fixed free</h2>
+        ${
+          sent ||
+          `<p class="free-fix-offer">For the first 10 agencies, we fix one client site free. ${price ? `Then Agency Workspace is ${price}, cancel any time.` : `Then it moves to the Agency Workspace plan on the <a href="${origin}/pricing#plans">pricing page</a>.`}</p>
         <ol class="free-fix-steps">
           <li>Tell us your agency and the client site.</li>
           <li>We reply by email.</li>
           <li>You create a free account and run a check on the client site.</li>
           <li>We unlock that client site's report at no cost: every problem it found, the evidence and the fix files.</li>
         </ol>
-        ${
-          sent
-            ? ""
-            : `${freeFixForm(origin, freeFix)}${inHero ? FREE_FIX_KEEP_EMAIL_SCRIPT : ""}
+        ${freeFixForm(origin, freeFix)}${inHero ? FREE_FIX_KEEP_EMAIL_SCRIPT : ""}
         <p class="free-fix-mail">Prefer email? Write to <a href="mailto:support@seofixkit.com?subject=Free%20fix%20request">support@seofixkit.com</a> with your agency and the client site.</p>`
         }
       </section>`;

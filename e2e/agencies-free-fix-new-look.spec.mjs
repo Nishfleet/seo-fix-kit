@@ -50,6 +50,8 @@ for (const width of [390, 1440]) {
       await expect(page.locator(".free-fix-sent")).toBeInViewport();
       await expect(page.locator(".free-fix-form")).toHaveCount(0);
       await expect(page.locator(".free-fix-mail")).toHaveCount(0);
+      await expect(page.locator(".free-fix-offer")).toHaveCount(0);
+      await expect(page.locator(".free-fix-steps")).toHaveCount(0);
       const next = page.locator(".free-fix-sent").getByRole("link", { name: "Create a free account" });
       await expect(next).toHaveClass(/btn-primary/);
       await expect(next).toBeInViewport({ ratio: 1 });
