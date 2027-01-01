@@ -329,17 +329,7 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
             </>
           }
           message={message}
-          notice={
-            loaded && (
-              <div className="nl-home-actions">
-                <Suspense fallback={null}>
-                  <TeamInviteCard />
-                  <PasskeyRequiredCard />
-                </Suspense>
-                <ProposalFollowUps followUps={accountData.proposalFollowUps} />
-              </div>
-            )
-          }
+          notice={loaded && <ProposalFollowUps followUps={accountData.proposalFollowUps} />}
           onCloseAudit={closeAudit}
           onOpenAudit={openAudit}
           onRetry={onRetry}
