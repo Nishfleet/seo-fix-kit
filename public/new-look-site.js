@@ -5,7 +5,7 @@
     text
       .toLowerCase()
       .replace(/[‘’‚‛ʼ′]/g, "'")
-      .replace(/[“”„‟″«»]/g, '"');
+      .replace(/[“”„‟″«»‹›]/g, '"');
 
   const make = (tag, props = {}, text = "") => {
     const el = Object.assign(document.createElement(tag), props);
@@ -45,7 +45,7 @@
     };
     input.addEventListener("input", () => {
       if (chips) pick("");
-      const query = folded(input.value.trim());
+      const query = folded(input.value.trim()).replace(/^["']([\s\S]*)["']$/, "$1").trim();
       let shown = 0;
       for (const item of items) {
         const hit = !query || folded(`${item.textContent} ${item.dataset.filterItem}`).includes(query);
@@ -240,14 +240,6 @@
     for (const para of document.querySelectorAll("main p")) {
       if (para.querySelectorAll("a").length >= 3 && (para.textContent.match(/ · /g) || []).length >= 2) para.classList.add("dot-links");
     }
-    for (const block of document.querySelectorAll("main .tool-code .code-block")) {
-      if (block.dataset.fade) continue;
-      block.dataset.fade = "1";
-      const update = () => block.classList.toggle("is-clipped", block.scrollHeight - block.scrollTop - block.clientHeight > 4);
-      block.addEventListener("scroll", update, { passive: true });
-      new MutationObserver(update).observe(block, { childList: true, characterData: true, subtree: true });
-      update();
-    }
     for (const heading of document.querySelectorAll("main :is(h1, h2, h3)")) {
       const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode())
@@ -307,21 +299,6 @@
     }
   };
 
-  const markStripEdges = () => {
-    const strips = document.querySelectorAll("main :is(.demo-tablist, .group-chips, .help-sections ul, .tool-index ol)");
-    for (const strip of strips) {
-      const mark = () => {
-        const room = strip.scrollWidth - strip.clientWidth;
-        const edges = [strip.scrollLeft > 1 && "start", strip.scrollLeft < room - 1 && "end"];
-        strip.dataset.more = room > 1 ? edges.filter(Boolean).join(" ") : "";
-      };
-      strip.addEventListener("scroll", mark, { passive: true });
-      const sizes = new ResizeObserver(mark);
-      for (const part of [strip, ...strip.children]) sizes.observe(part);
-      mark();
-    }
-  };
-
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     planPicker();
@@ -331,7 +308,6 @@
     roundFour();
     roundFive();
     roundSix();
-    markStripEdges();
   };
 
   const markOnScreen = () => {

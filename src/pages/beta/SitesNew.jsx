@@ -37,6 +37,7 @@ import { fetchAccountSummary } from "../../lib/requests.js";
 import "./home-new.css";
 import "./reports-new.css";
 import "./sites-new.css";
+import { searchTerm } from "../../../shared/quoted-value.js";
 
 const CrawlMap = lazy(() => import("./CrawlMap.jsx").then((module) => ({ default: module.CrawlMap })));
 
@@ -230,7 +231,7 @@ export function SitesListNew({
         : { key, dir: key === "host" || key === "score" || key === "change" ? "asc" : "desc" }
     );
   };
-  const words = query.trim().toLowerCase();
+  const words = searchTerm(query).toLowerCase();
   const found = siteOrder(entries, sort).filter((entry) => !words || String(entry.host).toLowerCase().includes(words));
   const first = firstOnPage(page, found.length);
   const scored = entries.filter((entry) => entry.progress);
@@ -792,7 +793,7 @@ export function SitePagesNew({ pages, latestPath }) {
         : { key, dir: key === "path" || key === "score" ? "asc" : "desc" }
     );
   };
-  const words = query.trim().toLowerCase();
+  const words = searchTerm(query).toLowerCase();
   const rows = pageOrder(
     pages.map((item) => ({ ...item, problems: (item.critical || 0) + (item.warnings || 0) + (item.notices || 0) })),
     sort

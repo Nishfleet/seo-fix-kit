@@ -40,6 +40,6 @@ export function publicUrlError(value) {
   const host = parsed.hostname.toLowerCase();
   if (PRIVATE_HOST.test(host)) return PRIVATE_URL_MESSAGE;
   if (hostNameError(host)) return HOST_NAME_TOO_LONG_MESSAGE;
-  if (!host.includes(".") && !host.includes(":")) return INVALID_URL;
+  if (!/^(\[.*\]|[a-z0-9._-]+)$/.test(host) || (!host.includes(".") && !host.includes(":"))) return INVALID_URL;
   return "";
 }

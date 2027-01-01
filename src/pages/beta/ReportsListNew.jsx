@@ -22,6 +22,7 @@ import { fillAuditUrl } from "../../lib/audit-prefill.js";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import "./reports-new.css";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
+import { searchTerm } from "../../../shared/quoted-value.js";
 
 const ACTIVE = new Set(["queued", "running"]);
 const PAGE_SIZE = 25;
@@ -368,7 +369,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const jobs = (accountData?.recentAuditJobs || []).filter((job) => !job.reportPath).slice(0, 5);
   const running = jobs.filter((job) => ACTIVE.has(job.status));
   const fixRequests = accountData?.fixRequests || [];
-  const words = query.trim().toLowerCase();
+  const words = searchTerm(query).toLowerCase();
   const shown = reports
     .filter((item) => matches(item, words))
     .sort((a, b) => {

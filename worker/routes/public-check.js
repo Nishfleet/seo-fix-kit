@@ -634,7 +634,10 @@ export function checkJsonLd(/** @type {string} */ origin, { teaser = false } = {
 
 const CHECK_TITLE = "Free SEO page check - SEO Fix Kit";
 
-export function checkHtml(/** @type {string} */ origin, { teaser = false, newLook = false } = {}) {
+export function checkHtml(/** @type {string} */ origin, { teaser = false, newLook = false, url = "" } = {}) {
+  const filled = url
+    ? URL_INPUT.replace(' name="url"', () => ` name="url" value="${escapeHtml(url.slice(0, PUBLIC_URL_MAX_LENGTH))}"`)
+    : URL_INPUT;
   const image = escapeHtml(ogCardUrl(origin, "/check", CHECK_TITLE, socialDescription(teaser)));
   return `<!doctype html>
 <html lang="en" data-theme="light">
@@ -794,7 +797,7 @@ export function checkHtml(/** @type {string} */ origin, { teaser = false, newLoo
       <form class="check-form" id="check-form" aria-label="One-page URL check"${newLook ? ' data-inline="1" novalidate' : ""}>
         <label for="url-input">Public page URL</label>
         <div class="row">
-          ${newLook ? `<div class="check-field">${URL_INPUT}${URL_FIELD_ERROR}</div>` : URL_INPUT}
+          ${newLook ? `<div class="check-field">${filled}${URL_FIELD_ERROR}</div>` : filled}
           <button class="btn btn-primary" id="check-button" type="submit">Check this page</button>
         </div>
         ${newLook ? `<p class="form-note" data-short="true">${CHECK_NOTE_SHORT}</p>` : `<p class="form-note">${CHECK_NOTE}</p>`}
