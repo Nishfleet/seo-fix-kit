@@ -94,8 +94,8 @@
     const most = { start: 24, end: 32, top: 32, bottom: 72 };
     const size = (edge) => {
       if (!more.includes(edge)) return "0px";
-      const px = Math.round(Math.min(most[edge], Math.max(hidden[edge], 12)));
-      return edge === "top" || edge === "bottom" ? `min(${px}px, 33%)` : `${px}px`;
+      if (edge === "start" || edge === "end") return `${most[edge]}px`;
+      return `min(${Math.round(Math.min(most[edge], Math.max(hidden[edge], 12)))}px, 33%)`;
     };
     const layer = (side, from, to) => `linear-gradient(to ${side}, transparent, #000 ${from}, #000 calc(100% - ${to}), transparent)`;
     const layers = [];
