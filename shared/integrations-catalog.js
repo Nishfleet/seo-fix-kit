@@ -23,7 +23,7 @@ export const INTEGRATIONS = [
     does: [
       "Pulls queries, clicks, impressions, CTR and position for each audited page, read-only.",
       "Puts fixes on pages that already earn clicks at the top of the repair queue.",
-      "Finds striking-distance queries, CTR leaks, cannibalization, comparison and question searches, and unindexed pages.",
+      "Finds striking-distance queries, CTR leaks, cannibalisation, comparison and question searches, and unindexed pages.",
       "Keeps your history past Google's 16-month limit, so year-on-year comparisons keep working.",
       "Connecting proves you own the site, so bigger audits start without a DNS record."
     ],

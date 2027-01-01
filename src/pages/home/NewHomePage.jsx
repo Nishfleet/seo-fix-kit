@@ -119,7 +119,6 @@ export function NewHomePage() {
       }[input.id];
       if (!copy) return;
       event.preventDefault();
-      const row = input.closest(".landing-form-row");
       const id = `${input.id}-error`;
       let note = document.getElementById(id);
       if (!note) {
@@ -127,7 +126,7 @@ export function NewHomePage() {
         note.className = "field-error";
         note.id = id;
         note.setAttribute("role", "alert");
-        row.after(note);
+        input.after(note);
         input.addEventListener(
           "input",
           () => {
@@ -324,7 +323,7 @@ export function NewHomePage() {
                 ? "Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score."
                 : "Create a free account to audit up to 1,000 pages of a site you verify, see your score and every problem we found, and track it. Unlock a report to see the pages, evidence and fix for each one."}
             </p>
-            <AccessForm Sent={AccessSent} focusOnArrival={false} />
+            <AccessForm Sent={AccessSent} errorByField focusOnArrival={false} />
           </div>
         </section>
       </main>

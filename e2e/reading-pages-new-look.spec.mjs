@@ -25,7 +25,7 @@ test.describe("help articles on a narrow screen", () => {
     const menu = page.locator("main details.help-jump");
     await expect(menu).toBeVisible();
     await expect(menu).not.toHaveAttribute("open", "");
-    const nav = menu.getByRole("navigation", { name: "Help center" });
+    const nav = menu.getByRole("navigation", { name: "Help centre" });
     await expect(nav).toBeHidden();
     await menu.locator("summary").click();
     await expect(nav).toBeVisible();
@@ -44,7 +44,7 @@ test.describe("help articles on a narrow screen", () => {
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(menu).toBeHidden();
-    await expect(page.getByRole("navigation", { name: "Help center" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Help centre" })).toBeVisible();
   });
 });
 
@@ -63,7 +63,7 @@ test.describe("help center index in the new look", () => {
     await first.locator("summary").click();
     await expect(first.locator("[data-help-card]").first()).toBeVisible();
 
-    await page.getByLabel("Search the help center").fill("refund");
+    await page.getByLabel("Search the help centre").fill("refund");
     const hit = page.locator("main [data-help-card]:not([hidden])").first();
     await expect(hit).toBeVisible();
   });
@@ -73,16 +73,16 @@ test.describe("help center index in the new look", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/docs?look=new");
-    await page.getByLabel("Search the help center").fill("sitemap");
+    await page.getByLabel("Search the help centre").fill("sitemap");
     for (const slug of ["fix-files", "site-migration", "index-now"])
       await expect(page.locator(`main [data-help-card][data-slug="${slug}"]`)).toBeVisible();
     for (const group of await page.locator("main .help-category:not([hidden])").all()) {
       const shown = await group.locator("[data-help-card]:not([hidden])").count();
       await expect(group.locator("summary")).toHaveText(`${shown} ${shown === 1 ? "match" : "matches"}`);
     }
-    await page.getByLabel("Search the help center").fill("api key");
+    await page.getByLabel("Search the help centre").fill("api key");
     await expect(page.locator("main [data-help-card]:not([hidden])").first()).toHaveAttribute("data-slug", "api-keys");
-    await page.getByLabel("Search the help center").fill("");
+    await page.getByLabel("Search the help centre").fill("");
     const first = page.locator("main .help-category").first();
     const total = await first.locator("[data-help-card]").count();
     await expect(first.locator("summary")).toHaveText(`${total} ${total === 1 ? "article" : "articles"}`);
@@ -256,7 +256,7 @@ test.describe("form fields in the new look", () => {
   }) => {
     test.skip(isMobile, "keyboard focus");
     await page.goto("/docs?look=new");
-    const field = page.getByLabel("Search the help center");
+    const field = page.getByLabel("Search the help centre");
     const rest = await field.evaluate((node) => getComputedStyle(node).borderTopColor);
     expect(contrast(rest, "rgb(255, 255, 255)")).toBeGreaterThanOrEqual(3);
     await page.keyboard.press("Tab");

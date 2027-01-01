@@ -100,7 +100,7 @@ test(
   async () => {
     const html = await (await get("/docs/first-audit", "sfk_look=new")).text();
     assert.match(html, /<html data-look="new" data-look-final/);
-    const nav = html.match(/<nav class="side-nav side-help" aria-label="Help center">([\s\S]*?)<\/nav>/)?.[1] || "";
+    const nav = html.match(/<nav class="side-nav side-help" aria-label="Help centre">([\s\S]*?)<\/nav>/)?.[1] || "";
     assert.match(
       nav,
       /<a href="https:\/\/seofixkit\.com\/docs\/first-audit" aria-current="page">Run your first audit<\/a>/
@@ -116,7 +116,7 @@ test(
     const plain = await (await get("/docs/first-audit")).text();
     if (NEW_LOOK_ON) {
       assert.match(plain, /<html data-look="new" data-look-final/);
-      assert.ok(plain.includes('<nav class="side-nav side-help" aria-label="Help center">'));
+      assert.ok(plain.includes('<nav class="side-nav side-help" aria-label="Help centre">'));
     } else {
       assert.ok(!plain.includes("side-help"));
       assert.match(plain, /<article class="band help-article">\s*<p class="help-crumb">/);
