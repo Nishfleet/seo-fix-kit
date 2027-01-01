@@ -7,6 +7,7 @@ import { Icon } from "../../../components/Icon.jsx";
 import { CopyButton } from "../../../components/CopyButton.jsx";
 import { formatDate } from "../../../lib/format.js";
 import { shortDate } from "../../../lib/look-date.js";
+import { queryKeys } from "../../../lib/queries.js";
 import { GhostView } from "../../../components/GhostView.jsx";
 import { shownNextStepOn } from "../../../../shared/proposal-shown-day.js";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
@@ -24,15 +25,19 @@ function nextStepLine(row) {
     : `Next step by ${shortDate(row.nextStepOn)}`;
 }
 
+/** @description A proposal's date on one line: the status wraps before it, never inside it. */
+const dayOf = (value) => <span className="agency-nl-day">{shortDate(value)}</span>;
+
 function proposalStep(row) {
   const day = shownNextStepOn(row);
-  return row.answer === "yes"
-    ? "Client said yes"
-    : row.answer === "no"
-      ? "Client said no"
-      : day
-        ? `${row.followUpDue ? "No answer by" : "Next step by"} ${shortDate(day)}`
-        : "";
+  if (row.answer === "yes") return "Client said yes";
+  if (row.answer === "no") return "Client said no";
+  if (!day) return null;
+  return (
+    <>
+      {row.followUpDue ? "No answer by" : "Next step by"} {dayOf(day)}
+    </>
+  );
 }
 
 function ProposalStatus({ row, phone = false }) {
@@ -42,7 +47,9 @@ function ProposalStatus({ row, phone = false }) {
     return (
       <span className="agency-nl-due">
         {due}
-        {[proposalSent(row), step].filter(Boolean).join(" · ")}
+        {proposalSent(row)}
+        {step && " · "}
+        {step}
       </span>
     );
   }
@@ -50,7 +57,7 @@ function ProposalStatus({ row, phone = false }) {
     <>
       <span className="agency-nl-status">
         {due}
-        {proposalSent(row)}
+        <span>{proposalSent(row)}</span>
       </span>
       {step && <span className="agency-nl-due">{step}</span>}
     </>
@@ -58,7 +65,11 @@ function ProposalStatus({ row, phone = false }) {
 }
 
 function proposalSent(row) {
-  return row.firstViewedAt ? `Opened ${shortDate(row.firstViewedAt)}` : `Sent ${shortDate(row.createdAt)}`;
+  return (
+    <>
+      {row.firstViewedAt ? "Opened" : "Sent"} {dayOf(row.firstViewedAt || row.createdAt)}
+    </>
+  );
 }
 
 function FollowUpNote({ count }) {
@@ -74,7 +85,10 @@ function FollowUpNote({ count }) {
 
 function useProposalActions() {
   const queryClient = useQueryClient();
-  const done = () => queryClient.invalidateQueries({ queryKey: KEYS.proposals });
+  const done = () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.account });
+    return queryClient.invalidateQueries({ queryKey: KEYS.proposals });
+  };
   const revoke = useMutation({
     mutationFn: (/** @type {string} */ id) => send("DELETE", `/api/agency/proposals/${enc(id)}`),
     onSuccess: done
