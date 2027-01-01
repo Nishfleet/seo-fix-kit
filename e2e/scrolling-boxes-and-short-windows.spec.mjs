@@ -8,6 +8,7 @@ test.beforeEach(({ page }, testInfo) => {
 const unreachable = () =>
   [...document.body.querySelectorAll("*")]
     .filter((box) => {
+      if (!box.checkVisibility({ contentVisibilityAuto: true })) return false;
       const style = getComputedStyle(box);
       const across = box.scrollWidth - box.clientWidth > 1 && /auto|scroll/.test(style.overflowX);
       const down = box.scrollHeight - box.clientHeight > 4 && /auto|scroll/.test(style.overflowY);
@@ -78,7 +79,12 @@ test("every box that scrolls on the public pages is reachable and marked", async
     await page.setViewportSize({ width, height });
     for (const path of ["/support", "/docs/api", "/demo", "/checks", "/tools/robots-txt", "/glossary"]) {
       await page.goto(`${path}?look=new`);
-      await expect.poll(() => page.evaluate(unreachable), `${path} at ${width}`).toEqual([]);
+      for (const share of [0, 0.5, 1]) {
+        await page.evaluate((at) => {
+          window.scrollTo({ top: document.body.scrollHeight * at, behavior: "instant" });
+        }, share);
+        await expect.poll(() => page.evaluate(unreachable), `${path} at ${width}, ${share} down`).toEqual([]);
+      }
     }
   }
 });
@@ -102,4 +108,34 @@ test("filters and help search ignore quotes around a term", async ({ page }) => 
     await search.fill('"canonical"');
     await expect(count).toHaveText(/^\d+ articles?$/, { timeout: 1000 });
   }).toPass();
+});
+
+for (const look of ["current", "new"])
+  test(`a header menu that scrolls stays solid in the ${look} look`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 420 });
+    await page.goto(look === "new" ? "/pricing?look=new" : "/pricing");
+    const button = page.locator("[data-site-menu]");
+    const nav = page.locator("#site-nav");
+    await expect(async () => {
+      if ((await button.getAttribute("aria-expanded")) !== "true") await button.press("Enter");
+      await expect(nav).toBeVisible({ timeout: 500 });
+    }).toPass();
+    const group = nav.locator("[data-nav-group] > button").first();
+    await group.press("Enter");
+    await expect(group).toHaveAttribute("aria-expanded", "true");
+    await expect(nav).toHaveAttribute("data-more", /bottom/);
+    await expect(nav).toHaveCSS("mask-image", "none");
+  });
+
+test("a scrolling column drops its fade while it has keyboard focus and clears focused items from it", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await page.goto("/support?look=new");
+  const column = page.locator("main .support-top");
+  await expect(column).toHaveCSS("mask-image", /linear-gradient/);
+  await expect(column).toHaveCSS("scroll-padding-bottom", "72px");
+  await page.keyboard.press("Tab");
+  await column.focus();
+  await expect(column).toHaveCSS("mask-image", "none");
 });

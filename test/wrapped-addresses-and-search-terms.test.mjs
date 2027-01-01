@@ -64,3 +64,7 @@ test("the page check keeps the address it was sent, so it is not typed again wit
 test("the app loads the script that makes scrolling boxes keyboard reachable on every screen", () => {
   assert.ok(extraScripts("localhost", false, "/beta/brief/abc").some(({ src }) => src === "/scroll-boxes.js"));
 });
+
+test("an address wrapped in backticks is read as the address", () => {
+  assert.equal(unquoted("`example.com`"), "example.com");
+});
