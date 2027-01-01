@@ -91,7 +91,7 @@ const PARAGRAPH = 360;
 /** @param {string} html */
 const shortParagraphs = (html) =>
   html.replace(/<(li|p)>((?:(?!<\/?(?:li|ul|p)\b)[\s\S])*)<\/\1>/g, (whole, tag, inner) => {
-    const textLength = inner.split(/<[^>]+>/).reduce((total, piece) => total + piece.length, 0);
+    const textLength = inner.split(/<[^>]+>/).join("").length;
     if (textLength <= LONG_BLOCK) return whole;
     /** @type {string[]} */
     const parts = [];
