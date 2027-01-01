@@ -229,6 +229,7 @@ const SHOT_STYLE = `
       .feature-list .feature-plan { color: var(--ink-muted); font-size: 14px; }
       .feature-list img { background: #fff; border: 1px solid var(--line); border-radius: 8px; box-sizing: border-box; display: block; height: auto; margin-bottom: 8px; margin-inline: auto; max-width: min(100%, 555px); padding: 8px; width: 100%; }
       :root[data-look="new"] .feature-list li { align-content: start; background: #fff; border-color: #dbe2eb; }
+      @media (min-width: 1024px) { :root[data-look="new"] .feature-list img { padding: 40px 52px; } }
       :root[data-look="new"] .feature-shot-frame { background: #fff; border-color: #dbe2eb; }
       @media (min-width: 901px) { :root[data-look="new"] .feature-shot-frame { background: #f5f7fa; border: 0; padding: 32px; } :root[data-look="new"] .feature-shot img { background: #fff; border-radius: 8px; } }
       @media (max-width: 760px) { .feature-list { grid-template-columns: 1fr; } }

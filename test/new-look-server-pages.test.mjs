@@ -795,3 +795,31 @@ test("sentences and picture labels in the preview keep proper names and acronyms
   assert.match(mainOf(await preview("/glossary/xml-sitemap")), /XML sitemap/);
   assert.match(mainOf(await preview("/integrations/mcp")), new RegExp(`<h2>More developers and AI agents</h2>`));
 });
+
+test("final preview text keeps each query string whole, in prose and inline code, and leaves fields and blocks alone", () => {
+  const html = typesetPreviewMain(
+    `<main><p>Open wp-admin/?author=1 and <code>?days=28</code>. Really? Yes.</p><pre>?a=1</pre><select><option>?b=2</option></select></main>`
+  );
+  assert.ok(html.includes(`wp-admin/<span class="keep-query">?author=1</span> and`));
+  assert.ok(html.includes(`<code><span class="keep-query">?days=28</span></code>. Really? Yes.`));
+  assert.ok(html.includes("<pre>?a=1</pre>"));
+  assert.ok(html.includes("<option>?b=2</option>"));
+});
+
+test("public page titles are written in sentence case", async () => {
+  const titles = {
+    "/press": "Press kit",
+    "/proof": "Case study: 85 to 100 in two fixes",
+    "/shopify-seo-audit": "SEO audit for Shopify stores",
+    "/wordpress-seo-audit": "WordPress SEO audit",
+    "/webflow-seo-audit": "Webflow SEO audit",
+    "/small-business-seo-audit": "Small business SEO audit",
+    "/rendered-vs-static-seo-audit": "Rendered vs static SEO audit",
+    "/ai-answer-readiness": "AI answer readiness check",
+    "/agencies": "Finished SEO fixes for agencies"
+  };
+  for (const [path, title] of Object.entries(titles)) {
+    const html = await preview(path);
+    assert.equal(html.match(/<title>([^<]*)<\/title>/)[1].replace(/ [-|] SEO Fix Kit$/, ""), title, path);
+  }
+});
