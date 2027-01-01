@@ -55,7 +55,7 @@ const SERVED_PAGES = {
   "/changelog": [/<ul class="week-top" id="\d{4}-\d{2}-\d{2}">/],
   "/about": [/<section class="about-proof" aria-label="Our first repair">/],
   "/methodology": [/<dl class="check-groups">/, /<div class="loop-map" aria-hidden="true">/, /<p class="ai-lede">/],
-  "/blog": [/<li class="post-row"><time datetime="/, /<\/span> <p class="post-read">\d+ min read<\/p><\/li>/],
+  "/blog": [/<li class="post-row row-link"><time datetime="/, /<\/span> <p class="post-read">\d+ min read<\/p><\/li>/],
   "/docs/webhooks": [/<ul class="event-grid" aria-label="\d+ event names">/, /<details class="fold event-notes">/],
   "/docs": [/<ul class="help-cards">/],
   "/small-business-seo-audit": [
@@ -778,12 +778,12 @@ test("glossary pages in the preview end with the plain next step, in their own w
 
 test("the featured blog card in the preview carries one summary, like every other card", async () => {
   const html = await preview("/blog");
-  const featured = html.match(/<li class="post-row">[\s\S]*?<\/li>/)[0];
+  const featured = html.match(/<li class="post-row row-link">[\s\S]*?<\/li>/)[0];
   assert.equal((featured.match(/<span>/g) || []).length, 1);
   assert.doesNotMatch(html, /post-excerpt|post-aside/);
   assert.match(
     featured,
-    /^<li class="post-row"><time datetime="[^"]+">[^<]+<\/time>(?:<div class="post-cover"[^>]*>[\s\S]*?<\/div>)?<a /
+    /^<li class="post-row row-link"><time datetime="[^"]+">[^<]+<\/time>(?:<div class="post-cover"[^>]*>[\s\S]*?<\/div>)?<a /
   );
 });
 

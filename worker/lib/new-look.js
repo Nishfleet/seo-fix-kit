@@ -40,6 +40,11 @@ export function hasLookSwitch(html) {
   return html.includes(NEW_LOOK_HEAD_SCRIPT);
 }
 
+/** @param {string} html the app's shell, which carries no look switch of its own
+ * @returns {string} the shell marked as the new look, so it paints that way before the app's code arrives */
+export const withShellLook = (html) =>
+  /<html\b[^>]*\bdata-look=/.test(html) ? html : html.replace(/<html\b/, '<html data-look="new"');
+
 const HEADER_NAV_END =
   /(<nav class="site-nav" id="site-nav"[\s\S]*?)(<\/nav>\s*<div class="site-header-actions">\s*<a class="btn btn-primary btn-sm header-cta" href="([^"]*)">([^<]*)<\/a>)/;
 

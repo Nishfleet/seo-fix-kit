@@ -25,7 +25,7 @@ import { body, parseJsonBody, z } from "../lib/validation.js";
 import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
 
 /** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
-/** @typedef {{ title: string, message: string, action?: string }} PageParts A plain notice page: message and action are HTML */
+/** @typedef {{ title: string, message: string, action?: string, final?: boolean }} PageParts A plain notice page: message and action are HTML */
 
 const EmailPreferencesBody = body({
   auditEmails: z.boolean().optional(),
@@ -173,8 +173,8 @@ function maskEmail(value = "") {
 }
 
 /** @param {string} origin @param {PageParts} parts */
-const unsubscribePageHtml = (origin, { title, message, action = "" }) => `<!doctype html>
-<html lang="en" data-theme="light">
+const unsubscribePageHtml = (origin, { title, message, action = "", final = false }) => `<!doctype html>
+<html lang="en" data-theme="light"${final ? " data-look-final" : ""}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

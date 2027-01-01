@@ -29,7 +29,15 @@
         ) {
           document.documentElement.dataset.theme = "light";
         }
-        var themeColor = document.documentElement.dataset.theme === "light" ? "#fbfaf7" : "#070908";
+        var light = document.documentElement.dataset.theme === "light";
+        var themeColor =
+          document.documentElement.dataset.look === "new"
+            ? light
+              ? "#ffffff"
+              : "#0b131e"
+            : light
+              ? "#fbfaf7"
+              : "#070908";
         var themeMetas = document.querySelectorAll('meta[name="theme-color"]');
         for (var i = 0; i < themeMetas.length; i++) themeMetas[i].setAttribute("content", themeColor);
       } catch (error) {}
