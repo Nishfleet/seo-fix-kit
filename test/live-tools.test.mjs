@@ -445,14 +445,14 @@ test("the Core Web Vitals checker says it didn't run when real-user lookups are 
 test("a live check that couldn't reach the address says so once, in the result panel", () => {
   const tool = FREE_TOOLS.find((item) => item.slug === "redirect-checker");
   const html = renderOutput(
-    tool.generate({}, undefined, { error: "We could not reach that URL. Check the address and that the site is up." })
+    tool.generate({}, undefined, { error: "The site didn’t respond. Check that the address is right and the site is up." })
   );
   assert.match(html, /<p class="tool-status is-failed">Couldn’t check that address<\/p>/);
   assert.match(
     html,
-    /<span class="note-text">We could not reach that URL\. Check the address and that the site is up\.<\/span><button[^>]*data-tool-retry>Try again<\/button>/
+    /<span class="note-text">The site didn’t respond\. Check that the address is right and the site is up\.<\/span><button[^>]*data-tool-retry>Try again<\/button>/
   );
-  assert.equal(html.match(/We could not reach that URL/g).length, 1);
+  assert.equal(html.match(/The site didn’t respond/g).length, 1);
   const refused = renderOutput(
     tool.generate({}, undefined, {
       error: "Private and local addresses can’t be checked. Enter a public website address.",

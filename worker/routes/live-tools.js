@@ -374,7 +374,7 @@ export async function runLiveTool(request, env) {
             ? "That site took too long to answer. Try again, or check that it loads in a browser."
             : refused
               ? message
-              : "We could not reach that URL. Check the address and that the site is up."
+              : "The site didn’t respond. Check that the address is right and the site is up."
         },
         422
       ),

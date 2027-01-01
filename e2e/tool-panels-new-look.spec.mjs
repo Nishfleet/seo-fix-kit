@@ -101,7 +101,7 @@ test("a live check that could not reach the address says so once in the result p
     sent += 1;
     return route.fulfill({
       status: 422,
-      json: { error: "We could not reach that URL. Check the address and that the site is up." }
+      json: { error: "The site didn’t respond. Check that the address is right and the site is up." }
     });
   });
   await page.goto("/?look=new");
@@ -118,12 +118,12 @@ test("a live check that could not reach the address says so once in the result p
   const output = page.locator("[data-tool-output]");
   await expect(output.locator(".tool-status")).toHaveText("Couldn’t check that address");
   await expect(output.locator(".note-text")).toHaveText(
-    "We could not reach that URL. Check the address and that the site is up."
+    "The site didn’t respond. Check that the address is right and the site is up."
   );
   await expect(output.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.locator(".tool-field-error")).toBeHidden();
   await expect(field).not.toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByText("We could not reach that URL.", { exact: false })).toHaveCount(1);
+  await expect(page.getByText("The site didn’t respond.", { exact: false })).toHaveCount(1);
 });
 
 test("a live tool at its limit says when to try again and offers the free account", async ({ page }) => {
