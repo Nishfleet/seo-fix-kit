@@ -114,6 +114,7 @@
   };
 
   const apply = (box, found) => {
+    if (box.matches(".tool-output-panel pre")) box.tabIndex = found ? 0 : -1;
     if (!found) return release(box);
     const added = (box.dataset.scrollBox || "").split(" ").filter(Boolean);
     const menu = box.closest(".site-header") && box.querySelector(FOCUSABLE);
