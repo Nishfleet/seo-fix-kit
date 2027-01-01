@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures.mjs";
+import { dayLabel, expect, test } from "./fixtures.mjs";
 import { trackedSite, openView, unnamedSite, phoneWidths, atWidth } from "./support/ai-visibility-site.mjs";
 import { settle } from "./layout-shift.mjs";
 
@@ -93,10 +93,10 @@ test("AI visibility: the day field reads a day, not a US mask", async ({ page, r
   const field = dialog.getByLabel("Or judge a day");
   await expect(field).toHaveAttribute("type", "text");
   await expect(field).toHaveAttribute("placeholder", /^e\.g\. \d{1,2} [A-Z][a-z]{2} \d{4}$/);
-  await field.fill("22 Dec 2026");
-  await expect(dialog.getByText("22 Dec", { exact: true })).toBeVisible();
+  await field.fill("22 December 2026");
+  await expect(dialog.getByText(dayLabel("2026-12-22"), { exact: true })).toBeVisible();
   await field.fill("22/12/2026");
-  await expect(dialog.getByText("22 Dec", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(dayLabel("2026-12-22"), { exact: true })).toBeVisible();
   await field.fill("someday");
   await dialog.getByRole("button", { name: "Check" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Write the day like");

@@ -1,10 +1,4 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const day = (value) => {
-  const date = new Date(value);
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
-};
+import { dayLabel, expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
 async function signIn(page, request, email) {
   await page.goto("/beta");
@@ -47,7 +41,7 @@ test("new look Home: the score chart ends on the last check's date and site rows
 
   await page.goto("/beta?look=new");
   const axis = page.locator(".nl-home-focal .nl-chart-axis span");
-  await expect(axis.last()).toHaveText(day(lastCheck));
+  await expect(axis.last()).toHaveText(dayLabel(lastCheck));
 
   if (!isMobile) {
     const rows = page.locator(".nl-home-focal .nl-band-row");
