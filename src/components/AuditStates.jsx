@@ -344,7 +344,7 @@ function ViewSkeleton({ label, title, view = "", id = "" }) {
 }
 
 /** @param {{ labels: string[], current?: string, className?: string, counted?: string[] }} props counted names the
- *   tabs whose count arrives with the data, so the strip holds its place */
+ *   tabs whose count arrives with the data, so the strip is drawn with a counted strip's gap */
 export function TabStrip({ labels, current = "", className = "", counted = [] }) {
   return (
     <div aria-hidden="true" className={`report-tabs nl-skel-tabstrip ${className}`.trim()} inert>
@@ -402,8 +402,17 @@ export function SearchShape() {
   return <div className="nl-skel-search">{bar("nl-skel-search-box")}</div>;
 }
 
-/** @param {{ label: string, title: string, body: "cards" | "table", described?: boolean, tabs?: string[], counted?: string[], tools?: boolean }} props */
-function PageSkeleton({ label, title, body, described = false, tabs = [], counted = [], tools = false }) {
+/** @param {{ label: string, title: string, body: "cards" | "table", described?: boolean, tabs?: string[], counted?: string[], tabsClass?: string, tools?: boolean }} props */
+function PageSkeleton({
+  label,
+  title,
+  body,
+  described = false,
+  tabs = [],
+  counted = [],
+  tabsClass = "",
+  tools = false
+}) {
   return (
     <div aria-busy="true" aria-label={label} className="app-page nl-page nl-skel-page" role="status">
       <PageHeader
@@ -411,7 +420,7 @@ function PageSkeleton({ label, title, body, described = false, tabs = [], counte
         description={described ? bar("nl-skel-lede") : undefined}
         title={title}
       />
-      {tabs.length > 0 && <TabStrip counted={counted} labels={tabs} />}
+      {tabs.length > 0 && <TabStrip className={tabsClass} counted={counted} labels={tabs} />}
       {tools && <SearchShape />}
       {body === "cards" && (
         <div aria-hidden="true" className="nl-cols nl-skel-cols">
@@ -493,7 +502,7 @@ function FirstSiteSkeleton({ label, title }) {
   );
 }
 
-/** @typedef {{ shape: "first-site", title: string } | { shape: "report", id?: string } | { shape: "view", title: string, view?: string, id?: string } | { shape: "settings" } | { shape: "cards" | "table", title: string, described?: boolean, tabs?: string[], counted?: string[], tools?: boolean }} PageShape */
+/** @typedef {{ shape: "first-site", title: string } | { shape: "report", id?: string } | { shape: "view", title: string, view?: string, id?: string } | { shape: "settings" } | { shape: "cards" | "table", title: string, described?: boolean, tabs?: string[], counted?: string[], tabsClass?: string, tools?: boolean }} PageShape */
 
 /** @param {{ message?: import("react").ReactNode, page?: boolean, shape?: PageShape }} props */
 export function LoadingAuditState({ message, page = false, shape }) {

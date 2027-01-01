@@ -4508,8 +4508,8 @@
   margin: 0;
 }
 
-/* A tab's count holds its place before it arrives, and with nothing to count, so no tab after it moves. A count too wide
-   for it hangs into the gap between tabs. */
+/* A tab's count holds its place before it arrives, so no tab after it moves. A count too wide for it hangs into the
+   gap between tabs. */
 :root[data-look="new"] .app-shell .nl-tab-count {
   display: inline-block;
   font-size: var(--text-12);
@@ -4518,6 +4518,44 @@
   inline-size: 2ch;
   padding-inline: 0;
   white-space: nowrap;
+}
+
+/* A Clients tab with nothing to count holds no place, so its count hangs in the gap after its word, out of flow: a count
+   arriving late moves no tab, and a tab is only as wide as its word, counted or not. The gap is wide enough to hold one,
+   and the focus ring reaches round a count. */
+:root[data-look="new"] .app-shell .agency-tabs:has(.nl-tab-count) {
+  column-gap: 32px;
+}
+
+:root[data-look="new"] .app-shell .agency-tabs :is(button, a):has(> .nl-tab-count) {
+  position: relative;
+}
+
+:root[data-look="new"] .app-shell .agency-tabs .nl-tab-count {
+  inline-size: auto;
+  inset-inline-start: 100%;
+  margin-inline-start: 3px;
+  position: absolute;
+}
+
+:root[data-look="new"] .app-shell .agency-tabs [role="tab"]:has(> .nl-tab-count:not(:empty)):focus-visible::after {
+  inset-inline-end: -26px;
+}
+
+/* A narrow phone has room for a 25px gap between the four Clients words, so the count there sits closer and smaller. */
+@media (max-width: 480px) {
+  :root[data-look="new"] .app-shell .agency-tabs:has(.nl-tab-count) {
+    column-gap: 25px;
+  }
+
+  :root[data-look="new"] .app-shell .agency-tabs .nl-tab-count {
+    font-size: 11px;
+    margin-inline-start: 1px;
+  }
+
+  :root[data-look="new"] .app-shell .agency-tabs [role="tab"]:has(> .nl-tab-count:not(:empty)):focus-visible::after {
+    inset-inline-end: -22px;
+  }
 }
 
 :root[data-look="new"] .nl-skel-tabstrip > a {
