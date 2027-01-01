@@ -468,7 +468,7 @@ export const HeroCheckForm = () => (
   </form>
 );
 
-export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
+export function AccessForm({ Sent = null, errorByField = false, focusOnArrival = true } = {}) {
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
   const [status, setStatus] = useState("idle");
@@ -559,6 +559,8 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
     }
   }
 
+  const refusedByField = errorByField && status === "error";
+
   if (Sent && status === "success" && codeEmail) return <Sent email={codeEmail} onReset={() => setStatus("idle")} />;
 
   return (
@@ -588,6 +590,11 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
           type="email"
           value={email}
         />
+        {refusedByField && (
+          <p className="field-error" id="access-message" role="alert">
+            {message}
+          </p>
+        )}
         <button aria-disabled={status === "submitting" || undefined} className="btn btn-primary" type="submit">
           {status === "submitting" ? "Sending…" : "Start free"}
         </button>
@@ -603,8 +610,12 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
           value={company}
         />
       </label>
-      <p className={`form-message ${status}`} aria-live="polite" id="access-message">
-        {message || "We’ll email you a sign-in link. No password, no card."}
+      <p
+        className={`form-message ${refusedByField ? "" : status}`}
+        aria-live="polite"
+        id={refusedByField ? undefined : "access-message"}
+      >
+        {(!refusedByField && message) || "We’ll email you a sign-in link. No password, no card."}
         {status === "success" && codeEmail && (
           <>
             {" "}

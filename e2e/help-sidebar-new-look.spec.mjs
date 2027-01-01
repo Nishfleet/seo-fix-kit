@@ -18,7 +18,7 @@ test.describe("help article sidebar in the new look", () => {
 
     await page.goto("/docs/first-audit?look=new");
     await expect(page.locator("html")).toHaveAttribute("data-look", "new");
-    const nav = page.getByRole("navigation", { name: "Help center" });
+    const nav = page.getByRole("navigation", { name: "Help centre" });
     await expect(nav).toBeVisible();
     await expect(nav.locator('a[aria-current="page"]')).toHaveText("Run your first audit");
     expect(await nav.locator("li a").count()).toBeGreaterThan(20);

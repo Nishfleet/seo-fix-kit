@@ -475,7 +475,7 @@ export const HELP_ARTICLES = [
       "Link each site to its Search Console property and GA4 property."
     ],
     body: [
-      "Every audit after that, including weekly checks, uses the last 28 days of queries and pages, plus organic landing pages with sessions, key events and revenue. Reports then add striking-distance pages, CTR leaks, cannibalization, pages that lost all impressions and unindexed pages.",
+      "Every audit after that, including weekly checks, uses the last 28 days of queries and pages, plus organic landing pages with sessions, key events and revenue. Reports then add striking-distance pages, CTR leaks, cannibalisation, pages that lost all impressions and unindexed pages.",
       {
         whenOff: "sitemapSubmit",
         text: "Submitting sitemaps to Google from SEO Fix Kit isn't switched on yet. Submit them in Search Console for now; Bing sitemap submits already work."

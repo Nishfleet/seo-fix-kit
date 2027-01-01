@@ -85,6 +85,30 @@ const PRIVACY_DATA_ITEMS = [
   ]
 ];
 
+const LONG_BLOCK = 500;
+const PARAGRAPH = 360;
+
+/** @param {string} html */
+const shortParagraphs = (html) =>
+  html.replace(/<(li|p)>((?:(?!<\/?(?:li|ul|p)\b)[\s\S])*)<\/\1>/g, (whole, tag, inner) => {
+    if (inner.replace(/<[^>]+>/g, "").length <= LONG_BLOCK) return whole;
+    /** @type {string[]} */
+    const parts = [];
+    for (const sentence of inner.split(/(?<=\.) (?=[A-Z])/)) {
+      const last = parts.at(-1);
+      if (last && last.length + sentence.length < PARAGRAPH) parts[parts.length - 1] = `${last} ${sentence}`;
+      else parts.push(sentence);
+    }
+    const paragraphs = `<p>${parts.join("</p><p>")}</p>`;
+    return tag === "li" ? `<li>${paragraphs}</li>` : paragraphs;
+  });
+
+/** @param {boolean} newLook @param {Array<[string, string]>} parts each a subheading and its sentences */
+const underSubheads = (newLook, parts) =>
+  newLook
+    ? parts.map(([heading, text]) => `<h3>${heading}</h3>\n      <p>${text}</p>`).join("\n      ")
+    : `<p>${parts.map(([, text]) => text).join(" ")}</p>`;
+
 /** @param {boolean} newLook */
 const privacyDataList = (newLook) => {
   if (!newLook)
@@ -108,14 +132,8 @@ const privacyDataList = (newLook) => {
 };
 
 /** @param {string} origin @param {{ newLook?: boolean }} [options] */
-export const privacyHtml = (origin, { newLook = false } = {}) =>
-  policyPageHtml({
-    preview: newLook ? {} : null,
-    origin,
-    title: "Privacy policy: what we collect and why",
-    path: "/privacy",
-    description: "What SEO Fix Kit collects, why, who processes it, how long we keep it, and how to have it deleted.",
-    body: `<p>SEO Fix Kit ("we") collects only what we need to sign you in, run your audits, take payment, and send you repair updates. We are the data controller for this information. Contact us at <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
+export const privacyHtml = (origin, { newLook = false } = {}) => {
+  const body = `<p>SEO Fix Kit ("we") collects only what we need to sign you in, run your audits, take payment, and send you repair updates. We are the data controller for this information. Contact us at <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
       ${privacyDataList(newLook)}
       <h2 id="google-user-data">Google user data</h2>
       <p>When you connect Google, we ask for read-only access to Search Console (<code>webmasters.readonly</code>) and Google Analytics (<code>analytics.readonly</code>), plus your email address to match the connection to your account. If you choose to add them, we also read your Google Business Profile, Merchant Center and Google Ads accounts; Google only offers edit-level permissions for these (<code>business.manage</code>, <code>content</code>, <code>adwords</code>), and we only read them, except that you can approve specific Google Ads changes (adding negative keywords, pausing keywords, changing a budget or adding a paused ad) for us to make. Other optional scopes, each asked for only when you turn on the feature that needs it:</p>
@@ -127,9 +145,25 @@ export const privacyHtml = (origin, { newLook = false } = {}) =>
         <li>Gmail (<code>gmail.send</code>, and <code>gmail.metadata</code> where enabled): used only for the outreach emails you approve, as described above.</li>
         <li>BigQuery (<code>bigquery</code>): used through your own service-account key, only to write report data to your project.</li>
       </ul>
-      <p>We use Google data only to show your clicks, queries, indexing status, pages, organic traffic and ad performance inside your own reports, rank the problems we find by the traffic they affect, track changes over time, check rankings and search volumes for your queries, and write the ${AI_GOOGLE_DATA_USE_LIST.slice(0, -1).join(", ")} and ${AI_GOOGLE_DATA_USE_LIST.at(-1)} you turn on or ask for. We never sell it, use it for advertising, let people read it except with your consent, for security, to comply with law, or when it is aggregated and anonymized for internal operations, and we never use it to train AI or machine-learning models. ${GOOGLE_DATA_VENDOR_SENTENCE} ${AI_GOOGLE_DATA_SENTENCE} ${AI_VISIBILITY_GOOGLE_DATA_SENTENCE} It also reaches an AI assistant you connect to SEO Fix Kit when you ask that assistant for your Search Console data or ask it a question about your report.</p>
-      <p>Only if you turn on Share search terms anonymously in your account, your sites' Search Console queries, with their impressions and clicks, are added to a shared keyword library other customers can search. We store them without your site or email (each is kept only as a one-way hash), leave out branded queries and queries with an email, link or long number, and show a query only once 3 different sites report it. Turning the setting off or deleting your account removes everything you shared, and shared queries expire after 90 days.</p>
-      <p>SEO Fix Kit's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. Google data is kept with your reports and your keyword history so you can see change over time, and all of it is deleted when you delete your account. You can revoke access any time from your account or at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</p>
+      ${underSubheads(newLook, [
+        [
+          "What we use it for",
+          `We use Google data only to show your clicks, queries, indexing status, pages, organic traffic and ad performance inside your own reports, rank the problems we find by the traffic they affect, track changes over time, check rankings and search volumes for your queries, and write the ${AI_GOOGLE_DATA_USE_LIST.slice(0, -1).join(", ")} and ${AI_GOOGLE_DATA_USE_LIST.at(-1)} you turn on or ask for.`
+        ],
+        [
+          "What we never do with it",
+          "We never sell it, use it for advertising, let people read it except with your consent, for security, to comply with law, or when it is aggregated and anonymized for internal operations, and we never use it to train AI or machine-learning models."
+        ],
+        ["Rankings and search volumes", GOOGLE_DATA_VENDOR_SENTENCE],
+        ["AI writing", AI_GOOGLE_DATA_SENTENCE],
+        ["AI answer checks", AI_VISIBILITY_GOOGLE_DATA_SENTENCE],
+        [
+          "AI assistants you connect",
+          "It also reaches an AI assistant you connect to SEO Fix Kit when you ask that assistant for your Search Console data or ask it a question about your report."
+        ]
+      ])}
+      ${newLook ? "<h3>Shared search terms</h3>\n      " : ""}<p>Only if you turn on Share search terms anonymously in your account, your sites' Search Console queries, with their impressions and clicks, are added to a shared keyword library other customers can search. We store them without your site or email (each is kept only as a one-way hash), leave out branded queries and queries with an email, link or long number, and show a query only once 3 different sites report it. Turning the setting off or deleting your account removes everything you shared, and shared queries expire after 90 days.</p>
+      ${newLook ? "<h3>Google\u2019s API policy</h3>\n      " : ""}<p>SEO Fix Kit's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. Google data is kept with your reports and your keyword history so you can see change over time, and all of it is deleted when you delete your account. You can revoke access any time from your account or at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</p>
       <h2 id="your-data">Retention, deletion and access</h2>
       <ul>
         <li>Retention: reports expire after 30 days. On Pro and Agency Workspace they are kept for 12 months, and for 30 days after the plan ends. Reports tied to a paid Fix Pack stay available while we operate the service. To show your progress over time, we keep each report’s page address, score, problem count and date for 12 months. Admin logs, payment records, and notification logs are kept for operating, support, abuse prevention, and payment reconciliation. Rate-limit counters expire automatically.</li>
@@ -145,8 +179,16 @@ export const privacyHtml = (origin, { newLook = false } = {}) =>
         <li>EU, UK and similar laws: you can ask for access, correction, deletion, a portable copy, or a restriction of processing, and object to processing based on our legitimate interests. You can also complain to your local data protection authority.</li>
         <li>India (Digital Personal Data Protection Act, 2023): you can ask for a summary of the personal data we hold and how we use it, have it corrected, completed, updated or erased, withdraw consent at any time (as easily as you gave it), and nominate someone to act for you if you die or become unable to. Send these requests and any grievance to <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. If we don't resolve a grievance, you can complain to the Data Protection Board of India.</li>
       </ul>
-      <p>Last updated: December 8, 2026.</p>`
+      <p>Last updated: December 8, 2026.</p>`;
+  return policyPageHtml({
+    preview: newLook ? {} : null,
+    origin,
+    title: "Privacy policy: what we collect and why",
+    path: "/privacy",
+    description: "What SEO Fix Kit collects, why, who processes it, how long we keep it, and how to have it deleted.",
+    body: newLook ? shortParagraphs(body) : body
   });
+};
 
 const SUPPORT_LINKS = [
   ["Billing", "Change plan, card or invoices", "/docs/billing"],
@@ -191,7 +233,7 @@ export const supportHtml = (origin, env = {}, { newLook = false } = {}) =>
       <p>Include the affected page or route, your account email if relevant, the time, your browser, and steps to reproduce. Do not send secrets, private keys, passwords, payment card numbers, or production credentials by email. If a report shows data from a site or account you do not own, stop using it and email support right away so we can lock the report.</p>
 
       <h2>Ownership and deletion</h2>
-      <p>SEO Fix Kit is for sites you own or are authorized to audit. We may pause audits, delete reports or revoke access when ownership is unclear, the target looks abusive, or a crawl could overload someone else’s site. To delete your account and its data, use Delete account under Billing in your account. To get a copy of your data, use Download my data in the same place, or email us from your account address.</p>
+      <p>SEO Fix Kit is for sites you own or are authorised to audit. We may pause audits, delete reports or revoke access when ownership is unclear, the target looks abusive, or a crawl could overload someone else’s site. To delete your account and its data, use Delete account under Billing in your account. To get a copy of your data, use Download my data in the same place, or email us from your account address.</p>
       <p>Last updated: December 4, 2026.</p>
     `
   });
@@ -273,7 +315,7 @@ export const termsHtml = (origin, env = {}, { newLook = false } = {}) =>
 
       <h2>Acceptable use</h2>
       <ul>
-        <li>Audit only sites you own or are explicitly authorized to audit. Site verification exists to enforce this.</li>
+        <li>Audit only sites you own or are explicitly authorised to audit. Site verification exists to enforce this.</li>
         <li>Self-serve audits are rate-limited and may be paused for abuse, excessive load, security concerns, or unsupported sites.</li>
         <li>Do not use the service to probe, attack, or overload third-party sites or infrastructure.</li>
       </ul>
@@ -283,7 +325,7 @@ export const termsHtml = (origin, env = {}, { newLook = false } = {}) =>
         <li>Checkout, payment processing, currency handling, refunds, and disputes are processed by Dodo Payments as merchant of record. The price shown at checkout is the price charged.</li>
         <li>Referral discounts, when offered: someone who signs up through your referral link gets one discount on their first Fix Pack, and when they pay you get one discount on your next Fix Pack or first month of Pro. Discounts are applied at checkout, can't be exchanged for cash, and are not earned on your own purchases, test orders or refunded payments.</li>
         <li>If your Fix Pack repair pass has not started, you may request a full refund within 14 days of payment by emailing <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</li>
-        <li>After repair work has started or been delivered, refund requests are reviewed against the payment record, the report proof, and the fulfillment state, and may be granted in full, in part, or declined.</li>
+        <li>After repair work has started or been delivered, refund requests are reviewed against the payment record, the report proof, and the fulfilment state, and may be granted in full, in part, or declined.</li>
         <li>If payment succeeds but the repair queue cannot start, you are entitled to a full refund.</li>
         <li>If you install from the Shopify App Store, Shopify bills you under its own terms and these refund rules apply to what Shopify lets us refund.</li>
       </ul>

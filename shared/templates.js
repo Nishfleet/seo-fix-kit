@@ -173,7 +173,7 @@ export const TEMPLATES = [
         ],
         ["AI search", "AI crawlers are not blocked by the CDN or firewall"],
         ["AI search", "Answers to key questions sit near the top of the page in plain HTML"],
-        ["AI search", "Optional: llms.txt summarizes your key pages"],
+        ["AI search", "Optional: llms.txt summarises your key pages"],
         ["Security", "Valid TLS certificate with more than 30 days left"],
         ["Security", "No mixed content on HTTPS pages"],
         ["Security", "No public .git or .env files"],

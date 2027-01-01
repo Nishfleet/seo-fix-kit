@@ -660,7 +660,7 @@ test.describe("new public look", () => {
     test.skip(isMobile, "phones keep the breadcrumb and related list instead");
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/docs/first-audit?look=new");
-    const nav = page.getByRole("navigation", { name: "Help center" });
+    const nav = page.getByRole("navigation", { name: "Help centre" });
     await expect(nav.locator('a[aria-current="page"]')).toHaveText("Run your first audit");
     expect(await nav.locator("li a").count()).toBeGreaterThan(20);
   });
