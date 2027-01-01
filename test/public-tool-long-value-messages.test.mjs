@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hreflang, redirects, robotsTest } from "../shared/free-tools/generators.js";
+import { hreflang, keywordDensity, redirects, robotsTest } from "../shared/free-tools/generators.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 
 const LONG = "x".repeat(200);
@@ -57,9 +57,7 @@ test("redirect line errors shorten long values", () => {
 
 test("hreflang messages shorten long codes, addresses and lines", () => {
   const entries = [
-    `${LONG} | https://example.com/`,
     `de | ${LONG}`,
-    `${LONG} | page`,
     `en https://example.com/${LONG}`,
     `https://example.com/${LONG} | fr`,
     `https://example.com/${LONG} | nope nope`,
@@ -72,15 +70,14 @@ test("hreflang messages shorten long codes, addresses and lines", () => {
   ];
   assertShortened(
     hreflang({ entries, xDefault: `https://example.com/${LONG} extra` }),
-    [
-      "is not a valid language code",
-      "must be a full URL",
-      "Add a language code",
-      "has extra text after the URL",
-      ...advised
-    ],
+    ["must be a full URL", "Add a language code", "has extra text after the URL", ...advised],
     advised
   );
+});
+
+test("a very long hreflang code is shortened on screen and held whole in its title", () => {
+  const html = renderOutput(hreflang({ entries: `${LONG} | https://example.com/` }));
+  assert.ok(html.includes(`<span class="note-clip" title="${LONG}">${path60(LONG)}</span>” is not a valid`));
 });
 
 const SHOP = "https://www.shop.example/collections/summer-outdoor-furniture-and-garden-accessories/products";
@@ -118,4 +115,27 @@ test("a long quoted value on screen keeps both ends and holds the whole value in
   const [, title, shown] = html.match(/<span class="note-clip" title="([^"]*)">([^<]*)<\/span>/);
   assert.equal(title, value);
   assert.match(shown, /^https:\/\/www\.shop\.example\/.+….+\/teak-chair$/);
+});
+
+const shownText = (html) => html.replace(/<[^>]*>/g, " ");
+
+test("the keyword density tables shorten a very long word and hold it whole in its title", () => {
+  const word = "x".repeat(3000);
+  const html = renderOutput(keywordDensity({ text: `${word} ${word} shoes` }));
+  assert.doesNotMatch(shownText(html), /x{61}/);
+  assert.match(html, new RegExp(`<th scope="row"><span class="note-clip" title="${word}">x{29}…x{30}</span></th>`));
+});
+
+test("a verdict's details shorten a very long address and leave an ordinary long one whole", () => {
+  const verdict = (value) =>
+    renderOutput({
+      notes: [],
+      preview: { kind: "verdict", ok: true, headline: "Indexable", details: [{ label: "Canonical", value }] }
+    });
+  const long = `https://example.com/${"x".repeat(3000)}`;
+  const html = verdict(long);
+  assert.ok(html.includes(`title="${long}"`));
+  assert.doesNotMatch(shownText(html), /x{61}/);
+  const ordinary = `https://example.com/${"x".repeat(200)}`;
+  assert.ok(shownText(verdict(ordinary)).replace(/ /g, "").includes(ordinary));
 });

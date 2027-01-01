@@ -68,10 +68,10 @@ for (const file of COPY_SOURCES)
     assert.deepEqual(straight, []);
   });
 
-const page = async (path) =>
+const page = async (path, cookie = "sfk_look=new") =>
   (
     await app.fetch(
-      new Request(`https://seofixkit.com${path}`, { headers: { cookie: "sfk_look=new" } }),
+      new Request(`https://seofixkit.com${path}`, { headers: { cookie } }),
       { WAITLIST_DB: createTestD1() },
       { waitUntil() {}, passThroughOnException() {} }
     )
@@ -85,12 +85,34 @@ const proseOf = (html) =>
     .replace(/&quot;/g, '"')
     .split("\n");
 
-test("every page in the sitemap shows typographic apostrophes in the new look", async () => {
+async function sitemapPaths() {
   const map = await page("/sitemap.xml");
   const paths = [...map.matchAll(/<loc>https?:\/\/[^/<]+(\/[^<]+)<\/loc>/g)].map((match) => match[1]);
   assert.ok(paths.length > 100);
+  return paths.filter((path) => path !== "/");
+}
+
+const HEAD_COPY =
+  /<title>([^<]*)<\/title>|<meta\s+(?:name|property)="(description|og:title|og:description|og:site_name|og:image:alt|twitter:title|twitter:description|twitter:image:alt)"\s+content="([^"]*)"/g;
+
+const straightHeadCopy = (path, html) =>
+  [...html.slice(0, html.indexOf("</head>")).matchAll(HEAD_COPY)].flatMap(([, title, name = "title", content]) => {
+    const text = (title ?? content).replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"');
+    return /'|"/.test(text.replace(/[\w-]+="[^"]*"/g, "")) ? [`${path} ${name}: ${text}`] : [];
+  });
+
+test("every public page writes its title, description and social tags with typographic marks", async () => {
+  const paths = [...(await sitemapPaths()), "/account/recovery", "/no-such-page"];
+  assert.ok(paths.some((path) => path.startsWith("/docs/")));
+  const straight = straightHeadCopy("/", readFileSync(new URL("../index.html", import.meta.url), "utf8"));
+  for (const cookie of ["sfk_look=new", ""])
+    for (const path of paths) straight.push(...straightHeadCopy(path, await page(path, cookie)));
+  assert.deepEqual(straight, []);
+});
+
+test("every page in the sitemap shows typographic apostrophes in the new look", async () => {
   const straight = [];
-  for (const path of paths.filter((path) => path !== "/"))
+  for (const path of await sitemapPaths())
     for (const text of proseOf(await page(path)))
       if (STRAIGHT_APOSTROPHE.test(text)) straight.push(`${path}: ${text.trim().slice(0, 100)}`);
   assert.deepEqual(straight, []);

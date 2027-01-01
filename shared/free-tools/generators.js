@@ -1679,9 +1679,7 @@ export function hreflang(values) {
     if (!typed) notes.push(error("A line has no language code. Write: en-GB | https://example.com/page"));
     else if (!valid)
       notes.push(
-        error(
-          `“${clip(typed)}” is not a valid language code. Use a language, optionally with a region, like en or en-GB.`
-        )
+        error(`“${typed}” is not a valid language code. Use a language, optionally with a region, like en or en-GB.`)
       );
     else if (problem)
       notes.push(error(`“${typed}”: ${problem}. Use codes like en or en-GB.`.replace(/^(\S+): \1/, "$1")));

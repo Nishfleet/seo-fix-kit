@@ -103,11 +103,11 @@ function serpCard(preview, { measure, descriptionPx, variant }) {
   const { host, crumbs } = hostAndPath(preview.url);
   const trail = [host, ...crumbs].map(esc).join(" › ");
   return `<figure class="serp serp-${variant}">
-            <figcaption>${variant === "mobile" ? "Mobile" : "Desktop"}</figcaption>
-            <div class="serp-site"><span class="serp-favicon" aria-hidden="true">${esc(host.charAt(0).toUpperCase())}</span><span><strong>${esc(host)}</strong><small>${trail}</small></span></div>
-            <p class="serp-title">${esc(title.text)}</p>
-            <p class="serp-description">${esc(description.text)}</p>
-          </figure>`;
+<figcaption>${variant === "mobile" ? "Mobile" : "Desktop"}</figcaption>
+<div class="serp-site"><span class="serp-favicon" aria-hidden="true">${esc(host.charAt(0).toUpperCase())}</span><span><strong>${esc(host)}</strong><small>${trail}</small></span></div>
+<p class="serp-title">${esc(title.text)}</p>
+<p class="serp-description">${esc(description.text)}</p>
+</figure>`;
 }
 
 /** @param {Preview} preview */
@@ -117,22 +117,22 @@ function socialCard(preview) {
     ? `<div class="og-image" data-src="${esc(preview.image)}"><span>${esc(preview.large ? "1200 × 630 image" : "Square image")}</span></div>`
     : `<div class="og-image og-image-missing"><span>${preview.badImage ? "Image URL isn’t a web address" : "No image set"}</span></div>`;
   return `<figure class="og-card${preview.large ? "" : " og-card-small"}">
-            ${image}
-            <figcaption>
-              <small>${esc(host.toUpperCase())}</small>
-              <strong>${esc(preview.title || "Untitled page")}</strong>
-              <span>${esc(preview.description || "")}</span>
-            </figcaption>
-          </figure>`;
+${image}
+<figcaption>
+<small>${esc(host.toUpperCase())}</small>
+<strong>${esc(preview.title || "Untitled page")}</strong>
+<span>${esc(preview.description || "")}</span>
+</figcaption>
+</figure>`;
 }
 
 /** @param {TableRow[]} rows @param {Column[]} columns */
 function rowsTable(rows, columns) {
   if (!rows.length) return `<p class="tool-empty">Nothing repeats yet.</p>`;
   return `<table class="tool-table">
-            <thead><tr>${columns.map((c) => `<th scope="col">${esc(c.label)}</th>`).join("")}</tr></thead>
-            <tbody>${rows.map((row) => `<tr>${columns.map((c, i) => (i === 0 ? `<th scope="row">${esc(row[c.key])}</th>` : `<td>${esc(row[c.key])}</td>`)).join("")}</tr>`).join("")}</tbody>
-          </table>`;
+<thead><tr>${columns.map((c) => `<th scope="col">${esc(c.label)}</th>`).join("")}</tr></thead>
+<tbody>${rows.map((row) => `<tr>${columns.map((c, i) => (i === 0 ? `<th scope="row">${clipped(String(row[c.key]))}</th>` : `<td>${esc(row[c.key])}</td>`)).join("")}</tr>`).join("")}</tbody>
+</table>`;
 }
 
 /** @param {Preview | null | undefined} preview @param {Measure} measure */
@@ -144,33 +144,33 @@ function renderPreview(preview, measure) {
         ? `<dl class="tool-measure">${preview.measurements.map((m) => `<div><dt>${esc(m.label)}</dt><dd>${esc(m.value)}</dd></div>`).join("")}</dl>`
         : "";
       return `<div class="tool-preview serp-pair">
-          ${serpCard(preview, { measure, descriptionPx: SERP_LIMITS.descriptionPxDesktop, variant: "desktop" })}
-          ${serpCard(preview, { measure, descriptionPx: SERP_LIMITS.descriptionPxMobile, variant: "mobile" })}
-        </div>${measurements}`;
+${serpCard(preview, { measure, descriptionPx: SERP_LIMITS.descriptionPxDesktop, variant: "desktop" })}
+${serpCard(preview, { measure, descriptionPx: SERP_LIMITS.descriptionPxMobile, variant: "mobile" })}
+</div>${measurements}`;
     }
     case "social":
       return `<div class="tool-preview">${socialCard(preview)}</div>`;
     case "verdict":
       return `<div class="tool-preview verdict ${preview.ok ? "verdict-ok" : "verdict-blocked"}" role="status">
-          <p class="verdict-headline"><span aria-hidden="true">${preview.ok ? "✓" : "✕"}</span> ${esc(preview.headline)}</p>
-          <dl class="tool-measure">${/** @type {Detail[]} */ (preview.details).map((d) => `<div><dt>${esc(d.label)}</dt><dd>${d.plain ? esc(d.value) : `<code>${breakable(d.value)}</code>`}</dd></div>`).join("")}</dl>
-        </div>`;
+<p class="verdict-headline"><span aria-hidden="true">${preview.ok ? "✓" : "✕"}</span> ${esc(preview.headline)}</p>
+<dl class="tool-measure">${/** @type {Detail[]} */ (preview.details).map((d) => `<div><dt>${esc(d.label)}</dt><dd>${d.plain ? esc(d.value) : `<code>${clipRuns(d.value, /(\S{241,})/, breakable)}</code>`}</dd></div>`).join("")}</dl>
+</div>`;
     case "stats":
       return `<dl class="tool-stats">${/** @type {StatRow[]} */ (preview.rows).map(statTile).join("")}</dl>`;
     case "tables":
       return `${preview.summary ? `<p class="tool-summary">${esc(preview.summary)}</p>` : ""}
-        <div class="tool-tables">${
-          /** @type {NonNullable<Preview["tables"]>} */ (preview.tables)
-            .map(
-              (table) =>
-                `<section><h3>${esc(table.title)}</h3>${rowsTable(table.rows, [
-                  { key: "phrase", label: "Phrase" },
-                  { key: "count", label: "Times" },
-                  { key: "density", label: "Share" }
-                ])}</section>`
-            )
-            .join("")
-        }</div>`;
+<div class="tool-tables">${
+        /** @type {NonNullable<Preview["tables"]>} */ (preview.tables)
+          .map(
+            (table) =>
+              `<section><h3>${esc(table.title)}</h3>${rowsTable(table.rows, [
+                { key: "phrase", label: "Phrase" },
+                { key: "count", label: "Times" },
+                { key: "density", label: "Share" }
+              ])}</section>`
+          )
+          .join("")
+      }</div>`;
     default:
       return "";
   }
@@ -183,18 +183,17 @@ function breakable(text) {
   return esc(text).replace(/(\/+|\.|\?|&amp;|=)/g, "$1<wbr>");
 }
 
-/** @param {unknown} text */
-function clipQuotes(text) {
+/** @param {string} full */
+function clipped(full) {
+  const shown = clip(full);
+  return shown === full ? esc(full) : `<span class="note-clip" title="${esc(full)}">${esc(shown)}</span>`;
+}
+
+/** @param {unknown} text @param {RegExp} long @param {(part: string) => string} rest */
+function clipRuns(text, long, rest) {
   return String(text)
-    .split(/(“[^”]*”|(?<=URL: ).{81,}|\S{80,}[^\s.])/)
-    .map((part, i) => {
-      const quoted = part[0] === "“";
-      const full = quoted ? part.slice(1, -1) : part;
-      const shown = clip(full);
-      if (!(i % 2) || shown === full) return esc(part);
-      const span = `<span class="note-clip" title="${esc(full)}">${esc(shown)}</span>`;
-      return quoted ? `“${span}”` : span;
-    })
+    .split(long)
+    .map((part, i) => (i % 2 ? (part[0] === "“" ? `“${clipped(part.slice(1, -1))}”` : clipped(part)) : rest(part)))
     .join("");
 }
 
@@ -208,7 +207,8 @@ function statTile(row) {
 
 /** @param {Note} note */
 function noteBody(note) {
-  const text = note.href ? `<a href="${note.href}">${clipQuotes(note.text)}</a>` : clipQuotes(note.text);
+  const body = clipRuns(note.text, /(“[^”]*”|(?<=URL: ).{81,}|\S{80,}[^\s.])/, esc);
+  const text = note.href ? `<a href="${note.href}">${body}</a>` : body;
   const retry =
     note.level !== "fail" || note.retry === false
       ? ""
@@ -237,15 +237,15 @@ export function renderOutput(result, { measure = estimateTextWidth, countTips = 
   const errors = result.notes.filter((note) => note.level === "error").length;
   const code = result.code
     ? `<div class="tool-code">
-          <div class="tool-code-bar">
-            <span>${esc(result.filename || "Result")}</span>
-            <span class="tool-code-actions">
-              <button class="btn btn-secondary btn-sm" type="button" data-copy${off}>Copy</button>
-              ${result.filename ? `<button class="btn btn-ghost btn-sm" type="button" data-download="${esc(result.filename)}"${off}>Download</button>` : ""}
-            </span>
-          </div>
-          <pre class="code-block" data-code data-language="${esc(result.language)}" tabindex="0" aria-label="Generated code">${esc(result.code)}</pre>
-        </div>`
+<div class="tool-code-bar">
+<span>${esc(result.filename || "Result")}</span>
+<span class="tool-code-actions">
+<button class="btn btn-secondary btn-sm" type="button" data-copy${off}>Copy</button>
+${result.filename ? `<button class="btn btn-ghost btn-sm" type="button" data-download="${esc(result.filename)}"${off}>Download</button>` : ""}
+</span>
+</div>
+<pre class="code-block" data-code data-language="${esc(result.language)}" tabindex="0" aria-label="Generated code">${esc(result.code)}</pre>
+</div>`
     : "";
   const warnings = result.notes.filter((note) => note.level === "warn").length;
   const tips = countTips && result.countsTips ? result.notes.length - errors - warnings : 0;
@@ -274,10 +274,10 @@ export function renderOutput(result, { measure = estimateTextWidth, countTips = 
   const lead = errors || (!empty && (failedRun || warnings));
   const preview = empty && result.preview?.kind === "verdict" ? null : result.preview;
   return `<p class="tool-status${failedRun || result.unreached ? " is-failed" : errors ? " has-errors" : empty || waiting || result.pending ? " is-waiting" : ""}">${esc(status)}</p>
-        ${lead ? notes : ""}
-        ${renderPreview(preview, measure)}
-        ${code}
-        ${lead ? "" : notes}`;
+${lead ? notes : ""}
+${renderPreview(preview, measure)}
+${code}
+${lead ? "" : notes}`;
 }
 
 /** @param {{ id: string, title: string,
