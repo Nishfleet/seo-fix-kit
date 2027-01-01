@@ -133,17 +133,42 @@
   margin-top: 0.2em;
 }
 
+/* Status colour says something is wrong, so no surface's text rule may grey it. :not(#_) matches everything and carries
+   an id's weight, which no stack of class and element selectors outranks. A new error or warning class goes here. */
+:root[data-look="new"]
+  :is(
+    .nl-bad,
+    .ar-bad,
+    .form-message.error,
+    .cms-error,
+    .connect-field-error,
+    .audit-url-error,
+    .download-error,
+    .chart-notes-error,
+    .saved-views-error,
+    .issue-comments-error,
+    .segment-error
+  ):not(#_) {
+  color: var(--bad);
+}
+
+:root[data-look="new"] .inline-field-error:not(#_) {
+  color: var(--ring-invalid, var(--bad));
+}
+
+:root[data-look="new"] .nl-status[data-tone="warning"]:not(#_) {
+  color: var(--tone-warning);
+}
+
+:root[data-look="new"] .nl-status[data-tone="bad"]:not(#_) {
+  color: var(--tone-bad);
+}
+
 /* The message under a field that stopped a submit, in the same colour as the field's error ring. */
 :root[data-look="new"] .inline-field-error {
-  color: var(--ring-invalid, var(--bad));
   font-size: var(--text-13);
   line-height: var(--leading-body, 1.45);
   margin: 0;
-}
-
-/* A refusal that belongs to the whole form, not one field, uses the same red as a field's error. */
-:root[data-look="new"] :is(.form-message.error, .cms-error) {
-  color: var(--bad);
 }
 
 /* A button that opens a form in place reads as pressed while its form is open. */
@@ -269,6 +294,15 @@
     margin-inline-end: -10px;
     min-width: 40px;
     padding-inline-end: 10px;
+  }
+}
+
+/* Every item of a menu or of the search results is a phone target of its own, whatever row height its menu draws on a
+   desktop. */
+@media (max-width: 860px), (pointer: coarse) {
+  :root[data-look="new"]
+    :is(.table-export-button, .page-table-columns label, .rnl-pill-option, .aiv-menu button, .command-nl-option) {
+    min-height: 40px !important;
   }
 }
 
@@ -981,14 +1015,15 @@
 
 /* The line under a page title: one size, colour and gap on every screen (Sites, Clients, AI visibility, the report). */
 :root[data-look="new"] :is(.nl-lede, .app-page-header h1 + p, .aiv-nl .aiv-head h1 + p),
-:root[data-look="new"] .report-layout .report-header h1 + .report-header-meta {
+:root[data-look="new"] .report-layout .report-header h1 + .report-header-meta,
+:root[data-look="new"] .nl-skel-report-meta {
   color: var(--ink-2);
   font-size: 14px;
   line-height: 20px;
   margin: 4px 0 0;
 }
 
-:root[data-look="new"] :is(.aiv-nl .aiv-head-text, .report-layout .report-header-main) {
+:root[data-look="new"] :is(.aiv-nl .aiv-head-text, .report-layout .report-header-main, .nl-skel-report-main) {
   row-gap: 0;
 }
 
@@ -1432,10 +1467,6 @@
 :root[data-look="new"] .nl-figure-note {
   color: var(--ink-3);
   font-size: 12px;
-}
-
-:root[data-look="new"] .nl-bad {
-  color: var(--bad);
 }
 
 /* Trend line: grey on every screen, rising or falling. Red marks a fall only on a change figure, never on a line,
@@ -3509,43 +3540,6 @@
   width: 100%;
 }
 
-:root[data-look="new"] .nl-skel-report-head {
-  align-content: start;
-  display: grid;
-  gap: 12px;
-  grid-template-columns: minmax(0, 1fr) auto;
-  margin-bottom: 8px;
-}
-
-:root[data-look="new"] .nl-skel-report-head > .nl-loading-bar {
-  grid-column: 1;
-}
-
-:root[data-look="new"] .nl-skel-report-actions {
-  display: flex;
-  gap: 8px;
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
-:root[data-look="new"] .nl-skel-report .nl-skel-action-main {
-  width: 145px;
-}
-
-:root[data-look="new"] .nl-skel-report .nl-skel-pages {
-  display: none;
-}
-
-:root[data-look="new"] .nl-skel-report .nl-skel-title {
-  height: 28px;
-  width: min(360px, 60%);
-}
-
-:root[data-look="new"] .nl-skel-report .nl-skel-meta {
-  margin-bottom: 12px;
-  width: 120px;
-}
-
 :root[data-look="new"] .nl-skel-cols {
   align-items: start;
 }
@@ -3556,16 +3550,34 @@
 }
 
 :root[data-look="new"] .nl-skel-map {
+  align-content: start;
   display: grid;
-  gap: 0;
+  gap: 6px;
 }
 
 :root[data-look="new"] .nl-skel-card > .nl-skel-map {
   margin-top: 72px;
 }
 
-:root[data-look="new"] .nl-skel-map > .nl-skel-head {
-  margin-bottom: 11px;
+:root[data-look="new"] .nl-skel-map-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
+}
+
+:root[data-look="new"] .nl-skel-map-head .nl-card-title {
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-skel-map-row {
+  display: block;
+}
+
+:root[data-look="new"] .nl-skel-map-all {
+  display: none;
 }
 
 :root[data-look="new"] .nl-skel-map-row {
@@ -3657,7 +3669,7 @@
     min-height: 220px;
   }
 
-  :root[data-look="new"] .nl-skel-map-row:nth-child(n + 5) {
+  :root[data-look="new"] .nl-skel-map-row:nth-child(n + 4) {
     display: none;
   }
 
@@ -3666,39 +3678,20 @@
     padding-block: 10px;
   }
 
-  :root[data-look="new"] .nl-skel-map {
-    padding-bottom: 94px;
+  :root[data-look="new"] .nl-skel-map-all {
+    align-items: center;
+    display: flex;
+    font-size: 13px;
+    height: 23px;
   }
 
   :root[data-look="new"] .nl-skel-card > .nl-skel-map {
-    margin-top: 39px;
+    margin-top: 12px;
+    padding-top: 11px;
   }
 
   :root[data-look="new"] .nl-skel-strip {
     min-height: 169px;
-  }
-}
-
-/* A phone stacks the header: the name, its page count, the date, then the two buttons. */
-@media (max-width: 560px) {
-  :root[data-look="new"] .nl-skel-report-head {
-    gap: 8px;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  :root[data-look="new"] .nl-skel-report .nl-skel-pages {
-    display: block;
-    height: 14px;
-    width: 90px;
-  }
-
-  :root[data-look="new"] .nl-skel-report .nl-skel-meta {
-    margin-bottom: 13px;
-  }
-
-  :root[data-look="new"] .nl-skel-report-actions {
-    grid-column: 1;
-    grid-row: auto;
   }
 }
 
@@ -3720,16 +3713,19 @@
   :root[data-look="new"] .nl-skel-words {
     display: contents;
   }
+}
 
-  :root[data-look="new"] .nl-skel-words * {
-    color: transparent;
-  }
+/* The one way a placeholder takes the room of the view it stands for: typical words laid out unseen, in boxes that take
+   the drawn view's own layout rules, so they wrap as the view's do at any width. */
+:root[data-look="new"] :is(.nl-unseen, .nl-unseen *) {
+  color: transparent !important;
+  user-select: none;
+}
 
-  :root[data-look="new"] .nl-skel-word {
-    background: var(--surface-strong);
-    border-radius: 4px;
-    box-decoration-break: clone;
-  }
+:root[data-look="new"] .nl-unseen-word {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  box-decoration-break: clone;
 }
 
 /* A list page's header buttons and search field while its list loads, at the sizes they draw. */
@@ -3762,10 +3758,6 @@
   width: 140px;
 }
 
-:root[data-look="new"] .integrations-shape :is(.integrations-text, .integrations-list-end) {
-  visibility: hidden;
-}
-
 /* A view drawn as its own loading shape: its text and controls turn into bars of the same size. */
 :root[data-look="new"] .nl-ghost * {
   border-color: transparent !important;
@@ -3779,7 +3771,22 @@
 
 :root[data-look="new"]
   .nl-ghost
-  :is(h2, h3, p, legend, label, a, button, summary, select, .app-switch, td > span, .agency-nl-muted, th) {
+  :is(
+    h2,
+    h3,
+    p,
+    legend,
+    label,
+    a,
+    button,
+    input:not([type="checkbox"], [type="radio"]),
+    summary,
+    select,
+    .app-switch,
+    td > span,
+    .agency-nl-muted,
+    th
+  ) {
   background: var(--surface-strong) !important;
   border-radius: 4px;
   box-shadow: none;
@@ -3790,8 +3797,23 @@
   border-radius: 4px;
 }
 
-:root[data-look="new"] .nl-ghost :is(input, svg, .app-switch > span, p > span, label > span) {
+:root[data-look="new"]
+  .nl-ghost
+  :is(
+    input:is([type="checkbox"], [type="radio"]),
+    svg,
+    .help-link,
+    .settings-title-row summary,
+    .app-switch > span,
+    p > span,
+    label > span
+  ) {
   visibility: hidden;
+}
+
+/* A control inside a paragraph is part of the paragraph's bar, not a second bar over it. */
+:root[data-look="new"] .nl-ghost p :is(a, button):not([hidden]) {
+  background: none !important;
 }
 
 :root[data-look="new"] .nl-ghost .audit-widget-preview-box {

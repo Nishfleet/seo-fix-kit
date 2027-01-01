@@ -1,13 +1,13 @@
 import { escapeHtml as esc } from "../../shared/html.js";
 import { ISSUE_AREAS, ISSUE_LIBRARY } from "../../shared/issue-library.js";
 import { GLOSSARY, GLOSSARY_BY_SLUG, GLOSSARY_CATEGORIES } from "../../shared/glossary.js";
-import { CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
+import { CHANGELOG, COMPARISONS, lowerFirst } from "../../shared/acquisition-pages.js";
 import { INTEGRATIONS } from "../../shared/integrations-catalog.js";
 import { TEMPLATES } from "../../shared/templates.js";
 import { FREE_TOOLS, defaultValues } from "../../shared/free-tools/catalog.js";
 import { INTEGRATION_STEP_NAMES } from "./integration-step-names.js";
 import { renderOutput } from "../../shared/free-tools/render.js";
-import { CHECK_AREAS, CHECK_CATALOGUE } from "../../shared/check-catalogue.js";
+import { CHECK_AREAS, CHECK_CATALOGUE, checkName } from "../../shared/check-catalogue.js";
 import { issueSlugFor } from "../../shared/issue-match.js";
 import { AGENT_SKILL_GROUPS, AGENT_SKILLS } from "../../shared/agent-skills.js";
 import { PROMPT_LIBRARY } from "../../shared/mcp-prompts.js";
@@ -88,7 +88,7 @@ const SHOWN_CHECKS = 2;
 const CHECK_GROUP_PREFIX = /^(?:AI Answer Readiness|Accessibility|Lighthouse Agentic Browsing): /;
 
 export const checkLabel = (title) => {
-  const text = String(title);
+  const text = checkName(title);
   if (!CHECK_GROUP_PREFIX.test(text)) return text;
   const plain = text.replace(CHECK_GROUP_PREFIX, "");
   return plain.charAt(0).toUpperCase() + plain.slice(1);
@@ -101,7 +101,7 @@ const SEVERITY_WORD = { critical: "Critical", warning: "Warning", notice: "Notic
 const fewChecksArt = (entry, checks) =>
   figure({
     kind: "checks",
-    label: `The ${plural(checks.length, "audit check")} that report ${entry.name.toLowerCase()}: ${checks.map((check) => `${checkLabel(check.title)}, ${check.severity}`).join("; ")}. ${checks.length} of the audit's ${CHECK_CATALOGUE.length} checks`,
+    label: `The ${plural(checks.length, "audit check")} for the issue “${entry.name}”: ${checks.map((check) => `${checkLabel(check.title)}, ${check.severity}`).join("; ")}. ${checks.length} of the audit's ${CHECK_CATALOGUE.length} checks`,
     head: `<span>${plural(checks.length, "check")} in the audit</span><span>By severity</span>`,
     body: `<ul class="art-rows art-few">${checks
       .map((check) =>
@@ -130,7 +130,7 @@ const issueArt = (entry) => {
   const rest = checks.length - shown.length;
   return figure({
     kind: "checks",
-    label: `The ${plural(checks.length, "audit check")} that report ${entry.name.toLowerCase()}: ${counts.map((item) => counted(item.count, item.word)).join(", ")}`,
+    label: `The ${plural(checks.length, "audit check")} for the issue “${entry.name}”: ${counts.map((item) => counted(item.count, item.word)).join(", ")}`,
     head: `<span>${plural(checks.length, "check")} in the audit</span><span>One square per check</span>`,
     body: `<span class="art-map art-checks-map">${checks.map((check) => `<i class="sq-${SEVERITY_TONE[check.severity]}"></i>`).join("")}</span><p class="art-legend">${counts.map((item) => `<span><i class="sq-${item.tone}"></i>${counted(item.count, item.word)}</span>`).join("")}</p><ul class="art-rows">${shown
       .map((check) => problemRow({ tone: SEVERITY_TONE[check.severity], name: checkLabel(check.title) }))
@@ -379,7 +379,7 @@ const cropResult = (result) => {
 const toolResultArt = (tool, values, data, path) =>
   figure({
     kind: "result",
-    label: `Example result of the ${tool.name.toLowerCase()} for ${site.host}${path}`,
+    label: `Example result of the ${lowerFirst(tool.name)} for ${site.host}${path}`,
     head: `<span>${site.host}${path}</span><span>Result</span>`,
     body: `<div class="art-result">${renderOutput(cropResult({ ...tool.generate(values, undefined, data), code: "" }), { countTips: true }).replace(/ role="status"/g, "")}</div>`,
     note: "Example result"

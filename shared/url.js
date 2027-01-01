@@ -93,6 +93,10 @@ export const shortPath = (value = "") => {
   }
 };
 
+/** @param {string} host @returns {boolean} false when a label starts or ends with a hyphen, which no registered name can */
+export const hasValidHostLabels = (host) =>
+  !host.split(".").some((label) => label.startsWith("-") || label.endsWith("-"));
+
 /** @param {unknown} host */
 export const stripWww = (host) =>
   String(host || "")

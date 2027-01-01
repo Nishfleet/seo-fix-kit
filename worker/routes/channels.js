@@ -102,7 +102,7 @@ export async function startChannelConnect(request, env, params) {
       : "US";
   if (provider === "gitlab") {
     const project = cleanGitLabProject(body?.project);
-    if (project.error) return jsonNoStore({ error: project.error }, 400);
+    if (project.error) return jsonNoStore({ error: project.error, field: "project" }, 400);
     extra.project = project.project;
   }
   const { url, cookie } = await startVendorOAuth(env, request, provider, {

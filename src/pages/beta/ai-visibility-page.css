@@ -677,6 +677,17 @@
   gap: 4px;
 }
 
+/* The line about silent engines is one line or two; a narrow card keeps room for two either way. */
+:root[data-look="new"] .aiv-nl-figure {
+  container-type: inline-size;
+}
+
+@container (max-width: 600px) {
+  :root[data-look="new"] .aiv-nl-figure > .nl-caption {
+    min-height: 2lh;
+  }
+}
+
 :root[data-look="new"] .aiv-nl-rate {
   align-items: baseline;
   color: var(--ink-2);
@@ -697,6 +708,23 @@
   border-top: 1px solid var(--line-2);
   margin-top: 20px;
   padding-top: 20px;
+}
+
+/* Where the empty state fits one line it is shorter than three brands' shares, so wide screens give both one height and
+   centre it there: the placeholder can't know which is coming. */
+@media (min-width: 721px) {
+  :root[data-look="new"] .aiv-nl-named {
+    min-height: 159px;
+  }
+
+  :root[data-look="new"] .aiv-nl-named:has(> .app-empty-state) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :root[data-look="new"] .aiv-nl-named > .app-empty-state {
+    margin-block: auto;
+  }
 }
 
 :root[data-look="new"] .aiv-nl-named ul {
@@ -1468,77 +1496,6 @@
   border: 1px solid var(--line-1);
 }
 
-/* The summary cards lay out typical words unseen, each as a bar, so they are as tall as the drawn cards before this
-   browser has measured them, at any width. */
-:root[data-look="new"] .aiv-nl-loading-card :is(div, span) {
-  min-width: 0;
-}
-
-:root[data-look="new"] .aiv-nl-loading-card div > span {
-  display: block;
-}
-
-:root[data-look="new"] .aiv-nl-loading-card span > span {
-  background: var(--surface-strong);
-  border-radius: 4px;
-  box-decoration-break: clone;
-  color: transparent;
-  user-select: none;
-}
-
-:root[data-look="new"] .aiv-nl-loading-figures {
-  display: grid;
-  gap: 4px;
-}
-
-:root[data-look="new"] .aiv-nl-loading-figures > span:first-child {
-  font-size: 12px;
-}
-
-:root[data-look="new"] .aiv-nl-loading-figures > span:last-child {
-  font-size: 32px;
-  line-height: 40px;
-}
-
-:root[data-look="new"] .aiv-nl-loading-named {
-  border-top: 1px solid var(--line-2);
-  display: grid;
-  gap: 12px;
-  margin-top: 20px;
-  padding-top: 20px;
-}
-
-:root[data-look="new"] .aiv-nl-loading-named > span:first-child {
-  font-size: 16px;
-}
-
-:root[data-look="new"] .aiv-nl-loading-named > span:nth-child(2) {
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-
-:root[data-look="new"] .aiv-nl-loading-side {
-  align-self: start;
-}
-
-:root[data-look="new"] .aiv-nl-loading-side > div + div {
-  border-top: 1px solid var(--line-2);
-  margin-top: 12px;
-  padding-top: 24px;
-}
-
-:root[data-look="new"] .aiv-nl-loading-side > div > span:first-child {
-  font-size: 16px;
-  margin-bottom: 6px;
-}
-
-@media (max-width: 720px) {
-  :root[data-look="new"] .aiv-nl-loading-figures > span:last-child {
-    font-size: 28px;
-    line-height: 36px;
-  }
-}
-
 :root[data-look="new"] .aiv-nl-loading-unknown {
   display: grid;
   gap: 16px;
@@ -1600,6 +1557,24 @@
 /* The single-run note is the shared inline notice; it keeps the cards 24px below it, like the gap under the head. */
 :root[data-look="new"] .aiv-nl .aiv-single-run {
   margin: 0 0 16px;
+}
+
+/* The button keeps room for the longest plan's words, so the note wraps the same for every plan and while loading. */
+:root[data-look="new"] .aiv-nl .aiv-ask {
+  display: inline-grid;
+  place-items: center;
+}
+
+:root[data-look="new"] .aiv-ask > span {
+  grid-area: 1 / 1;
+}
+
+:root[data-look="new"] .aiv-ask-room {
+  visibility: hidden;
+}
+
+:root[data-look="new"] .aiv-ask-room::before {
+  content: attr(data-words);
 }
 
 @media (max-width: 359px) {

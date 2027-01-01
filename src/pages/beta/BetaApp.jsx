@@ -1,8 +1,11 @@
+import "../../design/signed-in-base.css";
+import "../../design/audit-form-new.css";
 import { EMPTY_CRAWL_FORM, crawlFormChanged, crawlSettingsPayload } from "../../lib/crawl-form.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, use, useEffect, useRef, useState } from "react";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
 import { lazyRetry } from "../../lib/lazy-retry.js";
+import { developerPanel, preloadDeveloperPanel } from "../../lib/developer-panel.js";
 import { guardRepeatSubmits } from "../../lib/submit-guard.js";
 import { OfflineNotice } from "../../components/OfflineNotice.jsx";
 import { Toaster } from "../../components/Toaster.jsx";
@@ -15,6 +18,7 @@ import { apiFetch, apiRequest, isAbortError, SIGNED_OUT_EVENT } from "../../api.
 import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { AuditFormShape, LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
+import { SkeletonRows } from "../../components/AppStates.jsx";
 import { loadErrorText } from "../../lib/load-error.js";
 import { pageStartedAt, reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
@@ -48,17 +52,17 @@ import {
   delay,
   loadAdmin
 } from "../../lib/requests.js";
-import { DeveloperApiPanel, ReportsPage } from "./CustomerDashboard.jsx";
+import { ReportsPage } from "./CustomerDashboard.jsx";
 import { Overview } from "./HomePage.jsx";
 import { SitesPage } from "./SitesPage.jsx";
 import { siteHostFromPath, sitePath, wantsNewAccount } from "../../lib/site-paths.js";
 import { SignIn } from "./SignIn.jsx";
-import "../../app.css";
 import "../../design/app-ledger.css";
 import "../../design/new-look.css";
 import "../../design/new-look-print.css";
 import "../../design/new-look-feel.css";
 import "../../design/score-card-shape.css";
+import "../../design/report-head-shape.css";
 import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
@@ -66,6 +70,7 @@ import { newLookOn, useNewLook } from "../../lib/new-look.js";
 import { isFieldError } from "../../lib/use-field-errors.jsx";
 import { ProblemBoundary } from "../../components/look/ProblemBoundary.jsx";
 import { StartupFallback } from "../../components/StartupGuard.jsx";
+import { retryKeepingFocus, takeRetryFocus } from "../../lib/focus-revealed.js";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
@@ -104,6 +109,8 @@ const SocialLeadsCard = lazyRetry(() =>
 const AiVisibilityPage = lazyRetry(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
 );
+
+const DeveloperApiPanel = developerPanel.Component;
 
 const awaitingData = new Promise(() => {});
 
@@ -404,6 +411,12 @@ export function BetaApp() {
   }, [isAuthed]);
 
   useEffect(() => {
+    if (!isAuthed) return;
+    if (window.requestIdleCallback) window.requestIdleCallback(preloadDeveloperPanel);
+    else preloadDeveloperPanel();
+  }, [isAuthed]);
+
+  useEffect(() => {
     if (!hasInviteParam) return;
     const cleanUrl = new URL(window.location.href);
     cleanUrl.searchParams.delete("invite");
@@ -569,7 +582,7 @@ export function BetaApp() {
       return;
     }
     setScheduleStatus("loading");
-    setScheduleMessage(`Turning on weekly checks for ${batch.length} sites…`);
+    setScheduleMessage("Turning on weekly checks…");
     let failed = 0;
     for (const url of batch) {
       await postAuditSchedule(url).catch(() => {
@@ -997,7 +1010,12 @@ export function BetaApp() {
                 title="Report unavailable"
               >
                 {reportQuery.error?.status === 503 && (
-                  <button className="app-button-secondary" onClick={() => reportQuery.refetch()} type="button">
+                  <button
+                    className="app-button-secondary"
+                    onClick={(event) => retryKeepingFocus(event.currentTarget, () => reportQuery.refetch())}
+                    ref={takeRetryFocus}
+                    type="button"
+                  >
                     Try again
                   </button>
                 )}
@@ -1128,28 +1146,30 @@ export function BetaApp() {
     return shell(
       <div className={newLookOn() ? "app-page nl-page settings-page" : "app-page settings-page"}>
         <PageHeader title="Developers" />
-        <DeveloperApiPanel
-          apiTokenSecret={apiTokenSecret}
-          developerData={developerData}
-          developerMessage={developerMessage}
-          developerStatus={developerStatus}
-          loadError={developerQuery.isError ? loadErrorText(developerQuery.error) : ""}
-          loading={developerQuery.isLoading}
-          onApiTokenCapSave={saveApiTokenCap}
-          onApiTokenCreate={createApiToken}
-          onApiTokenRevoke={revokeApiToken}
-          onRetry={() => developerQuery.refetch()}
-          onWebhookCreate={createWebhook}
-          onWebhookRevoke={revokeWebhook}
-          onWebhookUpdate={updateWebhook}
-          onWebhookSitesChange={setWebhookSites}
-          onWebhookRotate={rotateWebhookSecret}
-          onWebhookUrlChange={setWebhookUrl}
-          webhookSecret={webhookSecret}
-          webhookSiteOptions={webhookSiteChoices(accountData)}
-          webhookSites={webhookSites}
-          webhookUrl={webhookUrl}
-        />
+        <Suspense fallback={<SkeletonRows rows={2} label="Loading developer settings" />}>
+          <DeveloperApiPanel
+            apiTokenSecret={apiTokenSecret}
+            developerData={developerData}
+            developerMessage={developerMessage}
+            developerStatus={developerStatus}
+            loadError={developerQuery.isError ? loadErrorText(developerQuery.error) : ""}
+            loading={developerQuery.isLoading}
+            onApiTokenCapSave={saveApiTokenCap}
+            onApiTokenCreate={createApiToken}
+            onApiTokenRevoke={revokeApiToken}
+            onRetry={() => developerQuery.refetch()}
+            onWebhookCreate={createWebhook}
+            onWebhookRevoke={revokeWebhook}
+            onWebhookUpdate={updateWebhook}
+            onWebhookSitesChange={setWebhookSites}
+            onWebhookRotate={rotateWebhookSecret}
+            onWebhookUrlChange={setWebhookUrl}
+            webhookSecret={webhookSecret}
+            webhookSiteOptions={webhookSiteChoices(accountData)}
+            webhookSites={webhookSites}
+            webhookUrl={webhookUrl}
+          />
+        </Suspense>
       </div>
     );
   }

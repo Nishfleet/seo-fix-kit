@@ -34,6 +34,7 @@ function keepClearOfFocus(region) {
 function ToastItem({ item, first, onEnter, onLeave }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [entered, setEntered] = useState(false);
   const paused = hovered || focused;
   const left = useRef(item.undo || item.tone === "error" ? ACTION_TOAST_MS : TOAST_MS);
   useEffect(() => {
@@ -59,6 +60,10 @@ function ToastItem({ item, first, onEnter, onLeave }) {
   return (
     <div
       className={`toast toast-${item.tone}`}
+      data-entered={entered || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) setEntered(true);
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(/** @type {Node | null} */ (event.relatedTarget))) setFocused(false);
       }}

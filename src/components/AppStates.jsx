@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { retryKeepingFocus, takeRetryFocus } from "../lib/focus-revealed.js";
 import { loadErrorText } from "../lib/load-error.js";
 import { useNewLook } from "../lib/new-look.js";
 import { Icon } from "./Icon.jsx";
@@ -46,7 +47,12 @@ export function LoadError({ message, error, what, onRetry, retryLabel = "Try aga
     <div className="app-load-error" role="alert">
       <p>{text || "This didn’t load. Check your connection."}</p>
       {onRetry && (
-        <button className="app-button-secondary" onClick={onRetry} type="button">
+        <button
+          className="app-button-secondary"
+          onClick={(event) => retryKeepingFocus(event.currentTarget, onRetry)}
+          ref={takeRetryFocus}
+          type="button"
+        >
           {retryLabel}
         </button>
       )}

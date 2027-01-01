@@ -1,5 +1,5 @@
 import { escapeHtml } from "../../shared/html.js";
-import { CHECK_AREAS, CHECK_CATALOGUE, checkCatalogueSummary } from "../../shared/check-catalogue.js";
+import { CHECK_AREAS, CHECK_CATALOGUE, checkCatalogueSummary, checkName } from "../../shared/check-catalogue.js";
 import { filterBoxHtml } from "../lib/new-look.js";
 import { publicProductPageHtml } from "./pages.js";
 
@@ -25,7 +25,7 @@ const item = (
   /** @type {string} */ origin,
   /** @type {boolean} */ newLook
 ) => {
-  const name = escapeHtml(check.title);
+  const name = escapeHtml(checkName(check.title));
   return `
             <li${newLook ? " data-filter-item" : ""}><span class="check-sev ${check.severity}">${check.severity}</span>${
               check.issue ? `<a href="${origin}/issues/${check.issue}">${name}</a>` : `<span>${name}</span>`
@@ -99,7 +99,7 @@ export function checksMarkdown(/** @type {string} */ origin) {
     lines.push(`## ${area.title} (${checks.length})`, "");
     for (const check of checks)
       lines.push(
-        `- ${check.severity}: ${check.issue ? `[${check.title}](${origin}/issues/${check.issue})` : check.title}`
+        `- ${check.severity}: ${check.issue ? `[${checkName(check.title)}](${origin}/issues/${check.issue})` : checkName(check.title)}`
       );
     lines.push("");
   }
@@ -112,6 +112,11 @@ export function checksJson() {
     total: summary.total,
     severities: { critical: summary.critical, warning: summary.warning, notice: summary.notice },
     areas: summary.areas,
-    checks: CHECK_CATALOGUE.map(({ title, severity, area, issue }) => ({ title, severity, area, issue: issue || null }))
+    checks: CHECK_CATALOGUE.map(({ title, severity, area, issue }) => ({
+      title: checkName(title),
+      severity,
+      area,
+      issue: issue || null
+    }))
   };
 }

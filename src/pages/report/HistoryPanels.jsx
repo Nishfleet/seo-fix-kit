@@ -52,9 +52,13 @@ export function ReportDeltaPanel({ delta: latestDelta, reportId = "" }) {
           ) : firstRun ? (
             "First audit of this site"
           ) : scoreDelta > 0 ? (
-            <>Score up {scoreDelta} points</>
+            <>
+              Score up {scoreDelta} {scoreDelta === 1 ? "point" : "points"}
+            </>
           ) : scoreDelta < 0 ? (
-            <>Score down {Math.abs(scoreDelta)} points</>
+            <>
+              Score down {Math.abs(scoreDelta)} {scoreDelta === -1 ? "point" : "points"}
+            </>
           ) : (
             `Score unchanged${comparing ? "" : " since the last audit"}`
           )}

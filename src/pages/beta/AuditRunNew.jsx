@@ -98,7 +98,12 @@ function Progress({ job, message, host, titleRef = undefined }) {
 function Failed({ host, message, onRetry, onEdit, titleRef }) {
   return (
     <div className="ar-failed" role="alert">
-      <h3 className="ar-title" ref={titleRef} tabIndex={-1}>{`The audit of ${host} didn’t finish`}</h3>
+      <h3 className="ar-title" ref={titleRef} tabIndex={-1}>
+        <span aria-hidden="true" className="ar-warn">
+          !
+        </span>
+        {`The audit of ${host} didn’t finish`}
+      </h3>
       <p className="ar-reason">{message || "Something went wrong while checking the site."}</p>
       <ul className="ar-tips">
         <li>Open the address in a browser to check it loads.</li>

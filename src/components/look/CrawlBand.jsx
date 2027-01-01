@@ -39,7 +39,7 @@ export function CrawlBandRows({
         {rows.map((row) => {
           const name =
             row.name ||
-            `${row.label}: ${formatCount(row.pages)} pages, ${formatCount(row.losing)} with critical problems`;
+            `${row.label}: ${formatCount(row.pages)} ${row.pages === 1 ? "page" : "pages"}, ${formatCount(row.losing)} with critical problems`;
           const body = (
             <>
               <span className="nl-band-name" title={row.label}>

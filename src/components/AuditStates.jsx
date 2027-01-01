@@ -1,5 +1,5 @@
 import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
-import { formatCount } from "../lib/format.js";
+import { formatCount, viewMetaLine } from "../lib/format.js";
 import { rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
 import { heldAt, rememberedHeights } from "../lib/remembered-height.js";
 import { useNewLook } from "../lib/new-look.js";
@@ -7,7 +7,7 @@ import { useLocation } from "../lib/router-hooks.js";
 import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath } from "../pages/billing/settings-tabs.js";
 import { PageHeader } from "./AppShell.jsx";
 import { SkeletonRows } from "./AppStates.jsx";
-import "../design/audit-form-new.css";
+import { Unseen } from "./Unseen.jsx";
 
 const bar = (className, key) => <span aria-hidden="true" className={`nl-loading-bar ${className}`} key={key} />;
 const bars = (count, className) => Array.from({ length: count }, (_, index) => bar(className, index));
@@ -25,46 +25,117 @@ const UNSEEN_HERO = {
   why: "The site score counts every problem on every page, so it sits below most page scores (the middle page scores 100)."
 };
 
-const unseen = (text) => <span className="nl-skel-word">{text}</span>;
-
 /** @description The score card's own words, unseen, so on a phone its loading shape wraps as the card does in whatever
  * font and width draw it.
  * @param {{ words: import("../lib/report-shape.js").HeroWords }} props */
 const ScoreWords = ({ words }) => (
-  <div aria-hidden="true" className="nl-skel-words" inert>
+  <div aria-hidden="true" className="nl-skel-words nl-unseen" inert>
     <div className="nl-skel-score-head">
-      <h2 className="nl-card-title">{unseen(words.title)}</h2>
+      <h2 className="nl-card-title">
+        <Unseen>{words.title}</Unseen>
+      </h2>
       <div className="nl-skel-score-links">
         <button className="text-button nl-skel-score-link" type="button">
-          {unseen("History")}
+          <Unseen>History</Unseen>
         </button>
         {words.share && (
           <button className="text-button nl-skel-score-link" type="button">
-            {unseen("Share this win")}
+            <Unseen>Share this win</Unseen>
           </button>
         )}
       </div>
     </div>
-    <p className="nl-skel-score-figure">{unseen(words.path ? "00 → 00" : "00/100")}</p>
+    <p className="nl-skel-score-figure">
+      <Unseen>{words.path ? "00 → 00" : "00/100"}</Unseen>
+    </p>
     <p className="nl-skel-score-facts">
-      {words.change && <span className="nl-skel-score-change">{unseen(words.change)}</span>}
+      {words.change && (
+        <span className="nl-skel-score-change">
+          <Unseen>{words.change}</Unseen>
+        </span>
+      )}
       {words.fixes && (
         <button className="text-button nl-skel-score-link nl-skel-score-fixes" type="button">
-          {unseen(words.fixes)}
+          <Unseen>{words.fixes}</Unseen>
         </button>
       )}
       <span>
-        <span className="nl-skel-word">
+        <Unseen>
           <strong>{words.problems}</strong> {words.rest}
-        </span>
+        </Unseen>
       </span>
     </p>
     {words.empty && (
       <p className="nl-skel-score-empty">
-        {unseen("None of the open problems moves the score on its own. Work down the list below.")}
+        <Unseen>None of the open problems moves the score on its own. Work down the list below.</Unseen>
       </p>
     )}
-    {words.why && <p className="nl-caption nl-skel-score-why">{unseen(words.why)}</p>}
+    {words.why && (
+      <p className="nl-caption nl-skel-score-why">
+        <Unseen>{words.why}</Unseen>
+      </p>
+    )}
+  </div>
+);
+
+/** @description The report header's words, unseen, in boxes that take the header's own layout rules, so the title and
+ * the buttons wrap where the report's do. */
+const ReportHeadShape = () => (
+  <>
+    <div aria-hidden="true" className="nl-skel-report-main nl-unseen">
+      <div className="nl-skel-report-title">
+        <span className="nl-host">
+          <Unseen>example-site.</Unseen>
+          <wbr />
+          <Unseen>com</Unseen>
+        </span>{" "}
+        <span className="nl-skel-report-pages">
+          <Unseen>00 pages</Unseen>
+        </span>
+      </div>
+      <p className="nl-skel-report-meta">
+        <span>
+          <Unseen>Checked 26 December 2026</Unseen>
+        </span>
+      </p>
+    </div>
+    <div className="nl-skel-report-actions">
+      <HeaderActionsShape />
+    </div>
+  </>
+);
+
+const UNSEEN_KEY = ["Critical 00", "Warning 000", "Notices only 00", "No problems 000"];
+
+/** @description The "Pages by section" map while the report loads: its title, key, rows and, past the three a phone
+ * shows, the link to the rest, so each wraps as the map's own does.
+ * @param {{ rows: number }} props */
+const MapShape = ({ rows }) => (
+  <div aria-hidden="true" className="nl-skel-map nl-unseen" inert>
+    <div className="nl-skel-map-head">
+      <h3 className="nl-card-title">
+        <Unseen>Pages by section</Unseen>
+      </h3>
+      <div className="nl-map-key">
+        <span>
+          <Unseen>0 pages a square</Unseen>
+        </span>
+        <ul className="nl-map-key-list">
+          {UNSEEN_KEY.map((words) => (
+            <li key={words}>
+              <i />
+              <Unseen>{words}</Unseen>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+    <div>{bars(rows, "nl-skel-map-row")}</div>
+    {rows > 3 && (
+      <span className="nl-skel-map-all">
+        <Unseen>All {rows} sections</Unseen>
+      </span>
+    )}
   </div>
 );
 
@@ -74,26 +145,11 @@ const ScoreWords = ({ words }) => (
 function ReportSkeleton({ label, id = "" }) {
   const { rows = 6, offer = false, strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
   const heights = rememberedHeights(reportHeightsKey(id));
-  const head = (
-    <>
-      {bar("nl-skel-title")}
-      {bar("nl-skel-pages")}
-      {bar("nl-skel-meta")}
-      <div className="nl-skel-report-actions">
-        <HeaderActionsShape />
-      </div>
-    </>
-  );
-  const map = rows > 0 && (
-    <div className="nl-skel-map">
-      {bar("nl-skel-head")}
-      {bars(rows, "nl-skel-map-row")}
-    </div>
-  );
+  const map = rows > 0 && <MapShape rows={rows} />;
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-report" role="status">
       <div className="nl-skel-report-head" style={heldAt(heights.head)}>
-        {head}
+        <ReportHeadShape />
       </div>
       <div className="nl-cols nl-skel-cols">
         <div
@@ -248,7 +304,7 @@ const UNSEEN_META = "example-site.com · Checked 26 December 2026";
 /** @param {string} view a report view @param {Partial<import("../lib/report-shape.js").ReportShape>} shape
  * @returns {string[]} the labels of the buttons the view's header draws */
 function viewActions(view, shape) {
-  if (view === "repair") return shape.files ? ["Download fix files"] : [];
+  if (view === "repair") return (shape.files ?? shape.strip === "paid") ? ["Download fix files"] : [];
   if (view !== "share") return [];
   return shape.shareLink ? ["Download PDF", "Copy client link"] : ["Download PDF"];
 }
@@ -258,13 +314,14 @@ function ViewSkeleton({ label, title, view = "", id = "" }) {
   const { Body = null } = VIEW_SHAPES[view] || {};
   const shape = rememberedReportShape(id);
   const actions = viewActions(view, shape);
+  const meta = shape.meta || (shape.listed ? viewMetaLine(...shape.listed) : UNSEEN_META);
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-view" role="status">
       <div className="nl-skel-view-head" data-files={(view === "repair" && actions.length > 0) || undefined}>
         <div className="nl-skel-view-title">
           <h1>{title}</h1>
           <p aria-hidden="true" className="nl-skel-view-meta">
-            <span>{shape.meta || UNSEEN_META}</span>
+            <span>{meta}</span>
           </p>
         </div>
         {actions.length > 0 && (

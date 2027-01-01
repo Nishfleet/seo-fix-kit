@@ -64,7 +64,7 @@ export async function saveTracker(request, env) {
   const body = await request.json().catch(() => ({}));
   const provider = String(body?.provider || "");
   const cleaned = cleanTrackerConfig(provider, body?.config);
-  if (cleaned.error) return jsonNoStore({ error: cleaned.error }, 400);
+  if (cleaned.error) return jsonNoStore({ error: cleaned.error, field: cleaned.field }, 400);
   const label = trackerLabel(provider, cleaned.config);
   await env.WAITLIST_DB.prepare(
     `INSERT INTO tracker_connections (owner_email, provider, config_sealed, label, created_at) VALUES (?, ?, ?, ?, ?)

@@ -1,6 +1,4 @@
 import { escapeHtml as esc } from "../../shared/html.js";
-import { GLOSSARY_BY_SLUG } from "../../shared/glossary.js";
-import { ISSUE_LIBRARY } from "../../shared/issue-library.js";
 import { INTEGRATIONS } from "../../shared/integrations-catalog.js";
 import { CHECKLIST_SIZE } from "../../shared/templates.js";
 import { LIVE_TOOL_SLUGS, heroArtFor } from "./new-look-art.js";
@@ -132,26 +130,23 @@ const endFor = (path, html) => {
       text: "Each tool checks one thing. The free page check loads a whole page in a real browser and lists every problem it can prove, with the fix.",
       alt: { href: "/#get-started", label: "Or audit the whole site with a free account" }
     };
-  if ((match = /^\/issues\/([\w-]+)$/.exec(path))) {
-    const entry = ISSUE_LIBRARY.find((item) => item.slug === match[1]);
+  if (/^\/issues\/[\w-]+$/.test(path)) {
     return {
       kind: "form",
       title: "Is this on your site?",
-      text: `Paste a page address. The free check loads it in a real browser and shows whether ${entry ? entry.name.toLowerCase() : "this problem"} is there, with the evidence.`,
+      text: "Paste a page address. The free check loads it in a real browser and shows whether your page has this problem, with the evidence.",
       alt: { href: "/issues", label: "Browse the issue library" }
     };
   }
   if (/^\/(issues|checks|seo-myths)$/.test(path)) return { kind: "split" };
-  if ((match = /^\/glossary\/([\w-]+)$/.exec(path))) {
-    const entry = GLOSSARY_BY_SLUG.get(match[1]);
+  if (/^\/glossary\/[\w-]+$/.test(path))
     return {
       kind: "end",
       title: "See it on your own pages.",
-      text: `See it on your own pages with the free page check, which flags ${entry ? entry.term.toLowerCase() : "this"} and every related problem, with the fix.`,
+      text: "See it on your own pages with the free page check, which flags related problems, with the fix.",
       primary: CHECK,
       secondary: { href: "/glossary", label: "All glossary terms" }
     };
-  }
   if (path === "/glossary")
     return {
       kind: "end",
@@ -382,9 +377,26 @@ export function withHeroActions(html, path, origin = "") {
   return html.slice(0, close) + actions + html.slice(close);
 }
 
+const STANDALONE_SHORT_LINK =
+  /([.·?!:](?:<\/(?:strong|code|em)>)?\s*)<a\b([^>]*)>([^<]{1,24})<\/a>(?=\.?\s*<\/(?:p|li)>|\s*·)/g;
+
+export function withWholeShortLinks(html) {
+  const main = mainStart(html);
+  const end = html.indexOf("</main>", main);
+  if (main < 0 || end < 0) return html;
+  const shaped = html.slice(main, end).replace(STANDALONE_SHORT_LINK, (_, lead, attributes, label) => {
+    const whole = /\sclass="/.test(attributes)
+      ? attributes.replace(/\sclass="/, ' class="keep-whole ')
+      : `${attributes} class="keep-whole"`;
+    return `${lead}<a${whole}>${label}</a>`;
+  });
+  return html.slice(0, main) + shaped + html.slice(end);
+}
+
 export function withPageShape(html, path = "", origin = "") {
   if (!path) return html;
   const clean = path.replace(/\/$/, "") || "/";
   const shaped = withHeroArt(withHeroActions(html, clean, origin), heroArtFor(clean));
-  return withHubClass(withClosing(withBand(withHeroScale(shaped, clean), clean), clean, origin), clean);
+  const closed = withClosing(withBand(withHeroScale(shaped, clean), clean), clean, origin);
+  return withWholeShortLinks(withHubClass(closed, clean));
 }

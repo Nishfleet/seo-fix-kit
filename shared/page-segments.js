@@ -27,14 +27,20 @@ export function segmentMatcher(pattern = "") {
   return (path) => regex.test(path);
 }
 
-/** @param {any} input @returns {{ error: string, segments?: undefined } | { segments: Array<{ name: string, pattern: string }>, error?: undefined }} */
+/** @param {any} input @returns {{ error: string, row?: number, field?: "name" | "pattern", segments?: undefined } | { segments: Array<{ name: string, pattern: string }>, error?: undefined, row?: undefined, field?: undefined }}
+ *   a refusal about one row's field names them */
 export function cleanSegments(input) {
   const rows = Array.isArray(input) ? input : Array.isArray(input?.segments) ? input.segments : null;
   if (!rows) return { error: "Send a list of segments, each with a name and a URL pattern." };
   if (rows.length > SEGMENT_LIMIT) return { error: `Use up to ${SEGMENT_LIMIT} segments.` };
   const segments = [];
   const names = new Set();
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
+    const refused = (/** @type {"name" | "pattern"} */ field, /** @type {string} */ error) => ({
+      error,
+      row: index,
+      field
+    });
     const name = String(row?.name ?? "")
       .replace(/\s+/g, " ")
       .trim()
@@ -42,11 +48,14 @@ export function cleanSegments(input) {
     const pattern = String(row?.pattern ?? "")
       .trim()
       .slice(0, PATTERN_CHARS);
-    if (!name || !pattern) return { error: "Give every segment a name and a URL pattern such as /blog/." };
+    if (!name || !pattern)
+      return refused(name ? "pattern" : "name", "Give every segment a name and a URL pattern such as /blog/.");
     if (/\s/.test(pattern))
-      return { error: `The pattern for ${name} has a space. Use a path like /blog/ or /shop/*/sale.` };
-    if (/^https?:/i.test(pattern)) return { error: `Use a path for ${name}, like /blog/, not a full address.` };
-    if (names.has(name.toLowerCase())) return { error: `Two segments are called ${name}. Give each its own name.` };
+      return refused("pattern", `The pattern for ${name} has a space. Use a path like /blog/ or /shop/*/sale.`);
+    if (/^https?:/i.test(pattern))
+      return refused("pattern", `Use a path for ${name}, like /blog/, not a full address.`);
+    if (names.has(name.toLowerCase()))
+      return refused("name", `Two segments are called ${name}. Give each its own name.`);
     names.add(name.toLowerCase());
     segments.push({ name, pattern: pattern.startsWith("/") ? pattern : `/${pattern}` });
   }

@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { apiFetch } from "../api.js";
 import { APP_SECTIONS } from "../lib/app-sections.js";
 import { formatDate, safeHostnameLabel } from "../lib/format.js";
 import { queryKeys } from "../lib/queries.js";
 import { fetchAccountSummary } from "../lib/requests.js";
 import { useLocation, useNavigate } from "../lib/router-hooks.js";
-import { SHORTCUT_GROUPS, filterJumpItems } from "../lib/shortcuts.js";
+import { filterJumpItems, shortcutGroups, showReportTab } from "../lib/shortcuts.js";
 import { groupJumpResults } from "../lib/command-groups.js";
+import { openReportTabs, subscribeReportTabs } from "../lib/report-tabs.js";
 import { useNewLook } from "../lib/new-look.js";
 import { shortDate } from "../lib/look-date.js";
 import { fillAuditUrl } from "../lib/audit-prefill.js";
@@ -44,14 +45,6 @@ function keyLabel(key) {
 
 const GROUP_SAYS_IT = new Set(["Go to", "Action"]);
 
-const REPORT_TABS = [
-  ["problems", "Problems"],
-  ["repair", "Repair board"],
-  ["pages", "Pages"],
-  ["insights", "Insights"],
-  ["share", "Share"]
-];
-
 function clientItems(data) {
   if (!data?.unlocked) return [];
   return data.clients
@@ -72,14 +65,14 @@ function clientItems(data) {
     }));
 }
 
-function jumpItems(account, onReport, clients, look = false) {
-  const items = [];
-  if (onReport) {
-    for (const [key, label] of REPORT_TABS) {
-      if (document.getElementById(`report-tab-${key}`))
-        items.push({ id: `tab-${key}`, label, hint: "This report", tab: key });
-    }
-  }
+function jumpItems(account, tabs, clients, look = false) {
+  const items = tabs.map(({ key, label }) => ({
+    id: `tab-${key}`,
+    label,
+    hint: "This report",
+    keywords: key,
+    tab: key
+  }));
   items.push({ id: "new-audit", label: "New audit", hint: "Action", path: "/beta#new-audit", keywords: "run check" });
   for (const section of APP_SECTIONS)
     items.push({
@@ -136,10 +129,11 @@ function jumpItems(account, onReport, clients, look = false) {
   return items;
 }
 
-function ShortcutSheet() {
+/** @param {{ onReport: boolean }} props */
+function ShortcutSheet({ onReport }) {
   return (
     <div className="command-sheet">
-      {SHORTCUT_GROUPS.map((group) => (
+      {shortcutGroups(onReport).map((group) => (
         <section key={group.title}>
           <h3>{group.title}</h3>
           <dl>
@@ -205,9 +199,10 @@ export default function CommandMenu({ mode, onClose, onMode }) {
   });
   const onReport = location.pathname.startsWith("/beta/reports/");
   const look = useNewLook();
+  const tabs = useSyncExternalStore(subscribeReportTabs, openReportTabs);
   const all = useMemo(
-    () => jumpItems(account.data, onReport, clients.data, look),
-    [account.data, onReport, clients.data, look]
+    () => jumpItems(account.data, tabs, clients.data, look),
+    [account.data, tabs, clients.data, look]
   );
   const [recent] = useState(readRecent);
   const [typed, setTyped] = useState("");
@@ -228,8 +223,8 @@ export default function CommandMenu({ mode, onClose, onMode }) {
     [look, all, query, recent, pages]
   );
   const results = useMemo(
-    () => (look ? groups.flatMap((group) => group.items) : filterJumpItems(all, query)),
-    [look, groups, all, query]
+    () => (look ? groups.flatMap((group) => group.items) : filterJumpItems(all, query, 12 + (query ? 0 : tabs.length))),
+    [look, groups, all, query, tabs]
   );
 
   useEffect(() => {
@@ -256,7 +251,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
     if (item.mode) return onMode(item.mode);
     rememberRecent(item);
     onClose();
-    if (item.tab) document.getElementById(`report-tab-${item.tab}`)?.click();
+    if (item.tab) showReportTab(item.tab);
     else if (item.href) window.location.assign(item.href);
     else navigate(item.path);
     if (item.fill) fillAuditUrl(item.fill);
@@ -293,7 +288,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
               Close
             </button>
           </div>
-          <ShortcutSheet />
+          <ShortcutSheet onReport={onReport} />
         </>
       ) : (
         <>

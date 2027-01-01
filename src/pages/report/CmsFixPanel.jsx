@@ -5,6 +5,7 @@ import { focusInPlace } from "../../lib/focus-in-place.js";
 import { lazyWithPreload } from "../../lib/lazy-with-preload.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useFocusRequest, useFocusResult } from "../../lib/use-focus-result.js";
+import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 import { queryKeys } from "../../lib/queries.js";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
@@ -450,9 +451,12 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged, star
   );
 }
 
+const UNDO_STEPS = { applied: 2, rolled_back: 0 };
+
 function Application({ reportId, application, onChange, onRerun, focusOnArrival = false }) {
   const [error, setError] = useState("");
-  const headline = useRef(/** @type {HTMLParagraphElement | null} */ (null));
+  const headline = useFocusWhenGone(UNDO_STEPS[application.status] ?? 1);
+  const live = application.status === "applied" || application.status === "partially_applied";
   useFocusRequest(focusOnArrival, () => headline.current?.focus());
   const rerunStatus = application.rerun?.status || "";
   const rerunFailed =
@@ -483,7 +487,7 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
     application.status === "applied" ? application.changes.filter((change) => change.requested !== undefined) : [];
   return (
     <li className="cms-application">
-      <p ref={headline} tabIndex={focusOnArrival ? -1 : undefined}>
+      <p ref={headline} tabIndex={-1}>
         <strong>{STATUS_LABELS[application.status] || application.status}</strong>: {application.changes.length} change
         {application.changes.length === 1 ? "" : "s"} in {PROVIDERS[application.provider]},{" "}
         {shortDate(application.createdAt)}
@@ -500,14 +504,14 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
           </ul>
         </div>
       )}
-      {application.verify && (
+      {live && application.verify && (
         <p className="cms-note">
           Live check: {application.verify.results.filter((item) => item.ok).length} of{" "}
           {application.verify.results.length} fields show on the live page.
           {!application.verify.ok && " Caching can delay this. Check again in a few minutes."}
         </p>
       )}
-      {rerunFailed && (
+      {live && rerunFailed && (
         <div className="cms-rerun-failed">
           <p className="cms-note" role="status">
             The re-audit didn&rsquo;t finish, so it can&rsquo;t confirm these fixes yet.
@@ -526,7 +530,7 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
           )}
         </div>
       )}
-      {application.rerun && !rerunFailed && (
+      {live && application.rerun && !rerunFailed && (
         <p className="cms-note">
           Re-audit:{" "}
           {application.rerun.servedError ? (
@@ -536,7 +540,8 @@ function Application({ reportId, application, onChange, onRerun, focusOnArrival 
             </>
           ) : rerunStatus === "completed" ? (
             <>
-              {fixed} of {application.rerun.issues.length} problems fixed
+              {fixed} of {application.rerun.issues.length}{" "}
+              {application.rerun.issues.length === 1 ? "problem" : "problems"} fixed
             </>
           ) : (
             RERUN_WAITING[rerunStatus]

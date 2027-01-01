@@ -29,10 +29,34 @@
   gap: 8px 12px;
 }
 
-.segment-editor-row label {
-  display: grid;
+.segment-field {
   flex: 1 1 180px;
+}
+
+.segment-field label {
+  display: grid;
   gap: 4px;
+  margin: 0;
+}
+
+/* A message under one field keeps the two fields level by their tops, with Remove level with the inputs. */
+.segment-editor-row:has(.inline-field-error) {
+  align-items: start;
+}
+
+.segment-editor-row:has(.inline-field-error) > button {
+  margin-top: calc(1lh + 4px);
+}
+
+/* Phone: each field takes its own line, so Remove cannot squeeze the one it would share a line with. */
+@media (max-width: 600px) {
+  .segment-field {
+    flex-basis: 100%;
+  }
+
+  .segment-editor-row:has(.inline-field-error) > button {
+    margin-top: 0;
+  }
 }
 
 .segment-editor-actions {

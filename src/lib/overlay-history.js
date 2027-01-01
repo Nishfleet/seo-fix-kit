@@ -67,8 +67,9 @@ export function takeOverlayPop(shown) {
     const { path, href, after } = leaving;
     leaving = null;
     if (window.location.pathname === path && here() !== href) rewrite(href);
+    const same = here() === shown;
     for (const task of after) task();
-    return here() === shown;
+    return same;
   }
   const same = here() === shown;
   if (marked) return same;

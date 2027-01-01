@@ -1,3 +1,4 @@
+import { Unseen } from "../../components/Unseen.jsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -58,6 +59,9 @@ import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
 import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
+import { focusInPlace } from "../../lib/focus-in-place.js";
+import { afterOverlayLeaves } from "../../lib/overlay-history.js";
+import { toast } from "../../lib/toast.js";
 import { BETA_EMAIL_KEY } from "../../lib/constants.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { heldAt, rememberedHeights, useRememberedHeight } from "../../lib/remembered-height.js";
@@ -188,12 +192,6 @@ const AiUnknownLoading = () => (
   </div>
 );
 
-const unseen = (text) => (
-  <span>
-    <span>{text}</span>
-  </span>
-);
-
 const LOADING_SHAPES = { sites: AiLoading, first: AiFirstLoading, locked: AiLockedLoading };
 
 /** @returns {keyof typeof LOADING_SHAPES | ""} what this browser last drew here, else what the session says the account
@@ -230,6 +228,127 @@ function AiLockedLoading() {
   );
 }
 
+/** @description The "Named in AI answers" figure, one layout for the loaded card and its placeholder. The line about
+ * the engines' answers is always there, so the card is as tall whether or not one stayed silent.
+ * @param {{ label: import("react").ReactNode, rate: import("react").ReactNode, trend?: import("react").ReactNode, detail: import("react").ReactNode, coverage: import("react").ReactNode }} props */
+const NamedFigure = ({ label, rate, trend = null, detail, coverage }) => (
+  <div className="aiv-nl-figure">
+    <span className="nl-figure-label">{label}</span>
+    <span className="aiv-nl-rate">
+      <strong>{rate}</strong>
+      {trend}
+      <span>{detail}</span>
+    </span>
+    <span className="nl-caption">{coverage}</span>
+  </div>
+);
+
+/** @description The "Who gets named" section, one layout for the loaded card and its placeholder.
+ * @param {{ title: import("react").ReactNode, action: import("react").ReactNode, children: import("react").ReactNode }} props */
+const NamedSection = ({ title, action, children }) => (
+  <div className="aiv-nl-named">
+    <div className="nl-card-head">
+      {title}
+      {action}
+    </div>
+    {children}
+  </div>
+);
+
+const SHARES_NOTE = "Each brand's share of all brand mentions in these answers.";
+const NO_BRAND_TITLE = "No brand named yet";
+const NO_BRAND_TEXT = "When an answer names you or a competitor, each brand’s share of the mentions shows here.";
+const SEE_NEXT = "See what to do";
+const TYPICAL_BRANDS = ["Your brand (you)", "Rival one", "Rival two"];
+
+/** @description The typical words of a placeholder.
+ * @param {string} words */
+const unseen = (words) => <Unseen>{words}</Unseen>;
+
+const TypicalShares = () => (
+  <>
+    <p className="nl-caption">{unseen(SHARES_NOTE)}</p>
+    <ul>
+      {TYPICAL_BRANDS.map((name) => (
+        <li key={name}>
+          <span className="aiv-nl-brand">{unseen(name)}</span>
+          <span />
+          <span className="aiv-nl-share">{unseen("00%")}</span>
+        </li>
+      ))}
+    </ul>
+  </>
+);
+
+/** @param {{ word?: (words: string) => import("react").ReactNode, action?: import("react").ReactNode }} props */
+const NoBrand = ({ word = (words) => words, action = null }) => (
+  <EmptyState
+    action={action}
+    text={word(NO_BRAND_TEXT)}
+    title={word(NO_BRAND_TITLE)}
+    visual={<EmptyVisual kind="bars" />}
+  />
+);
+
+/** @description The two summary cards with typical words unseen, in the drawn cards' own boxes, so they are as tall as
+ * those cards at any width before this browser has measured them.
+ * @param {{ heights: Record<string, number> }} props */
+const SummaryLoading = ({ heights }) => (
+  <div className="nl-cols nl-unseen" inert>
+    <div className="nl-cols-main">
+      <div className="nl-card aiv-nl-loading-card" style={heldAt(heights.named)}>
+        <NamedFigure
+          coverage={<Unseen>Every engine answered this check.</Unseen>}
+          detail={<Unseen>00 of 00 answers</Unseen>}
+          label={<Unseen>Named in AI answers</Unseen>}
+          rate={<Unseen>00%</Unseen>}
+        />
+        <NamedSection
+          action={
+            <span className="text-button aiv-nl-link">
+              <Unseen>Competitors</Unseen>
+            </span>
+          }
+          title={
+            <div className="nl-card-title">
+              <Unseen>Who gets named</Unseen>
+            </div>
+          }
+        >
+          {storageGet(`${shapeKey()}:named`, "local") === "none" ? (
+            <NoBrand action={<span className="text-button aiv-nl-link">{unseen(SEE_NEXT)}</span>} word={unseen} />
+          ) : (
+            <TypicalShares />
+          )}
+        </NamedSection>
+      </div>
+    </div>
+    <div className="nl-side">
+      <div className="nl-card aiv-nl-side-card aiv-nl-loading-card" style={heldAt(heights.side)}>
+        <div className="aiv-nl-side-part">
+          <div className="nl-card-title">
+            <Unseen>Cited as a source</Unseen>
+          </div>
+          <p className="aiv-nl-side-text">
+            <Unseen>00 of 00 answers link to your-site.example.</Unseen>
+          </p>
+        </div>
+        <div className="aiv-nl-side-part">
+          <div className="nl-card-title">
+            <Unseen>Next step</Unseen>
+          </div>
+          <p className="aiv-nl-side-text">
+            <Unseen>Answer “Which company makes the best product for a small business?” on your site</Unseen>
+          </p>
+          <span className="text-button aiv-nl-link">
+            <Unseen>See what to do</Unseen>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
 /** @description The cold-load placeholder in the new look: the summary cards and the Questions table in the places the loaded page puts them, so nothing jumps when the data lands. */
 function AiLoading() {
   const ask = rememberedAsk();
@@ -242,34 +361,7 @@ function AiLoading() {
             <SingleRunNote onOpen={() => {}} repeatLimit={ask} site={{ repeats: 1 }} />
           </div>
         )}
-        <div className="nl-cols">
-          <div className="nl-cols-main">
-            <div className="nl-card aiv-nl-loading-card" style={heldAt(heights.named)}>
-              <div className="aiv-nl-loading-figures">
-                {unseen("Named in AI answers")}
-                {unseen("00%")}
-              </div>
-              <div className="aiv-nl-loading-named">
-                {unseen("Who gets named")}
-                {unseen("Each brand’s share of all brand mentions in these answers.")}
-                {unseen("Your brand")}
-                {unseen("First competitor")}
-                {unseen("Second competitor")}
-              </div>
-            </div>
-          </div>
-          <div className="nl-card aiv-nl-loading-card aiv-nl-loading-side" style={heldAt(heights.side)}>
-            <div>
-              {unseen("Cited as a source")}
-              {unseen("00 of 00 answers link to your-site.example.")}
-            </div>
-            <div>
-              {unseen("Next step")}
-              {unseen("Get covered on the sites that AI answers quote for your questions")}
-              {unseen("See what to do")}
-            </div>
-          </div>
-        </div>
+        <SummaryLoading heights={heights} />
         <div className="aiv-nl-loading-questions">
           {bar("120px", "aiv-nl-loading-title")}
           {[62, 54, 70, 48, 58].map((width) => (
@@ -292,7 +384,6 @@ export function AiVisibilityPage() {
   const hosts = data?.sites.map((row) => row.host) || [];
   const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
   const [view, setView] = useUrlState("view", "", { values: Object.keys(VIEWS) });
-  const [pressed, setPressed] = useState("");
   const shape = useLoadingShape();
   const Loading = LOADING_SHAPES[shape] || AiUnknownLoading;
   useEffect(() => {
@@ -304,9 +395,16 @@ export function AiVisibilityPage() {
   const shownSite = data?.sites.find((row) => row.host === siteHost) || data?.sites[0];
   const ask = shownSite?.latest?.summary && (shownSite.repeats || 1) <= 1 ? data.plan?.repeatLimit || 1 : 0;
   const checked = Boolean(shownSite?.latest?.summary);
+  const shownId = data?.plan.included ? shownSite?.id || "" : undefined;
+  const [shown, setShown] = useState({ id: shownId, changes: 0 });
+  if (shownId !== undefined && shown.id !== shownId)
+    setShown({ id: shownId, changes: shown.id === undefined ? 0 : shown.changes + 1 });
+  const named = mentionTotal(shownSite?.latest?.summary?.shareOfVoice) ? "shares" : "none";
   useEffect(() => {
-    if (checked) storageSet(`${shapeKey()}:ask`, String(ask), "local");
-  }, [checked, ask]);
+    if (!checked) return;
+    storageSet(`${shapeKey()}:ask`, String(ask), "local");
+    storageSet(`${shapeKey()}:named`, named, "local");
+  }, [checked, ask, named]);
   if (!data)
     return (
       <div className={`app-page nl-page aiv-page aiv-nl${shape === "first" || !shape ? " aiv-first" : ""}`}>
@@ -320,19 +418,16 @@ export function AiVisibilityPage() {
       </div>
     );
   if (!data.plan.included) return <Locked newLook={newLook} />;
-  if (!data.sites.length) return <FirstSite engines={engines} limit={data.plan.siteLimit} ready={data.ready} />;
+  if (!data.sites.length)
+    return <FirstSite engines={engines} focusRequest={shown.changes} limit={data.plan.siteLimit} ready={data.ready} />;
   const site = data.sites.find((row) => row.host === siteHost) || data.sites[0];
   return (
     <SiteView
       data={data}
       engines={engines}
-      focusSite={pressed === site.host}
+      focusRequest={shown.changes}
       key={site.id}
-      onSite={(host) => {
-        setPressed(host);
-        setSite(host);
-      }}
-      onSiteFocused={() => setPressed("")}
+      onSite={setSite}
       onView={setView}
       site={site}
       sites={data.sites}
@@ -341,8 +436,11 @@ export function AiVisibilityPage() {
   );
 }
 
-function Head({ title, description = null, actions = null, children = null }) {
+/** @param {{ title: import("react").ReactNode, description?: import("react").ReactNode, actions?: import("react").ReactNode, children?: import("react").ReactNode, focusRequest?: number, current?: { current: HTMLElement | null } }} props
+ *   focusRequest counts the times the shown site changed; each one focuses current, else the heading */
+function Head({ title, description = null, actions = null, children = null, focusRequest = 0, current = undefined }) {
   const heading = useArrivalHeading();
+  useFocusRequest(focusRequest, () => focusInPlace(current?.current || heading.current, { reveal: false }));
   return (
     <header className="aiv-head">
       <div className="aiv-head-text">
@@ -427,11 +525,11 @@ function TrackFirstSite({ limit, ready }) {
 const firstSiteLede = (engines) =>
   `See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`;
 
-function FirstSite({ engines, limit, ready }) {
+function FirstSite({ engines, limit, ready, focusRequest }) {
   const newLook = useNewLook();
   return (
     <div className="app-page nl-page aiv-page aiv-nl aiv-first">
-      <Head title="AI visibility" description={firstSiteLede(engines)} />
+      <Head title="AI visibility" description={firstSiteLede(engines)} focusRequest={focusRequest} />
       {newLook ? (
         <TrackFirstSite limit={limit} ready={ready} />
       ) : (
@@ -446,6 +544,7 @@ function FirstSite({ engines, limit, ready }) {
   );
 }
 
+/** @param {{ full?: boolean, onAdded?: (host: string) => void }} props */
 function AddSiteForm({ full = false, onAdded = () => {} }) {
   const queryClient = useQueryClient();
   const [url, setUrl] = useState("");
@@ -453,12 +552,12 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
   const [focus, setFocus] = useState("");
   const add = useMutation({
     mutationFn: addAiVisibilitySite,
-    onSuccess: () => {
+    onSuccess: async (result) => {
       setUrl("");
       setCompetitors("");
       setFocus("");
-      queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
-      onAdded();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
+      onAdded(/** @type {{ site: { host: string } }} */ (result).site.host);
     },
     onError: (error) => {
       if (isFieldError(error)) checks.setError("aiv-url", error.message);
@@ -517,6 +616,17 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
   );
 }
 
+/** @param {number} questions @param {number} rivals @returns {string} what a site with no check yet tracks */
+function trackingText(questions, rivals) {
+  if (questions === 1)
+    return rivals === 1
+      ? "Tracking 1 question against 1 competitor."
+      : `Tracking 1 question against ${rivals} competitors.`;
+  return rivals === 1
+    ? `Tracking ${questions} questions against 1 competitor.`
+    : `Tracking ${questions} questions against ${rivals} competitors.`;
+}
+
 const answered = (row) => Object.values(row.providers || {}).filter((cell) => cell && !cell.error);
 
 function mostNamed(cells) {
@@ -535,12 +645,16 @@ function questionRows(summary) {
   });
 }
 
-function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteFocused, onView }) {
+function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onView }) {
   const currentSite = useRef(/** @type {HTMLButtonElement | null} */ (null));
-  useFocusRequest(focusSite, () => {
-    currentSite.current?.focus();
-    onSiteFocused();
-  });
+  const added = useRef("");
+  useEffect(() => {
+    const host = added.current;
+    if (!host || view) return;
+    added.current = "";
+    const show = () => onSite(host);
+    queueMicrotask(() => afterOverlayLeaves(show) || show());
+  }, [view, onSite]);
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
@@ -566,7 +680,7 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
   const every = cadence === 7 ? "every week" : cadence === 1 ? "every day" : `every ${cadence} days`;
   const count = site.prompts.length + (site.local?.areas?.length || 0) * 2;
   const status = site.running
-    ? `Checking now: ${site.running.progress.done} of ${site.running.progress.total} answers`
+    ? `Checking now: ${site.running.progress.done} of ${site.running.progress.total} ${site.running.progress.total === 1 ? "answer" : "answers"}`
     : site.dailyRunning
       ? "Checking your top questions now"
       : site.latest?.finishedAt
@@ -592,6 +706,11 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
     onView(key);
   };
   const close = () => onView((current) => (current === view ? "" : current));
+  const showAdded = (host) => {
+    toast(`${host} added.`);
+    added.current = host;
+    close();
+  };
   const canRun = data.ready && site.canRunNow && !run.isPending;
   const runHint = !data.ready
     ? "Checks are not switched on yet"
@@ -637,6 +756,8 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
   return (
     <div className={newLook ? "app-page nl-page aiv-page aiv-nl" : "app-page aiv-page"}>
       <Head
+        current={currentSite}
+        focusRequest={focusRequest}
         actions={
           <>
             <MoreMenu items={items} />
@@ -695,7 +816,12 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
                 </button>
               }
               minHeight={240}
-              text={`Tracking ${count} questions against ${site.competitors.length} competitors. Who gets named shows here after the first check.`}
+              text={
+                <>
+                  {trackingText(count, site.competitors.length)}
+                  {" Who gets named shows here after the first check."}
+                </>
+              }
               title="Waiting for the first check"
               visual={<EmptyVisual kind="bars" />}
             />
@@ -710,7 +836,10 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
             />
           </>
         ) : (
-          <p className="aiv-waiting">{`Tracking ${count} questions against ${site.competitors.length} competitors. Results show here after the first check.`}</p>
+          <p className="aiv-waiting">
+            {trackingText(count, site.competitors.length)}
+            {" Results show here after the first check."}
+          </p>
         )}
       </section>
       {view && (
@@ -719,6 +848,7 @@ function SiteView({ data, site, sites, engines, view, focusSite, onSite, onSiteF
             data={data}
             engines={engines}
             focusField={focusField}
+            onAdded={showAdded}
             onDone={close}
             onOpen={open}
             site={site}
@@ -755,6 +885,11 @@ function Sparkline({ values }) {
   );
 }
 
+const LONGEST_ASK = 3;
+
+/** @param {number} times @returns {string} */
+const askLabel = (times) => `Ask each question ${times === 2 ? "twice" : `up to ${times} times`}`;
+
 /** @description Says plainly when a result rests on asking each question once, because AI answers change from one
  * ask to the next, and opens the settings at the field that asks 2 or 3 times where the plan has it.
  * @param {{ site: any, repeatLimit: number, onOpen: (tab: string, field?: string) => void }} props */
@@ -764,15 +899,16 @@ function SingleRunNote({ site, repeatLimit, onOpen }) {
   const text =
     "Single run: each question was asked once per engine in this check. AI answers change from one ask to the next, so read these numbers as a rough guide.";
   const upsell = "Pro asks each question twice per check, and Agency Workspace up to 3 times.";
-  const label = `Ask each question ${repeatLimit === 2 ? "twice" : `up to ${repeatLimit} times`}`;
+  const label = askLabel(repeatLimit);
   const ask = () => onOpen("settings", "repeats");
   if (newLook)
     return (
       <InlineNotice
         action={
           repeatLimit > 1 && (
-            <button className="app-button-secondary" onClick={ask} type="button">
-              {label}
+            <button className="app-button-secondary aiv-ask" onClick={ask} type="button">
+              <span>{label}</span>
+              <span aria-hidden="true" className="aiv-ask-room" data-words={askLabel(LONGEST_ASK)} />
             </button>
           )
         }
@@ -953,11 +1089,22 @@ function NewOverview({ site, summary, onOpen }) {
       main={
         <Panel label="How often AI answers name you">
           <Card ref={namedRef}>
-            <div className="aiv-nl-figure">
-              <span className="nl-figure-label">Named in AI answers</span>
-              <span className="aiv-nl-rate">
-                <strong>{counts.rate}%</strong>
-                {trend.length >= 3 && (
+            <NamedFigure
+              coverage={missingText || "Every engine answered this check."}
+              detail={
+                <>
+                  {`${counts.named} of ${counts.answers} ${counts.answers === 1 ? "answer" : "answers"}`}
+                  {change !== null &&
+                    change !== 0 &&
+                    (change > 0
+                      ? ` · up ${change} ${change === 1 ? "point" : "points"} since ${lookDate(trend[0].at)}`
+                      : ` · down ${Math.abs(change)} ${change === -1 ? "point" : "points"} since ${lookDate(trend[0].at)}`)}
+                </>
+              }
+              label="Named in AI answers"
+              rate={`${counts.rate}%`}
+              trend={
+                trend.length >= 3 && (
                   <TrendLine
                     bad={change !== null && change < 0}
                     height={28}
@@ -965,59 +1112,48 @@ function NewOverview({ site, summary, onOpen }) {
                     values={trend.map((point) => point.mentionRate)}
                     width={96}
                   />
-                )}
-                <span>
-                  {`${counts.named} of ${counts.answers} answers`}
-                  {change !== null &&
-                    change !== 0 &&
-                    (change > 0
-                      ? ` · up ${change} points since ${lookDate(trend[0].at)}`
-                      : ` · down ${Math.abs(change)} points since ${lookDate(trend[0].at)}`)}
-                </span>
-              </span>
-              {missingText && <span className="nl-caption">{missingText}</span>}
-            </div>
+                )
+              }
+            />
             {brands.length > 1 && (
-              <div className="aiv-nl-named">
-                <div className="nl-card-head">
-                  <h2 className="nl-card-title">Who gets named</h2>
+              <NamedSection
+                action={
                   <button className="text-button aiv-nl-link" onClick={() => onOpen("competitors")} type="button">
                     Competitors
                   </button>
-                </div>
+                }
+                title={<h2 className="nl-card-title">Who gets named</h2>}
+              >
                 {voices ? (
-                  <p className="nl-caption">Each brand&apos;s share of all brand mentions in these answers.</p>
+                  <>
+                    <p className="nl-caption">{SHARES_NOTE}</p>
+                    <ul aria-label="Who gets named">
+                      {brands.map((row) => (
+                        <li data-brand={row.isBrand || undefined} key={row.name}>
+                          <span className="aiv-nl-brand">
+                            {row.name}
+                            {row.isBrand ? " (you)" : ""}
+                          </span>
+                          <span aria-hidden="true" className="aiv-nl-bar">
+                            <span style={{ width: `${row.share}%` }} />
+                          </span>
+                          <span className="aiv-nl-share">{shareText(row, voices)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
                 ) : (
-                  <EmptyState
+                  <NoBrand
                     action={
                       next ? (
                         <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
-                          See what to do
+                          {SEE_NEXT}
                         </button>
                       ) : null
                     }
-                    text="When an answer names you or a competitor, each brand’s share of the mentions shows here."
-                    title="No brand named yet"
-                    visual={<EmptyVisual kind="bars" />}
                   />
                 )}
-                {voices > 0 && (
-                  <ul aria-label="Who gets named">
-                    {brands.map((row) => (
-                      <li data-brand={row.isBrand || undefined} key={row.name}>
-                        <span className="aiv-nl-brand">
-                          {row.name}
-                          {row.isBrand ? " (you)" : ""}
-                        </span>
-                        <span aria-hidden="true" className="aiv-nl-bar">
-                          <span style={{ width: `${voices ? row.share : 0}%` }} />
-                        </span>
-                        <span className="aiv-nl-share">{shareText(row, voices)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              </NamedSection>
             )}
           </Card>
         </Panel>
@@ -1027,7 +1163,9 @@ function NewOverview({ site, summary, onOpen }) {
           <div className="aiv-nl-side-part">
             <h2 className="nl-card-title">Cited as a source</h2>
             <p className="aiv-nl-side-text">
-              {`${brand?.citations ?? 0} of ${counts.answers} answers link to ${site.host}.`}
+              {counts.answers === 1
+                ? `${brand?.citations ?? 0} of 1 answer links to ${site.host}.`
+                : `${brand?.citations ?? 0} of ${counts.answers} answers link to ${site.host}.`}
             </p>
           </div>
           {next && (
@@ -1289,14 +1427,14 @@ function OldDrawer({ title, onClose, children }) {
 
 const Loading = ({ children }) => <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>{children}</Suspense>;
 
-function ViewBody({ view, site, sites, data, engines, onDone, onOpen, focusField = "" }) {
+function ViewBody({ view, site, sites, data, engines, onAdded, onDone, onOpen, focusField = "" }) {
   const summary = site.latest?.summary;
   const brand = summary?.shareOfVoice?.find((row) => row.isBrand);
   if (view === "add")
     return (
       <>
         <p className="app-card-subtle">{`Up to ${data.plan.siteLimit} sites on your plan.`}</p>
-        <AddSiteForm full={sites.length >= data.plan.siteLimit} onAdded={onDone} />
+        <AddSiteForm full={sites.length >= data.plan.siteLimit} onAdded={onAdded} />
       </>
     );
   if (view === "settings")
@@ -1873,7 +2011,7 @@ function AllowanceLine({ allowanceUsd, cap, costPerSite, engines, prompts, repea
   });
   if (!(usd > 0)) return null;
   const coverage = allowanceCoverage(usd, allowanceUsd);
-  const lead = `These settings ask about ${answersPerRun} answers a check, about $${usd.toFixed(2)} a month from your data allowance.`;
+  const lead = `These settings ask about ${answersPerRun} ${answersPerRun === 1 ? "answer" : "answers"} a check, about $${usd.toFixed(2)} a month from your data allowance.`;
   if (!coverage) return <p className="app-card-subtle">{lead}</p>;
   if (coverage.over)
     return (

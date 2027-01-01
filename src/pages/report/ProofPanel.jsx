@@ -18,6 +18,11 @@ const GOAL_LABELS = {
   keyEvents: "Leads or sales a month",
   revenue: "Revenue a month"
 };
+const GOAL_UNMEASURED = {
+  clicks: "Connect Search Console to measure",
+  keyEvents: "Connect Google Analytics to measure",
+  revenue: "Connect Google Analytics to measure"
+};
 const WORKED_IF_METRIC = { impressions: "times shown in Google", ctr: "click rate", clicks: "clicks" };
 
 /** @param {{ metric: string, result: string }} test */
@@ -142,7 +147,8 @@ function GoalForm({ reportId, onSaved }) {
         event.preventDefault();
         const day = parseDay(by);
         setBadDate(day === null);
-        if (day === null) return;
+        if (day === null) return document.getElementById("goal-by")?.focus();
+        if (day) setBy(dayLabel(day));
         save.mutate(day);
       })}
     >
@@ -189,7 +195,12 @@ function GoalForm({ reportId, onSaved }) {
           {`Write the date like ${exampleDay()}.`}
         </p>
       )}
-      <BusyButton className="app-button" disabled={save.isPending} type="submit">
+      <BusyButton
+        className="app-button"
+        disabled={save.isPending}
+        onMouseDown={(event) => event.preventDefault()}
+        type="submit"
+      >
         Save goal
       </BusyButton>
       {save.error && (
@@ -309,11 +320,11 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
                 row.label,
                 String(row.appliedAt || "").slice(0, 10),
                 row.status,
-                row.before?.clicks,
-                row.after?.clicks,
-                row.clicksChange,
+                data.connected ? row.before?.clicks : "",
+                data.connected ? row.after?.clicks : "",
+                data.connected ? row.clicksChange : "",
                 row.daysAfter,
-                row.status === "measured" ? VERDICTS[row.verdict]?.[0] : "",
+                data.connected && row.status === "measured" ? VERDICTS[row.verdict]?.[0] : "",
                 row.before?.keyEvents,
                 row.after?.keyEvents,
                 row.calls?.before,
@@ -328,7 +339,9 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
                 label={formatDay(row.appliedAt)}
                 title={row.label}
                 detail={
-                  row.status === "waiting" ? (
+                  !data.connected ? (
+                    "Connect Search Console to measure"
+                  ) : row.status === "waiting" ? (
                     <>
                       Measuring until {row.readyOn}.{row.workedIf ? <> {row.workedIf.text}</> : null}
                     </>
@@ -342,8 +355,12 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
                 proof={
                   row.status === "measured" ? (
                     <>
-                      {row.workedIf ? <>{workedIfLine(row.workedIf)} </> : null}
-                      {VERDICTS[row.verdict][0]}.
+                      {data.connected && (
+                        <>
+                          {row.workedIf ? <>{workedIfLine(row.workedIf)} </> : null}
+                          {VERDICTS[row.verdict][0]}.
+                        </>
+                      )}
                       {data.hasAnalytics ? (
                         <>
                           {" "}
@@ -365,7 +382,7 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
                     ""
                   )
                 }
-                tone={row.status === "measured" ? VERDICTS[row.verdict][1] : ""}
+                tone={data.connected && row.status === "measured" ? VERDICTS[row.verdict][1] : ""}
               />
             ))}
           </div>
@@ -378,14 +395,26 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
             {data.goals.map((goal) => (
               <KeywordRankRow
                 key={goal.metric}
-                label={<>{goal.percent}%</>}
+                label={goal.current === null ? "–" : <>{goal.percent}%</>}
                 title={GOAL_LABELS[goal.metric]}
                 detail={
-                  <>
-                    {formatCount(goal.current)} of {formatCount(goal.target)} in the last 30 days
-                  </>
+                  goal.current === null ? (
+                    GOAL_UNMEASURED[goal.metric]
+                  ) : (
+                    <>
+                      {formatCount(goal.current)} of {formatCount(goal.target)} in the last 30 days
+                    </>
+                  )
                 }
-                proof={goal.daysLeft != null ? <>{goal.daysLeft} days left.</> : ""}
+                proof={
+                  goal.daysLeft != null ? (
+                    <>
+                      {goal.daysLeft} {goal.daysLeft === 1 ? "day" : "days"} left.
+                    </>
+                  ) : (
+                    ""
+                  )
+                }
                 tone={goal.percent >= 100 ? "is-live" : ""}
               />
             ))}

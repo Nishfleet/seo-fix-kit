@@ -306,6 +306,13 @@
         })
       });
       const payload = await response.json().catch(() => ({}));
+      const refused = { email: "signedIn" in form.dataset ? null : email, message }[payload.field];
+      if (!response.ok && refused) {
+        status.textContent = "";
+        fieldError(refused, refused === email && email.value ? "Enter a full email address." : payload.error);
+        refused.focus();
+        return;
+      }
       if (!response.ok) throw new Error(payload.error || "That didn\u2019t send. Email support@seofixkit.com instead.");
       message.value = "";
       suggestions.replaceChildren();

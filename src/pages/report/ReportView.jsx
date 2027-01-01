@@ -45,7 +45,7 @@ import {
 } from "../../../shared/issue-list.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
-import { findingAnchor, formatCount, hostKey, safeHostnameLabel } from "../../lib/format.js";
+import { findingAnchor, formatCount, hostKey, safeHostnameLabel, viewMetaLine } from "../../lib/format.js";
 import { summarizePages } from "../../lib/page-scoring.js";
 import { fetchBrief, fixKitDownloadUrl } from "../../lib/requests.js";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
@@ -53,6 +53,8 @@ import { CrawlInventoryPanel, RenderedCrawlScalePanel, CrawlIntelligencePanel } 
 import { FindingItem, PageProof, ProblemBody, ProblemRow } from "./FindingItems.jsx";
 import { PageSummaryTable } from "./PageTable.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
+import { dismissSidePanel } from "../../lib/side-panel-dismiss.js";
+import { publishReportTabs } from "../../lib/report-tabs.js";
 import { DeltaIssueColumn, ReportDeltaPanel, RemediationBriefPanel } from "./HistoryPanels.jsx";
 import { ReportLanguagePicker } from "./ReportLanguagePicker.jsx";
 import {
@@ -684,12 +686,7 @@ function ReportPage({
   const offersFixPack = !fixPackBought && fixesLocked && topFixes.length > 0;
   const mapRows = sectionRows(mapPages);
   const paymentStrip = showsPayment ? "paid" : fixKit?.unlockedBy === "grant" ? "note" : "";
-  const viewMeta = [
-    report.url ? safeHostnameLabel(report.url) : "",
-    `Checked ${report.scannedAt ? longDate(report.scannedAt) : "just now"}`
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const viewMeta = viewMetaLine(report.url, report.scannedAt);
   useEffect(() => {
     if (newLook && report.id) rememberReportShape(report.id, { meta: viewMeta });
   }, [newLook, report.id, viewMeta]);
@@ -1363,7 +1360,12 @@ function ReportPage({
                   <>
                     <h2 className="finding-group-label">
                       Fix these first
-                      {newLook && firstGain > 0 && <span className="rnl-group-gain"> {`· +${firstGain} points`}</span>}
+                      {newLook && firstGain > 0 && (
+                        <span className="rnl-group-gain">
+                          {" "}
+                          {firstGain === 1 ? "· +1 point" : `· +${firstGain} points`}
+                        </span>
+                      )}
                     </h2>
                     <ul className="finding-list">{firstGroups.map((group, index) => findingRow(group, index + 1))}</ul>
                   </>
@@ -1727,6 +1729,15 @@ function InsightsReady({ report, panels, children }) {
   return children;
 }
 
+/** @param {() => void} move
+ * @description Runs a focus move at once, or once every modal dialog has closed: the page behind one is inert, and a
+ *   drawer whose panel a switch just hid closes only after that switch is drawn. */
+function onceNoModal(move) {
+  const modal = document.querySelector("dialog:modal");
+  if (modal) modal.addEventListener("close", () => onceNoModal(move), { once: true });
+  else move();
+}
+
 /** @description One report view. Views that aren't open draw at idle priority with their effects paused, so the open
  *   view draws first and a view you open next is ready and keeps its state. The open view comes from the tabs above
  *   by context, so a switch changes only which view shows, and leaves each view's own tree as it was. The tab row
@@ -1828,6 +1839,14 @@ function ReportTabs({
     heldAt.current = null;
   }, [shownView]);
 
+  /** @param {string} key a tab @param {boolean} shortcut whether a keyboard shortcut asked for it */
+  function focusTab(key, shortcut) {
+    const tab = listRef.current?.querySelector(`#report-tab-${key}`);
+    if (shortcut) focusArrival(tab, true);
+    else tab?.focus({ preventScroll: true });
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
   useLayoutEffect(() => {
     const left = lastShown.current;
     lastShown.current = shownView;
@@ -1836,22 +1855,24 @@ function ReportTabs({
     window.scrollTo(0, isView(shownView) && location.type !== "POP" ? 0 : kept);
     if (isView(shownView) || (focusNext.current !== shownView && location.type !== "POP")) return;
     focusNext.current = "";
-    const tab = listRef.current?.querySelector(`#report-tab-${shownView}`);
-    tab?.focus({ preventScroll: true });
-    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const shortcut = byShortcut.current;
+    onceNoModal(() => focusTab(shownView, shortcut));
   });
 
   useEffect(() => {
     const target = focusNext.current;
     if (!target || target !== active) return;
+    const shortcut = byShortcut.current;
     if (isView(target)) {
       if (shownView !== target) return;
       focusNext.current = "";
-      if (!document.getElementById(`report-panel-${target}`)?.contains(document.activeElement))
-        focusArrival(viewRef.current, byShortcut.current);
+      onceNoModal(() => {
+        if (!document.getElementById(`report-panel-${target}`)?.contains(document.activeElement))
+          focusArrival(viewRef.current, shortcut);
+      });
     } else if (!isView(shownView)) {
       focusNext.current = "";
-      listRef.current?.querySelector(`#report-tab-${target}`)?.focus();
+      onceNoModal(() => focusTab(target, shortcut));
     }
   });
 
@@ -1867,6 +1888,8 @@ function ReportTabs({
   });
 
   function select(key, focus = false, shortcut = false) {
+    const arrive = () => (isView(key) ? focusArrival(viewRef.current, shortcut) : focusTab(key, shortcut));
+    if (shortcut && key === active && dismissSidePanel(() => window.requestAnimationFrame(arrive))) return;
     const hash = key === keys[0] ? "" : `#${key}`;
     const opensView = isView(key) && !isView(active);
     if (newLook && key !== active && !isView(key) && !isView(active)) heldAt.current = window.scrollY;
@@ -1875,7 +1898,7 @@ function ReportTabs({
       state: opensView ? { ...location.state, reportView: true } : location.state
     });
     if (key === active) {
-      if (focus) listRef.current?.querySelector(`#report-tab-${key}`)?.focus();
+      if (focus) focusTab(key, shortcut);
     } else if (isView(key) || focus) {
       focusNext.current = key;
       byShortcut.current = shortcut;
@@ -1885,6 +1908,7 @@ function ReportTabs({
   function leaveView() {
     if (location.state?.reportView) {
       focusNext.current = backTo;
+      byShortcut.current = false;
       window.history.back();
     } else select(backTo, true);
   }
@@ -1903,6 +1927,9 @@ function ReportTabs({
     openedFirst.current = true;
     if (!location.hash) select(openFirst);
   });
+
+  const listed = JSON.stringify(tabs.map((tab) => ({ key: tab.key, label: (newLook && tab.title) || tab.label })));
+  useEffect(() => publishReportTabs(JSON.parse(listed)), [listed]);
 
   useEffect(() => {
     function onTab(event) {

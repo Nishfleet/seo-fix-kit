@@ -10,8 +10,18 @@ import { BusyButton } from "./BusyButton.jsx";
 /** @param {{ member: { overLimit?: boolean, status?: string } }} props */
 export const SeatTags = ({ member }) => (
   <>
-    {member.overLimit && <em className="team-seat-tag">No seat</em>}
-    {member.status === "invited" && <em className="team-seat-tag">Invited, not joined yet</em>}
+    {member.overLimit && (
+      <>
+        {" "}
+        <em className="team-seat-tag">No seat</em>
+      </>
+    )}
+    {member.status === "invited" && (
+      <>
+        {" "}
+        <em className="team-seat-tag">Invited, not joined yet</em>
+      </>
+    )}
   </>
 );
 

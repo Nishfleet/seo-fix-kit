@@ -1,4 +1,5 @@
 import { normalizeUrl, publicAuditUrlStatus } from "../../shared/audit-basics.js";
+import { hasValidHostLabels } from "../../shared/url.js";
 import {
   accessTokenSchema,
   cleanText,
@@ -71,6 +72,7 @@ function claimHostCheck(input) {
     const url = new URL(normalizeUrl(raw));
     const check = publicAuditUrlStatus(url.href);
     if (!check.ok) return { host: "", error: check.error || "Enter a valid public website URL." };
+    if (!hasValidHostLabels(url.hostname)) return { host: "", error: "Enter a valid public website URL." };
     return { host: url.hostname.toLowerCase().replace(/\.$/, ""), error: "" };
   } catch {
     return { host: "", error: "Enter a valid public website URL." };

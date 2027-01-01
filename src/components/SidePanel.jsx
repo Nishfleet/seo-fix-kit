@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { BusyButton } from "./BusyButton.jsx";
 import { Icon } from "./Icon.jsx";
 import { useRestoreFocus } from "../lib/use-restore-focus.js";
 import { afterOverlayLeaves, holdHistoryEntry } from "../lib/overlay-history.js";
 import { holdToasts } from "../lib/toast.js";
+import { holdDismisser } from "../lib/side-panel-dismiss.js";
 import "./side-panel.css";
 
 const CLOSE_ANIMATION = "side-panel-out";
@@ -117,6 +118,7 @@ export function SidePanel({
   const closedHere = useRef(false);
   const leaveEntry = useRef(/** @type {() => void} */ (() => {}));
   const onCloseRef = useRef(onClose);
+  const afterClose = useRef(/** @type {null | (() => void)} */ (null));
   const titleId = useId();
   const titleRef = useRef(/** @type {HTMLHeadingElement | null} */ (null));
   const toasts = useRef(/** @type {(() => void) | null} */ (null));
@@ -141,7 +143,11 @@ export function SidePanel({
         closedHere.current = true;
         dialog.close();
       }
-      const tell = () => onCloseRef.current();
+      const tell = () => {
+        onCloseRef.current();
+        afterClose.current?.();
+        afterClose.current = null;
+      };
       if (!afterOverlayLeaves(tell)) tell();
     });
     if (stop && closing.current) closing.current = stop;
@@ -165,6 +171,25 @@ export function SidePanel({
       leaveToasts();
     };
   }, [requestClose, focusSelf, takeToasts, leaveToasts]);
+
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () =>
+      queueMicrotask(() => {
+        if (!dialog?.open || !dialog.isConnected || !dialog.closest("[hidden]")) return;
+        closedHere.current = true;
+        dialog.close();
+        onCloseRef.current();
+      });
+  }, []);
+
+  useEffect(() => {
+    const dismiss = (/** @type {() => void} */ after) => {
+      afterClose.current = after;
+      requestClose();
+    };
+    return holdDismisser(dismiss);
+  }, [requestClose]);
 
   useEffect(() => {
     leaveEntry.current = holdHistoryEntry(requestClose);

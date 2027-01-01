@@ -239,7 +239,11 @@ test("a paragraph of three or more links split by dots becomes a row of link ite
       `<p class="dot-links"><span class="dot-label">Other:</span> <span class="dot-item"><a href="/a">a</a></span> <span class="dot-item"><a href="/b">b</a></span> <span class="dot-item"><a href="/c">c</a></span></p>`
     )
   );
-  assert.ok(html.includes(`<p><a href="/a">a</a> · <a href="/b">b</a></p>`));
+  assert.match(
+    html,
+    /<p><a href="\/a">a<\/a>(?:\u00a0|&nbsp;|&#160;)· <a href="\/b">b<\/a><\/p>/,
+    "two links stay a sentence"
+  );
   assert.ok(
     typesetPreviewMain(`<main><p>${links}</p></main>`).includes(
       `<p class="dot-links"><span class="dot-item"><a href="/a">a</a></span> <span class="dot-item"><a href="/b">b</a></span> <span class="dot-item"><a href="/c">c</a></span></p>`
@@ -761,7 +765,7 @@ test("without JavaScript the page check's note says the check runs on our server
 test("glossary pages in the preview end with the plain next step, in their own words", async () => {
   for (const [path, title, text] of [
     ["/glossary", "See these terms on your own pages.", /names each problem it finds in plain words/],
-    ["/glossary/canonical-tag", "See it on your own pages.", /flags canonical tag and every related problem/]
+    ["/glossary/canonical-tag", "See it on your own pages.", /flags related problems, with the fix/]
   ]) {
     const html = await preview(path);
     assert.doesNotMatch(html, /class="site-cta"/, path);
@@ -781,4 +785,13 @@ test("the featured blog card in the preview carries one summary, like every othe
     featured,
     /^<li class="post-row"><time datetime="[^"]+">[^<]+<\/time>(?:<div class="post-cover"[^>]*>[\s\S]*?<\/div>)?<a /
   );
+});
+
+test("sentences and picture labels in the preview keep proper names and acronyms capitalised", async () => {
+  const issue = mainOf(await preview("/issues/broken-links"));
+  assert.ok(issue.includes("shows whether your page has this problem, with the evidence."));
+  assert.doesNotMatch(issue, /links is there/);
+  assert.match(mainOf(await preview("/issues/ai-answer-readiness")), /for the issue “AI answer readiness”:/);
+  assert.match(mainOf(await preview("/glossary/xml-sitemap")), /XML sitemap/);
+  assert.match(mainOf(await preview("/integrations/mcp")), new RegExp(`<h2>More developers and AI agents</h2>`));
 });

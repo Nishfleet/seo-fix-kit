@@ -419,7 +419,7 @@ const foldedOperationHtml = (operation, origin, common) => {
   return `
 <article class="api-op" id="${operation.operationId}">${operationHeading(operation)}<p><strong>${text(operation.summary)}.</strong> ${prose(lead)}</p><details class="api-fold api-more"><summary>${foldLabel(count)}</summary>${
     rest ? `<p>${prose(rest)}</p>` : ""
-  }${rows ? `<h4>Parameters</h4><ul class="api-param-list">${rows}</ul>` : ""}${responsesHtml(operation, common)}${sdkLine(operation)}</details><details class="api-fold api-examples" open><summary>${response ? "Examples" : "Example"}</summary><h4>Request</h4>${requestBlock(operation, request, breakable)}${
+  }${rows ? `<h4>Parameters</h4><ul class="api-param-list">${rows}</ul>` : ""}${responsesHtml(operation, common)}${sdkLine(operation).replace(" · ", "&nbsp;· ")}</details><details class="api-fold api-examples" open><summary>${response ? "Examples" : "Example"}</summary><h4>Request</h4>${requestBlock(operation, request, breakable)}${
     response
       ? `<h4 class="api-response-title">Response <code>${response.status}</code></h4><details class="api-fold api-response"><summary><span>Response <code>${response.status}</code></span></summary>${codeBlock(`${operation.summary} response example`, exampleJson(response.example))}</details>`
       : ""
@@ -437,7 +437,7 @@ export function apiSideNavHtml(groups) {
       )
       .join("")}</ul></details>`;
   const total = groups.reduce((sum, { operations }) => sum + operations.length, 0);
-  return `<nav class="side-nav side-api" aria-label="API sections"><details class="api-jump"><summary>All endpoints<span class="side-count">${total}</span></summary><p class="side-title">Endpoints</p>${filterBoxHtml("Find an endpoint")}<ul><li><a href="#start">Start here</a></li><li><a href="#errors">Common errors</a></li></ul>${groups.map(group).join("")}</details></nav>`;
+  return `<nav class="side-nav side-api" aria-label="API sections"><details class="api-jump"><summary>All endpoints<span class="api-jump-here"></span><span class="side-count">${total}</span></summary><p class="side-title">Endpoints</p>${filterBoxHtml("Find an endpoint")}<ul data-filter-group><li data-filter-item><a href="#start">Start here</a></li><li data-filter-item><a href="#errors">Common errors</a></li></ul>${groups.map(group).join("")}</details></nav>`;
 }
 
 const STYLE = `

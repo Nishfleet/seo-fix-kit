@@ -147,7 +147,8 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
     }
   });
   const busy = add.isPending || remove.isPending || endSession.isPending || endAll.isPending;
-  const failure = [remove, endSession, endAll].find((mutation) => mutation.isError)?.error;
+  const failureOf = (mutation) =>
+    mutation.isError && <StatusMessage tone="error">{mutation.error.message}</StatusMessage>;
   const passkeys = security.data?.passkeys || [];
   const sessions = security.data?.sessions || [];
   const passkeysTitle = useRef(null);
@@ -171,7 +172,6 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
         </div>
       </div>
       {notice.text && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>}
-      {failure && <StatusMessage tone="error">{failure.message}</StatusMessage>}
       {security.isPending ? (
         <SkeletonRows rows={2} label="Loading sign-in settings" />
       ) : security.isError ? (
@@ -237,6 +237,7 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
                 : "This browser can't use passkeys. You can add one from a newer browser or your phone."}
             </EmptyState>
           )}
+          {failureOf(remove)}
           <div className="settings-subhead">
             <h3>Where you're signed in</h3>
           </div>
@@ -282,6 +283,8 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
               </div>
             ))}
           </div>
+          {failureOf(endSession)}
+          {failureOf(endAll)}
           <div className="app-card-actions">
             {sessions.length > 1 && (
               <ConfirmButton
