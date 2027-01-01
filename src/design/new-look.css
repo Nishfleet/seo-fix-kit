@@ -3232,6 +3232,12 @@
   text-decoration: none;
 }
 
+/* A link inside a sentence is underlined, so colour isn't the only thing that marks it. */
+:root[data-look="new"] .settings-panel .app-card-subtle a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 :root[data-look="new"] .settings-panel .audit-widget-preview-box {
   border: 0;
   box-shadow: none;

@@ -401,7 +401,8 @@
 
 :root[data-look="new"] .app-site .site-connection-panel .site-connection-blurb a {
   color: var(--accent);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 :root[data-look="new"] .app-site .site-connection-panel .side-panel-body :is(h3, .settings-subhead) {
@@ -428,7 +429,7 @@
   padding-block: 0;
 }
 
-:root[data-look="new"] .app-site .site-connection-panel .side-panel-body label {
+:root[data-look="new"] .app-site .site-connection-panel .side-panel-body label:not(.app-button, .app-button-secondary) {
   color: var(--ink);
   font-size: 13px;
   font-weight: 600;
@@ -770,6 +771,10 @@
 
 /* Where the sidebar leaves the Pages table little room, a path wraps too, so one page can be told from the next. */
 @media (max-width: 1100px) {
+  :root[data-look="new"] .nl-site-pages .nl-site-col-h1 {
+    width: 22%;
+  }
+
   :root[data-look="new"] .nl-site-pages .nl-sites-name > .nl-site-page-path {
     overflow-wrap: anywhere;
     white-space: normal;
@@ -794,7 +799,8 @@
   max-width: 100%;
 }
 
-@media (min-width: 721px) {
+/* Beside the sidebar on a narrower window the actions drop below, so a long host has the whole row. */
+@media (min-width: 1101px) {
   :root[data-look="new"] .app-site > .app-page-header {
     flex-wrap: nowrap;
   }
