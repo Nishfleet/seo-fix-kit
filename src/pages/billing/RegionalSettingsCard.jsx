@@ -33,6 +33,7 @@ function RegionalForm({ settings, placeholder = false }) {
   }));
   const prefilled = !settings.timeZone || (!settings.clientLanguage && appLanguage !== "en");
   const [savedNote, setSavedNote] = useState(false);
+  const [openedPrefilled] = useState(prefilled);
   const locales = [...new Set([...DATE_LOCALES, detectedLocale, draft.locale])];
   const dirty =
     prefilled ||
@@ -135,7 +136,11 @@ function RegionalForm({ settings, placeholder = false }) {
         >
           {save.isPending ? "Saving…" : newLook ? "Save language and region" : "Save"}
         </BusyButton>
-        {prefilled && <span className="app-card-subtle">Filled in from this browser. Save to use it.</span>}
+        {(newLook ? openedPrefilled : prefilled) && (
+          <span className="app-card-subtle" style={prefilled ? undefined : { visibility: "hidden" }}>
+            Filled in from this browser. Save to use it.
+          </span>
+        )}
       </div>
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {savedNote && !dirty && (
