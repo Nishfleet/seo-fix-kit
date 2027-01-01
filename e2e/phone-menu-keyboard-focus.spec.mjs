@@ -24,6 +24,8 @@ for (const look of ["current", "new"])
       ]) {
         await page.setViewportSize({ width, height });
         await page.goto(look === "new" ? `${path}?look=new` : path);
+        // Scroll anchoring would move the page when late content loads, which is not the menu scrolling it.
+        await page.addStyleTag({ content: "* { overflow-anchor: none !important; }" });
         const button = page.locator("[data-site-menu]");
         const nav = page.locator("#site-nav");
         await expect(async () => {
