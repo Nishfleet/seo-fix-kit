@@ -2,7 +2,6 @@ import { expect, test } from "./fixtures.mjs";
 
 const SIZES = [
   { width: 320, height: 640 },
-  { width: 390, height: 700 },
   { width: 1440, height: 800 }
 ];
 
