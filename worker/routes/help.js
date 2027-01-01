@@ -62,12 +62,22 @@ function blockHtml(block, origin, installs = {}, newLook = false) {
   return "";
 }
 
-/** @param {HelpArticle} article */
-const searchText = (article) =>
-  [article.title, article.summary, ...(article.keywords || [])].join(" ").toLowerCase().replace(/\s+/g, " ");
+/** @param {unknown} text
+ * @returns {string} lowercase, with typographic apostrophes and quotes made straight, so either kind finds the other.
+ * Runs on the server and, as source text, in the help center's own search script.
+ */
+const foldText = (text) =>
+  String(text || "")
+    .toLowerCase()
+    .replace(/[‘’‚‛ʼ′]/g, "'")
+    .replace(/[“”„‟″«»]/g, '"');
 
 /** @param {HelpArticle} article */
-const bodyText = (article) => helpArticleMarkdown(article, "").toLowerCase().replace(/\s+/g, " ");
+const searchText = (article) =>
+  foldText([article.title, article.summary, ...(article.keywords || [])].join(" ")).replace(/\s+/g, " ");
+
+/** @param {HelpArticle} article */
+const bodyText = (article) => foldText(helpArticleMarkdown(article, "")).replace(/\s+/g, " ");
 
 /** @param {HelpArticle} article */
 const bodyWords = (article) =>
@@ -81,11 +91,7 @@ const bodyWords = (article) =>
   ].join(" ");
 
 /** @param {unknown} query */
-export const queryWords = (query) =>
-  String(query || "")
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
+export const queryWords = (query) => foldText(query).split(/\s+/).filter(Boolean);
 
 /** @param {{ title: string, summary: string, text: string }} entry lowercase title, summary with keywords, and body
  * @param {string[]} words lowercase query words
@@ -119,7 +125,7 @@ export function helpRank(entry, words) {
 /** @param {HelpArticle} article
  * @param {string[]} words */
 const rankArticle = (article, words) =>
-  helpRank({ title: article.title.toLowerCase(), summary: searchText(article), text: bodyText(article) }, words);
+  helpRank({ title: foldText(article.title), summary: searchText(article), text: bodyText(article) }, words);
 
 /** @param {string} origin
  * @param {HelpArticle} article */
@@ -165,6 +171,7 @@ const searchScript = (newLook) => `
     <script nonce="__SFK_NONCE__">
       (() => {
         const rank = ${helpRank.toString()};
+        const fold = ${foldText.toString()};
         const input = document.getElementById("help-q");
         const count = document.getElementById("help-count");
         const bands = [...document.querySelectorAll(".help-category")];
@@ -174,7 +181,7 @@ const searchScript = (newLook) => `
           index,
           list: card.parentElement,
           band: card.closest(".help-category"),
-          title: card.querySelector("strong").textContent.toLowerCase(),
+          title: fold(card.querySelector("strong").textContent),
           summary: card.dataset.search,
           text: "",
           score: 1
@@ -190,7 +197,7 @@ const searchScript = (newLook) => `
             .catch(() => {}));
         const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
         const run = () => {
-          const words = input.value.toLowerCase().split(/\\s+/).filter(Boolean);
+          const words = fold(input.value).split(/\\s+/).filter(Boolean);
           let shown = 0;
           for (const item of items) {
             item.score = words.length ? rank(item, words) : 1;

@@ -38,24 +38,31 @@ export function helpKind(path) {
   return "Docs";
 }
 
+/** @param {string} text */
+const folded = (text) =>
+  text
+    .toLowerCase()
+    .replace(/[‘’‚‛ʼ′]/g, "'")
+    .replace(/[“”„‟″«»]/g, '"');
+
 /** @param {string} query
  * @param {HelpEntry[]} entries
  * @returns {HelpEntry[]} the best matches: every word must appear, and a title
  * that starts with the query, then one that holds every word, ranks first
  */
 export function matchHelpDocs(query, entries) {
-  const phrase = query.trim().toLowerCase();
+  const phrase = folded(query.trim());
   const words = phrase.split(/\s+/).filter(Boolean);
   if (!words.length) return POPULAR;
   const rank = (entry) => {
-    const title = entry.title.toLowerCase();
+    const title = folded(entry.title);
     if (title.startsWith(phrase)) return 0;
     if (words.every((word) => title.includes(word))) return 1;
     return 2;
   };
   return entries
     .filter((entry) => {
-      const text = `${entry.title} ${entry.words} ${entry.path}`.toLowerCase();
+      const text = folded(`${entry.title} ${entry.words} ${entry.path}`);
       return words.every((word) => text.includes(word));
     })
     .map((entry, index) => ({ entry, index, rank: rank(entry) }))

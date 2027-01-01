@@ -1,3 +1,4 @@
+import { unquoted } from "./quoted-value.js";
 import { isPrivateHostname } from "./url-safety.js";
 import { INVALID_URL_MESSAGE, PRIVATE_URL_MESSAGE } from "./public-check/url.js";
 
@@ -8,7 +9,7 @@ export const VERSION = "0.9.0";
  * @returns {string}
  */
 export function normalizeUrl(input) {
-  const trimmed = String(input || "").trim();
+  const trimmed = unquoted(input || "");
   const explicitScheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(trimmed);
   if (explicitScheme && !/^https?$/i.test(explicitScheme[1])) {
     throw new Error(`Unsupported URL scheme "${explicitScheme[1]}".`);

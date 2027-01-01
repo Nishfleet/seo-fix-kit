@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { cleanBlock, cleanText } from "../../shared/text.js";
 import { urlTooLongMessage } from "../../shared/public-check/url.js";
+import { unquoted } from "../../shared/quoted-value.js";
 
 /** @param {number} maxLength
  * @returns {import("zod").ZodType<string>}
@@ -32,7 +33,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 
 const emailSchema = z
   .string()
-  .trim()
+  .overwrite(unquoted)
   .toLowerCase()
   .max(EMAIL_MAX_LENGTH)
   .pipe(z.email({ pattern: EMAIL_PATTERN }));
@@ -40,7 +41,7 @@ const emailSchema = z
 const email = (message = "Enter a valid email address.") =>
   z
     .string({ error: message })
-    .trim()
+    .overwrite(unquoted)
     .toLowerCase()
     .max(EMAIL_MAX_LENGTH, { error: message })
     .pipe(z.email({ pattern: EMAIL_PATTERN, error: message }));

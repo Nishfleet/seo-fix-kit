@@ -182,6 +182,8 @@ export default [
       "shared/free-tools/client.js",
       "shared/public-check/client.js",
       "shared/api-reference/client.js",
+      "shared/public-check/address-global.js",
+      "shared/quoted-fields.js",
       "extension/**/*.js"
     ],
     languageOptions: {

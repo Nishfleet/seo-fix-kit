@@ -142,7 +142,7 @@ test("the portal sign-in keeps the typed email after an error", () => {
   const html = portalLoginHtml({ branding, action: "/portal/x/login", error: "Enter an email.", email: 'a@b"<i>' });
   assert.match(
     html,
-    /id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" value="a@b&quot;&lt;i&gt;"/
+    /id="portal-email" name="email" type="text" inputmode="email" autocapitalize="off" spellcheck="false" autocomplete="email" dir="ltr" value="a@b&quot;&lt;i&gt;"/
   );
   assert.doesNotMatch(portalLoginHtml({ branding, action: "/portal/x/login" }), /value=/);
 });

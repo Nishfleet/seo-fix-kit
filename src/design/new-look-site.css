@@ -6506,10 +6506,13 @@
   :root[data-look="new"] body[data-site-header] main.aside-page > .support-top {
     grid-area: aside;
     grid-template-columns: minmax(0, 1fr);
-    margin: 0;
+    margin: -4px;
+    max-height: calc(100vh - var(--header-height) - 40px);
     max-width: none;
+    overflow-y: auto;
+    padding: 4px;
     position: sticky;
-    top: calc(var(--header-height) + 24px);
+    top: calc(var(--header-height) + 20px);
   }
 
   :root[data-look="new"] body[data-site-header] main.aside-page > .site-cta {
