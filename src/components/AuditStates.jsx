@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { formatCount, viewMetaLine } from "../lib/format.js";
 import { rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
@@ -467,13 +468,39 @@ export function AuditFormShape({ hidden = false }) {
   );
 }
 
-/** @typedef {{ shape: "report", id?: string } | { shape: "view", title: string, view?: string, id?: string } | { shape: "settings" } | { shape: "cards" | "table", title: string, described?: boolean, tabs?: string[], counted?: string[], tools?: boolean }} PageShape */
+/** @description The first-use "Track a site" page while its code loads: the drawing, the intro and the form's fields.
+ * @param {{ label: string, title: string }} props */
+function FirstSiteSkeleton({ label, title }) {
+  return (
+    <div aria-busy="true" aria-label={label} className="app-page nl-page nl-skel-page nl-skel-first" role="status">
+      <PageHeader description={bar("nl-skel-lede")} title={title} />
+      <div aria-hidden="true" className="nl-skel-track">
+        {bar("nl-skel-track-art")}
+        {bar("nl-skel-track-title")}
+        {bar("nl-skel-track-text")}
+        <div className="nl-skel-track-form">
+          {["site", "competitors", "focus"].map((field) => (
+            <Fragment key={field}>
+              {bar("nl-skel-track-label")}
+              {bar("nl-skel-track-input")}
+            </Fragment>
+          ))}
+          {bar("nl-skel-track-hint")}
+          {bar("nl-skel-track-button")}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** @typedef {{ shape: "first-site", title: string } | { shape: "report", id?: string } | { shape: "view", title: string, view?: string, id?: string } | { shape: "settings" } | { shape: "cards" | "table", title: string, described?: boolean, tabs?: string[], counted?: string[], tools?: boolean }} PageShape */
 
 /** @param {{ message?: import("react").ReactNode, page?: boolean, shape?: PageShape }} props */
 export function LoadingAuditState({ message, page = false, shape }) {
   const newLook = useNewLook();
   const label = String(message || "Loading").replace(/…$/, "");
   if (page && newLook && shape?.shape === "report") return <ReportSkeleton label={label} id={shape.id} />;
+  if (page && newLook && shape?.shape === "first-site") return <FirstSiteSkeleton label={label} title={shape.title} />;
   if (page && newLook && shape?.shape === "view") return <ViewSkeleton label={label} {...shape} />;
   if (page && newLook && shape?.shape === "settings") return <SettingsSkeleton label={label} />;
   if (page && newLook && (shape?.shape === "cards" || shape?.shape === "table"))

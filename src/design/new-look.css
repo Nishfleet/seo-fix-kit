@@ -1199,14 +1199,6 @@
   }
 }
 
-/* A confirm and its Cancel keep their own layout inside any row: rows style their words with descendant span rules,
-   which would otherwise flatten the wrapper and leave the two buttons touching. */
-:root[data-look="new"] .confirm-inline {
-  display: inline-flex;
-  gap: 12px;
-  margin: 0;
-}
-
 /* The bulk bar: one row of controls one control high. A text button in a row of bordered buttons (the bar's Clear, a
    teammate form's Cancel) is as tall as the buttons beside it. */
 :root[data-look="new"] .app-shell :is(.bulk-bar .bulk-bar-clear, .team-member-edit-actions > .text-button) {
@@ -3929,6 +3921,95 @@
   visibility: hidden;
 }
 
+/* The first-use "Track a site" page while its code loads, box for box with the drawn form. */
+:root[data-look="new"] .nl-skel-first .nl-loading-bar:not(.nl-skel-lede) {
+  display: block;
+}
+
+/* As tall as the drawn intro, which holds two lines (three on a phone), with the drawn page's narrower gap under it. */
+:root[data-look="new"] .nl-skel-page.nl-skel-first p:has(> .nl-skel-lede) {
+  height: 3em;
+}
+
+:root[data-look="new"] .nl-skel-track {
+  display: grid;
+  justify-items: center;
+  margin-top: -8px;
+  padding-top: 64px;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-art {
+  height: 150px;
+  width: 220px;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-title {
+  height: 28px;
+  margin-top: 24px;
+  width: 140px;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-text {
+  height: 42px;
+  margin-top: 8px;
+  width: min(100%, 360px);
+}
+
+:root[data-look="new"] .nl-skel-track-form {
+  display: grid;
+  justify-items: start;
+  margin-top: 20px;
+  width: min(100vw - 48px, 440px);
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-label {
+  height: 16px;
+  margin: 4px 0 14px;
+  width: 120px;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-input {
+  height: var(--control-h);
+  margin-bottom: 8px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-hint {
+  height: 32px;
+  margin-top: -4px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-button {
+  height: var(--control-h);
+  margin-top: 16px;
+  width: 115px;
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] .nl-skel-page.nl-skel-first p:has(> .nl-skel-lede) {
+    height: 4.5em;
+  }
+
+  :root[data-look="new"] .nl-skel-track {
+    padding-top: 40px;
+  }
+
+  :root[data-look="new"] .nl-skel-track .nl-skel-track-art {
+    height: 120px;
+    width: 176px;
+  }
+
+  :root[data-look="new"] .nl-skel-track .nl-skel-track-title {
+    height: 26px;
+    margin-top: 20px;
+  }
+
+  :root[data-look="new"] .nl-skel-track .nl-skel-track-hint {
+    height: 48px;
+  }
+}
+
 /* The Repair board's loading shape, box for box with the board: filters, counts, the count line, "Select all" and rows. */
 :root[data-look="new"] .nl-skel-board {
   display: grid;
@@ -4408,13 +4489,14 @@
   margin-top: 24px;
 }
 
-/* Every inline confirm is its two buttons side by side, in a page or a drawer, whatever a list does to the spans in its
-   rows. */
+/* Every inline confirm is its two buttons side by side, in a page or a drawer. Rows style their words with descendant
+   span rules, so the class is doubled to keep them from flattening the wrapper. */
 :root[data-look="new"] .confirm-inline.confirm-inline {
   align-items: center;
-  column-gap: 12px;
   display: inline-flex;
   flex-flow: row wrap;
+  gap: 12px;
+  margin: 0;
 }
 
 /* A tab's count holds its place before it arrives, and with nothing to count, so no tab after it moves. A count too wide
