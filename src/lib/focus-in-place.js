@@ -26,3 +26,14 @@ export function focusArrival(target, byShortcut) {
   }
   focusInPlace(target, { reveal: false, focusVisible: byShortcut });
 }
+
+/** @param {string} selector the row a drawer was about
+ * @description Once the drawer has closed, focuses that row, unless the reader has already moved on to something else
+ *   while the drawer was leaving: a late hand-back would close the menu they had just opened. */
+export function handBackToRow(selector) {
+  window.requestAnimationFrame(() => {
+    const at = document.activeElement;
+    if (at && at !== document.body && !at.closest("dialog, [data-row-host], .finding-row-button")) return;
+    /** @type {HTMLElement | null} */ (document.querySelector(selector))?.focus();
+  });
+}
