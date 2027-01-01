@@ -285,9 +285,9 @@ export function buildWhiteLabelReportHtml({
           <p${served ? "" : ' class="cl-old"'} data-speak>${escapeHtml(served ? t("unreachableLine", { host: host || report.url || "" }) : summaryCopy({ report, findings, pagesScanned, t }))}</p>
           <div class="actions print-hidden">
             <button type="button" data-print>${escapeHtml(t("print"))}</button>
-            <button type="button" data-listen data-stop-label="${escapeHtml(t("stopListening"))}" aria-pressed="false" hidden>${escapeHtml(t("listenSummary"))}</button>
             ${reportUrl ? `<a class="cl-self-link" href="${escapeHtml(reportUrl)}">${escapeHtml(t("clientLink"))}</a>` : ""}
             ${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a>` : ""}
+            <button type="button" data-listen data-stop-label="${escapeHtml(t("stopListening"))}" aria-pressed="false" hidden>${escapeHtml(t("listenSummary"))}</button>
           </div>
         </section>
 

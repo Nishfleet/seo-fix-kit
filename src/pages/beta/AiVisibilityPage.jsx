@@ -1,5 +1,8 @@
 import { Unseen } from "../../components/Unseen.jsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MenuButton } from "../../components/MenuButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
+import { sitePrompts } from "../../../shared/ai-visibility-local.js";
 import { Fragment, lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -41,7 +44,7 @@ import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
 import { AiFollowUps } from "./AiFollowUps.jsx";
 import { Card, Columns, EmptyState, EmptyVisual, Panel, SectionHead } from "../../components/look/Look.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
-import { InlineNotice } from "../../components/look/RefreshStateNew.jsx";
+import { InlineNotice, StaleNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { longDate, shortDate as lookDate } from "../../lib/look-date.js";
@@ -86,6 +89,8 @@ const competitorsFromText = (value) =>
 const listText = (items) => new Intl.ListFormat("en", { type: "conjunction" }).format(items);
 const shortDate = (value) => new Intl.DateTimeFormat("en", { day: "numeric", month: "short" }).format(new Date(value));
 const ROWS_SHOWN = 8;
+const CHECK_POLL_MS = 5000;
+const SITE_TOPIC = "ai-visibility-site";
 const mentionTotal = (rows) => (rows || []).reduce((sum, row) => sum + (Number(row.mentions) || 0), 0);
 const shareText = (row, total) => (total ? `${row.share}%` : "–");
 
@@ -128,11 +133,12 @@ const bar = (width, className = "") => (
   <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
 );
 
-/** @typedef {{ count: number, asked: string, every: string, status: string, lastAsked: string, paused: boolean }} Lede */
+/** @typedef {{ host: string, count: number, asked: string, every: string, status: string, lastAsked: string, paused: boolean }} Lede */
 
 /** @param {{ line: Lede }} props */
 const SiteLede = ({ line }) => (
   <>
+    {line.host && `${line.host} · `}
     {line.count === 1
       ? `1 question asked to ${line.asked} ${line.every}`
       : `${line.count} questions asked to ${line.asked} ${line.every}`}
@@ -145,6 +151,7 @@ const SiteLede = ({ line }) => (
 
 /** @type {Lede} */
 const UNSEEN_LEDE = {
+  host: "your-site.example",
   count: 20,
   asked: "ChatGPT and Perplexity",
   every: "every week",
@@ -244,15 +251,21 @@ const NamedFigure = ({ label, rate, trend = null, detail, coverage }) => (
   </div>
 );
 
-/** @description The "Who gets named" section, one layout for the loaded card and its placeholder.
- * @param {{ title: import("react").ReactNode, action: import("react").ReactNode, children: import("react").ReactNode }} props */
-const NamedSection = ({ title, action, children }) => (
+/** @description The "Who gets named" section, one layout for the loaded card and its placeholder. On a phone room, the
+ * body not drawn, is laid unseen under the drawn one, so the section is as tall whichever of the two arrives.
+ * @param {{ title: import("react").ReactNode, action: import("react").ReactNode, room: import("react").ReactNode, children: import("react").ReactNode }} props */
+const NamedSection = ({ title, action, room, children }) => (
   <div className="aiv-nl-named">
     <div className="nl-card-head">
       {title}
       {action}
     </div>
-    {children}
+    <div className="aiv-nl-named-body">
+      {children}
+      <div aria-hidden="true" className="aiv-nl-named-room" inert>
+        {room}
+      </div>
+    </div>
   </div>
 );
 
@@ -291,6 +304,11 @@ const NoBrand = ({ word = (words) => words, action = null }) => (
   />
 );
 
+/** @description The empty state's words in its own layout, unseen. */
+const UnnamedRoom = () => (
+  <NoBrand action={<span className="text-button aiv-nl-link">{unseen(SEE_NEXT)}</span>} word={unseen} />
+);
+
 /** @description The two summary cards with typical words unseen, in the drawn cards' own boxes, so they are as tall as
  * those cards at any width before this browser has measured them.
  * @param {{ heights: Record<string, number> }} props */
@@ -310,17 +328,14 @@ const SummaryLoading = ({ heights }) => (
               <Unseen>Competitors</Unseen>
             </span>
           }
+          room={storageGet(`${shapeKey()}:named`, "local") === "none" ? <TypicalShares /> : <UnnamedRoom />}
           title={
             <div className="nl-card-title">
               <Unseen>Who gets named</Unseen>
             </div>
           }
         >
-          {storageGet(`${shapeKey()}:named`, "local") === "none" ? (
-            <NoBrand action={<span className="text-button aiv-nl-link">{unseen(SEE_NEXT)}</span>} word={unseen} />
-          ) : (
-            <TypicalShares />
-          )}
+          {storageGet(`${shapeKey()}:named`, "local") === "none" ? <UnnamedRoom /> : <TypicalShares />}
         </NamedSection>
       </div>
     </div>
@@ -379,12 +394,22 @@ function AiLoading() {
 }
 
 export function AiVisibilityPage() {
-  const query = useQuery({ queryKey: queryKeys.aiVisibility, queryFn: fetchAiVisibility });
+  const query = useQuery({
+    queryKey: queryKeys.aiVisibility,
+    queryFn: fetchAiVisibility,
+    refetchInterval: (state) =>
+      state.state.data?.sites.some((row) => row.queued || row.running || row.dailyRunning) ? CHECK_POLL_MS : false
+  });
   const newLook = useNewLook();
   const data = query.data;
   const hosts = data?.sites.map((row) => row.host) || [];
   const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
   const [view, setView] = useUrlState("view", "", { values: Object.keys(VIEWS) });
+  const [askedSite, replaceSite] = useUrlState("site", "", { resets: SITE_PARAMS });
+  const gone = Boolean(data) && !query.isFetching && Boolean(askedSite) && !hosts.includes(askedSite);
+  useEffect(() => {
+    if (gone) replaceSite("");
+  });
   const shape = useLoadingShape();
   const Loading = LOADING_SHAPES[shape] || AiUnknownLoading;
   useEffect(() => {
@@ -429,9 +454,11 @@ export function AiVisibilityPage() {
       focusRequest={shown.changes}
       key={site.id}
       onSite={setSite}
+      onRetry={() => query.refetch()}
       onView={setView}
       site={site}
       sites={data.sites}
+      staleAt={query.isRefetchError ? query.dataUpdatedAt : 0}
       view={view}
     />
   );
@@ -558,7 +585,9 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
       setCompetitors("");
       setFocus("");
       await queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
-      onAdded(/** @type {{ site: { host: string } }} */ (result).site.host);
+      const { host, queued } = /** @type {{ site: { host: string, queued?: boolean } }} */ (result).site;
+      toast(queued ? `${host} added. The first check is queued.` : `${host} added.`, { topic: SITE_TOPIC });
+      onAdded(host);
     },
     onError: (error) => {
       if (isFieldError(error)) checks.setError("aiv-url", error.message);
@@ -619,13 +648,95 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
 
 /** @param {number} questions @param {number} rivals @returns {string} what a site with no check yet tracks */
 function trackingText(questions, rivals) {
-  if (questions === 1)
+  if (questions === 1) {
+    if (!rivals) return "Tracking 1 question, with no competitors yet.";
     return rivals === 1
       ? "Tracking 1 question against 1 competitor."
       : `Tracking 1 question against ${rivals} competitors.`;
+  }
+  if (!rivals) return `Tracking ${questions} ${forCount(questions, "question", "questions")}, with no competitors yet.`;
   return rivals === 1
-    ? `Tracking ${questions} questions against 1 competitor.`
-    : `Tracking ${questions} questions against ${rivals} competitors.`;
+    ? `Tracking ${questions} ${forCount(questions, "question", "questions")} against 1 competitor.`
+    : `Tracking ${questions} ${forCount(questions, "question", "questions")} against ${rivals} competitors.`;
+}
+
+/** @param {any} site @param {boolean} ready @returns {{ title: string, text: string }} why a site has no results yet */
+function waitingWords(site, ready) {
+  const { host } = site;
+  const tracking = trackingText(sitePrompts(site).prompts.length, site.competitors.length);
+  const later = "Who gets named shows here after the first check.";
+  if (site.running || site.dailyRunning)
+    return { title: `Checking ${host} now`, text: "Who gets named shows here when the check finishes." };
+  if (!ready) return { title: `Waiting for the first check of ${host}`, text: `${tracking} ${CHECKS_WAITING}` };
+  if (site.status === "paused")
+    return { title: `Weekly checks are paused for ${host}`, text: `${tracking} Resume them to run the first check.` };
+  return { title: `Waiting for the first check of ${host}`, text: `${tracking} ${later}` };
+}
+
+/** @description A site with no results yet, in the new look: what it is waiting for, then the questions and engines the
+ * first check asks, in the table the results arrive in.
+ * @param {{ site: any, ready: boolean, engines: string[], onEdit: () => void, onResume: () => void }} props */
+function WaitingForCheck({ site, ready, engines, onEdit, onResume }) {
+  const { title, text } = waitingWords(site, ready);
+  const { prompts } = sitePrompts(site);
+  const editButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const resume = () => {
+    editButton.current?.focus();
+    onResume();
+  };
+  const paused = ready && site.status === "paused" && !site.running;
+  const state = site.running || site.dailyRunning ? "Checking" : paused ? "Paused" : "Waiting";
+  return (
+    <div className="aiv-waiting-view" ref={handOnFocus}>
+      <EmptyState
+        action={
+          <>
+            {paused && (
+              <button className="app-button-secondary" key="resume" onClick={resume} type="button">
+                Resume weekly checks
+              </button>
+            )}
+            <button className="app-button-secondary" key="edit" onClick={onEdit} ref={editButton} type="button">
+              Edit questions
+            </button>
+          </>
+        }
+        art="answers"
+        size="page"
+        text={text}
+        title={title}
+      />
+      <div className="aiv-nl-questions">
+        <SectionHead title="Questions in the first check" />
+        <table className="nl-table aiv-nl-table">
+          <caption className="aiv-sr">Questions waiting for the first check</caption>
+          <thead>
+            <tr>
+              <th scope="col">Question</th>
+              {engines.map((key) => (
+                <th className="aiv-dot-col" key={key} scope="col">
+                  {PROVIDER_LABELS[key] || key}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {prompts.slice(0, ROWS_SHOWN).map((prompt) => (
+              <tr key={prompt}>
+                <th scope="row">{prompt}</th>
+                {engines.map((key) => (
+                  <td className="aiv-dot-col" data-engine={PROVIDER_LABELS[key] || key} key={key}>
+                    <span className="aiv-waiting-state">{state}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {prompts.length > ROWS_SHOWN && <p className="aiv-more-rows">{`And ${prompts.length - ROWS_SHOWN} more.`}</p>}
+      </div>
+    </div>
+  );
 }
 
 const answered = (row) => Object.values(row.providers || {}).filter((cell) => cell && !cell.error);
@@ -646,7 +757,7 @@ function questionRows(summary) {
   });
 }
 
-function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onView }) {
+function SiteView({ data, site, sites, engines, view, staleAt, focusRequest, onSite, onView, onRetry }) {
   const currentSite = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const added = useRef("");
   useEffect(() => {
@@ -659,12 +770,47 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
-  const run = useMutation({ mutationFn: () => runAiVisibilitySite(site.id), onSuccess: refresh });
-  const toggle = useMutation({
-    mutationFn: () => updateAiVisibilitySite(site.id, { status: site.status === "paused" ? "active" : "paused" }),
-    onSuccess: refresh
+  const [, dropQuestionFilter] = useUrlState("questions", "");
+  const run = useMutation({
+    mutationFn: () => runAiVisibilitySite(site.id),
+    onMutate: () => ({ resumes: site.status === "paused" }),
+    onSuccess: async (_result, _variables, context) => {
+      await refresh();
+      toast(
+        context?.resumes
+          ? `Check queued for ${site.host}. It starts within 15 minutes. Weekly checks are on again.`
+          : `Check queued for ${site.host}. It starts within 15 minutes.`,
+        { topic: SITE_TOPIC }
+      );
+    },
+    onError: refresh
   });
-  const remove = useMutation({ mutationFn: () => removeAiVisibilitySite(site.id), onSuccess: refresh });
+  const toggle = useMutation({
+    mutationFn: (/** @type {"active" | "paused"} */ status) => updateAiVisibilitySite(site.id, { status }),
+    onSuccess: async (_result, status) => {
+      await refresh();
+      toast(`Weekly checks ${status === "paused" ? "paused" : "resumed"} for ${site.host}.`, { topic: SITE_TOPIC });
+    }
+  });
+  const remove = useMutation({
+    mutationFn: () => removeAiVisibilitySite(site.id),
+    onSuccess: async () => {
+      dropQuestionFilter("");
+      await refresh();
+      toast(`${site.host} removed.`, { topic: SITE_TOPIC });
+    }
+  });
+  /** @param {() => void} start */
+  const act = (start) => {
+    run.reset();
+    toggle.reset();
+    remove.reset();
+    start();
+  };
+  const paused = site.status === "paused";
+  const checking = Boolean(site.running || site.dailyRunning);
+  const queued = Boolean(site.queued) && !checking;
+  const flip = () => act(() => toggle.mutate(paused ? "active" : "paused"));
   const summary = site.latest?.summary;
   const newLook = useNewLook();
   const dateText = newLook ? lookDate : shortDate;
@@ -686,16 +832,21 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
       ? "Checking your top questions now"
       : site.latest?.finishedAt
         ? `Last checked ${newLook ? longDate(site.latest.finishedAt) : dateText(site.latest.finishedAt)}`
-        : data.ready
-          ? "First check starts within 15 minutes."
-          : "Waiting for checks to be switched on.";
+        : !data.ready
+          ? "Waiting for checks to be switched on."
+          : queued
+            ? "First check starts within 15 minutes."
+            : !paused && site.nextRunAt
+              ? `First check ${newLook ? longDate(site.nextRunAt) : dateText(site.nextRunAt)}`
+              : "Not checked yet";
   const lede = {
+    host: site.host,
     count,
     asked: listText(asked),
     every,
     status,
     lastAsked: lastDiffers ? listText(lastKeys.map(label)) : "",
-    paused: site.status === "paused"
+    paused
   };
   const remembered = JSON.stringify(lede);
   useEffect(() => {
@@ -708,18 +859,20 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
   };
   const close = () => onView((current) => (current === view ? "" : current));
   const showAdded = (host) => {
-    toast(`${host} added.`);
     added.current = host;
     close();
   };
-  const canRun = data.ready && site.canRunNow && !run.isPending;
+  const canRun = data.ready && site.canRunNow && !queued && !run.isPending;
   const runHint = !data.ready
     ? "Checks are not switched on yet"
-    : site.running || site.dailyRunning
+    : checking
       ? "A check is running now"
-      : site.canRunNow
-        ? ""
-        : "Already checked in the last 24 hours";
+      : queued
+        ? "A check is queued"
+        : site.canRunNow
+          ? ""
+          : "Already checked in the last 24 hours";
+  /** @type {import("../../components/MenuButton.jsx").MenuItem[]} */
   const items = [
     ...(summary
       ? [
@@ -731,29 +884,31 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
           }
         ]
       : []),
-    ...(summary ? [{ divider: true, key: "site" }] : []),
     {
       key: "run",
       label: run.isPending ? "Starting…" : "Check now",
       hint: runHint,
       disabled: !canRun,
-      onSelect: () => run.mutate()
+      separated: Boolean(summary),
+      onSelect: () => act(() => run.mutate())
     },
     { key: "add", label: "Track another site", onSelect: () => open("add") },
     {
       key: "pause",
-      label: site.status === "paused" ? "Resume weekly checks" : "Pause weekly checks",
+      label: paused ? "Resume weekly checks" : "Pause weekly checks",
       disabled: toggle.isPending,
-      onSelect: () => toggle.mutate()
+      onSelect: flip
     },
     {
       key: "remove",
       label: "Stop tracking this site",
+      confirm: `Stop tracking ${site.host} and delete its history`,
       danger: true,
       disabled: remove.isPending,
-      onSelect: () => window.confirm(`Stop tracking ${site.host} and delete its history?`) && remove.mutate()
+      onSelect: () => act(() => remove.mutate())
     }
   ];
+  const queuedNotice = "Check queued. It starts within 15 minutes, and its results replace these when it finishes.";
   return (
     <div className={newLook ? "app-page nl-page aiv-page aiv-nl" : "app-page aiv-page"}>
       <Head
@@ -761,7 +916,7 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
         focusRequest={focusRequest}
         actions={
           <>
-            <MoreMenu items={items} />
+            <MenuButton items={items} label="More actions" />
             <button className="app-button aiv-primary" onClick={() => open("settings")} type="button">
               Add questions
             </button>
@@ -787,6 +942,16 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
         )}
       </Head>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {newLook && staleAt > 0 && <StaleNotice at={staleAt} onRetry={onRetry} />}
+      {summary &&
+        queued &&
+        (newLook ? (
+          <InlineNotice>{queuedNotice}</InlineNotice>
+        ) : (
+          <p className="form-message info" role="status">
+            {queuedNotice}
+          </p>
+        ))}
       <StatusMessage tone="info">{trimmedRunText(summary?.trimmed, dateText)}</StatusMessage>
       {brandNameRisk(site.brand) && (
         <p className="form-message info aiv-brand-risk" role="note">
@@ -810,21 +975,12 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
               />
             </>
           ) : (
-            <EmptyState
-              action={
-                <button className="app-button-secondary" onClick={() => open("settings")} type="button">
-                  Edit questions
-                </button>
-              }
-              minHeight={240}
-              text={
-                <>
-                  {trackingText(count, site.competitors.length)}
-                  {" Who gets named shows here after the first check."}
-                </>
-              }
-              title="Waiting for the first check"
-              visual={<EmptyVisual kind="bars" />}
+            <WaitingForCheck
+              engines={askedKeys}
+              onEdit={() => open("settings")}
+              onResume={flip}
+              ready={data.ready}
+              site={site}
             />
           )
         ) : summary ? (
@@ -850,7 +1006,10 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
             engines={engines}
             focusField={focusField}
             onAdded={showAdded}
-            onDone={close}
+            onDone={() => {
+              toast("Questions and settings saved.");
+              close();
+            }}
             onOpen={open}
             site={site}
             sites={sites}
@@ -1127,6 +1286,7 @@ function NewOverview({ site, summary, onOpen }) {
                     Competitors
                   </button>
                 }
+                room={<div className="nl-unseen">{voices ? <UnnamedRoom /> : <TypicalShares />}</div>}
                 title={<h2 className="nl-card-title">Who gets named</h2>}
               >
                 {voices ? (
@@ -1321,67 +1481,6 @@ function Dot({ cell, engine }) {
       <span aria-hidden="true" className="aiv-dot" data-state={state} title={text} />
       <span className="aiv-sr">{text}</span>
     </td>
-  );
-}
-
-function MoreMenu({ items }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef(null);
-  const menuId = useId();
-  useEffect(() => {
-    if (!open) return undefined;
-    const away = (event) => {
-      if (!wrap.current?.contains(event.target)) setOpen(false);
-    };
-    const escape = (event) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        wrap.current?.querySelector("button")?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
-  return (
-    <div className="aiv-menu-wrap" ref={wrap}>
-      <button
-        aria-controls={menuId}
-        aria-expanded={open}
-        aria-label="More actions"
-        className="app-button-secondary aiv-icon-button"
-        onClick={() => setOpen((value) => !value)}
-        type="button"
-      >
-        <Icon name="more" />
-      </button>
-      {open && (
-        <div className="aiv-menu" id={menuId}>
-          {items.map((item) =>
-            item.divider ? (
-              <hr key={item.key} />
-            ) : (
-              <BusyButton
-                data-danger={item.danger || undefined}
-                disabled={item.disabled}
-                key={item.key}
-                onClick={() => {
-                  setOpen(false);
-                  item.onSelect();
-                }}
-                type="button"
-              >
-                {item.label}
-                {item.hint && <small>{item.hint}</small>}
-              </BusyButton>
-            )
-          )}
-        </div>
-      )}
-    </div>
   );
 }
 

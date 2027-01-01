@@ -65,5 +65,5 @@ test("on a phone every item of the report's menus and the search results is 40px
 test("on a phone every item of the AI visibility menu is 40px high", async ({ page, request }, testInfo) => {
   await trackedSite(page, request, testInfo, "menu-targets-ai");
   await page.getByRole("button", { name: "More actions" }).click();
-  expect(await shortItems(page.locator(".aiv-menu"))).toEqual([]);
+  expect(await shortItems(page.locator(".menu-button-menu"))).toEqual([]);
 });

@@ -63,6 +63,52 @@
   background: var(--surface-hover);
 }
 
+/* The page's menu hangs below its button, and its longer items wrap rather than run off a phone. */
+.aiv-head-actions .menu-button-menu {
+  bottom: auto;
+  max-width: min(320px, calc(100vw - 32px));
+  min-width: 248px;
+  top: calc(100% + 6px);
+  z-index: 20;
+}
+
+.aiv-head-actions .menu-button-item {
+  white-space: normal;
+}
+
+.aiv-head-actions .menu-button-item.danger-text {
+  color: var(--danger, #b42318);
+}
+
+.aiv-head-actions .menu-button-menu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+  width: 100%;
+}
+
+.aiv-head-actions .menu-button-trigger {
+  height: 36px;
+  padding: 0;
+  width: 36px;
+}
+
+.aiv-waiting-view {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A waiting question is plain text, so it wraps where a loaded one is a button that cuts short. */
+:root[data-look="new"] .aiv-waiting-view .aiv-nl-table th[scope="row"] {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.aiv-waiting-state {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
 .aiv-site-switch {
   display: flex;
   flex-wrap: wrap;
@@ -85,43 +131,6 @@
   background: var(--ink);
   border-color: var(--ink);
   color: var(--bg);
-}
-
-.aiv-menu-wrap {
-  position: relative;
-}
-
-.aiv-menu {
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow-md);
-  display: grid;
-  min-width: 248px;
-  padding: 6px;
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 20;
-}
-
-.aiv-menu button {
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  color: var(--ink);
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  padding: 8px 10px;
-  text-align: left;
-}
-
-.aiv-menu small {
-  color: var(--ink-muted);
-  display: block;
-  font-size: 12px;
-  margin-top: 2px;
 }
 
 .aiv-key {
@@ -186,26 +195,6 @@
 .aiv-insights span {
   color: var(--ink-muted);
   font-size: 14px;
-}
-
-.aiv-menu button:hover:not(:disabled, [aria-disabled="true"]),
-.aiv-menu button:focus-visible {
-  background: var(--surface-hover);
-}
-
-.aiv-menu button:is(:disabled, [aria-disabled="true"]) {
-  color: var(--ink-muted);
-  cursor: default;
-}
-
-.aiv-menu button[data-danger] {
-  color: var(--danger, #b42318);
-}
-
-.aiv-menu hr {
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: 6px 0;
 }
 
 .aiv-body {
@@ -515,9 +504,8 @@
 }
 
 @media (max-width: 720px) {
-  .aiv-menu {
-    left: 0;
-    right: auto;
+  .aiv-head-actions .menu-button-menu {
+    inset-inline: 0 auto;
   }
 
   .aiv-head-actions {
@@ -717,13 +705,33 @@
     min-height: 159px;
   }
 
-  :root[data-look="new"] .aiv-nl-named:has(> .app-empty-state) {
+  :root[data-look="new"] .aiv-nl-named:has(> .aiv-nl-named-body > .app-empty-state) {
     display: flex;
     flex-direction: column;
   }
 
-  :root[data-look="new"] .aiv-nl-named > .app-empty-state {
+  :root[data-look="new"] .aiv-nl-named-body:has(> .app-empty-state) {
     margin-block: auto;
+  }
+
+  :root[data-look="new"] .aiv-nl-named-room {
+    display: none;
+  }
+}
+
+/* A narrower screen wraps both bodies by its width, so no one height fits: both share one cell and the taller sizes it. */
+@media (max-width: 720px) {
+  :root[data-look="new"] .aiv-nl-named-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .aiv-nl-named-body > * {
+    grid-area: 1 / 1;
+  }
+
+  :root[data-look="new"] .aiv-nl-named-room {
+    visibility: hidden;
   }
 }
 
@@ -822,14 +830,14 @@
   opacity: 1;
 }
 
-:root[data-look="new"] .aiv-nl .aiv-head-actions .aiv-icon-button {
+:root[data-look="new"] .aiv-nl .aiv-head-actions .menu-button-trigger {
   border-color: var(--line-1);
   border-radius: 6px;
   height: 32px;
   width: 32px;
 }
 
-:root[data-look="new"] .aiv-nl .aiv-head-actions .aiv-icon-button svg {
+:root[data-look="new"] .aiv-nl .aiv-head-actions .menu-button-trigger svg {
   height: 16px;
   width: 16px;
 }

@@ -9,6 +9,7 @@ import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { toast } from "../../lib/toast.js";
 
 const engineList = (keys) => keys.map((key) => PROVIDER_LABELS[key] || key).join(", ");
 const answersText = (count) => `${count} answer${count === 1 ? "" : "s"}`;
@@ -21,7 +22,10 @@ export function AiFollowUps({ id }) {
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
   const track = useMutation({
     mutationFn: (/** @type {string} */ question) => trackAiFollowUp(id, question),
-    onSuccess: refresh
+    onSuccess: () => {
+      toast("Question tracked. It’s asked from the next check.");
+      refresh();
+    }
   });
   const auto = useMutation({
     mutationFn: (/** @type {boolean} */ on) => updateAiVisibilitySite(id, { followUpAutoTrack: on }),

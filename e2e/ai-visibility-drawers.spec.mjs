@@ -195,7 +195,7 @@ test("AI visibility: opening Add questions while Insights slides shut keeps focu
 }, testInfo) => {
   await trackedSite(page, request, testInfo, "aiv-focus-handoff");
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: /^Insights/ }).click();
+  await page.getByRole("menuitem", { name: "Insights" }).click();
   await expect(page.getByRole("dialog", { name: "Insights" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Add questions" }).click();
