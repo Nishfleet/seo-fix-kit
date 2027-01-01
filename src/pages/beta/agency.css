@@ -1252,6 +1252,21 @@
   width: 32%;
 }
 
+/* A proposal's title is never cut: it wraps, and how many fixes it prices sits under it. */
+:root[data-look="new"] .agency-nl-table.agency-nl-proposals td.agency-nl-client {
+  overflow-wrap: anywhere;
+  padding-block: 10px;
+  white-space: normal;
+}
+
+@media (min-width: 641px) {
+  :root[data-look="new"] .agency-nl-proposals .agency-nl-host {
+    display: block;
+    font-size: 13px;
+    margin-inline-start: 0;
+  }
+}
+
 /* The Status column holds the Follow up pill, then "Sent" or "Opened" and its date, on one line. */
 :root[data-look="new"] .agency-nl-table.agency-nl-proposals .agency-nl-date {
   width: calc(32px + var(--date-room) + 128px);
@@ -1271,7 +1286,7 @@
 :root[data-look="new"] .agency-nl-rowactions {
   align-items: center;
   display: inline-flex;
-  gap: 4px;
+  gap: 16px;
   opacity: 0;
   transition: opacity 150ms ease;
 }
@@ -1371,7 +1386,6 @@
 
 @media (hover: none) {
   :root[data-look="new"] .agency-nl-rowactions {
-    gap: 8px;
     opacity: 1;
   }
 }
@@ -1405,15 +1419,6 @@
 
   :root[data-look="new"] .agency-nl-proposals .agency-nl-client {
     width: auto;
-  }
-
-  :root[data-look="new"] .agency-nl-proposals td.agency-nl-client {
-    padding-block: 10px;
-    white-space: normal;
-  }
-
-  :root[data-look="new"] .agency-nl-proposals .agency-nl-link {
-    overflow-wrap: anywhere;
   }
 
   :root[data-look="new"] .agency-nl-phone-sub {
@@ -1646,14 +1651,26 @@
   white-space: nowrap;
 }
 
-:root[data-look="new"] .agency-nl-pill-due {
+:root[data-look="new"] .agency-nl-pill {
   background: var(--surface-well);
   border-radius: 4px;
-  color: var(--warn-ink);
   font-size: 12px;
   font-weight: 600;
   margin-inline-end: 6px;
   padding: 1px 6px;
+}
+
+:root[data-look="new"] .agency-nl-pill-due {
+  color: var(--warn-ink);
+}
+
+:root[data-look="new"] .agency-nl-pill-won {
+  background: var(--accent-soft);
+  color: var(--tone-good);
+}
+
+:root[data-look="new"] .agency-nl-pill-lost {
+  color: var(--ink-2);
 }
 
 :root[data-look="new"] .agency-tabs .agency-tab-due {

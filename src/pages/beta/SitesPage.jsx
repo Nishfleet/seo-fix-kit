@@ -925,8 +925,10 @@ function SitePage({ host, ...props }) {
                 type="button"
               >
                 {label}
-                {key === "reports" && (counts.reports > 0 || (newLook && (noAudit || reportTotal != null))) && (
-                  <span className="report-tab-count">{counts.reports}</span>
+                {key === "reports" && (newLook || counts.reports > 0) && (
+                  <span className={newLook ? "report-tab-count nl-tab-count" : "report-tab-count"}>
+                    {counts.reports > 0 || noAudit || reportTotal != null ? counts.reports : null}
+                  </span>
                 )}
               </button>
             ))}

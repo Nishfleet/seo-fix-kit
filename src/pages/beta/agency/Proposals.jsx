@@ -16,6 +16,7 @@ import { enc, get, send, KEYS, plural } from "./helpers.js";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 import { handOnFocus } from "../../../lib/focus-revealed.js";
 import { ReportMenu } from "../../report/ReportMenu.jsx";
+import { toast } from "../../../lib/toast.js";
 
 function nextStepLine(row) {
   if (row.answer === "yes") return "Client said yes";
@@ -41,9 +42,15 @@ function proposalStep(row) {
   );
 }
 
+function ProposalPill({ row }) {
+  if (row.answer === "yes") return <span className="agency-nl-pill agency-nl-pill-won">Won</span>;
+  if (row.answer === "no") return <span className="agency-nl-pill agency-nl-pill-lost">Lost</span>;
+  return row.followUpDue ? <span className="agency-nl-pill agency-nl-pill-due">Follow up</span> : null;
+}
+
 function ProposalStatus({ row, phone = false }) {
   const step = proposalStep(row);
-  const due = row.followUpDue && <span className="agency-nl-pill-due">Follow up</span>;
+  const due = <ProposalPill row={row} />;
   if (phone) {
     return (
       <span className="agency-nl-due">
@@ -84,7 +91,8 @@ function FollowUpNote({ count }) {
   );
 }
 
-function useProposalActions() {
+/** @param {boolean} [confirms] the new look says each finished action in a toast, with Undo for an answer */
+function useProposalActions(confirms = false) {
   const queryClient = useQueryClient();
   const done = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.account });
@@ -92,24 +100,44 @@ function useProposalActions() {
   };
   const revoke = useMutation({
     mutationFn: (/** @type {string} */ id) => send("DELETE", `/api/agency/proposals/${enc(id)}`),
-    onSuccess: done
+    onSuccess: () => {
+      if (confirms) toast("Proposal withdrawn.");
+      return done();
+    }
   });
   const answer = useMutation({
-    mutationFn: (/** @type {{id: string, answer: string}} */ input) =>
-      send("PUT", `/api/agency/proposals/${enc(input.id)}/answer`, { answer: input.answer }),
-    onSuccess: done
+    mutationFn: (
+      /** @type {{id: string, answer: string, title: string, previous?: string, undone?: boolean}} */ input
+    ) => send("PUT", `/api/agency/proposals/${enc(input.id)}/answer`, { answer: input.answer }),
+    onSuccess: (_, input) => {
+      if (confirms) confirmAnswer(input, (next) => answer.mutate(next));
+      return done();
+    }
   });
   return { revoke, answer };
 }
 
+const ANSWERED = { yes: "marked as won", no: "marked as lost", "": "has no answer now" };
+
+function confirmAnswer(input, change) {
+  if (input.undone) {
+    toast(`Put back the answer on “${input.title}”.`);
+    return;
+  }
+  const back = { id: input.id, title: input.title, answer: input.previous || "", undone: true };
+  toast(`“${input.title}” ${ANSWERED[input.answer]}.`, { undo: () => change(back) });
+}
+
 function AnswerButtons({ row, answer, className = undefined }) {
+  const give = (next) => answer.mutate({ id: row.id, title: row.title, answer: next, previous: row.answer });
   if (row.answer) {
     return (
       <BusyButton
         ref={handOnFocus}
         className={className}
         disabled={answer.isPending}
-        onClick={() => answer.mutate({ id: row.id, answer: "" })}
+        data-menu-close
+        onClick={() => give("")}
         type="button"
       >
         Clear answer
@@ -122,7 +150,8 @@ function AnswerButtons({ row, answer, className = undefined }) {
         ref={handOnFocus}
         className={className}
         disabled={answer.isPending}
-        onClick={() => answer.mutate({ id: row.id, answer: "yes" })}
+        data-menu-close
+        onClick={() => give("yes")}
         type="button"
       >
         Client said yes
@@ -131,7 +160,8 @@ function AnswerButtons({ row, answer, className = undefined }) {
         ref={handOnFocus}
         className={className}
         disabled={answer.isPending}
-        onClick={() => answer.mutate({ id: row.id, answer: "no" })}
+        data-menu-close
+        onClick={() => give("no")}
         type="button"
       >
         Client said no
@@ -206,7 +236,7 @@ export function ProposalsNew({ ghost = false }) {
     queryFn: () => get("/api/agency/proposals"),
     enabled: !ghost
   });
-  const { revoke, answer } = useProposalActions();
+  const { revoke, answer } = useProposalActions(true);
   const pending = ghost || proposals.isPending;
   const [wasEmpty] = useState(() => rememberedEmptyList("proposals"));
   const loaded = proposals.data?.proposals;

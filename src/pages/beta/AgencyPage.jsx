@@ -142,12 +142,18 @@ export default function AgencyPage() {
               {TABS.map(([key, label]) => (
                 <button aria-selected={tab === key} key={key} onClick={() => setTab(key)} role="tab" type="button">
                   {label}
-                  {key === "clients" && active.length > 0 && <span className="agency-tab-count">{active.length}</span>}
+                  {key === "clients" && (look || active.length > 0) && (
+                    <span className={`agency-tab-count${look ? " nl-tab-count" : ""}`}>{active.length || null}</span>
+                  )}
                   {key === "proposals" && followUps > 0 && (
-                    <span aria-label={`${followUps} to follow up`} className="agency-tab-count agency-tab-due">
+                    <span
+                      aria-label={`${followUps} to follow up`}
+                      className={`agency-tab-count agency-tab-due${look ? " nl-tab-count" : ""}`}
+                    >
                       {followUps}
                     </span>
                   )}
+                  {key === "proposals" && look && !followUps && <span className="nl-tab-count" />}
                 </button>
               ))}
             </div>

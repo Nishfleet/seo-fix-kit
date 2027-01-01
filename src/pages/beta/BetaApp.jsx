@@ -1140,7 +1140,14 @@ export function BetaApp() {
           <LoadingAuditState
             page
             message="Loading clients…"
-            shape={{ shape: "table", title: "Clients", described: true, tabs: CLIENT_TABS, tools: true }}
+            shape={{
+              shape: "table",
+              title: "Clients",
+              described: true,
+              tabs: CLIENT_TABS,
+              counted: [CLIENT_TABS[0], CLIENT_TABS[2]],
+              tools: true
+            }}
           />
         }
       >

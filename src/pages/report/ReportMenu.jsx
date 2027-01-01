@@ -117,8 +117,9 @@ export function ReportMenu({
     }
     function picked(event) {
       const menu = ref.current;
-      const target = event.target instanceof Element ? event.target : null;
-      if (!menu?.open || !target?.closest("[data-menu-close]") || !menu.contains(target)) return;
+      const path = event.composedPath();
+      const chosen = path.some((node) => node instanceof Element && node.matches("[data-menu-close]"));
+      if (!menu?.open || !chosen || !path.includes(menu)) return;
       dismiss(menu);
     }
     document.addEventListener("pointerdown", close);

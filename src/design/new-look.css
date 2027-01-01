@@ -4375,8 +4375,32 @@
   margin-top: 24px;
 }
 
+/* Every inline confirm is its two buttons side by side, in a page or a drawer, whatever a list does to the spans in its
+   rows. */
+:root[data-look="new"] .confirm-inline.confirm-inline {
+  align-items: center;
+  column-gap: 12px;
+  display: inline-flex;
+  flex-flow: row wrap;
+}
+
+/* A tab's count holds its place before it arrives, and with nothing to count, so no tab after it moves. A count too wide
+   for it hangs into the gap between tabs. */
+:root[data-look="new"] .app-shell .nl-tab-count {
+  display: inline-block;
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  inline-size: 2ch;
+  padding-inline: 0;
+  white-space: nowrap;
+}
+
 :root[data-look="new"] .nl-skel-tabstrip > a {
+  align-items: center;
   cursor: default;
+  display: inline-flex;
+  gap: 8px;
 }
 
 /* Developers, webhook sites: the app's checkbox (16px, accent fill), as in the agency kit picker, with
