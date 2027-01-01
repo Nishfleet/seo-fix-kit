@@ -779,35 +779,55 @@ test("one network can ask to recover 10 times an hour", async () => {
   assert.match(blocked.text, /If someone named you as their recovery contact/);
 });
 
-test("a refused recovery request keeps both addresses and marks the one that is wrong", async () => {
+const inputIn = (text, id) => text.match(new RegExp(`<input id="${id}"[^>]*>`))[0];
+const noteUnder = (text, name) =>
+  text.match(
+    new RegExp(`<input id="recovery-${name}"[^>]*>\\s*<p class="field-error" id="recovery-${name}-error">([^<]*)</p>`)
+  )?.[1];
+
+test("a refused recovery request keeps both addresses and says under the wrong one what is wrong", async () => {
   const { env } = world();
   const refused = await call(env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: "a@b" } });
   assert.equal(refused.status, 400);
-  const input = (id) => refused.text.match(new RegExp(`<input id="${id}"[^>]*>`))[0];
   assert.match(
-    input("recovery-contact"),
-    /value="a@b" aria-invalid="true" aria-describedby="recovery-error" autofocus/
+    inputIn(refused.text, "recovery-contact"),
+    /value="a@b" aria-invalid="true" aria-describedby="recovery-contact-error" autofocus/
   );
-  assert.match(input("recovery-account"), new RegExp(`value="${OWNER}"`));
-  assert.doesNotMatch(input("recovery-account"), /aria-invalid/);
-  assert.match(refused.text, /<p role="alert" id="recovery-error" class="field-error">Enter your full email address\./);
+  assert.match(inputIn(refused.text, "recovery-account"), new RegExp(`value="${OWNER}"`));
+  assert.doesNotMatch(inputIn(refused.text, "recovery-account"), /aria-invalid/);
+  assert.equal(noteUnder(refused.text, "contact"), "Enter your full email address.");
+  assert.equal(noteUnder(refused.text, "account"), undefined);
 });
 
-test("a refused recovery request names only the address that is wrong and keeps the page's explanation", async () => {
+test("a refused recovery request names each wrong address and keeps the page's explanation", async () => {
   const { env } = world();
   const ask = (account, contact) => call(env, "/account/recovery", { method: "POST", form: { account, contact } });
   const account = await ask("a@b", CONTACT);
-  assert.match(account.text, /Enter the account’s full email address\./);
+  assert.equal(noteUnder(account.text, "account"), "Enter the account’s full email address.");
   assert.match(account.text, /If someone named you as their recovery contact/);
   assert.doesNotMatch(account.text, /<p><\/p>/);
-  assert.match((await ask("a@b", "c@d")).text, /Enter two full email addresses\./);
+  const both = (await ask("a@b", "c@d")).text;
+  assert.equal(noteUnder(both, "account"), "Enter the account’s full email address.");
+  assert.equal(noteUnder(both, "contact"), "Enter your full email address.");
 });
 
-test("a recovery request with an address left empty says both are needed", async () => {
+test("an empty recovery request is answered by the page itself, under each empty field", async () => {
   const { env } = world();
-  const refused = await call(env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: " " } });
+  const start = await call(env, "/account/recovery");
+  assert.match(start.text, /<form [^>]*class="stacked-form" novalidate>/);
+  const refused = await call(env, "/account/recovery", { method: "POST", form: { account: "", contact: " " } });
   assert.equal(refused.status, 400);
-  assert.match(refused.text, /Enter both email addresses\./);
+  assert.equal(noteUnder(refused.text, "account"), "Enter the account’s email address.");
+  assert.equal(noteUnder(refused.text, "contact"), "Enter your email address.");
+  assert.match(inputIn(refused.text, "recovery-account"), /aria-invalid="true"[^>]* autofocus/);
+});
+
+test("a recovery request with a wrong address does not use up the network's hourly asks", async () => {
+  const { env } = world();
+  for (let ask = 0; ask < 12; ask += 1)
+    await call(env, "/account/recovery", { method: "POST", form: { account: "", contact: "" } });
+  const sent = await call(env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: CONTACT } });
+  assert.equal(sent.status, 200);
 });
 
 const postInNewLook = (env, form) =>

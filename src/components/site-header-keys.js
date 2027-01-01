@@ -10,6 +10,13 @@ export const focusablesIn = (root) =>
 export function wireHeader({ nav, button, state, setOpen, setGroup }) {
   const hoverable = () => window.matchMedia(HOVER).matches;
   const cleanups = [];
+  const focusInMenu = (/** @type {HTMLElement} */ element) => {
+    element.focus({ preventScroll: true });
+    if (!nav.contains(element)) return;
+    const panel = nav.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    nav.scrollTop += Math.min(0, box.top - panel.top - 4) + Math.max(0, box.bottom - panel.bottom + 4);
+  };
   const listen = (target, type, handler, options) => {
     target.addEventListener(type, handler, options);
     cleanups.push(() => target.removeEventListener(type, handler, options));
@@ -21,7 +28,7 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
       const index = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
       if (index === -1) return;
       event.preventDefault();
-      items[event.shiftKey ? (index || items.length) - 1 : (index + 1) % items.length].focus({ preventScroll: true });
+      focusInMenu(items[event.shiftKey ? (index || items.length) - 1 : (index + 1) % items.length]);
       return;
     }
     if (event.key !== "Escape") return;
@@ -29,7 +36,7 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
       const trigger = /** @type {HTMLElement | null} */ (nav.querySelector(`[aria-controls="site-nav-${group}"]`));
       const inside = trigger?.parentElement.contains(document.activeElement);
       setGroup(() => null);
-      if (inside) trigger.focus({ preventScroll: true });
+      if (inside) focusInMenu(trigger);
     } else if (open) {
       setOpen(false);
       button.focus({ preventScroll: true });
