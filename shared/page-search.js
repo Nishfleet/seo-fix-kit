@@ -1,15 +1,12 @@
+import { searchTerm } from "./quoted-value.js";
+
 export const PAGE_SEARCH_LIMIT = 8;
 export const PAGE_SEARCH_SITES = 6;
 export const PAGE_SEARCH_MIN = 2;
 
 /** @param {unknown} value */
 export function pageSearchWords(value) {
-  return String(value || "")
-    .toLowerCase()
-    .trim()
-    .slice(0, 80)
-    .split(/\s+/)
-    .filter(Boolean);
+  return searchTerm(value).toLowerCase().slice(0, 80).split(/\s+/).filter(Boolean);
 }
 
 /** @param {string} url */

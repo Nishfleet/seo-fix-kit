@@ -28,6 +28,7 @@ import { ProspectsTab, ProspectsNew } from "./agency/Prospects.jsx";
 import { ProposalsTab, ProposalsNew } from "./agency/Proposals.jsx";
 import { WidgetTab, WidgetNew } from "./agency/Widget.jsx";
 import { SettingsTab } from "./agency/SettingsTab.jsx";
+import { searchTerm } from "../../../shared/quoted-value.js";
 
 const TAB_KEYS = [...TABS.map(([key]) => key), "settings"];
 const CLIENT_SORT_KEYS = Object.keys(CLIENT_SORTS);
@@ -63,7 +64,7 @@ export default function AgencyPage() {
   const average = scored.length
     ? Math.round(scored.reduce((sum, client) => sum + client.lastScore, 0) / scored.length)
     : null;
-  const words = look ? clientQuery.trim().toLowerCase() : "";
+  const words = look ? searchTerm(clientQuery).toLowerCase() : "";
   const found = (client) =>
     !words ||
     [client.name, client.host].some((text) =>
