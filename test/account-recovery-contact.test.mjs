@@ -11,6 +11,16 @@ const OWNER = "owner@acme.dev";
 const CONTACT = "backup@gmail.example";
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 
+test("the page that says to check your email has a way onward", async () => {
+  const w = world();
+  const sent = await call(w.env, "/account/recovery", {
+    method: "POST",
+    form: { account: OWNER, contact: CONTACT }
+  });
+  assert.match(sent.text, /Check your email/);
+  assert.match(sent.text, /<a class="btn btn-primary" href="[^"]*\/">Go to SEO Fix Kit<\/a>/);
+});
+
 function world() {
   const db = createTestD1();
   const sent = [];

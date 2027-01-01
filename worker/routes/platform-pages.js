@@ -25,7 +25,7 @@ function wordpressSeoAuditHtml(origin, env = {}, { newLook = false } = {}) {
     origin,
     withHeroActions: newLook,
     path: "/wordpress-seo-audit",
-    title: "WordPress SEO Audit",
+    title: "WordPress SEO audit",
     description:
       "An SEO audit for WordPress sites that renders every page in a real browser, checks theme and plugin output, and writes the fix for each problem. Free one-page check.",
     eyebrow: "WordPress SEO audit",
@@ -81,7 +81,7 @@ function webflowSeoAuditHtml(origin, env = {}, { newLook = false } = {}) {
     origin,
     withHeroActions: newLook,
     path: "/webflow-seo-audit",
-    title: "Webflow SEO Audit",
+    title: "Webflow SEO audit",
     description:
       "An SEO audit for Webflow sites that renders every page in a real browser, finds the problems that are really there, and writes the fix for each. Free one-page check.",
     eyebrow: "Webflow SEO audit",
