@@ -249,7 +249,7 @@ test.describe("free page check", () => {
     await expect(chatgpt).toBeVisible();
     await expect(chatgpt).toContainText("OAI-SearchBot, blocked");
     await expect(page.locator("#result")).toContainText(
-      "robots.txt blocks ChatGPT search, so those AI tools can’t quote this page in answers."
+      "robots.txt blocks ChatGPT search, so that AI tool can’t quote this page in answers."
     );
     await expect(page.getByRole("heading", { name: "“Missing H1” is a false alarm" })).toBeVisible();
 
