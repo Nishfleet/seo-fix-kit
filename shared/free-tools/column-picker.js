@@ -82,8 +82,8 @@ function pointDown(box, tables) {
         );
 }
 
-/** @param {HTMLElement} box @param {PickerTable[]} tables @param {(field: string) => string} titleOf @param {Choose} choose */
-export function showColumnPickers(box, tables, titleOf, choose) {
+/** @param {HTMLElement} box @param {PickerTable[]} tables @param {HTMLFormElement} form @param {Choose} choose */
+export function showColumnPickers(box, tables, form, choose) {
   const shown = [...box.querySelectorAll("fieldset")];
   for (const set of shown)
     if (!tables.some((table) => table.field === set.dataset.picker && table.names.length === Number(set.dataset.count)))
@@ -91,7 +91,8 @@ export function showColumnPickers(box, tables, titleOf, choose) {
   for (const table of tables) {
     let set = /** @type {HTMLElement | null} */ (box.querySelector(`[data-picker="${table.field}"]`));
     if (!set) {
-      set = build(table, titleOf(table.field), choose);
+      const title = form.querySelector(`label[for="tool-${table.field}"]`)?.textContent || table.field;
+      set = build(table, title, choose);
       set.dataset.count = String(table.names.length);
       box.append(set);
     }

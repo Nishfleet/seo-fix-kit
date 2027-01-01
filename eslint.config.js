@@ -182,6 +182,7 @@ export default [
       "shared/free-tools/client.js",
       "shared/free-tools/checklist-client.js",
       "shared/free-tools/column-picker.js",
+      "shared/free-tools/extras.js",
       "shared/public-check/client.js",
       "shared/api-reference/client.js",
       "extension/**/*.js"

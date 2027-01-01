@@ -568,12 +568,18 @@ const result = ({
   };
 };
 
+/** @param {string} text */
+const singleQuoted = (text) =>
+  text
+    .replace(/“(?:"([^"“”]*)"|“([^"“”]*)”|'([^"“”]*)'(?=”)|‘([^"“”]*)’(?=”))(?= ?\||”)/g, "“$1$2$3$4")
+    .replace(/([ |])(?:"([^"“”]*)"|“([^"“”]*)”)”/g, "$1$2$3”");
+
 /** @param {string} text @returns {ToolNote} */
-export const warn = (text) => ({ level: "warn", text });
+export const warn = (text) => ({ level: "warn", text: singleQuoted(text) });
 /** @param {string} text @returns {ToolNote} */
-export const error = (text) => ({ level: "error", text });
+export const error = (text) => ({ level: "error", text: singleQuoted(text) });
 /** @param {string} text @returns {ToolNote} */
-export const info = (text) => ({ level: "info", text });
+export const info = (text) => ({ level: "info", text: singleQuoted(text) });
 
 /** @param {string} label @param {string} value @param {{ min: number, max: number }} limits */
 function lengthNotes(label, value, { min, max }) {
@@ -2345,7 +2351,9 @@ export function keywordDensity(values) {
     }
     const density = total ? (hits * targetWords.length * 100) / total : 0;
     const shown = clip(target);
-    summary = `“${shown}” appears ${plural(hits, "time")} (${density.toFixed(1)}% of ${plural(total, "word")}).`;
+    summary = singleQuoted(
+      `“${shown}” appears ${plural(hits, "time")} (${density.toFixed(1)}% of ${plural(total, "word")}).`
+    );
     if (!hits)
       notes.push(
         warn("The keyword never appears. Use it, or the words people really search, where it reads naturally.")

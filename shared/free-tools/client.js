@@ -9,6 +9,8 @@ export const LIVE_CHECK_WAIT_MS = 60_000;
 const UNREACHED = "We could not reach SEO Fix Kit. Check your connection and try again.";
 const LIVE_CHECK_TOO_SLOW = `That site took longer than ${LIVE_CHECK_WAIT_MS / 1000} seconds to check, so we stopped waiting. Try again, or check that it loads in a browser.`;
 
+const extras = () => import("./extras.js");
+
 function canvasMeasure() {
   try {
     const context = document.createElement("canvas").getContext("2d");
@@ -27,23 +29,14 @@ function readValues(form, tool) {
   for (const field of tool.fields) {
     const control = form.elements.namedItem(field.name);
     if (!control) continue;
-    values[field.name] = control.type === "checkbox" ? control.checked : control.value;
+    values[field.name] =
+      control.type === "checkbox"
+        ? control.checked
+        : field.type === "url"
+          ? control.value.replace(/^["'“‘](.*)["'”’]$/, "$1")
+          : control.value;
   }
   return values;
-}
-
-function loadImages(root) {
-  for (const holder of root.querySelectorAll(".og-image[data-src]")) {
-    const image = new Image();
-    image.alt = "";
-    image.referrerPolicy = "no-referrer";
-    image.addEventListener("load", () => {
-      holder.replaceChildren(image);
-      holder.classList.add("has-image");
-    });
-    image.addEventListener("error", () => holder.classList.add("og-image-missing"));
-    image.src = holder.dataset.src;
-  }
 }
 
 async function copyText(text) {
@@ -98,17 +91,17 @@ function wireTool(root, tool) {
     choices[field] = choice;
     update();
   };
-  const titleOf = (field) => form.querySelector(`label[for="tool-${field}"]`)?.textContent || field;
   const showColumns = () => {
     if (!tables.length && !columns.firstChild) return;
     import("./column-picker.js").then(
-      (picker) => picker.showColumnPickers(columns, tables, titleOf, choose),
+      (picker) => picker.showColumnPickers(columns, tables, form, choose),
       () => (columns.textContent = "The column choices could not load. Reload the page to try again.")
     );
   };
 
   let loaded = !tool.live;
   let loading = null;
+  let helpers;
   const load = () => {
     loading ||= loadChecks().then(
       () => {
@@ -122,7 +115,13 @@ function wireTool(root, tool) {
     );
     return loading;
   };
-  if (tool.live) load().catch(() => {});
+  if (tool.live) {
+    load().catch(() => {});
+    extras().then(
+      (more) => (helpers = more),
+      () => {}
+    );
+  }
 
   function update() {
     if (!loaded) return;
@@ -144,7 +143,11 @@ function wireTool(root, tool) {
     if (html === lastHtml) return;
     lastHtml = html;
     output.innerHTML = html;
-    if (edited) loadImages(output);
+    if (edited && result.preview?.image)
+      extras().then(
+        (loaded) => loaded.loadImages(output),
+        () => {}
+      );
     const errors = result.notes.filter((note) => note.level === "error").length;
     const failedRun = result.notes.some((note) => note.level === "fail");
     if (edited)
@@ -202,6 +205,12 @@ function wireTool(root, tool) {
     edited = true;
     update();
   });
+  const run = form.querySelector("[data-tool-run]");
+  run?.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    clearTimeout(timer);
+  });
+  run?.addEventListener("click", (event) => event.detail && run.focus({ focusVisible: false }));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const done = submitTool();
@@ -213,7 +222,6 @@ function wireTool(root, tool) {
       update();
       return agentResult();
     }
-    const button = form.querySelector("[data-tool-run]");
     const values = readValues(form, tool);
     const address = String(values.url || "").trim();
     const invalid = publicUrlError(address);
@@ -224,9 +232,9 @@ function wireTool(root, tool) {
     }
     if (busy) return "A check is already running.";
     busy = true;
-    const label = button.innerHTML;
-    button.setAttribute("aria-disabled", "true");
-    button.textContent = live.textContent = "Checking…";
+    const label = run.innerHTML;
+    run.setAttribute("aria-disabled", "true");
+    run.textContent = live.textContent = "Checking…";
     const limit = deadline(LIVE_CHECK_WAIT_MS);
     const cancel = form.querySelector("[data-tool-cancel]");
     if (cancel) {
@@ -261,10 +269,10 @@ function wireTool(root, tool) {
     limit.clear();
     if (cancel) cancel.hidden = true;
     busy = false;
-    button.removeAttribute("aria-disabled");
-    button.innerHTML = label;
+    run.removeAttribute("aria-disabled");
+    run.innerHTML = label;
     if (limit.stopped() === "cancelled") {
-      button.focus();
+      run.focus();
       lastHtml = "";
       if (loaded) update();
       else output.innerHTML = waitingHtml;
@@ -276,14 +284,14 @@ function wireTool(root, tool) {
     showFieldError("url", liveData?.invalid ? liveData.error : "");
     const held = document.activeElement;
     const inResult = output.contains(held);
-    if (held === document.body) button.focus();
+    if (held === document.body) run.focus();
     edited = true;
     lastHtml = "";
     if (loaded) update();
     else showUnreached();
     if (inResult && !held.isConnected) focusResult();
     if (liveData?.invalid) form.querySelector("input")?.focus();
-    else revealResult();
+    else helpers?.revealResult(output, newLook);
     if (newLook) announceResult();
     return agentResult();
   }
@@ -293,17 +301,6 @@ function wireTool(root, tool) {
     if (!next) return;
     if (!next.matches("button")) next.tabIndex = -1;
     next.focus({ preventScroll: true });
-  }
-
-  function revealResult() {
-    const status = output.querySelector(".tool-status");
-    if (!status) return;
-    const target = (newLook && output.closest(".tool-output-panel")) || status;
-    const { top } = target.getBoundingClientRect();
-    const floor = Math.max(0, document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0);
-    if (top >= floor && top <= window.innerHeight / 3) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    target.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
   }
 
   function announceResult() {
@@ -355,14 +352,13 @@ function wireTool(root, tool) {
     }
     const download = event.target.closest("[data-download]");
     if (download) {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([lastCode], { type: "text/plain;charset=utf-8" }));
-      link.download = lastFilename || download.dataset.download;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-      flash(download, "Downloaded");
+      extras().then(
+        (loaded) => {
+          loaded.saveFile(lastCode, lastFilename);
+          flash(download, "Downloaded");
+        },
+        () => flash(download, "Try again")
+      );
     }
   });
 
