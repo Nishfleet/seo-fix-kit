@@ -556,3 +556,108 @@
 :root[data-look="new"] .settings-email-pending {
   display: inline-block;
 }
+
+/* New look: the sidebar takes 240px of the window, so these layouts answer to the room the panel and each table
+   really have, not to the window's width. */
+:root[data-look="new"] .settings-panel {
+  container: settings / inline-size;
+}
+
+:root[data-look="new"] .settings-panel .app-table {
+  container: settings-table / inline-size;
+}
+
+:root[data-look="new"] .settings-panel .app-table-action button {
+  white-space: nowrap;
+}
+
+@container settings (max-width: 899px) {
+  :root[data-look="new"] .settings-panel > .app-card,
+  :root[data-look="new"] .settings-panel > section.app-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .settings-panel > .app-card > * {
+    grid-column: 1;
+  }
+
+  :root[data-look="new"] .settings-panel > .app-card > .app-card-head:first-child {
+    grid-column: 1;
+    grid-row: auto;
+    margin-bottom: 12px;
+  }
+}
+
+/* The API key columns are shared by every row and as wide as their words, so the key never runs into the next one. */
+@container settings-table (min-width: 580px) {
+  :root[data-look="new"] .settings-panel .app-table-api-keys {
+    column-gap: 12px;
+    display: grid;
+    grid-template-columns:
+      minmax(120px, 1.4fr) max-content minmax(max-content, 0.6fr) minmax(min-content, 1fr)
+      max-content;
+  }
+
+  :root[data-look="new"] .settings-panel .app-table-api-keys > .app-table-row {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+}
+
+/* A table too narrow for its columns stacks each row, as on a phone. */
+@container settings-table (max-width: 579px) {
+  :root[data-look="new"] .settings-panel .app-table-row.app-table-row-stack {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+  }
+
+  :root[data-look="new"] .settings-panel .app-table-row-stack > .app-table-fact {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  :root[data-look="new"] .settings-panel .app-table-headrow.app-table-row-stack > .app-table-fact {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+
+  :root[data-look="new"] .settings-panel .app-table-row-stack > [data-label]::before {
+    content: attr(data-label) " ";
+  }
+
+  :root[data-look="new"] .settings-panel .app-table-row-stack > .app-table-primary {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  :root[data-look="new"] .settings-panel .app-table-row-stack > .app-table-action {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    justify-content: flex-start;
+    justify-self: start;
+    margin-top: var(--target-reach, 0px);
+  }
+}
+
+@container settings-table (max-width: 559px) {
+  :root[data-look="new"] .settings-panel .app-table-row-security {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :root[data-look="new"] .settings-panel .app-table-row-security > :nth-child(2),
+  :root[data-look="new"] .settings-panel .app-table-row-security > :nth-child(3) {
+    display: none;
+  }
+
+  :root[data-look="new"] .settings-panel .security-phone-facts {
+    color: var(--ink-muted);
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+  }
+}

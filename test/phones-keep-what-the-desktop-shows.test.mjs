@@ -29,6 +29,8 @@ const STILL_REACHABLE = {
     "body:has(.app-tabbar) #sfk-chat .sfk-chat-toggle": "Chat with us is in the More sheet"
   },
   "design/new-look.css": {
+    ':root[data-look="new"] .app-shell .bulk-bar:not([data-open]) .bulk-bar-row > :is(.bulk-bar-field, .bulk-bar-due)':
+      "the Actions button opens them",
     ':root[data-look="new"] .app-sidebar .nl-account': "the More sheet",
     ':root[data-look="new"] .nl-wide-only':
       "Sites repeats the weekly check under the name; trend, H1, words and page counts are on the site or report",
@@ -42,6 +44,8 @@ const STILL_REACHABLE = {
   },
   "pages/billing/settings.css": {
     ".app-table-row-security > :nth-child(2), .app-table-row-security > :nth-child(3)":
+      ".security-phone-facts repeats both under the name",
+    ':root[data-look="new"] .settings-panel .app-table-row-security > :nth-child(2), :root[data-look="new"] .settings-panel .app-table-row-security > :nth-child(3)':
       ".security-phone-facts repeats both under the name"
   },
   "pages/beta/agency.css": {

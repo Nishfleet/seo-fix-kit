@@ -301,6 +301,10 @@
   }
 }
 
+:root[data-look="new"] .app-shell .key-cap-link {
+  white-space: nowrap;
+}
+
 /* Every item of a menu or of the search results is a phone target of its own, whatever row height its menu draws on a
    desktop. */
 @media (max-width: 860px), (pointer: coarse) {
@@ -1261,17 +1265,28 @@
 }
 
 /* Below 1200 the bar needs the room: Due names itself through the date field and the Set due beside it. */
-@media (min-width: 721px) and (max-width: 1199px) {
+/* The narrower date field clips a whole date where fields use 16px text, up to 860. */
+@media (min-width: 861px) and (max-width: 1199px) {
   :root[data-look="new"] .app-shell .bulk-bar-field input[type="date"] {
     width: 8rem;
   }
+}
 
+@media (min-width: 721px) and (max-width: 1199px) {
   :root[data-look="new"] .app-shell .bulk-bar-due .bulk-bar-field span {
     block-size: 1px;
     clip-path: inset(50%);
     inline-size: 1px;
     overflow: hidden;
     position: absolute;
+  }
+}
+
+/* Just past the sidebar's breakpoint the bar has no room for one row of fields, so they fold behind Actions, as on a
+   phone, and come back when asked for. */
+@media (min-width: 901px) and (max-width: 1023px) {
+  :root[data-look="new"] .app-shell .bulk-bar:not([data-open]) .bulk-bar-row > :is(.bulk-bar-field, .bulk-bar-due) {
+    display: none;
   }
 }
 
@@ -3055,12 +3070,6 @@
   position: fixed;
 }
 
-@media (min-width: 721px) {
-  :root[data-look="new"] .settings-panel .app-table-row-keys {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 1.1fr) 64px;
-  }
-}
-
 /* Settings and Developers use the same 1280 frame as every other page: the title, tab row and section lines run
    the full width. Forms stay readable because each field keeps its own width inside the right-hand column. */
 :root[data-look="new"] .nl-page.settings-page > * {
@@ -4723,8 +4732,12 @@
   background: var(--warn);
 }
 
-/* Phone: the words get the row's width, and the status and link sit under them. */
-@media (max-width: 600px) {
+:root[data-look="new"] :is(.integrations-list, .integrations-shape) {
+  container: integrations / inline-size;
+}
+
+/* A narrow list: the words get the row's width, and the status and link sit under them. */
+@container integrations (max-width: 599px) {
   :root[data-look="new"] :is(.integrations-list, .integrations-shape) li {
     align-items: start;
     display: grid;

@@ -90,6 +90,30 @@ test("the desktop bulk bar keeps its controls on one line wherever they fit whol
     expect(word?.width, `the count says what it counts at ${width}`).toBeGreaterThan(30);
   }
 
+  for (const width of [1023, 960, 901]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await controlRowSpread(bar), `one line of controls at ${width}`).toBeLessThanOrEqual(2);
+    expect((await bar.boundingBox())?.height, `one control high at ${width}`).toBeLessThanOrEqual(56);
+    await expect(bar.getByRole("button", { name: "Actions", exact: true })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Clear", exact: true })).toBeVisible();
+  }
+  await bar.getByRole("button", { name: "Actions", exact: true }).click();
+  await expect(bar.getByLabel("Due date")).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Set due" })).toBeVisible();
+  await bar.getByRole("button", { name: "Hide actions" }).click();
+  await expect(bar.getByLabel("Due date")).toBeHidden();
+
+  await page.setViewportSize({ width: 721, height: 900 });
+  const date = await bar.getByLabel("Due date").evaluate((input) => {
+    const whole = /** @type {HTMLInputElement} */ (input.cloneNode());
+    whole.style.cssText = "position:absolute;width:auto;min-width:0";
+    input.parentElement.append(whole);
+    const short = whole.getBoundingClientRect().width - input.getBoundingClientRect().width;
+    whole.remove();
+    return short;
+  });
+  expect(date, "the date field is as wide as a whole date at 721").toBeLessThanOrEqual(1);
+
   for (const width of [900, 721]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await crowdedRows(bar), `no control sits on another at ${width}`).toEqual([]);
