@@ -136,3 +136,21 @@ test("each change in an opened changelog week starts with a New, Changed or Fixe
   expect(gap).toBeGreaterThanOrEqual(8);
   await context.close();
 });
+
+test("on a phone a shortened address in a redirect result leaves no ellipsis alone on a line", async ({
+  browser,
+  baseURL
+}) => {
+  const { context, page } = await newLook(browser, baseURL, TOUCH(390));
+  await page.goto("/tools/redirect-checker");
+  const rule = await page.evaluate(() => {
+    const host = document.querySelector("[data-tool-output]") || document.querySelector("main");
+    host.insertAdjacentHTML(
+      "beforeend",
+      '<div class="verdict"><dl class="tool-measure"><div><dd><code><span class="note-clip">a…b</span></code></dd></div></dl></div>'
+    );
+    return getComputedStyle(host.querySelector(".tool-measure .note-clip")).wordBreak;
+  });
+  expect(rule).toBe("break-all");
+  await context.close();
+});

@@ -4318,6 +4318,10 @@
   word-break: normal;
 }
 
+:root[data-look="new"] body[data-site-header] main .verdict .tool-measure dd code .note-clip {
+  word-break: break-all;
+}
+
 :root[data-look="new"] body[data-site-header] main.nl-prose .support-closer :is(p, h2) {
   max-width: none;
 }
