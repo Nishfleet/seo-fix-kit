@@ -343,8 +343,7 @@ export default function KeywordTrendsPanel({ reportId }) {
                 <span>
                   {change(row.yearOverYear)}
                   {row.peakMonth ? <>. Busiest in {row.peakMonth}</> : ""}. {formatCount(row.monthsOfData)}{" "}
-                  {forCount(row.monthsOfData, "month", "months")}
-                  stored
+                  {forCount(row.monthsOfData, "month", "months")} stored
                   {row.source && TREND_SOURCE_LABELS[row.source] ? <>, from {TREND_SOURCE_LABELS[row.source]}</> : ""}.
                 </span>
               </li>

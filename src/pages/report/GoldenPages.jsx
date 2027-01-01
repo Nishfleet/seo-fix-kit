@@ -70,9 +70,9 @@ export default function GoldenPages({ reportId, busy, onWrite }) {
               <>
                 {golden.pages.length} page{golden.pages.length === 1 ? "" : "s"}{" "}
                 {golden.pages.length === 1 ? "gets" : "get"} about {number(missed)} fewer{" "}
-                {forCount(missed, "click", "clicks")}
-                than your own site gets at the same positions. Each one is indexed and has a clean canonical. We write
-                the new title and description from the searches it already appears for.
+                {forCount(missed, "click", "clicks")} than your own site gets at the same positions. Each one is indexed
+                and has a clean canonical. We write the new title and description from the searches it already appears
+                for.
               </>
             ) : (
               "Every page in Google’s top 10 gets the clicks your site usually gets at that position."
