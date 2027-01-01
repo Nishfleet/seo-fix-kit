@@ -84,6 +84,9 @@ function releaseLook() {
   robots = null;
 }
 
+/** @returns {boolean} whether the new look is drawn now, for event handlers, which cannot call `useNewLook` */
+export const isNewLook = () => browser.document.documentElement.dataset.look === "new";
+
 const subscribe = () => () => {};
 const onServer = () => false;
 

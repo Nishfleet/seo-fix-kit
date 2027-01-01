@@ -72,13 +72,19 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
     const first = sheet?.querySelector(".app-more-nav a[href], .app-more-nav button");
     if (first instanceof HTMLElement) first.focus();
     const onKey = (event) => event.key === "Escape" && setMoreOpen(false);
+    const closeOnLeave = (event) => {
+      const target = /** @type {Node} */ (event.target);
+      if (newLook && !sheet?.contains(target) && !opener?.contains(target)) setMoreOpen(false);
+    };
     document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", closeOnLeave);
     return () => {
+      document.removeEventListener("focusin", closeOnLeave);
       document.removeEventListener("keydown", onKey);
       const focus = document.activeElement;
       if (!focus || focus === document.body || sheet?.contains(focus)) opener?.focus();
     };
-  }, [moreOpen]);
+  }, [moreOpen, newLook]);
   const link = (item, className = "") => (
     <Link
       aria-current={active === item.key ? "page" : undefined}

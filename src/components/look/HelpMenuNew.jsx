@@ -47,6 +47,10 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
       const target = /** @type {Node} */ (event.target);
       if (!panel.current?.contains(target) && !trigger.current?.contains(target)) onClose(sheet);
     };
+    const onFocus = (event) => {
+      const target = /** @type {Node} */ (event.target);
+      if (!panel.current?.contains(target) && !trigger.current?.contains(target)) onClose(false);
+    };
     const onKey = (event) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -54,7 +58,9 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
     };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocus);
     return () => {
+      document.removeEventListener("focusin", onFocus);
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
