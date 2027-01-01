@@ -34,7 +34,7 @@ for (const look of ["new", "current"])
     await line.getByRole("link", { name: "Follow up" }).click();
     await page.getByLabel("More for Repair plan").click();
     await page.getByRole("button", { name: /said yes/i }).click();
-    await expect(page.getByText("Client said yes").first()).toBeVisible();
+    await expect(page.getByText("Client said yes").filter({ visible: true }).first()).toBeVisible();
     await page.goBack();
     await expect(home).toBeVisible();
     await expect(line).toHaveCount(0);
