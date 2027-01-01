@@ -305,6 +305,7 @@ export function renderChecklist(checklist) {
           <p><strong data-done>0</strong> of ${total} done</p>
           <div class="checklist-bar" role="progressbar" aria-label="Checklist progress" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="0"><span data-bar></span></div>
           <button class="btn btn-ghost btn-sm" type="button" data-reset-checklist>Clear ticks</button>
+          <p role="alert" hidden>The checklist could not load. Reload the page to try again.</p>
         </div>
         ${groups}
       </div>`;

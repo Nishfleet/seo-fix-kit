@@ -279,7 +279,7 @@ function homeFault(value) {
   if (!isAbsoluteUrl(value)) return "";
   const { pathname, search } = new URL(value);
   return pathname === "/" && !search
-    ? `"${value}" would redirect your home page, so it was left out. Write / if you mean that.`
+    ? `"${clip(value)}" would redirect your home page, so it was left out. Write / if you mean that.`
     : "";
 }
 
@@ -543,7 +543,7 @@ function meant(typed) {
   const rest = typed.replace(BROKEN_SCHEME, "");
   if (!startsWithHost(rest)) return "";
   const fixed = `${/^http[^s]/i.test(typed) ? "http" : "https"}://${rest.replace(/^\/\//, "")}`;
-  return fixed !== typed && isAbsoluteUrl(fixed) && !hostDoubt(fixed) ? ` Did you mean ${fixed}?` : "";
+  return fixed !== typed && isAbsoluteUrl(fixed) && !hostDoubt(fixed) ? ` Did you mean ${clip(fixed)}?` : "";
 }
 
 /** @template [P=null] @param {{ code?: string, language?: string, filename?: string, notes?: ToolNote[], preview?: P, empty?: boolean, unusable?: boolean }} input */
@@ -611,9 +611,9 @@ const addressNotes = (typed, oneEach = true) =>
   [...new Set(typed.map(clean))]
     .filter(isAbsoluteUrl)
     .flatMap((url) => {
-      if (hostDoubt(url)) return [warn(`Check "${url}": its website name looks mistyped.`)];
+      if (hostDoubt(url)) return [warn(`Check "${clip(url)}": its website name looks mistyped.`)];
       if (/[,;]$|^[^?]*,[^,/]*$|,(\d{3}$|\d{4}-|[A-Z])/.test(url) || (oneEach && /[\s|]/.test(url)))
-        return [warn(`Check "${url}": it has an extra space, | or separator.`)];
+        return [warn(`Check "${clip(url)}": it has an extra space, | or separator.`)];
       return [];
     })
     .slice(0, 5);
@@ -621,7 +621,7 @@ const addressNotes = (typed, oneEach = true) =>
 /** @param {string} line @param {string} url */
 const extraText = (line, url) =>
   isAbsoluteUrl(url) && (/[\s|]/.test(url) || TWO_ADDRESSES.test(url))
-    ? `"${line}" has extra text after the URL. Write a space as %20 and | as %7C.`
+    ? `"${clip(line)}" has extra text after the URL. Write a space as %20 and | as %7C.`
     : "";
 
 /** @param {string} line @param {RegExp} [extra] */
@@ -1458,7 +1458,7 @@ export function robotsTest(values) {
   if (ignored.length)
     notes.push(
       warn(
-        `"${ignored[0]}" is not a robots.txt rule, so it was ignored, as crawlers would${ignored.length > 1 ? `. Lines like this: ${ignored.length}` : ""}.`
+        `"${clip(ignored[0])}" is not a robots.txt rule, so it was ignored, as crawlers would${ignored.length > 1 ? `. Lines like this: ${ignored.length}` : ""}.`
       )
     );
   if (usageToken)
@@ -1476,7 +1476,7 @@ export function robotsTest(values) {
     preview: {
       kind: "verdict",
       ok: allowed,
-      headline: allowed ? `Allowed: ${agent} may crawl ${path}` : `Blocked: ${agent} may not crawl ${path}`,
+      headline: allowed ? `Allowed: ${agent} may crawl ${clip(path)}` : `Blocked: ${agent} may not crawl ${clip(path)}`,
       details: [
         matchedAgent
           ? { label: "Group used", value: `User-agent: ${matchedAgent}` }
@@ -1642,11 +1642,11 @@ function missingBar(line) {
 /** @param {string} line @param {string} code @param {string} url */
 function hreflangShape(line, code, url) {
   const fixed = missingBar(line);
-  if (fixed) return `Put | between code and URL: ${fixed}`;
+  if (fixed) return `Put | between code and URL: ${clip(fixed)}`;
   if (isAbsoluteUrl(code) || looksLikeAddress(code) || code.startsWith("/"))
     return HREFLANG_PATTERN.test(normalizeHreflang(url))
-      ? `Put the language code first: ${url} | ${code}`
-      : `Add a language code and | before the URL in "${line}".`;
+      ? `Put the language code first: ${clip(url)} | ${clip(code)}`
+      : `Add a language code and | before the URL in "${clip(line)}".`;
   return extraText(line, url);
 }
 
@@ -1679,14 +1679,16 @@ export function hreflang(values) {
     if (!typed) notes.push(error("A line has no language code. Write: en-GB | https://example.com/page"));
     else if (!valid)
       notes.push(
-        error(`"${typed}" is not a valid language code. Use a language, optionally with a region, like en or en-GB.`)
+        error(
+          `"${clip(typed)}" is not a valid language code. Use a language, optionally with a region, like en or en-GB.`
+        )
       );
     else if (problem) notes.push(error(`"${typed}": ${problem}. Use codes like en or en-GB.`));
     if (/^[a-z]{2}-(UK)$/.test(code))
       notes.push(
         error(`"${typed}" should be ${code.replace("UK", "GB")}. The region code for the United Kingdom is GB.`)
       );
-    if (!isAbsoluteUrl(url)) notes.push(badAddress(`The URL for ${typed}`, url));
+    if (!isAbsoluteUrl(url)) notes.push(badAddress(`The URL for ${clip(typed)}`, url));
     if (seen.has(code)) notes.push(error(`${typed} is listed twice. Each language needs exactly one URL.`));
     if (notes.length > before) continue;
     seen.add(code);
@@ -1840,22 +1842,23 @@ function localTarget(to, siteHost) {
 /** @param {string} platform @param {ReturnType<typeof redirectRule>} rule */
 function unmatchable(platform, rule) {
   if (rule.path.includes("*"))
-    return `"${rule.from}" uses a wildcard. This tool writes exact paths only, so list each old URL on its own line.`;
+    return `"${clip(rule.from)}" uses a wildcard. This tool writes exact paths only, so list each old URL on its own line.`;
   if (platform === "netlify" && /\/:/.test(rule.path))
-    return `"${rule.from}" has a part starting with ":", which Netlify reads as a placeholder.`;
+    return `"${clip(rule.from)}" has a part starting with ":", which Netlify reads as a placeholder.`;
   if (!rule.query || !(platform in PLATFORM_NAMES)) return "";
   const keys = rule.params.map(([name]) => name);
   if (new Set(keys).size < keys.length || rule.params.some(([name, value]) => !name || !value))
-    return `"${rule.from}" can't be matched on ${PLATFORM_NAMES[/** @type {keyof typeof PLATFORM_NAMES} */ (platform)]}: each query parameter needs one name and one value.`;
+    return `"${clip(rule.from)}" can't be matched on ${PLATFORM_NAMES[/** @type {keyof typeof PLATFORM_NAMES} */ (platform)]}: each query parameter needs one name and one value.`;
   return "";
 }
 
 /** @param {string} platform @param {ReturnType<typeof redirectRule>} rule */
 function lineProblem(platform, rule) {
-  if (rule.typo) return `"${rule.line}" has a typo in its domain.`;
-  if (!rule.to) return `"${rule.from || rule.line}" has no destination. Write: /old-page /new-page`;
+  const line = /** @type {string} */ (rule.line);
+  if (rule.typo) return `"${clip(line)}" has a typo in its domain.`;
+  if (!rule.to) return `"${clip(rule.from || line)}" has no destination. Write: /old-page /new-page`;
   if (rule.extra || /,(\/|https?:)/.test(`${rule.from} ${rule.to}`))
-    return `"${rule.line}" has extra text${rule.extra && `: "${rule.extra}"`}. Write one per line: /old-page /new-page.`;
+    return `"${clip(line)}" has extra text${rule.extra && `: "${clip(rule.extra)}"`}. Write one per line: /old-page /new-page.`;
   if (
     !rule.from.startsWith("/") ||
     rule.from.startsWith("//") ||
@@ -1863,10 +1866,10 @@ function lineProblem(platform, rule) {
     rule.from.includes("#")
   )
     return slashed(rule.from) === `/${rule.from}`
-      ? `"${rule.from}" has no leading /. Write /${rule.from}.`
-      : `"${rule.from.includes("/") ? rule.from : rule.line}" must be a path like /old-page.${meant(rule.from)}`;
+      ? `"${clip(rule.from)}" has no leading /. Write /${clip(rule.from)}.`
+      : `"${clip(rule.from.includes("/") ? rule.from : line)}" must be a path like /old-page.${meant(rule.from)}`;
   if (!safeRedirectTarget(rule.to))
-    return `"${rule.to}" must be a path like /new-page or an https:// address.${meant(rule.to)}`;
+    return `"${clip(rule.to)}" must be a path like /new-page or an https:// address.${meant(rule.to)}`;
   return unmatchable(platform, rule);
 }
 
@@ -1892,7 +1895,7 @@ export function redirects(values) {
     const first = bySource.get(id);
     const respelled =
       first && first.path !== rule.path && first.to === rule.to && first.status === rule.status && !problem;
-    if (first && !respelled) problem ||= `${rule.from} is redirected twice. Only the first rule will run.`;
+    if (first && !respelled) problem ||= `${clip(rule.from)} is redirected twice. Only the first rule will run.`;
     if (problem) {
       notes.push(error(problem));
       rejected += 1;
@@ -1973,10 +1976,12 @@ export function redirects(values) {
             : /^(https?:)?\/\//.test(first.to)
               ? " These rules match the path only, so they can't change http to https."
               : "";
-        notes.push(error(`${first.from} redirects to itself.${why}`));
+        notes.push(error(`${clip(first.from)} redirects to itself.${why}`));
       } else
         notes.push(
-          error(`Redirect loop: ${[...members, first].map((rule) => rule.from).join(" → ")}. Those rules are left out.`)
+          error(
+            `Redirect loop: ${[...members, first].map((rule) => clip(rule.from)).join(" → ")}. Those rules are left out.`
+          )
         );
     }
     for (const rule of stuck) if (!looping.has(rule)) leadsToLoop.add(rule);
@@ -1985,14 +1990,16 @@ export function redirects(values) {
   for (const rule of usable) {
     if (looping.has(rule)) continue;
     if (leadsToLoop.has(rule)) {
-      notes.push(error(`${rule.from} leads into a redirect loop, so it is left out.`));
+      notes.push(error(`${clip(rule.from)} leads into a redirect loop, so it is left out.`));
       continue;
     }
     const { path: hops } = walk(gone, rule);
     const end = hops[hops.length - 1].to;
     if (hops.length > 1)
       notes.push(
-        warn(`Chain: ${[...hops.map((hop) => hop.from), end].join(" → ")}. Point ${rule.from} straight at ${end}.`)
+        warn(
+          `Chain: ${[...hops.map((hop) => hop.from), end].map(clip).join(" → ")}. Point ${clip(rule.from)} straight at ${clip(end)}.`
+        )
       );
   }
   notes.push(...addressNotes(written, false));

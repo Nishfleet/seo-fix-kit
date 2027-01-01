@@ -53,9 +53,8 @@ async function copyText(text) {
   } catch {
     const area = document.createElement("textarea");
     area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
+    area.readOnly = true;
+    area.style.cssText = "position:fixed;opacity:0";
     document.body.append(area);
     area.select();
     const ok = document.execCommand("copy");
@@ -261,10 +260,10 @@ function wireTool(root, tool) {
     }
     limit.clear();
     if (cancel) cancel.hidden = true;
+    busy = false;
+    button.removeAttribute("aria-disabled");
+    button.innerHTML = label;
     if (limit.stopped() === "cancelled") {
-      busy = false;
-      button.removeAttribute("aria-disabled");
-      button.innerHTML = label;
       button.focus();
       lastHtml = "";
       if (loaded) update();
@@ -275,9 +274,6 @@ function wireTool(root, tool) {
     if (limit.stopped()) liveData = { error: LIVE_CHECK_TOO_SLOW, server: 1 };
     liveFor = values.url;
     showFieldError("url", liveData?.invalid ? liveData.error || "" : "");
-    busy = false;
-    button.removeAttribute("aria-disabled");
-    button.innerHTML = label;
     const held = document.activeElement;
     const inResult = output.contains(held);
     if (held === document.body) button.focus();
@@ -316,10 +312,7 @@ function wireTool(root, tool) {
 
   function agentResult() {
     if (liveData?.error) return liveData.error;
-    const notes = String(output.textContent || "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 4000);
+    const notes = output.textContent.replace(/\s+/g, " ").trim().slice(0, 4000);
     return lastCode ? `${notes}\n\n${lastFilename || "Output"}:\n${lastCode}` : notes;
   }
 
@@ -379,4 +372,8 @@ const root = document.querySelector("[data-tool]");
 const tool = root && toolBySlug(root.dataset.tool);
 if (tool?.generate) wireTool(root, tool);
 const checklist = document.querySelector("[data-checklist]");
-if (checklist) import("./checklist-client.js").then(({ wireChecklist }) => wireChecklist(checklist));
+if (checklist)
+  import("./checklist-client.js").then(
+    ({ wireChecklist }) => wireChecklist(checklist),
+    () => (checklist.querySelector("[hidden]").hidden = false)
+  );
