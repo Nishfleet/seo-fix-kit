@@ -889,6 +889,20 @@
   }
 }
 
+@media (max-width: 960px) {
+  :root[data-look="new"] .agency-nl-clients .agency-nl-client {
+    width: 38%;
+  }
+
+  :root[data-look="new"] .agency-nl-clients .agency-nl-score {
+    width: 56px;
+  }
+
+  :root[data-look="new"] .agency-nl-clients .agency-nl-change {
+    width: 64px;
+  }
+}
+
 :root[data-look="new"] .agency-nl-table .agency-nl-portal {
   white-space: nowrap;
 }
@@ -1289,9 +1303,7 @@
 }
 
 :root[data-look="new"] .agency-nl-cell-cut {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 :root[data-look="new"] .agency-nl-table .agency-nl-actions {

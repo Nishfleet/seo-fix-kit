@@ -314,6 +314,10 @@
     position: static;
     width: auto;
   }
+
+  :root[data-look="new"] .app-site .site-setting > .nl-site-verify-art {
+    display: none;
+  }
 }
 
 /* Site page, Connections tab: the open row stays marked while its side panel is open, a connected source reads as
@@ -488,6 +492,20 @@
   }
 }
 
+@media (max-width: 960px) {
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
+    width: 64px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-change {
+    width: 72px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-check {
+    width: 136px;
+  }
+}
+
 @media (max-width: 1000px) {
   :root[data-look="new"] .nl-sites-table .nl-sites-trend {
     display: none;
@@ -510,6 +528,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* In the narrowed Weekly check column the words wrap, never cut. */
+@media (max-width: 960px) {
+  :root[data-look="new"] .nl-sites-table td:last-child {
+    white-space: normal;
+  }
 }
 
 :root[data-look="new"] .nl-sites-sub {
@@ -743,6 +768,14 @@
   color: var(--ink-3);
 }
 
+/* Where the sidebar leaves the Pages table little room, a path wraps too, so one page can be told from the next. */
+@media (max-width: 1100px) {
+  :root[data-look="new"] .nl-site-pages .nl-sites-name > .nl-site-page-path {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
 /* Round 6. Phone Pages: the path wraps instead of being cut, and the Problems head keeps room for its sort arrow. */
 @media (max-width: 860px) {
   :root[data-look="new"] .nl-site-pages col:nth-child(2) {
@@ -751,11 +784,6 @@
 
   :root[data-look="new"] .nl-site-pages col:nth-child(3) {
     width: 100px;
-  }
-
-  :root[data-look="new"] .nl-site-pages .nl-sites-name > .nl-site-page-path {
-    overflow-wrap: anywhere;
-    white-space: normal;
   }
 }
 

@@ -168,6 +168,21 @@
   }
 }
 
+@container reports-list (max-width: 559px) {
+  :root[data-look="new"] .rl-table thead .nl-num {
+    width: 56px;
+  }
+
+  :root[data-look="new"] .rl-table thead .rl-change {
+    width: 72px;
+  }
+
+  :root[data-look="new"] .rl-table .rl-date {
+    padding-inline-start: 8px;
+    width: calc(8px + var(--date-room));
+  }
+}
+
 :root[data-look="new"] .rl-site {
   overflow: hidden;
   text-overflow: ellipsis;
