@@ -242,7 +242,7 @@ const AGENCY_STYLE = `
       .free-fix-form .btn { justify-self: start; text-wrap: balance; }
       .free-fix-trap { height: 1px; left: -10000px; overflow: hidden; position: absolute; width: 1px; }
       .field-error, .free-fix-error { color: var(--bad, #b42318); font-size: 14px; margin: 0; }
-      .free-fix-sent { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-lg); max-width: 560px; padding: 16px 20px; }
+      .free-fix-sent { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-lg); margin: 0 0 16px; max-width: 560px; padding: 16px 20px; scroll-margin-top: calc(var(--header-height, 65px) + 96px); }
       .free-fix-mail { color: var(--ink-muted); font-size: 14px; margin-top: 20px; }
       details.fold > summary { cursor: pointer; font-weight: 600; padding: 16px 0; }`;
 
@@ -333,9 +333,10 @@ const freeFixSent = (origin, newLook = false) =>
  * @param {string} price
  * @param {FreeFix} [freeFix] */
 function freeFixSection(origin, price, freeFix = {}, inHero = false) {
+  const sent = freeFix.sent ? freeFixSent(origin, inHero) : "";
   return `
       <section class="${inHero ? "free-fix hero-aside" : "band free-fix"}" id="free-fix" aria-labelledby="free-fix-title">
-        <h2 id="free-fix-title">One client site, fixed free</h2>
+        <h2 id="free-fix-title">One client site, fixed free</h2>${sent ? `\n        ${sent}` : ""}
         <p class="free-fix-offer">For the first 10 agencies, we fix one client site free. ${price ? `Then Agency Workspace is ${price}, cancel any time.` : `Then it moves to the Agency Workspace plan on the <a href="${origin}/pricing#plans">pricing page</a>.`}</p>
         <ol class="free-fix-steps">
           <li>Tell us your agency and the client site.</li>
@@ -344,8 +345,8 @@ function freeFixSection(origin, price, freeFix = {}, inHero = false) {
           <li>We unlock that client site's report at no cost: every problem it found, the evidence and the fix files.</li>
         </ol>
         ${
-          freeFix.sent
-            ? freeFixSent(origin, inHero)
+          sent
+            ? ""
             : `${freeFixForm(origin, freeFix)}${inHero ? FREE_FIX_KEEP_EMAIL_SCRIPT : ""}
         <p class="free-fix-mail">Prefer email? Write to <a href="mailto:support@seofixkit.com?subject=Free%20fix%20request">support@seofixkit.com</a> with your agency and the client site.</p>`
         }

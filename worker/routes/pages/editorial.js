@@ -126,7 +126,8 @@ const changelogFold = (week) => {
   );
   const count = more.reduce((sum, entry) => sum + entry.items.length, 0);
   return `
-        <ul class="week-top" id="${first.date}">${taggedItems(first.items.slice(0, WEEK_TOP_ITEMS))}</ul>${
+        <h3 id="${first.date}"><time datetime="${first.date}">${longDate(first.date)}</time></h3>
+        <ul class="week-top">${taggedItems(first.items.slice(0, WEEK_TOP_ITEMS))}</ul>${
           count
             ? `
         <details class="fold"><summary>${count} more change${count === 1 ? "" : "s"} this week</summary>${changelogDays({ entries: more }, taggedItems)}
@@ -251,6 +252,7 @@ export const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
     origin,
     mainClass: newLook ? "nl-article" : "",
     withContents: newLook,
+    withContentsJump: newLook,
     extraStyle: BLOG_CODE_STYLE,
     path: `/blog/${post.slug}`,
     headLinks: blogFeedLink(origin),
