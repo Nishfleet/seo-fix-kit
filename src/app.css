@@ -8202,6 +8202,24 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
   width: min(560px, calc(100vw - 32px));
 }
 
+/* Only the results scroll, so the field above them and the footer below stay put. */
+.command-menu:not(.is-help)[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.command-menu:not(.is-help) > * {
+  flex: none;
+}
+
+.command-menu:not(.is-help) > .command-menu-list {
+  align-content: start;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
 .command-menu::backdrop {
   backdrop-filter: blur(4px);
   background: rgba(0, 0, 0, 0.5);
