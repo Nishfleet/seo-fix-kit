@@ -335,8 +335,17 @@
     display: none;
   }
 
+  /* Score holds two digits, so it is as narrow as on the Sites list and an ordinary hostname stays whole. */
   :root[data-look="new"] .rl-table thead .nl-num {
-    width: 64px;
+    width: 48px;
+  }
+
+  :root[data-look="new"] .rl-table :is(th, td).nl-num {
+    padding-inline: 0 12px;
+  }
+
+  :root[data-look="new"] .rl-table :is(.rl-site-col, .rl-site) {
+    padding-inline-end: 4px;
   }
 
   :root[data-look="new"] .rl-table .rl-date {

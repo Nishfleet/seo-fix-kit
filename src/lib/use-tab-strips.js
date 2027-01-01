@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const STRIPS = '[role="tablist"]';
+const STRIPS = '[role="tablist"], .nl-skel-tabstrip';
 const SELECTED = '[aria-selected="true"], [aria-current="page"]';
 
 /** @param {{ scrollLeft: number, scrollWidth: number, clientWidth: number, rtl?: boolean }} box

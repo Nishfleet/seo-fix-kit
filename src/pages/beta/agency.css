@@ -1083,8 +1083,9 @@
     width: auto;
   }
 
+  /* Change is the last column on a phone, so its end padding holds the sort arrow that hangs past the label. */
   :root[data-look="new"] .agency-nl-clients .agency-nl-change {
-    padding-inline-start: 16px;
+    padding-inline: 4px 12px;
     width: 64px;
   }
 
