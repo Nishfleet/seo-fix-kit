@@ -56,6 +56,8 @@ import {
 import { ReportsPage } from "./CustomerDashboard.jsx";
 import { Overview } from "./HomePage.jsx";
 import { SitesPage } from "./SitesPage.jsx";
+import { preloadListPages } from "../../lib/list-pages.js";
+import { settleField } from "../../lib/settle-field.js";
 import { siteHostFromPath, sitePath, wantsNewAccount } from "../../lib/site-paths.js";
 import { SignIn } from "./SignIn.jsx";
 import "../../design/app-ledger.css";
@@ -413,8 +415,12 @@ export function BetaApp() {
 
   useEffect(() => {
     if (!isAuthed) return;
-    if (window.requestIdleCallback) window.requestIdleCallback(preloadDeveloperPanel);
-    else preloadDeveloperPanel();
+    const preload = () => {
+      preloadDeveloperPanel();
+      if (newLookOn()) preloadListPages();
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(preload);
+    else preload();
   }, [isAuthed]);
 
   useEffect(() => {
@@ -508,7 +514,7 @@ export function BetaApp() {
       const host = payload.site?.host || siteHost;
       setSiteStatus("idle");
       setSiteMessage("");
-      setSiteHost("");
+      settleField(setSiteHost, siteHost, "");
       await refreshAccount();
       navigate(sitePath(host), { state: { focusHeading: true } });
       toast(payload.created === false ? `${host} is already in your sites.` : `${host} added.`);
@@ -679,8 +685,8 @@ export function BetaApp() {
     setWebhookSecret("");
     try {
       const payload = await postDeveloperWebhook(webhookUrl, webhookSites);
-      setWebhookUrl("");
-      setWebhookSites([]);
+      settleField(setWebhookUrl, webhookUrl, "");
+      settleField(setWebhookSites, webhookSites, []);
       setWebhookSecret(payload.signingSecret || "");
       setDeveloperStatus("success");
       setDeveloperMessage(
@@ -983,7 +989,7 @@ export function BetaApp() {
         <BreadcrumbSlot.Provider value={crumbSlot}>
           <section className="audit-stage">
             {reportQuery.isError && newLookOn() && (
-              <Suspense fallback={null}>
+              <Suspense fallback={<LoadingAuditState page message="Loading…" />}>
                 <ProblemPage
                   back={{ to: "/beta/reports", label: "Back to reports" }}
                   detail={reportQuery.error?.message || ""}
@@ -1121,7 +1127,7 @@ export function BetaApp() {
 
   if (section === "look") {
     return shell(
-      <Suspense fallback={null}>
+      <Suspense fallback={<LoadingAuditState page message="Loading…" />}>
         <LookGallery />
       </Suspense>
     );
@@ -1185,7 +1191,7 @@ export function BetaApp() {
 
   if (newLookOn() && section === "overview" && !HOME_PATHS.has(location.pathname)) {
     return shell(
-      <Suspense fallback={null}>
+      <Suspense fallback={<LoadingAuditState page message="Loading…" />}>
         <ProblemPage kind="notFound" />
       </Suspense>,
       "notFound"

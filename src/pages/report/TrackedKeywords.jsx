@@ -6,6 +6,7 @@ import { useRankKeywords } from "./useRankKeywords.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { settleText } from "../../lib/settle-field.js";
 
 export default function TrackedKeywords({ reportId }) {
   const { list, save } = useRankKeywords(reportId);
@@ -27,7 +28,7 @@ export default function TrackedKeywords({ reportId }) {
   async function add(event) {
     event.preventDefault();
     const keywords = parseKeywordLines(draft).map((row) => (row.tags.length ? row : row.keyword));
-    if (keywords.length && (await change({ add: keywords }))) setDraft("");
+    if (keywords.length && (await change({ add: keywords }))) settleText(setDraft, draft);
   }
 
   if (!list || !list.cap) return null;

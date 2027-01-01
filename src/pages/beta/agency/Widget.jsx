@@ -45,7 +45,7 @@ export function WidgetTab() {
             Turn the widget on under <Link to="/beta/developers/widget">Developers, Audit widget</Link> first.
           </StatusMessage>
         )}
-        <fieldset className="agency-areas">
+        <fieldset className="agency-areas" {...busyControl(save.isPending)}>
           <legend className="sr-only">Areas</legend>
           {widget.data.allAreas.map((area) => (
             <label key={area}>
@@ -141,7 +141,7 @@ export function WidgetNew({ ghost = false }) {
           <WidgetPreview areas={data.areas} newLook />
           <div className="agency-nl-area-groups">
             {areaGroups(data.allAreas).map(({ title, areas }) => (
-              <fieldset className="agency-nl-areas" {...busyControl(save.isPending)} key={title}>
+              <fieldset className="agency-nl-areas" key={title} {...busyControl(save.isPending)}>
                 <legend>{title}</legend>
                 {areas.map((area) => (
                   <label key={area}>

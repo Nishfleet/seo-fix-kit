@@ -6,6 +6,7 @@ import { Badge, LoadError } from "../../components/AppStates.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
+import { settleField } from "../../lib/settle-field.js";
 
 const KEY = ["openai-ads"];
 
@@ -17,9 +18,9 @@ export function OpenaiAdsCard() {
   const checks = useFieldErrors();
   const save = useMutation({
     mutationFn: (/** @type {string} */ value) =>
-      apiFetch("/api/openai-ads", { method: "PUT", body: { apiKey: value } }),
-    onSuccess: () => {
-      setApiKey("");
+      apiFetch("/api/openai-ads", { method: "PUT", body: { apiKey: value.trim() } }),
+    onSuccess: (_data, sent) => {
+      settleField(setApiKey, sent, "");
       refresh();
     }
   });
@@ -80,7 +81,7 @@ export function OpenaiAdsCard() {
           {...checks.formProps}
           onSubmit={checks.guard((event) => {
             event.preventDefault();
-            save.mutate(apiKey.trim());
+            save.mutate(apiKey);
           })}
         >
           <label htmlFor="openai-ads-key">OpenAI Ads API key</label>

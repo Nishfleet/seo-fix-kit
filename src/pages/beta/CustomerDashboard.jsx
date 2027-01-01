@@ -3,6 +3,8 @@ import { lazy, Suspense } from "react";
 import { Link } from "../../lib/router.jsx";
 import "../billing/settings.css";
 import { PageHeader } from "../../components/AppShell.jsx";
+import { LoadingAuditState } from "../../components/AuditStates.jsx";
+import { reportsList } from "../../lib/list-pages.js";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { formatDate, safeHostnameLabel } from "../../lib/format.js";
@@ -14,7 +16,7 @@ import { useNewLook } from "../../lib/new-look.js";
 
 const MyFixes = lazy(() => import("./MyFixes.jsx"));
 
-const ReportsListNew = lazy(() => import("./ReportsListNew.jsx"));
+const ReportsListNew = reportsList.Component;
 
 function reportLabel(item) {
   try {
@@ -99,7 +101,15 @@ export function ReportsPage(props) {
   const newLook = useNewLook();
   if (!newLook) return <ReportsPageToday {...props} />;
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <LoadingAuditState
+          page
+          message="Loading reports…"
+          shape={{ shape: "table", title: "Reports", described: true }}
+        />
+      }
+    >
       <ReportsListNew
         {...props}
         myFixes={

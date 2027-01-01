@@ -2,13 +2,12 @@ import { useEffect, useRef } from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { firstPickable, focusOpenedMenu, focusTrigger, pickableItem, returnToTrigger } from "../../lib/menu-focus.js";
 import { placeMenu } from "../../lib/place-menu.js";
+import { isNewLook } from "../../lib/new-look.js";
 
 const ITEMS = "a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]):not([type='hidden'])";
 const TYPED = /^(text|search|email|url|tel|number|password|date)$/;
 const EDGE = 8;
 const FIRST = "a[href], button";
-
-const isNewLook = () => document.documentElement.dataset.look === "new";
 
 /** @param {HTMLDetailsElement} menu */
 function dismiss(menu) {

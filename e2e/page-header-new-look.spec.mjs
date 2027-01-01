@@ -91,7 +91,7 @@ test.describe("in the new look", () => {
         });
 
     await page.goto("/beta/sites");
-    await expect(page.locator("#app-main h1")).toBeVisible();
+    await expect(page.getByRole("table", { name: "Sites" })).toBeVisible();
     const frame = await edges("#app-main .nl-page");
     expect(frame[1] - frame[0]).toBe(1280);
 

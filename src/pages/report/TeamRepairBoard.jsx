@@ -56,12 +56,20 @@ import {
   updateTeamMember,
   revokeTeamMember
 } from "../../lib/requests.js";
-import { rememberBoardShape, rememberedBoardShape, useRepairBoard } from "./repair-board-data.js";
+import {
+  rememberBoardShape,
+  rememberedBoardShape,
+  useRepairBoard,
+  useRepairBoardEdits,
+  withEdits
+} from "./repair-board-data.js";
 import { TableExport } from "../../components/TableExport.jsx";
 import { preloadableLazy } from "../../lib/preloadable-lazy.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { InviteTeammateForm, SeatTags, SitesPicker } from "../../components/TeammateInvite.jsx";
 import { focusIfLost, focusRevealed, handOnFocus } from "../../lib/focus-revealed.js";
+import { settleForm } from "../../lib/settle-field.js";
 
 const NO_ITEMS = [];
 const { Component: BulkBar, preload: preloadBulkBar } = preloadableLazy(() => import("./BulkBar.jsx"));
@@ -182,9 +190,11 @@ export function TeamRepairBoard({ report }) {
   const seatLimit = board.data?.seatLimit ?? null;
   const overLimit = team.filter((member) => member.overLimit).length;
   const loadedIssues = board.data?.issues || NO_ITEMS;
+  const rowEdits = useRepairBoardEdits(report.id);
   const issues = useMemo(
-    () => withProblemStatus(sameSiteIssues(loadedIssues, report.url), report.repairProposals),
-    [loadedIssues, report.url, report.repairProposals]
+    () =>
+      withProblemStatus(sameSiteIssues(withEdits(loadedIssues, rowEdits.edits), report.url), report.repairProposals),
+    [loadedIssues, rowEdits.edits, report.url, report.repairProposals]
   );
   const reportCounts = useMemo(() => reportProblemCounts(report.findings), [report.findings]);
   const newLook = useNewLook();
@@ -203,6 +213,7 @@ export function TeamRepairBoard({ report }) {
     /** @type {{ id: string, role: string, all: boolean, hosts: string[] } | null} */ (null)
   );
   const [savingIssueId, setSavingIssueId] = useState("");
+  const [savingMember, setSavingMember] = useState(false);
   const [actingIssueId, setActingIssueId] = useState("");
   const [actionStatus, actionMessage, showResult] = useActionResult(newLook);
   const [selected, setSelected] = useState(() => new Set());
@@ -240,12 +251,12 @@ export function TeamRepairBoard({ report }) {
         ? board.error?.message || "The repair queue didn’t load. Reload the page to try again."
         : "");
 
-  function setIssues(update) {
+  function setIssues(next) {
     queryClient.setQueryData(
       boardKey,
       (/** @type {{ members: any[], issues: any[] }} */ current = { members: [], issues: [] }) => ({
         ...current,
-        issues: typeof update === "function" ? update(current.issues) : update
+        issues: next
       })
     );
   }
@@ -346,16 +357,10 @@ export function TeamRepairBoard({ report }) {
   async function onBulkDone(nextMessage, tone, undo = null) {
     if (tone === "success") {
       clearSelection();
-      await reloadBoard(nextMessage, undo);
+      await rowEdits.overwriting(() => reloadBoard(nextMessage, undo));
     } else {
       showResult("error", nextMessage);
     }
-  }
-
-  function updateIssue(issueId, patch) {
-    const nextPatch = { ...patch };
-    if (patch.status && !["fixed", "regressed"].includes(patch.status)) nextPatch.rerunStatus = "not_run";
-    setIssues((current) => current.map((issue) => (issue.issueId === issueId ? { ...issue, ...nextPatch } : issue)));
   }
 
   async function reloadBoard(nextMessage = "Repair board updated.", undo = null) {
@@ -372,7 +377,7 @@ export function TeamRepairBoard({ report }) {
     try {
       const { all, hosts, ...member } = draftMember;
       await createTeamMember({ ...member, hosts: hostsPayload({ all, hosts }) });
-      setDraftMember(NEW_MEMBER);
+      settleForm(setDraftMember, draftMember, NEW_MEMBER);
       await reloadBoard("Teammate added.");
     } catch (error) {
       showResult("error", error.message || "The teammate wasn’t added. Check the email and try again.");
@@ -388,12 +393,15 @@ export function TeamRepairBoard({ report }) {
     event.preventDefault();
     if (!editing) return;
     showResult("loading", "Saving teammate…");
+    setSavingMember(true);
     try {
       await updateTeamMember(editing.id, { role: editing.role, hosts: hostsPayload(editing) });
       setEditing(null);
       await reloadBoard("Teammate updated.");
     } catch (error) {
       showResult("error", error.message || "The teammate wasn’t updated. Try again.");
+    } finally {
+      setSavingMember(false);
     }
   }
 
@@ -435,6 +443,7 @@ export function TeamRepairBoard({ report }) {
       }
       await Promise.all(writes);
       await reloadBoard("Saved.");
+      rowEdits.saved(issue);
     } catch (error) {
       showResult("error", error.message || "That fix didn’t save. Try again.");
     } finally {
@@ -462,7 +471,7 @@ export function TeamRepairBoard({ report }) {
         actionType: actionTypeForMode(issue.actionMode),
         proposedChange: issue.proposedChange || ""
       });
-      await applyActionResult(payload, "Draft saved.");
+      await rowEdits.overwriting(() => applyActionResult(payload, "Draft saved."));
       showResult("success", "Draft saved for review.");
     } catch (error) {
       showResult("error", error.message || "The draft wasn’t created. Try again.");
@@ -479,7 +488,7 @@ export function TeamRepairBoard({ report }) {
     showResult("loading", pendingMessage);
     try {
       const payload = await updateRepairAction(report.id, issue.latestAction.id, patch);
-      await applyActionResult(payload, "Draft updated.");
+      await rowEdits.overwriting(() => applyActionResult(payload, "Draft updated."));
       showResult("success", successMessage);
     } catch (error) {
       showResult("error", error.message || "The draft wasn’t updated. Try again.");
@@ -616,12 +625,14 @@ export function TeamRepairBoard({ report }) {
                 ref={focusRevealed}
                 onChange={(event) => setEditing((current) => current && { ...current, role: event.target.value })}
                 value={editing.role}
+                {...busyControl(savingMember)}
               >
                 <option value="editor">Editor</option>
                 <option value="viewer">Viewer</option>
                 <option value="admin">Admin</option>
               </select>
               <SitesPicker
+                busy={savingMember}
                 id={`team-sites-${member.id}`}
                 onChange={(next) => setEditing((current) => current && { ...current, ...next })}
                 sites={sites}
@@ -895,7 +906,7 @@ export function TeamRepairBoard({ report }) {
                           aria-keyshortcuts="S"
                           data-shortcut-key="s"
                           onChange={(event) =>
-                            updateIssue(issue.issueId, { status: event.target.value || issue.status || "open" })
+                            rowEdits.edit(issue.issueId, { status: event.target.value || issue.status || "open" })
                           }
                           value={manualRepairQueueStatus(issue.status)}
                         >
@@ -908,7 +919,7 @@ export function TeamRepairBoard({ report }) {
                       <label>
                         Who fixes it
                         <select
-                          onChange={(event) => updateIssue(issue.issueId, { actionMode: event.target.value })}
+                          onChange={(event) => rowEdits.edit(issue.issueId, { actionMode: event.target.value })}
                           value={issue.actionMode || "self_serve"}
                         >
                           <option value="self_serve">Do it yourself</option>
@@ -924,7 +935,7 @@ export function TeamRepairBoard({ report }) {
                           <select
                             aria-keyshortcuts="A"
                             data-shortcut-key="a"
-                            onChange={(event) => updateIssue(issue.issueId, { assigneeEmail: event.target.value })}
+                            onChange={(event) => rowEdits.edit(issue.issueId, { assigneeEmail: event.target.value })}
                             value={issue.assigneeEmail || ""}
                           >
                             <option value="">Unassigned</option>
@@ -940,7 +951,7 @@ export function TeamRepairBoard({ report }) {
                         <label>
                           Due
                           <input
-                            onChange={(event) => updateIssue(issue.issueId, { dueOn: event.target.value })}
+                            onChange={(event) => rowEdits.edit(issue.issueId, { dueOn: event.target.value })}
                             type="date"
                             value={issue.dueOn || ""}
                           />
@@ -950,7 +961,9 @@ export function TeamRepairBoard({ report }) {
                         <label>
                           Rerun report ID
                           <input
-                            onChange={(event) => updateIssue(issue.issueId, { lastRerunReportId: event.target.value })}
+                            onChange={(event) =>
+                              rowEdits.edit(issue.issueId, { lastRerunReportId: event.target.value })
+                            }
                             placeholder="Paste rerun report ID"
                             value={issue.lastRerunReportId || ""}
                           />
@@ -960,7 +973,7 @@ export function TeamRepairBoard({ report }) {
                         <label>
                           Note
                           <textarea
-                            onChange={(event) => updateIssue(issue.issueId, { note: event.target.value })}
+                            onChange={(event) => rowEdits.edit(issue.issueId, { note: event.target.value })}
                             placeholder="Note for your team"
                             value={issue.note || ""}
                           />

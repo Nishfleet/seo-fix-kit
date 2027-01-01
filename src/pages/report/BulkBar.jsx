@@ -297,11 +297,11 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
           <span>Assign</span>
           <select
             aria-describedby={teamNote}
-            {...busyControl(Boolean(busy) || !teamCount)}
             onChange={(event) =>
               bulk("assign", { assigneeEmail: event.target.value === "none" ? "" : event.target.value })
             }
             value=""
+            {...busyControl(Boolean(busy) || !teamCount)}
           >
             <option disabled value="">
               {fewer(teamCount) ? `Assign ${teamCount} to…` : "Assign to…"}
@@ -316,7 +316,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
         </label>
         <label className="bulk-bar-field">
           <span>Status</span>
-          <select {...busyControl(Boolean(busy))} onChange={(event) => changeStatus(event.target.value)} value="">
+          <select onChange={(event) => changeStatus(event.target.value)} value="" {...busyControl(Boolean(busy))}>
             <option disabled value="">
               Set status…
             </option>
@@ -332,7 +332,6 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
               aria-describedby={[dueError ? dueErrorId : "", teamNote || ""].filter(Boolean).join(" ") || undefined}
               aria-invalid={dueError ? true : undefined}
               aria-label="Due date"
-              {...busyControl(Boolean(busy) || !teamCount)}
               max={dueRange.max}
               min={dueRange.min}
               onChange={(event) => {
@@ -342,6 +341,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
               ref={dueRef}
               type="date"
               value={dueDraft}
+              {...busyControl(Boolean(busy) || !teamCount)}
             />
           </label>
           <BusyButton
@@ -367,7 +367,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
         {phone && connected.length > 0 && (
           <label className="bulk-bar-field">
             <span>Send to</span>
-            <select {...busyControl(Boolean(busy))} onChange={(event) => sendTo(event.target.value)} value="">
+            <select onChange={(event) => sendTo(event.target.value)} value="" {...busyControl(Boolean(busy))}>
               <option disabled value="">
                 Send to…
               </option>

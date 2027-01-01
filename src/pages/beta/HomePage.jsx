@@ -12,6 +12,7 @@ import { Sparkline } from "../../components/Sparkline.jsx";
 import { newLookOn, useNewLook } from "../../lib/new-look.js";
 import { fetchWorkspaces } from "../../lib/requests.js";
 import ProposalFollowUps from "./ProposalFollowUps.jsx";
+import { LoadingAuditState } from "../../components/AuditStates.jsx";
 
 const loadHomeNew = () => import("./HomeNew.jsx").then((module) => ({ default: module.HomeNew }));
 if (newLookOn()) loadHomeNew();
@@ -309,7 +310,7 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
 
   if (newLook) {
     return (
-      <Suspense fallback={<div aria-busy="true" className="app-page" />}>
+      <Suspense fallback={<LoadingAuditState page message="Loading Home…" />}>
         <HomeNew
           accountData={accountData}
           auditPanel={auditPanel}

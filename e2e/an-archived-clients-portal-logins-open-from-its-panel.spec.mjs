@@ -19,7 +19,7 @@ for (const look of ["new", "current"])
     expect(archived.ok()).toBe(true);
 
     await page.goto("/beta/agency");
-    await page.getByRole("button", { name: "1 archived. See them" }).click();
+    await page.getByRole("button", { name: look === "new" ? "See archived clients" : "1 archived. See them" }).click();
     await page
       .getByRole("button", { name: /oldco\.example/ })
       .first()

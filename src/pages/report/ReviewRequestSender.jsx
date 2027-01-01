@@ -14,6 +14,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { settleText } from "../../lib/settle-field.js";
 
 const MAILBOX_LABELS = { google: "Gmail", microsoft: "Outlook" };
 const STATUS_LABELS = {
@@ -167,7 +168,7 @@ export default function ReviewRequestSender({ reportId, subject, email, sms, des
         tone: "success",
         text: `${formatCount(queued)} ${queued === 1 ? "request is" : "requests are"} on the way.${left.length ? ` Skipped: ${left.join(", ")}.` : ""}`
       });
-      setCustomers("");
+      settleText(setCustomers, customers);
       onData(payload);
     } catch (failure) {
       setNote({ tone: "error", text: failure.message });

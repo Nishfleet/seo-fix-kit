@@ -37,13 +37,13 @@ export default function BusinessSizeQuestion({ siteUrl }) {
     <div className="business-size-question">
       <label htmlFor={`business-size-${host}`}>How big is the business behind {host}?</label>
       <select
-        {...busyControl(save.isPending)}
         id={`business-size-${host}`}
         onChange={(event) => {
           setChoice(event.target.value);
           save.mutate(event.target.value);
         }}
         value={value}
+        {...busyControl(save.isPending)}
       >
         <option value="">Choose one</option>
         {Object.entries(sizes).map(([key, label]) => (

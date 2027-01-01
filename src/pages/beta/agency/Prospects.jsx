@@ -19,6 +19,7 @@ import { Revealed } from "../../../components/Revealed.jsx";
 import { focusIfLost } from "../../../lib/focus-revealed.js";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 import { forCount } from "../../../../shared/for-count.js";
+import { settleText } from "../../../lib/settle-field.js";
 
 function LeadFinder({ onUse, quiet = false }) {
   const [category, setCategory] = useState(LEAD_CATEGORIES[0].key);
@@ -147,9 +148,9 @@ export function ProspectsTab() {
   const [list, setList] = useState("");
   const checks = useFieldErrors();
   const start = useMutation({
-    mutationFn: () => send("POST", "/api/agency/prospects", { list }),
-    onSuccess: (data) => {
-      setList("");
+    mutationFn: (/** @type {string} */ sites) => send("POST", "/api/agency/prospects", { list: sites }),
+    onSuccess: (data, sent) => {
+      settleText(setList, sent);
       queryClient.setQueryData(KEYS.prospects, data);
     }
   });
@@ -177,7 +178,7 @@ export function ProspectsTab() {
           onSubmit={checks.guard(
             (event) => {
               event.preventDefault();
-              start.mutate();
+              start.mutate(list);
             },
             () => start.reset()
           )}
@@ -281,9 +282,9 @@ export function ProspectsNew({ ghost = false }) {
   const [list, setList] = useState("");
   const checks = useFieldErrors();
   const start = useMutation({
-    mutationFn: () => send("POST", "/api/agency/prospects", { list }),
-    onSuccess: (data) => {
-      setList("");
+    mutationFn: (/** @type {string} */ sites) => send("POST", "/api/agency/prospects", { list: sites }),
+    onSuccess: (data, sent) => {
+      settleText(setList, sent);
       setChecking(false);
       queryClient.setQueryData(KEYS.prospects, data);
     },
@@ -459,7 +460,7 @@ export function ProspectsNew({ ghost = false }) {
             onSubmit={checks.guard(
               (event) => {
                 event.preventDefault();
-                start.mutate();
+                start.mutate(list);
               },
               () => start.reset()
             )}

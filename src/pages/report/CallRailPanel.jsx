@@ -7,9 +7,11 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { callRailReportQuery } from "./report-view-queries.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { settleForm } from "../../lib/settle-field.js";
 
 async function call(path, init) {
   const { ok, payload } = await apiRequest(path, init);
@@ -34,7 +36,7 @@ function ConnectCallRail({ onSaved }) {
     try {
       const result = await call("/api/callrail/check", { method: "POST", body: next });
       setChoices(result);
-      setForm({ ...next, accountId: result.accountId || next.accountId });
+      settleForm(setForm, next, { accountId: result.accountId || next.accountId });
     } catch (failure) {
       setError(failure.message);
     }
@@ -77,9 +79,14 @@ function ConnectCallRail({ onSaved }) {
             Account
             <select
               {...checks.fieldProps(accountId, "Account")}
-              onChange={(event) => check({ ...form, accountId: event.target.value, companyId: "" })}
+              onChange={(event) => {
+                const picked = { ...form, accountId: event.target.value, companyId: "" };
+                setForm(picked);
+                check(picked);
+              }}
               required
               value={form.accountId}
+              {...busyControl(busy)}
             >
               <option value="">Pick an account</option>
               {choices.accounts.map((account) => (

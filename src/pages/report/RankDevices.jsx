@@ -65,12 +65,12 @@ export default function RankDevices({ reportId, current }) {
       <label className="rank-market">
         Search country
         <select
-          {...busyControl(state.status === "saving")}
           onChange={(event) => {
             setSuggestions([]);
             save({ market: event.target.value === settings.domainMarket ? "" : event.target.value });
           }}
           value={settings.market}
+          {...busyControl(state.status === "saving")}
         >
           {COUNTRY_OPTIONS.map(([code, name]) => (
             <option key={code} value={code}>
@@ -156,12 +156,12 @@ export default function RankDevices({ reportId, current }) {
             <input
               autoComplete="off"
               {...checks.fieldProps(`rank-place-${reportId}`, "City or ZIP code")}
-              {...busyControl(!settings.enginesReady || state.status === "saving")}
               onChange={(event) => setPlaceText(event.target.value)}
               placeholder="Leeds or 10001"
               required
               type="text"
               value={placeText}
+              {...busyControl(!settings.enginesReady || state.status === "saving")}
             />
             <BusyButton
               className="app-button-secondary"

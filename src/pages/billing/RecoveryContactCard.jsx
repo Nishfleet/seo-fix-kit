@@ -41,14 +41,14 @@ export default function RecoveryContactCard({ ghost = false }) {
   const failed = (error) => setNotice({ tone: "error", text: error.message });
   const invite = useMutation({
     mutationFn: saveRecoveryContact,
-    onSuccess: (data) => {
+    onSuccess: (data, request) => {
       if (data.step === "code") {
         setCodeFor(String(data.contactEmail || ""));
         setNotice({ tone: "success", text: data.message });
         return;
       }
-      setEmail("");
-      setCode("");
+      setEmail((current) => (current.trim() === request.email ? "" : current));
+      setCode((current) => (current.trim() === (request.code || "") ? "" : current));
       setCodeFor("");
       settle(data, data.message);
     },

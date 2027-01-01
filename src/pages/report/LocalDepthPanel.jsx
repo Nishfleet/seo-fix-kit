@@ -17,6 +17,7 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 import { LISTING_STATES, blocksPublishing, isListingProblem } from "../../../shared/gbp-status.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { forCount } from "../../../shared/for-count.js";
+import { settleForm } from "../../lib/settle-field.js";
 
 const ReviewSources = lazy(() => import("./ReviewSources.jsx"));
 
@@ -296,10 +297,7 @@ function ReviewReplies({ reportId, standalone = false }) {
     setFailure("");
     try {
       const payload = await draftReviewReplies(reportId, reviews);
-      setDrafts((current) => ({
-        ...current,
-        ...Object.fromEntries(payload.replies.map((row) => [row.id, row.reply]))
-      }));
+      settleForm(setDrafts, drafts, Object.fromEntries(payload.replies.map((row) => [row.id, row.reply])));
     } catch (error) {
       setFailure(error.message);
     }

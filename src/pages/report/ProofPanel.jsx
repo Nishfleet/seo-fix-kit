@@ -10,6 +10,7 @@ import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { proofQuery } from "./report-view-queries.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
@@ -141,6 +142,7 @@ function GoalForm({ reportId, onSaved }) {
       saveGoal(reportId, { metric, target: Number(target) || 0, by: day || null }),
     onSuccess: onSaved
   });
+  const held = busyControl(save.isPending);
   return (
     <form
       {...checks.formProps}
@@ -155,7 +157,7 @@ function GoalForm({ reportId, onSaved }) {
       })}
     >
       <label htmlFor="goal-metric">Goal</label>
-      <select id="goal-metric" onChange={(event) => setMetric(event.target.value)} value={metric}>
+      <select id="goal-metric" onChange={(event) => setMetric(event.target.value)} value={metric} {...held}>
         {Object.entries(GOAL_LABELS).map(([value, label]) => (
           <option key={value} value={value}>
             {label}
@@ -171,6 +173,7 @@ function GoalForm({ reportId, onSaved }) {
         required
         type="number"
         value={target}
+        {...held}
       />
       {checks.errorFor("goal-target")}
       <label htmlFor="goal-by">By (optional)</label>
@@ -191,6 +194,7 @@ function GoalForm({ reportId, onSaved }) {
         placeholder={exampleDay()}
         type="text"
         value={by}
+        {...held}
       />
       {badDate && (
         <p className="cms-note cms-error" id="goal-by-error" role="alert">

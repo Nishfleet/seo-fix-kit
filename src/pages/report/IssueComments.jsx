@@ -10,6 +10,7 @@ import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { addComment, deleteComment, loadComments } from "../../lib/requests.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { settleField, settleText } from "../../lib/settle-field.js";
 
 const NONE = [];
 const MENTION_DRAFT = /(^|[\s(])@([^\s@]*)$/u;
@@ -104,8 +105,9 @@ export default function IssueComments({ reportId, issueId }) {
         ...current,
         comments: payload.comments
       }));
-      setDraft("");
-      setClientCanSee(false);
+      settleText(setDraft, draft);
+      settleField(setClientCanSee, clientCanSee, false);
+      setMention(null);
     } catch (failure) {
       setError(failure.message || "Your comment wasn’t posted. Try again.");
     } finally {

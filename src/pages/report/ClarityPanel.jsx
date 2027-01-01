@@ -10,6 +10,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { settleField } from "../../lib/settle-field.js";
 
 const base = (reportId) => `/api/reports/${encodeURIComponent(reportId)}/clarity`;
 
@@ -34,7 +35,7 @@ function ConnectClarity({ reportId, onSaved, reconnect }) {
     setError("");
     try {
       const result = await call(base(reportId), { method: "POST", body: { token } });
-      setToken("");
+      settleField(setToken, token, "");
       onSaved(result.warning || "");
     } catch (failure) {
       setError(failure.message);

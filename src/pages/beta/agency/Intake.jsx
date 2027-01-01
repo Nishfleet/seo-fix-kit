@@ -60,9 +60,9 @@ export function AccessChecklist({ host, items }) {
             </span>
             <select
               aria-label={`${row.label} access`}
-              {...busyControl(save.isPending)}
               onChange={(event) => save.mutate({ item: row.item, status: event.target.value })}
               value={row.status}
+              {...busyControl(save.isPending)}
             >
               {ACCESS_STATUS.map(([value, label]) => (
                 <option key={value} value={value}>

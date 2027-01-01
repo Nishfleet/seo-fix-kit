@@ -15,6 +15,7 @@ import BriefCustomise from "./BriefCustomise.jsx";
 import { useBriefCustomise } from "./useBriefCustomise.js";
 import { BRIEF_PLANNED_EVENT } from "./PlanBriefButton.jsx";
 import { DraftConflict, DraftVersions } from "./DraftVersions.jsx";
+import { draftCopy, saveInTurn } from "../../lib/draft-copy.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
 import { forCount } from "../../../shared/for-count.js";
@@ -240,9 +241,9 @@ function YourBriefs({ briefs, openId, busy, onOpen, onStatus, onShare, onRevoke,
               <td>
                 <select
                   aria-label={`Status of ${entry.keyword}`}
-                  {...busyControl(busy)}
                   onChange={(event) => onStatus(entry, event.target.value)}
                   value={entry.status}
+                  {...busyControl(busy)}
                 >
                   {Object.entries(STATUS_LABELS).map(([value, label]) => (
                     <option key={value} value={value}>
@@ -287,9 +288,7 @@ export default function ContentEditor({ reportId, serpAvailable }) {
   const [saved, setSaved] = useState({ status: "idle", at: "" });
   const plannedId = useRef("");
   const [openPlanned, setOpenPlanned] = useState("");
-  const lastSaved = useRef("");
-  const serverAt = useRef(null);
-  const keepPrevious = useRef(false);
+  const copy = useRef(draftCopy(null));
   const [conflict, setConflict] = useState(null);
   const deferred = useDeferredValue(draft);
   const score = useMemo(() => (brief ? scoreDraft(brief.benchmark, deferred) : null), [brief, deferred]);
@@ -330,40 +329,37 @@ export default function ContentEditor({ reportId, serpAvailable }) {
         return;
       }
     }, 400);
-    const blank = !draft.title && !draft.body && !lastSaved.current;
-    if (text === lastSaved.current || blank || conflict) return () => clearTimeout(cache);
-    const save = setTimeout(async () => {
+    const opened = copy.current;
+    const blank = !draft.title && !draft.body && !opened.sent;
+    if (text === opened.sent || blank || conflict) return () => clearTimeout(cache);
+    const save = setTimeout(() => {
       setSaved({ status: "saving", at: "" });
-      const body = {
-        ...draft,
-        baseUpdatedAt: serverAt.current,
-        ...(keepPrevious.current ? { keepPrevious: true } : {})
-      };
-      const { ok, status, payload } = await apiRequest(`${base}/${brief.id}/draft`, { method: "PUT", body });
-      if (status === 409 && payload.draft) {
-        setConflict(payload.draft);
-        setSaved({ status: "idle", at: "" });
-        return;
-      }
-      if (!ok || !payload.ok) {
-        setSaved({ status: "error", at: "" });
-        return;
-      }
-      lastSaved.current = text;
-      keepPrevious.current = false;
-      if (payload.updatedAt) serverAt.current = payload.updatedAt;
-      if (payload.stored === false) {
-        setSaved({ status: "idle", at: "" });
-        return;
-      }
-      setSaved({ status: "saved", at: payload.updatedAt });
-      setBriefs((list) =>
-        list.map((entry) =>
-          entry.id === brief.id
-            ? { ...entry, score: payload.score, status: payload.status, updatedAt: payload.updatedAt }
-            : entry
-        )
-      );
+      const put = (body) => apiRequest(`${base}/${brief.id}/draft`, { method: "PUT", body });
+      saveInTurn(opened, draft, put, ({ ok, status, payload }, latest) => {
+        const shown = copy.current === opened;
+        if (status === 409 && payload.draft) {
+          if (!shown) return;
+          setConflict(payload.draft);
+          setSaved({ status: "idle", at: "" });
+          return;
+        }
+        if (!ok || !payload.ok) {
+          if (shown && latest) setSaved({ status: "error", at: "" });
+          return;
+        }
+        if (payload.stored === false) {
+          if (shown && latest) setSaved({ status: "idle", at: "" });
+          return;
+        }
+        if (shown && latest) setSaved({ status: "saved", at: payload.updatedAt });
+        setBriefs((list) =>
+          list.map((entry) =>
+            entry.id === brief.id
+              ? { ...entry, score: payload.score, status: payload.status, updatedAt: payload.updatedAt }
+              : entry
+          )
+        );
+      });
     }, SAVE_DELAY_MS);
     return () => {
       clearTimeout(cache);
@@ -373,33 +369,29 @@ export default function ContentEditor({ reportId, serpAvailable }) {
 
   function takeTheirs() {
     const theirs = { title: conflict.title || "", body: conflict.body || "" };
-    serverAt.current = conflict.updatedAt;
-    lastSaved.current = JSON.stringify(theirs);
+    Object.assign(copy.current, { at: conflict.updatedAt, sent: JSON.stringify(theirs), stopped: false });
     setDraft(theirs);
     setConflict(null);
     setSaved({ status: "saved", at: conflict.updatedAt });
   }
 
   function keepMine() {
-    serverAt.current = conflict.updatedAt;
-    keepPrevious.current = true;
-    lastSaved.current = "";
+    Object.assign(copy.current, { at: conflict.updatedAt, sent: "", keepPrevious: true, stopped: false });
     setConflict(null);
   }
 
   function restoreVersion(version) {
-    keepPrevious.current = true;
+    copy.current.keepPrevious = true;
     setDraft({ title: version.title || "", body: version.body || "" });
   }
 
-  function showBrief(next, serverDraft) {
+  function showBrief(next, serverDraft, sent) {
     const picked = pickDraft(next.id, serverDraft);
-    lastSaved.current = serverDraft ? JSON.stringify({ title: serverDraft.title, body: serverDraft.body }) : "";
-    serverAt.current = serverDraft?.updatedAt ?? null;
-    keepPrevious.current = false;
+    copy.current = draftCopy(serverDraft, serverDraft && { title: serverDraft.title, body: serverDraft.body });
     setConflict(null);
     setBrief(next);
-    setDraft({ title: picked.title || "", body: picked.body || "" });
+    const opened = { title: picked.title || "", body: picked.body || "" };
+    setDraft((current) => (sent && current !== sent ? current : opened));
     setSaved({ status: serverDraft ? "saved" : "idle", at: serverDraft?.updatedAt || "" });
   }
 
@@ -421,7 +413,7 @@ export default function ContentEditor({ reportId, serpAvailable }) {
     }
     plannedId.current = "";
     setOpenPlanned("");
-    showBrief(payload.brief, payload.draft || null);
+    showBrief(payload.brief, payload.draft || null, replaces ? draft : undefined);
     setState({ status: "idle", error: "" });
     loadBriefs();
   }
@@ -462,13 +454,11 @@ export default function ContentEditor({ reportId, serpAvailable }) {
   async function change(path, init, fallback) {
     setListBusy(true);
     const { ok, payload } = await apiRequest(path, init);
+    const saved = ok && payload.ok;
+    if (saved) await loadBriefs();
+    else setState({ status: "error", error: apiErrorMessage(payload, fallback) });
     setListBusy(false);
-    if (!ok || !payload.ok) {
-      setState({ status: "error", error: apiErrorMessage(payload, fallback) });
-      return false;
-    }
-    loadBriefs();
-    return true;
+    return saved;
   }
 
   const onStatus = (entry, status) =>

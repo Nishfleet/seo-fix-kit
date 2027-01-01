@@ -6,6 +6,7 @@ import { createSavedView, deleteSavedView, fetchSavedViews } from "../../lib/req
 import { toast } from "../../lib/toast.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { focusIfLost, handOnFocus } from "../../lib/focus-revealed.js";
 
@@ -75,6 +76,7 @@ export function SavedViews({ scope, filters, onApply }) {
   const team = list.filter((view) => view.shared);
   const canSave = !filtersAreDefault(scope, filters) && !active;
 
+  const held = busyControl(save.isPending);
   return (
     <div className="saved-views">
       {list.length > 0 && (
@@ -159,6 +161,7 @@ export function SavedViews({ scope, filters, onApply }) {
             ref={nameRef}
             required
             value={draft.name}
+            {...held}
           />
           {checks.errorFor(`${id}-name`)}
           <label className="saved-views-share">
@@ -166,6 +169,7 @@ export function SavedViews({ scope, filters, onApply }) {
               checked={draft.shared}
               onChange={(event) => setDraft({ ...draft, shared: event.target.checked })}
               type="checkbox"
+              {...held}
             />
             Share with the team
           </label>

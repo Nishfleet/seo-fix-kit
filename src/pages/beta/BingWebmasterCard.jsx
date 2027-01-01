@@ -8,6 +8,7 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
+import { settleField } from "../../lib/settle-field.js";
 
 export function BingWebmasterCard() {
   const queryClient = useQueryClient();
@@ -17,9 +18,9 @@ export function BingWebmasterCard() {
   const checks = useFieldErrors();
   const [savedSites, setSavedSites] = useState(null);
   const save = useMutation({
-    mutationFn: saveBingWebmasterKey,
-    onSuccess: (payload) => {
-      setApiKey("");
+    mutationFn: (/** @type {string} */ value) => saveBingWebmasterKey(value.trim()),
+    onSuccess: (payload, sent) => {
+      settleField(setApiKey, sent, "");
       setSavedSites(payload.sites || []);
       refresh();
     },
@@ -92,7 +93,7 @@ export function BingWebmasterCard() {
           {...checks.formProps}
           onSubmit={checks.guard((event) => {
             event.preventDefault();
-            save.mutate(apiKey.trim());
+            save.mutate(apiKey);
           })}
         >
           <label htmlFor="bing-api-key">Bing Webmaster API key</label>

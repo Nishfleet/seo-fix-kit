@@ -9,6 +9,8 @@ import { toast } from "../../lib/toast.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { LoadingAuditState } from "../../components/AuditStates.jsx";
+import { sitesList } from "../../lib/list-pages.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
@@ -56,7 +58,7 @@ const SiteReportsNew = lazy(() => loadSitesNew().then((module) => ({ default: mo
 const SiteTableLoading = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteTableLoading })));
 const SitePagesNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitePagesNew })));
 const SiteNoAuditNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteNoAuditNew })));
-const SitesListNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitesListNew })));
+const SitesListNew = sitesList.Component;
 const SiteOverviewNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteOverviewNew })));
 const StaleNoticeNew = lazy(() => loadSitesNew().then((module) => ({ default: module.StaleNotice })));
 const CrawlMap = lazy(() => import("./CrawlMap.jsx").then((module) => ({ default: module.CrawlMap })));
@@ -237,7 +239,15 @@ function SitesList(props) {
   );
   if (newLook) {
     return (
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <LoadingAuditState
+            page
+            message="Loading your sites…"
+            shape={{ shape: "table", title: "Sites", described: true }}
+          />
+        }
+      >
         <SitesListNew
           accounts={
             <details className="sites-accounts" open={accountsOpen || undefined}>
@@ -459,7 +469,7 @@ function SiteOverview({ entry, onRunAudit }) {
     const pagesNow = pagesOf(latest.data);
     const pagesBefore = previous.data ? pagesOf(previous.data) : [];
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<SkeletonRows rows={3} label="Loading this site" />}>
         <SiteOverviewNew
           latestPath={latestPath}
           mapPages={pagesNow}
@@ -618,7 +628,7 @@ function SitePages({ entry }) {
   }
   if (newLook) {
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<SkeletonRows rows={4} label="Loading pages" />}>
         <SitePagesNew latestPath={latestPath} pages={pages} />
       </Suspense>
     );
@@ -952,7 +962,7 @@ function SitePage({ host, ...props }) {
               ))}
             {current === "reports" &&
               (newLook ? (
-                <Suspense fallback={null}>
+                <Suspense fallback={<SkeletonRows rows={3} label="Loading this site’s reports" />}>
                   <SiteReportsNew reports={siteReports} />
                 </Suspense>
               ) : (
@@ -960,14 +970,14 @@ function SitePage({ host, ...props }) {
               ))}
             {current === "pages" &&
               (noAudit ? (
-                <Suspense fallback={null}>
+                <Suspense fallback={<SkeletonRows rows={3} label="Loading pages" />}>
                   <SiteNoAuditNew onRunAudit={runAudit} />
                 </Suspense>
               ) : (
                 <SitePages entry={entry} />
               ))}
             {current === "connections" && (
-              <Suspense fallback={null}>
+              <Suspense fallback={<SkeletonRows rows={3} label="Loading connections" />}>
                 <SiteConnections entry={entry} reportId={reportIdOf(entry.progress?.reportPath)} />
               </Suspense>
             )}
