@@ -161,9 +161,11 @@ test.describe("reading pages on a wide screen", () => {
     await page.goto("/changelog?look=new");
     const week = page.locator("main .changelog-week").first();
     const date = await week.locator("> h2").boundingBox();
-    const list = await week.locator("> ul").boundingBox();
+    const list = await week.locator("> h3").first().boundingBox();
     expect(list.x).toBeGreaterThan(date.x + date.width);
     expect(Math.abs(list.y - date.y)).toBeLessThan(24);
+    const changes = await week.locator("> ul").first().boundingBox();
+    expect(changes.y - (list.y + list.height)).toBeLessThan(24);
   });
 
   test("every entry in the legal pages' contents list fits on one line", async ({ page }) => {

@@ -52,7 +52,7 @@ const SERVED_PAGES = {
   "/terms": [/<div class="legal-body">/, /<a href="#refunds">/],
   "/dpa": [/<p class="eyebrow">Legal<\/p>/, /<p class="byline">Last updated:/],
   "/status": [/>Checked \d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d UTC</],
-  "/changelog": [/<ul class="week-top" id="\d{4}-\d{2}-\d{2}">/],
+  "/changelog": [/<h3 id="\d{4}-\d{2}-\d{2}"><time datetime="[\d-]+">[^<]+<\/time><\/h3>\s*<ul class="week-top">/],
   "/about": [/<section class="about-proof" aria-label="Our first repair">/],
   "/methodology": [/<dl class="check-groups">/, /<div class="loop-map" aria-hidden="true">/, /<p class="ai-lede">/],
   "/blog": [/<li class="post-row row-link"><time datetime="/, /<\/span> <p class="post-read">\d+ min read<\/p><\/li>/],
@@ -360,15 +360,15 @@ test("the Shopify page charts the eight most common problems from the counts it 
 
 test("a CSV template preview shows its first rows as a table and names the columns left to fill in", async () => {
   const html = await preview("/templates/technical-seo-checklist");
-  const table = html.match(/<table class="csv-table" data-trimmed="1">([\s\S]*?)<\/table>/)?.[1] || "";
+  const table = html.match(/<table class="csv-table" data-trimmed="1" data-grouped>([\s\S]*?)<\/table>/)?.[1] || "";
   assert.match(
     table,
     /^<thead><tr><th scope="col">Area<\/th><th scope="col">Check<\/th><th scope="col">Status<\/th><\/tr><\/thead>/
   );
-  assert.equal((table.match(/<tr>/g) || []).length, 13);
+  assert.equal((table.match(/<tr[ >]/g) || []).length, 13);
   assert.match(
     html,
-    /<p class="csv-note">First 12 of \d+ rows\. The download has all of them\. Blank columns to fill in: Owner, Notes\.<\/p>/
+    /<p class="csv-note">First 12 of \d+ rows\. The download has all of them\. Blank columns to fill in: Owner, Notes\. <span class="csv-shared">Every row starts with Status: Not started\.<\/span><\/p>/
   );
   const markdown = await preview("/templates/seo-audit-report");
   assert.doesNotMatch(markdown, /csv-table/);

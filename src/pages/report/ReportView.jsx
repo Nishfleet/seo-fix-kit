@@ -18,7 +18,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
-import { focusArrival, focusInPlace } from "../../lib/focus-in-place.js";
+import { focusArrival, focusInPlace, handBackToRow } from "../../lib/focus-in-place.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
@@ -1431,11 +1431,7 @@ function ReportPage({
                     onClose={() => {
                       const current = openGroup.finding;
                       setWantedProblem((wanted) => (linkedProblem(issues, wanted) === openGroup.key ? "" : wanted));
-                      window.requestAnimationFrame(() =>
-                        /** @type {HTMLElement | null} */ (
-                          document.querySelector(`#${CSS.escape(findingAnchor(current))} .finding-row-button`)
-                        )?.focus()
-                      );
+                      handBackToRow(`#${CSS.escape(findingAnchor(current))} .finding-row-button`);
                     }}
                     title={openProps.title}
                   >
