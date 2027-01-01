@@ -1,3 +1,5 @@
+import { searchTerm } from "../../shared/quoted-value.js";
+
 /** @typedef {{ title: string, path: string, words: string }} HelpEntry */
 
 export const POPULAR = [
@@ -51,7 +53,7 @@ const folded = (text) =>
  * that starts with the query, then one that holds every word, ranks first
  */
 export function matchHelpDocs(query, entries) {
-  const phrase = folded(query.trim());
+  const phrase = folded(searchTerm(query));
   const words = phrase.split(/\s+/).filter(Boolean);
   if (!words.length) return POPULAR;
   const rank = (entry) => {

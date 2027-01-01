@@ -1,4 +1,5 @@
 import { normalizeKeyword } from "./keyword-volume.js";
+import { searchTerm } from "./quoted-value.js";
 
 /** @typedef {{ keyword?: unknown, monthly?: unknown, difficulty?: unknown, cpc?: unknown, position?: unknown,
  *   yourPosition?: unknown, searchConsole?: { impressions?: unknown } | null, intent?: unknown, tracked?: unknown }} KeywordRow */
@@ -19,7 +20,7 @@ const words = (value) =>
   String(value || "")
     .toLowerCase()
     .split(/[,\n]+/)
-    .map((word) => word.trim())
+    .map(searchTerm)
     .filter(Boolean);
 
 /** @param {unknown} value */

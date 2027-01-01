@@ -14,6 +14,7 @@ import { shortDate } from "../lib/look-date.js";
 import { fillAuditUrl } from "../lib/audit-prefill.js";
 import "./command-menu-new.css";
 import { useRestoreFocus } from "../lib/use-restore-focus.js";
+import { searchTerm } from "../../shared/quoted-value.js";
 
 const RECENT_KEY = "seofixkit-jump-recent";
 
@@ -216,7 +217,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
   const [recent] = useState(readRecent);
   const [typed, setTyped] = useState("");
   useEffect(() => {
-    const timer = window.setTimeout(() => setTyped(query.trim().toLowerCase()), 150);
+    const timer = window.setTimeout(() => setTyped(searchTerm(query).toLowerCase()), 150);
     return () => window.clearTimeout(timer);
   }, [query]);
   const pageSearch = useQuery({
@@ -226,7 +227,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
     retry: false,
     staleTime: 60_000
   });
-  const pages = look && typed && typed === query.trim().toLowerCase() ? pageSearch.data?.pages : undefined;
+  const pages = look && typed && typed === searchTerm(query).toLowerCase() ? pageSearch.data?.pages : undefined;
   const groups = useMemo(
     () => (look ? groupJumpResults(all, query, recent, pages) : []),
     [look, all, query, recent, pages]

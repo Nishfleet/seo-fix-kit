@@ -3889,10 +3889,6 @@
   transform: translateY(-50%);
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-code .code-block.is-clipped {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
-}
-
 :root[data-look="new"]
   body[data-site-header]
   main
@@ -8841,28 +8837,9 @@
   outline: none;
 }
 
-/* The one edge fade for every row that scrolls sideways: the preview script marks which ends still hide something
-   (data-more), and only those fade, so a cut label reads as "more this way". */
-:root[data-look="new"]
-  body[data-site-header]
-  main
-  :is(.demo-tablist, .group-chips, .help-sections ul, .tool-index ol)[data-more] {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 var(--strip-fade-start, 0px),
-    #000 calc(100% - var(--strip-fade-end, 0px)),
-    transparent
-  );
+/* A row that scrolls sideways keeps a focused or targeted item clear of its faded ends. */
+:root[data-look="new"] body[data-site-header] main :is(.demo-tablist, .group-chips, .help-sections ul, .tool-index ol) {
   scroll-padding-inline: 24px 32px;
-}
-
-:root[data-look="new"] body[data-site-header] main [data-more~="start"] {
-  --strip-fade-start: 24px;
-}
-
-:root[data-look="new"] body[data-site-header] main [data-more~="end"] {
-  --strip-fade-end: 32px;
 }
 
 /* A list item split into paragraphs keeps the list item's colour, so every bullet in a document reads the same. */
