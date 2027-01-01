@@ -5687,8 +5687,13 @@
   :root[data-look="new"] body[data-site-header] main .changelog-week > h2 {
     font-size: 20px;
     grid-column: 1;
+    grid-row: 1 / span 2;
     line-height: 1.35;
     margin: 4px 0 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .changelog-week > h2 + h3 {
+    margin-top: 8px;
   }
 
   :root[data-look="new"] body[data-site-header] main .changelog-week > :not(h2) {
@@ -7530,15 +7535,29 @@
 }
 
 :root[data-look="new"] body[data-site-header] main .nl-end-row {
+  align-items: flex-start;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-:root[data-look="new"] body[data-site-header] main .nl-end-row .field {
-  background: var(--surface-card);
+/* The address and its error are one column, so the error sits under the field wherever the button lands. */
+:root[data-look="new"] body[data-site-header] main .nl-end-field {
+  display: grid;
   flex: 1 1 220px;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-field .field {
+  background: var(--surface-card);
+  min-width: 0;
+  width: 100%;
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-field .field-error {
+  margin: 0;
 }
 
 :root[data-look="new"] body[data-site-header] main .nl-end-alt {
@@ -8892,5 +8911,81 @@
 
   :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band > p:first-of-type {
     margin-top: 0;
+  }
+}
+
+/* The whole feature card opens its page: its title link, the only link in it, covers the card. */
+:root[data-look="new"] body[data-site-header] main .feature-list > li {
+  position: relative;
+}
+
+:root[data-look="new"] body[data-site-header] main .feature-list h2 > a::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+:root[data-look="new"] body[data-site-header] main .changelog-week h3[id] {
+  scroll-margin-top: calc(var(--header-height) + 16px);
+}
+
+/* Account recovery: labels and spacing as on the other public forms, each label close to its own field. */
+:root[data-look="new"] body[data-site-header] main .stacked-form {
+  gap: 6px;
+}
+
+:root[data-look="new"] body[data-site-header] main .stacked-form label {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body[data-site-header] main .stacked-form > .field ~ :is(label, button) {
+  margin-top: 10px;
+}
+
+/* HTML named in glossary text is set as code and may break anywhere on a narrow screen. */
+:root[data-look="new"] body[data-site-header] main .glossary-code {
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+  padding: 0.1em 0.35em;
+}
+
+/* Narrow phones: a CSV preview sorted into groups names each group once, as a heading over its rows, and says a value
+   every row shares once under the table. */
+:root[data-look="new"] body[data-site-header] main .csv-shared {
+  display: none;
+}
+
+@media (max-width: 399.98px) {
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] td.csv-group::before,
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] td:first-child + td::before {
+    content: none;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] tbody td.csv-group {
+    color: var(--ink);
+    font-weight: var(--weight-semibold);
+    padding-top: 4px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] tbody td:is(.csv-repeat, .csv-same) {
+    display: none;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] tbody tr.csv-continues {
+    border-top: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] tbody tr.csv-continued {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-shared {
+    display: inline;
   }
 }

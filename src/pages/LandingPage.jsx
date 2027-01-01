@@ -128,7 +128,7 @@ export function WaitlistPage() {
     <div className="landing">
       <SiteHeader />
 
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <section className="hero" aria-labelledby="page-title">
           <div className="hero-art">
             <ProofField />

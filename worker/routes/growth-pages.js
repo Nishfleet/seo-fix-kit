@@ -250,6 +250,11 @@ const glossaryLink = (
   /** @type {{ slug: string; term: string; definition: string; why: string; fix: string; lead?: string; } & GlossaryExtra} */ entry
 ) => `<a href="${origin}/glossary/${entry.slug}">${esc(entry.term)}</a>`;
 
+const codeInText = (/** @type {string} */ html) =>
+  html.replace(/<main\b[\s\S]*<\/main>/, (main) =>
+    main.replace(/&lt;(?:(?!&gt;|&lt;|<)[\s\S])+&gt;/g, '<code class="glossary-code">$&</code>')
+  );
+
 export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) {
   const group = newLook ? " data-filter-group" : "";
   const item = newLook ? " data-filter-item" : "";
@@ -263,7 +268,7 @@ export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = fals
         <ul class="growth-terms">${terms.map((entry) => `<li${item}>${glossaryLink(origin, entry)}<span>${esc(firstSentence(entry.definition))}</span></li>`).join("")}</ul>
       </section>`;
   }).join("");
-  return publicProductPageHtml({
+  const html = publicProductPageHtml({
     origin,
     path: "/glossary",
     title: "SEO glossary: technical SEO and AI search terms",
@@ -293,6 +298,7 @@ export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = fals
     ],
     extraStyle: GROWTH_STYLE
   });
+  return newLook ? codeInText(html) : html;
 }
 
 export function glossaryTermHtml(/** @type {string} */ origin, /** @type {string} */ slug, { newLook = false } = {}) {
@@ -308,7 +314,7 @@ export function glossaryTermHtml(/** @type {string} */ origin, /** @type {string
     ["/glossary", "Glossary"],
     [`/glossary/${entry.slug}`, entry.term]
   ];
-  return publicProductPageHtml({
+  const html = publicProductPageHtml({
     origin,
     path: `/glossary/${entry.slug}`,
     title: fitTitle(
@@ -358,6 +364,7 @@ export function glossaryTermHtml(/** @type {string} */ origin, /** @type {string
     ],
     extraStyle: GROWTH_STYLE
   });
+  return newLook ? codeInText(html) : html;
 }
 
 export function templatesIndexHtml(/** @type {string} */ origin) {
@@ -423,20 +430,39 @@ const csvPreview = (/** @type {string} */ content) => {
     trim ? `Blank columns to fill in: ${names.join(", ")}.` : ""
   ].filter(Boolean);
   const columns = kept(rows[0]);
+  const values = rows.slice(1).map(kept);
+  const grouped = values.some((row, index) => index && row[0] === values[index - 1][0]);
+  const shared = grouped
+    ? columns.flatMap((name, index) =>
+        index && values.every((row) => row[index] === values[0][index])
+          ? [{ name, index, value: values[0][index] }]
+          : []
+      )
+    : [];
+  const cellClass = (/** @type {string} */ cell, /** @type {number} */ row, /** @type {number} */ index) =>
+    [
+      cell === "Not started" ? "csv-status" : "",
+      grouped && !index ? (row && values[row - 1][0] === cell ? "csv-repeat" : "csv-group") : "",
+      shared.some((column) => column.index === index) ? "csv-same" : ""
+    ]
+      .filter(Boolean)
+      .join(" ");
   const head = columns.map((cell) => `<th scope="col">${esc(cell)}</th>`).join("");
-  const body = rows
-    .slice(1)
-    .map(
-      (row) =>
-        `<tr>${kept(row)
-          .map(
-            (cell, index) =>
-              `<td data-head="${esc(columns[index])}"${cell === "Not started" ? ' class="csv-status"' : ""}>${esc(cell)}</td>`
-          )
-          .join("")}</tr>`
-    )
+  const continues = (/** @type {number} */ at) => grouped && at > 0 && values[at]?.[0] === values[at - 1][0];
+  const body = values
+    .map((row, at) => {
+      const within = [continues(at) ? "csv-continues" : "", continues(at + 1) ? "csv-continued" : ""]
+        .filter(Boolean)
+        .join(" ");
+      const cells = row.map((cell, index) => {
+        const name = cellClass(cell, at, index);
+        return `<td data-head="${esc(columns[index])}"${name ? ` class="${name}"` : ""}>${esc(cell)}</td>`;
+      });
+      return `<tr${within ? ` class="${within}"` : ""}>${cells.join("")}</tr>`;
+    })
     .join("");
-  return `<div class="table-scroll csv-wrap"><table class="csv-table" data-trimmed="1"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${notes.length ? `<p class="csv-note">${notes.join(" ")}</p>` : ""}`;
+  const everyRow = shared.map((column) => `${column.name}: ${column.value}`).join(", ");
+  return `<div class="table-scroll csv-wrap"><table class="csv-table" data-trimmed="1"${grouped ? " data-grouped" : ""}><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${notes.length || everyRow ? `<p class="csv-note">${notes.join(" ")}${everyRow ? ` <span class="csv-shared">Every row starts with ${esc(everyRow)}.</span>` : ""}</p>` : ""}`;
 };
 
 const wholeCompounds = (/** @type {string} */ label) =>
