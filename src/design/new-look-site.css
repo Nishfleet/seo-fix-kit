@@ -8831,9 +8831,10 @@
 @media (max-width: 600px) {
   :root[data-look="new"] body[data-site-header] main .demo-tabs a {
     flex: 0 0 calc((100vw - 44px) / 2.5);
-    min-width: max-content;
+    min-width: 0;
+    justify-content: center;
     text-align: center;
-    white-space: nowrap;
+    white-space: normal;
   }
 }
 
