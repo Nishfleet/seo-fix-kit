@@ -1,5 +1,6 @@
 import { issuePatternKey } from "./fix-patterns.js";
 import { tableCsv } from "./table-csv.js";
+import { searchTerm } from "./quoted-value.js";
 
 const CATEGORY_RULES = [
   {
@@ -120,7 +121,7 @@ export function visibleIssueList(
   issues = [],
   { query = "", category = "all", severity = "all", sort = "priority", points = NO_POINTS } = {}
 ) {
-  const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+  const words = searchTerm(query).toLowerCase().split(/\s+/).filter(Boolean);
   /** @param {any} issue */
   const matches = (issue) => {
     if (severity !== "all" && issue.severity !== severity) return false;

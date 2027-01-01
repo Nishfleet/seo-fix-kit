@@ -11,6 +11,7 @@ import { liveCmsNames } from "../lib/integration-ready.js";
 import { metaAdsOn, tiktokAdsOn } from "../lib/ad-libraries.js";
 import { reportDomainsOn } from "../lib/report-domain-claims.js";
 import { filterEmptyHtml } from "../lib/new-look.js";
+import { searchTerm } from "../../shared/quoted-value.js";
 
 /** @typedef {NonNullable<ReturnType<typeof helpArticle>> & { video?: { youtubeId?: string, title?: string, uploaded?: string } }} HelpArticle */
 /** @typedef {import("../../shared/help-articles.js").HelpBlock & { id?: string, anchors?: boolean }} HelpBlock */
@@ -91,7 +92,7 @@ const bodyWords = (article) =>
   ].join(" ");
 
 /** @param {unknown} query */
-export const queryWords = (query) => foldText(query).split(/\s+/).filter(Boolean);
+export const queryWords = (query) => foldText(searchTerm(query)).split(/\s+/).filter(Boolean);
 
 /** @param {{ title: string, summary: string, text: string }} entry lowercase title, summary with keywords, and body
  * @param {string[]} words lowercase query words
@@ -172,6 +173,7 @@ const searchScript = (newLook) => `
       (() => {
         const rank = ${helpRank.toString()};
         const fold = ${foldText.toString()};
+        const searchTerm = ${searchTerm.toString()};
         const input = document.getElementById("help-q");
         const count = document.getElementById("help-count");
         const bands = [...document.querySelectorAll(".help-category")];
@@ -197,7 +199,7 @@ const searchScript = (newLook) => `
             .catch(() => {}));
         const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
         const run = () => {
-          const words = fold(input.value).split(/\\s+/).filter(Boolean);
+          const words = fold(searchTerm(input.value)).split(/\\s+/).filter(Boolean);
           let shown = 0;
           for (const item of items) {
             item.score = words.length ? rank(item, words) : 1;

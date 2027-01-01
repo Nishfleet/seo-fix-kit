@@ -85,12 +85,12 @@ test("a beacon Cloudflare already put in the page is not loaded a second time", 
 
 test("the app adds the beacon only on our own host and only when Cloudflare has not", () => {
   const sources = (host, has) => extraScripts(host, has).map(({ src }) => src);
-  assert.deepEqual(sources("localhost", false), ["/chat.js", "/rum.js"]);
-  assert.deepEqual(sources("seofixkit.com", true), ["/chat.js", "/rum.js"]);
-  assert.equal(sources("seofixkit.com", false).length, 3);
+  assert.deepEqual(sources("localhost", false), ["/scroll-boxes.js", "/chat.js", "/rum.js"]);
+  assert.deepEqual(sources("seofixkit.com", true), ["/scroll-boxes.js", "/chat.js", "/rum.js"]);
+  assert.equal(sources("seofixkit.com", false).length, 4);
   assert.deepEqual(
     extraScripts("seofixkit.com", true, "/beta/brief/abc").map(({ src }) => src),
-    ["/rum.js"],
+    ["/scroll-boxes.js", "/rum.js"],
     "the client-facing shared brief page has no support chat"
   );
 });

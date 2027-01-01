@@ -1,5 +1,6 @@
 import { filterJumpItems } from "./shortcuts.js";
 import { forCount } from "../../shared/for-count.js";
+import { searchTerm } from "../../shared/quoted-value.js";
 
 const GROUPS = [
   ["report", "This report"],
@@ -107,7 +108,7 @@ function seeAll(items) {
 }
 
 export function groupJumpResults(items, query, recent = [], pages = []) {
-  const typed = String(query || "").trim();
+  const typed = searchTerm(query);
   const known = new Map(items.map((item) => [item.id, item]));
   let picked;
   if (typed) {
