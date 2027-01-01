@@ -206,7 +206,9 @@ test("undoing applied CMS changes focuses the entry's headline and drops the liv
   await panel.getByRole("button", { name: "Check it worked" }).click();
   await expect(panel.getByText(/fields show on the live page/)).toBeVisible();
 
-  await panel.getByRole("button", { name: "Undo" }).focus();
+  const undo = panel.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeEnabled();
+  await undo.focus();
   await page.keyboard.press("Enter");
   const headline = panel.locator(".cms-application > p").first();
   await expect(headline).toContainText("Undone");
