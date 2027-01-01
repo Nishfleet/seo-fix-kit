@@ -6,6 +6,7 @@ import { SettingsHint } from "./SettingsHint.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { ghostCard } from "../../lib/ghost-card.js";
+import { PageFailed } from "../../components/look/PagerButtons.jsx";
 
 const NOTHING_YET = { pages: [{ events: [] }], pageParams: [] };
 
@@ -36,7 +37,7 @@ export default function ActivityCard({ ghost = false }) {
       </div>
       {log.isPending ? (
         <SkeletonRows rows={3} label="Loading account activity" />
-      ) : log.isError ? (
+      ) : log.isError && !log.isFetchNextPageError ? (
         <LoadError error={log.error} onRetry={() => log.refetch()} />
       ) : events.length ? (
         <>
@@ -64,6 +65,9 @@ export default function ActivityCard({ ghost = false }) {
               </div>
             ))}
           </div>
+          {log.isFetchNextPageError && !log.isFetchingNextPage && (
+            <PageFailed error={log.error} onRetry={() => log.fetchNextPage()} />
+          )}
           {(log.hasNextPage || log.data.pages.length > 1) && (
             <BusyButton
               busy={log.isFetchingNextPage}
