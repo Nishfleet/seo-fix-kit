@@ -148,6 +148,7 @@ const NEVER_ONE = {
     "cancelHours hours",
     "minutes minutes"
   ],
+  "worker/lib/performance.js": ["entry.requests requests", "own.views views"],
   "worker/lib/recovery-emails.js": ["days days", "minutes minutes"],
   "worker/lib/silent-crawlers.js": ["row.dailyBefore visits"],
   "worker/lib/slack.js": ["row.daily_before visits"],
@@ -176,6 +177,7 @@ const CUSTOMER_MESSAGES = [
     "client-reports",
     "email-change",
     "outreach-mail",
+    "performance",
     "review-watch",
     "silent-crawlers",
     "slack",
