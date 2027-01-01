@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures.mjs";
+import { dayLabel, expect, test } from "./fixtures.mjs";
 import { trackedSite, openView, unnamedSite, phoneWidths, atWidth } from "./support/ai-visibility-site.mjs";
 
 test("AI visibility: the Sources drawer fits and has one Export per section", async ({ page, request }, testInfo) => {
@@ -57,7 +57,7 @@ test("AI visibility: a drawer opened from a link focuses itself and dates read a
   await expect(dialog).toBeVisible();
   expect(await dialog.evaluate((element) => document.activeElement === element)).toBe(true);
   await dialog.getByLabel("Or judge a day").fill("2026-12-22");
-  await expect(dialog.getByText("22 Dec", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(dayLabel("2026-12-22"), { exact: true })).toBeVisible();
   await page.goto("/beta/ai-visibility?look=new&view=followups");
   await expect(
     page
