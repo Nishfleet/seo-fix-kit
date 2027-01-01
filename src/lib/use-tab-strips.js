@@ -68,6 +68,7 @@ export function useTabStrips(enabled) {
           strip.addEventListener("scroll", onScroll, { passive: true });
           watched.add(strip);
         }
+        mark(strip);
         const tab = strip.querySelector(SELECTED);
         if (tab && centred.get(strip) !== tab && strip.scrollWidth > strip.clientWidth + 1) {
           centred.set(strip, tab);

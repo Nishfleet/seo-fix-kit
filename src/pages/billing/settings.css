@@ -238,7 +238,7 @@
   display: none;
 }
 
-.settings-hint > p {
+.settings-hint-text {
   background: var(--surface-field, #fff);
   border: 1px solid var(--line, #e6e6e6);
   border-radius: 8px;
@@ -260,7 +260,7 @@
   opacity: 0.5;
 }
 
-.settings-hint > p {
+.settings-hint-text {
   max-width: min(320px, calc(100vw - 48px));
 }
 
@@ -271,7 +271,7 @@
 }
 
 @media (max-width: 560px) {
-  .settings-hint > p {
+  .settings-hint-text {
     max-width: none;
     right: 0;
     width: auto;
