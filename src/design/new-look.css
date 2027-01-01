@@ -4525,19 +4525,19 @@
   inset-inline-end: -26px;
 }
 
-/* A narrow phone has room for a 26px gap between the four Clients words, so the count there sits closer and smaller. */
+/* A narrow phone has room for a 25px gap between the four Clients words, so the count there sits closer and smaller. */
 @media (max-width: 480px) {
   :root[data-look="new"] .app-shell .agency-tabs:has(.nl-tab-count) {
-    column-gap: 26px;
+    column-gap: 25px;
   }
 
   :root[data-look="new"] .app-shell .agency-tabs .nl-tab-count {
     font-size: 11px;
-    margin-inline-start: 2px;
+    margin-inline-start: 1px;
   }
 
   :root[data-look="new"] .app-shell .agency-tabs [role="tab"]:has(> .nl-tab-count:not(:empty)):focus-visible::after {
-    inset-inline-end: -23px;
+    inset-inline-end: -22px;
   }
 }
 
