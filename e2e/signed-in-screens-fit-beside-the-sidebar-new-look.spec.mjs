@@ -213,11 +213,14 @@ test("every Settings tab fits at every width from 721 to 1280", async ({ page, r
 });
 
 test("every Developers tab fits at every width from 721 to 1280", async ({ page, request }, testInfo) => {
-  await workspace(page, request, testInfo, "mid-developers");
+  const { email } = await workspace(page, request, testInfo, "mid-developers");
   await api(page, "POST", "/api/developer/tokens", { label: "The key the nightly export job on the build box uses" });
-  await api(page, "POST", "/api/developer/webhooks", {
-    url: "https://example.com/hooks/a-rather-long-webhook-endpoint-path/abcdef123456",
-    sites: [HOST, LONG_HOST]
+  await request.post("/__e2e/webhook", {
+    data: {
+      ownerEmail: email,
+      url: "https://example.com/hooks/a-rather-long-webhook-endpoint-path/abcdef123456",
+      sites: [HOST, LONG_HOST]
+    }
   });
   await api(page, "POST", "/api/widget", {});
   const found = new Map();
