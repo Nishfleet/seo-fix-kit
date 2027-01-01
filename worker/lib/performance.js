@@ -1,3 +1,4 @@
+import { forCount } from "../../shared/for-count.js";
 import { CORE_METRICS, OWN_SITE_RUM, RUM_WINDOW_DAYS, summarizeRum } from "../../shared/real-visitors.js";
 
 export const LATENCY_EDGES_MS = [50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 8000, 12000, 20000, 30000];
@@ -187,7 +188,7 @@ export async function speedDigestLines(env) {
     ? `seofixkit.com real visitors, p75 over ${RUM_WINDOW_DAYS} days: ${CORE_METRICS.map(
         (metric) => `${metric.toUpperCase()} ${formatSpeedValue(metric, /** @type {SpeedReading} */ (own[metric]).p75)}`
       ).join(", ")} (${own.views} views)`
-    : `seofixkit.com real visitors: ${own.views} views so far, p75 shows at 20`;
+    : `seofixkit.com real visitors: ${own.views} ${forCount(own.views, "view", "views")} so far, p75 shows at 20`;
   const apiLine = `API p95, last 24 hours: ${latency
     .map((entry) =>
       entry.p95Ms === null
