@@ -188,8 +188,9 @@
 
 /* Phones drop the middle columns, so their facts sit under the name. */
 @media (max-width: 560px) {
-  .app-table-row-security > :nth-child(4) {
-    display: block;
+  .app-table-row-security > :nth-child(2),
+  .app-table-row-security > :nth-child(3) {
+    display: none;
   }
 
   .security-phone-facts {

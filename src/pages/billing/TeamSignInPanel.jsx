@@ -107,23 +107,27 @@ export default function TeamSignInPanel() {
       </div>
       {held.length > 0 && (
         <div className="app-table" role="table" aria-label="Passkeys waiting for your approval">
-          <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
+          <div className="app-table-row app-table-headrow app-table-row-keys app-table-row-stack" role="row">
             <span role="columnheader">Waiting for approval</span>
-            <span role="columnheader">Added</span>
-            <span role="columnheader">Opens anyway on</span>
+            <span role="columnheader" className="app-table-fact">
+              Added
+            </span>
+            <span role="columnheader" className="app-table-fact">
+              Opens anyway on
+            </span>
             <span role="columnheader">
               <span className="visually-hidden">Actions</span>
             </span>
           </div>
           {held.map((item) => (
-            <div className="app-table-row app-table-row-keys" role="row" key={item.id}>
+            <div className="app-table-row app-table-row-keys app-table-row-stack" role="row" key={item.id}>
               <span role="cell" className="app-table-primary">
                 {item.email}, {item.name}
               </span>
-              <span role="cell" className="app-table-muted">
+              <span role="cell" className="app-table-muted app-table-fact" data-label="Added">
                 {formatDate(item.createdAt)}
               </span>
-              <span role="cell" className="app-table-muted">
+              <span role="cell" className="app-table-muted app-table-fact" data-label="Opens anyway on">
                 {formatDate(item.heldUntil)}
               </span>
               <span role="cell" className="app-table-action">
