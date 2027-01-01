@@ -1,3 +1,4 @@
+import { unquoted } from "./quoted-value.js";
 import { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES } from "./agency-constants.js";
 import { cleanLocale, clientTranslator, formatClientDate } from "./client-locale.js";
 import { escapeHtml } from "./html.js";
@@ -424,7 +425,7 @@ export function portalLoginHtml({
             : `<form class="portal-form" method="post" action="${escapeHtml(action)}">
         ${notice ? `<p class="notice" role="status">${escapeHtml(notice)}</p>` : ""}
         <label for="portal-email">${escapeHtml(t("workEmail"))}</label>
-        <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr"${email ? ` value="${escapeHtml(email)}"` : ""} required${error ? ' aria-invalid="true" aria-describedby="portal-email-error"' : ""} />
+        <input id="portal-email" name="email" type="text" inputmode="email" autocapitalize="off" spellcheck="false" autocomplete="email" dir="ltr"${email ? ` value="${escapeHtml(email)}"` : ""} required${error ? ' aria-invalid="true" aria-describedby="portal-email-error"' : ""} />
         <button type="submit">${escapeHtml(t("emailLink"))}</button>
         ${error ? `<p class="error" id="portal-email-error" role="alert">${escapeHtml(error)}</p>` : ""}
       </form>`
@@ -776,14 +777,17 @@ const listOf = (value) =>
 
 /** @param {IntakeInput} [input] */
 export function cleanIntakeAnswers(input = {}) {
-  const site = parseProspectList(oneLine(input.site, 300), 1).urls[0];
+  const site = parseProspectList(unquoted(oneLine(input.site, 300)), 1).urls[0];
   if (!site) return { ok: false, error: "Enter your website address.", errorKey: "intakeNeedSite" };
   const businessName = oneLine(input.businessName, 120);
   if (!businessName) return { ok: false, error: "Enter your business name.", errorKey: "intakeNeedName" };
-  const contactEmail = oneLine(input.contactEmail, 200).toLowerCase();
+  const contactEmail = unquoted(oneLine(input.contactEmail, 200)).toLowerCase();
   if (!EMAIL_LIKE.test(contactEmail))
     return { ok: false, error: "Enter an email we can reach you at.", errorKey: "intakeNeedEmail" };
-  const competitors = parseProspectList(listOf(input.competitors).join("\n"), INTAKE_LIMITS.competitors + 1)
+  const competitors = parseProspectList(
+    listOf(input.competitors).map(unquoted).join("\n"),
+    INTAKE_LIMITS.competitors + 1
+  )
     .urls.filter((item) => item.host !== site.host)
     .slice(0, INTAKE_LIMITS.competitors)
     .map((item) => item.url);
@@ -860,9 +864,13 @@ export function intakeHtml({
   };
   /** @param {string} hint */
   const hintOf = (hint) => (hint ? ` <small>${e(hint)}</small>` : "");
-  /** @param {string} name @param {string} label @param {{ type?: string, required?: boolean, hint?: string, autocomplete?: string, dir?: string }} [options] */
-  const field = (name, label, { type = "text", required = false, hint = "", autocomplete = "", dir = "" } = {}) =>
-    `<label>${e(label)}${hintOf(hint)}<input name="${name}" type="${type}" value="${value(name)}"${required ? " required" : ""}${autocomplete ? ` autocomplete="${autocomplete}"` : ""}${dir ? ` dir="${dir}"` : ""} /></label>`;
+  /** @param {string} name @param {string} label @param {{ type?: string, required?: boolean, hint?: string, autocomplete?: string, dir?: string, inputmode?: string }} [options] */
+  const field = (
+    name,
+    label,
+    { type = "text", required = false, hint = "", autocomplete = "", dir = "", inputmode = "" } = {}
+  ) =>
+    `<label>${e(label)}${hintOf(hint)}<input name="${name}" type="${type}"${inputmode ? ` inputmode="${inputmode}" autocapitalize="off" spellcheck="false"` : ""} value="${value(name)}"${required ? " required" : ""}${autocomplete ? ` autocomplete="${autocomplete}"` : ""}${dir ? ` dir="${dir}"` : ""} /></label>`;
   /** @param {string} name @param {string} label @param {string} [hint] */
   const area = (name, label, hint = "") =>
     `<label>${e(label)}${hintOf(hint)}<textarea name="${name}">${value(name)}</textarea></label>`;
@@ -885,7 +893,7 @@ export function intakeHtml({
         ${area("competitors", "competitors", "competitorsHint")}
         ${area("keywords", "searches", "searchesHint")}
         <div class="pair">${field("location", "customersWhere", { hint: "customersHint" })}${field("cms", "platform", { hint: "platformHint" })}</div>
-        <div class="pair">${field("contactName", "yourName", { autocomplete: "name" })}${field("contactEmail", "yourEmail", { type: "email", required: true, autocomplete: "email", dir: "ltr" })}</div>
+        <div class="pair">${field("contactName", "yourName", { autocomplete: "name" })}${field("contactEmail", "yourEmail", { inputmode: "email", required: true, autocomplete: "email", dir: "ltr" })}</div>
         <label class="trap" aria-hidden="true">${e("leaveEmpty")}<input name="website2" tabindex="-1" autocomplete="off" /></label>
         <p><button type="submit">${e("sendAnswers")}</button></p>
       </form>`

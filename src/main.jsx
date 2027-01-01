@@ -15,6 +15,7 @@ import { SLOW_START_MS } from "./components/StartupGuard.jsx";
 import { markSlowStart } from "./lib/slow-start.js";
 import { isWorkspacePath, keepAccountSummary, warmAccountSummary } from "./lib/account-warmup.js";
 import { listenForClientErrors, rootErrorOptions } from "./lib/error-reports.js";
+import { unquoted, unquoteAddressFields } from "../shared/quoted-value.js";
 import "./styles.css";
 
 const app = (
@@ -28,6 +29,7 @@ const app = (
 );
 
 listenForClientErrors();
+unquoteAddressFields(document);
 keepAccountSummary();
 warmAccountSummary();
 captureFirstTouch();
@@ -37,7 +39,7 @@ const WORKSPACE_WAIT_MS = 3000;
 
 /** @description The worker sends signed-out /beta with the sign-in form already drawn, so it paints before this code arrives. It stays up until the workspace code is here, then the app replaces it in one step, keeping what the visitor typed and where the cursor was. Past the slow-start limit the app takes over anyway, straight into its "taking longer than usual" notice. */
 function replacePrerendered(root) {
-  const typed = root.querySelector("#beta-email")?.value.trim();
+  const typed = unquoted(root.querySelector("#beta-email")?.value);
   const focused = root.contains(document.activeElement) ? document.activeElement.id : "";
   if (typed) storageSet(BETA_EMAIL_KEY, typed);
   const held = Boolean(window.__sfkHeldSubmit);

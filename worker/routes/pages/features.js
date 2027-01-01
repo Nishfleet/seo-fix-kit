@@ -232,6 +232,8 @@ const SHOT_STYLE = `
       @media (min-width: 1024px) { :root[data-look="new"] .feature-list img { padding: 40px 52px; } }
       :root[data-look="new"] .feature-shot-frame { background: #fff; border-color: #dbe2eb; }
       @media (min-width: 901px) { :root[data-look="new"] .feature-shot-frame { background: #f5f7fa; border: 0; padding: 32px; } :root[data-look="new"] .feature-shot img { background: #fff; border-radius: 8px; } }
+      @media (max-width: 900px) { :root[data-look="new"] .feature-shot-frame { padding-top: 12px; } }
+      @media (max-width: 374px) { :root[data-look="new"] .feature-shot-frame { padding: 8px; } }
       @media (max-width: 760px) { .feature-list { grid-template-columns: 1fr; } }
       @media (max-width: 480px) { .feature-list img { max-width: min(100%, 296px); } }
       @media (max-width: 374px) { :root[data-look="new"] .feature-list img { border: 0; margin: -16px -16px 0; max-width: none; padding: 4px 4px 0; width: calc(100% + 32px); } }`;
