@@ -1,3 +1,4 @@
+import { forCount } from "../../shared/for-count.js";
 import { escapeHtml } from "../../shared/html.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { CARD_FONT_PATH, cardFontSource } from "../lib/card-font.js";
@@ -328,7 +329,7 @@ export function scoreCardHtml({ host, points, origin = "https://seofixkit.com", 
       <p class="host">${escapeHtml(shownHost)}</p>
       <div class="row">
         ${latest ? `<span class="score">${score}</span><span class="out">/100</span>` : `<span class="empty">No score yet</span>`}
-        ${change > 0 ? `<span class="change">+${change} points</span>` : latest ? `<span class="tone">${tone.label === "ok" ? "Room to improve" : tone.label === "good" ? "Good" : "Needs work"}</span>` : ""}
+        ${change > 0 ? `<span class="change">+${change} ${forCount(change, "point", "points")}</span>` : latest ? `<span class="tone">${tone.label === "ok" ? "Room to improve" : tone.label === "good" ? "Good" : "Needs work"}</span>` : ""}
         <div class="trend">${sparkline(points.map((point) => ({ score: Number(point.score) })))}</div>
       </div>
     </div>
@@ -352,13 +353,13 @@ export function scorePageHtml(
   const pageUrl = `${origin}/score/${id}`;
   const shareText = latest
     ? change > 0
-      ? `${host} went up ${change} points to ${score}/100 on SEO Fix Kit`
+      ? `${host} went up ${change} ${forCount(change, "point", "points")} to ${score}/100 on SEO Fix Kit`
       : `${host} scores ${score}/100 on SEO Fix Kit`
     : `${host} is checked by SEO Fix Kit`;
   const title = `${host} SEO score${latest ? `: ${score}/100` : ""}`;
   const description = latest
     ? `${host} scored ${score}/100 in its latest SEO Fix Kit check on ${formatDate(latest.created_at)}${
-        change > 0 ? `, up ${change} points since ${formatDate(first.created_at)}` : ""
+        change > 0 ? `, up ${change} ${forCount(change, "point", "points")} since ${formatDate(first.created_at)}` : ""
       }.`
     : `${host} is checked by SEO Fix Kit. The first score appears after its next check.`;
   return `<!doctype html>
