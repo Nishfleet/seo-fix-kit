@@ -26,7 +26,7 @@ test("page filters find a word typed with either apostrophe", async ({ page }) =
     await box.locator("input").fill(word);
     await expect(status, path).toHaveText(/^\d+ match/);
     const found = await status.textContent();
-    await box.locator("input").fill(word.replace("'", "’"));
+    await box.locator("input").fill(word.replaceAll("'", "’"));
     await expect(status, path).toHaveText(found);
   }
 });
