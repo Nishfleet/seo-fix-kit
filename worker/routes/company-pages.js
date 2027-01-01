@@ -110,6 +110,7 @@ function securityHtml(origin, { newLook = false } = {}) {
     mainClass: newLook ? "nl-prose nl-reading nl-long-read" : "",
     closing: newLook ? "light" : "band",
     withContents: newLook,
+    withContentsJump: newLook,
     path: "/security",
     title: "Security and trust",
     description:

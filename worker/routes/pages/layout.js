@@ -364,7 +364,7 @@ export function pageSocialHead({ origin, title, description, path = "/" }) {
 export const previewFold = (newLook, summary, content) =>
   newLook ? `<details class="fold"><summary>${summary}</summary>${content}</details>` : content;
 
-/** @typedef {{ origin: string, path?: string, title: string, description: string, eyebrow?: string, eyebrowHtml?: string, heading: string, lead: string, byline?: string, body: string, faq?: FaqItem[], softwareDescription?: string | null, extraStyle?: string, structuredData?: unknown[], scripts?: string, breadcrumbs?: string, headLinks?: string, mainClass?: string, withContents?: boolean, withHeroActions?: boolean, afterHero?: string, heroAside?: string, heroEnd?: string, nextSteps?: boolean, closing?: string, wide?: boolean }} PublicProductPage */
+/** @typedef {{ origin: string, path?: string, title: string, description: string, eyebrow?: string, eyebrowHtml?: string, heading: string, lead: string, byline?: string, body: string, faq?: FaqItem[], softwareDescription?: string | null, extraStyle?: string, structuredData?: unknown[], scripts?: string, breadcrumbs?: string, headLinks?: string, mainClass?: string, withContents?: boolean, withContentsJump?: boolean, withHeroActions?: boolean, afterHero?: string, heroAside?: string, heroEnd?: string, nextSteps?: boolean, closing?: string, wide?: boolean }} PublicProductPage */
 
 /** @param {PublicProductPage} page */
 export function publicProductPageHtml({
@@ -387,6 +387,7 @@ export function publicProductPageHtml({
   headLinks = "",
   mainClass = "",
   withContents = false,
+  withContentsJump = false,
   withHeroActions = false,
   afterHero = "",
   heroAside = "",
@@ -490,7 +491,7 @@ ${extraLd.join("\n")}
     <main class="hero-light${mainClass ? ` ${mainClass}` : ""}" id="main">
       ${
         withContents
-          ? contentsLayout(body, hero)
+          ? contentsLayout(body, hero, withContentsJump)
           : `${hero}
       ${body}`
       }
@@ -550,18 +551,19 @@ export const legalContents = (body) => {
     entries.push(`<li><a href="#${id}">${text.trim()}</a></li>`);
     return /\sid="/.test(attrs) ? whole : `<h2${attrs} id="${id}">${text}</h2>`;
   });
-  if (entries.length < 3) return { body: numbered, toc: "" };
+  if (entries.length < 3) return { body: numbered, toc: "", jump: "" };
   return {
     body: numbered,
-    toc: `<nav class="legal-toc" aria-label="On this page"><p>On this page</p><ol>${entries.join("")}</ol></nav>`
+    toc: `<nav class="legal-toc" aria-label="On this page"><p>On this page</p><ol>${entries.join("")}</ol></nav>`,
+    jump: `<details class="help-jump toc-jump"><summary>On this page</summary><nav aria-label="On this page"><ul>${entries.join("")}</ul></nav></details>`
   };
 };
 
 /** @param {string} body @param {string} [top] */
-const contentsLayout = (body, top = "") => {
+const contentsLayout = (body, top = "", withJump = false) => {
   const contents = legalContents(body);
   return contents.toc
-    ? `<div class="legal-layout"><div class="legal-body">${top}
+    ? `<div class="legal-layout"><div class="legal-body">${top}${withJump ? contents.jump : ""}
       ${contents.body}</div>${contents.toc}</div>`
     : `${top}
       ${body}`;
