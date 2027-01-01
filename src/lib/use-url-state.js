@@ -1,3 +1,4 @@
+import { isNewLook } from "./new-look.js";
 import { useLocationSelector, useNavigate } from "./router-hooks.js";
 
 /** @param {string} key a search parameter name, or "#" for the hash @param {{ search: string, hash: string }} location
@@ -11,7 +12,8 @@ function readKey(key, location) {
  * @param {string} [fallback] the value when the URL holds none or one outside values; writing it removes the key, so
  *   the plain address keeps meaning the default view
  * @param {{ push?: boolean, resets?: string[], values?: readonly string[], keepScroll?: boolean }} [options] keepScroll
- *   leaves the page where it is on a pushed step, for a pager under the rows it turns. push adds a history entry, for a
+ *   leaves the page where it is on a pushed step, for a pager under the rows it turns; in the new look every pushed step
+ *   does, since only a link or other navigation opens a page at the top. push adds a history entry, for a
  *   deliberate step such as choosing a tab or a page, so Back returns to it; without push the entry is replaced, for
  *   input such as typing a filter. resets names search parameters that stop applying once this value changes, such
  *   as the page number when the filter changes. values lists what the key may hold.
@@ -33,7 +35,7 @@ export function useUrlState(key, fallback = "", { push = false, resets = [], val
     const query = params.toString();
     navigate(`${pathname}${query && `?${query}`}${key === "#" ? kept && `#${kept}` : hash}`, {
       replace: !push,
-      state: push ? (keepScroll ? { keepScroll } : null) : (window.history.state?.usr ?? null)
+      state: push ? (keepScroll || isNewLook() ? { keepScroll: true } : null) : (window.history.state?.usr ?? null)
     });
   };
   return [raw && (!values || values.includes(raw)) ? raw : fallback, set];

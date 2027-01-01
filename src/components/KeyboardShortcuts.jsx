@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "../lib/router-hooks.js";
 import { Icon } from "./Icon.jsx";
+import { isNewLook } from "../lib/new-look.js";
 import {
   OPEN_JUMP_EVENT,
   OPEN_SHORTCUTS_EVENT,
@@ -32,6 +33,29 @@ function focusRow(row) {
   if (target === row && !row.hasAttribute("tabindex")) row.setAttribute("tabindex", "-1");
   target.focus();
   target.scrollIntoView({ block: "nearest" });
+}
+
+/** @param {HTMLElement} field
+ * @description Leaves the field so that Tab still carries on from it. A textarea rewrites its own text as it is typed
+ *   in, and Chromium then loses where a blurred one was, sending the next Tab to the top of the page. So until focus or
+ *   the pointer goes somewhere else, a Tab first puts focus back on the field, and the browser moves on from there. */
+function leaveField(field) {
+  field.blur();
+  if (!isNewLook()) return;
+  const resume = new AbortController();
+  const options = { capture: true, signal: resume.signal };
+  const forget = () => resume.abort();
+  window.addEventListener("focusin", forget, options);
+  window.addEventListener("pointerdown", forget, options);
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Tab") return;
+      forget();
+      if (document.activeElement === document.body) field.focus({ preventScroll: true });
+    },
+    options
+  );
 }
 
 function actOnRow(row, key, tries = 12) {
@@ -82,7 +106,7 @@ export function KeyboardShortcuts() {
       pending.current = { key: "", at: 0 };
       if (!action) return;
       if (action.type === "escape") {
-        if (typing && active instanceof HTMLElement) active.blur();
+        if (typing && active instanceof HTMLElement) leaveField(active);
         return;
       }
       if (action.type === "cancel") return;

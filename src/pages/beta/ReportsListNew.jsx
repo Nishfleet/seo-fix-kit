@@ -2,11 +2,11 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { ClickRow } from "../../components/look/ClickRow.jsx";
-import { PagerButtons } from "../../components/look/PagerButtons.jsx";
+import { PageFailed, PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
-import { useFetchWhileShort, useHeldFirst, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
+import { useBatchedPage, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { EmptyState, NoMatches } from "../../components/look/Look.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
 import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
@@ -377,12 +377,11 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
     });
   const listed = words ? shown.length : total;
   const first = Math.min(page, Math.max(0, Math.ceil(listed / PAGE_SIZE) - 1)) * PAGE_SIZE;
-  const short = first + PAGE_SIZE > reports.length;
-  const waiting = reportPages.isPending || (!words && short && Boolean(reportPages.hasNextPage));
-  const drawnFirst = useHeldFirst(first, waiting);
-  const rowsFrom = drawnFirst ?? first;
+  const short = !words && first + PAGE_SIZE > reports.length;
+  const needAll = Boolean(words) || sort.key !== "date" || sort.dir !== "desc";
+  const paged = useBatchedPage(reportPages, { first, size: PAGE_SIZE, short, every: needAll, setPage });
+  const { failed, fetching, rowsFrom } = paged;
   const pageRows = shown.slice(rowsFrom, rowsFrom + PAGE_SIZE);
-  const fetching = waiting && !reportPages.isError;
   const shownJobs = (tab === "running" ? running : jobs).filter(
     (job) =>
       !words ||
@@ -391,8 +390,6 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
         .includes(words)
   );
   const empty = loaded && !reports.length && !jobs.length;
-  const needAll = Boolean(words) || sort.key !== "date" || sort.dir !== "desc";
-  useFetchWhileShort(reportPages, needAll || short);
   const tabs = [
     { id: "all", label: "All", count: total },
     ...(running.length ? [{ id: "running", label: "Running", count: running.length }] : []),
@@ -471,17 +468,19 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                     />
                   </label>
                 )}
-                {reportPages.isError && !reportPages.isRefetchError && (
-                  <LoadError
-                    error={reportPages.error}
-                    message="The full list didn’t load, so only your newest reports are showing."
-                    onRetry={() => reportPages.refetch()}
-                    retryLabel="Reload reports"
-                  />
-                )}
-                {!loaded || (fetching && drawnFirst === null) ? (
+                {reportPages.isError &&
+                  !reportPages.isRefetchError &&
+                  (!reportPages.isFetchNextPageError || (needAll && !failed)) && (
+                    <LoadError
+                      error={reportPages.error}
+                      message="The full list didn’t load, so only your newest reports are showing."
+                      onRetry={() => reportPages.refetch()}
+                      retryLabel="Reload reports"
+                    />
+                  )}
+                {!loaded || (fetching && !paged.drawn) ? (
                   <LoadingTable />
-                ) : words && !shown.length && !shownJobs.length ? (
+                ) : failed && !paged.drawn ? null : words && !shown.length && !shownJobs.length ? (
                   <NoMatches
                     actions={
                       <button
@@ -515,24 +514,29 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                         <span aria-live="polite" className="rl-range">
                           {fetching
                             ? "Loading…"
-                            : !pageRows.length
-                              ? `0 of ${count(total)} ${total === 1 ? "report" : "reports"}`
-                              : words && listed <= PAGE_SIZE
-                                ? `${count(shown.length)} of ${count(total)} ${total === 1 ? "report" : "reports"}`
-                                : `${count(rowsFrom + 1)} – ${count(rowsFrom + pageRows.length)} of ${count(listed)} ${words ? "matching reports" : "reports"}`}
+                            : failed && !paged.drawn
+                              ? ""
+                              : !pageRows.length
+                                ? `0 of ${count(total)} ${total === 1 ? "report" : "reports"}`
+                                : words && listed <= PAGE_SIZE
+                                  ? `${count(shown.length)} of ${count(total)} ${total === 1 ? "report" : "reports"}`
+                                  : `${count(rowsFrom + 1)} – ${count(rowsFrom + pageRows.length)} of ${count(listed)} ${words ? "matching reports" : "reports"}`}
                         </span>
                         {listed > PAGE_SIZE && (
                           <PagerButtons
-                            canNext={first + PAGE_SIZE < listed && !fetching}
+                            canNext={failed || (first + PAGE_SIZE < listed && !fetching)}
                             canPrevious={first > 0}
                             className="rl-pager"
-                            onNext={() => setPage(first / PAGE_SIZE + 1)}
-                            onPrevious={() => setPage(first / PAGE_SIZE - 1)}
+                            onNext={paged.next}
+                            onPrevious={paged.previous}
                           />
                         )}
                       </span>
                     )}
                   </footer>
+                )}
+                {failed && current === "all" && (
+                  <PageFailed error={reportPages.error} onRetry={() => reportPages.fetchNextPage()} />
                 )}
               </>
             )}
