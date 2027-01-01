@@ -648,12 +648,13 @@
   padding: 14px 0;
 }
 
-/* The whole row opens the check's issue page, as rows do on /issues and /docs. */
-:root[data-look="new"] body[data-site-header] main .check-list li:has(> a) {
+/* The whole row opens its title link, as rows do on /issues and /docs. Only a row marked .row-link, whose one link is
+   its title, does this: stretched over prose or a row of sources, a link would cover the text and the other links. */
+:root[data-look="new"] body[data-site-header] main .check-list li.row-link {
   position: relative;
 }
 
-:root[data-look="new"] body[data-site-header] main .check-list li > a::after {
+:root[data-look="new"] body[data-site-header] main .check-list li.row-link > a::after {
   content: "";
   inset: 0;
   position: absolute;

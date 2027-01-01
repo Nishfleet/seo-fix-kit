@@ -212,7 +212,7 @@ export const blogIndexHtml = (origin, { newLook = false } = {}) =>
       <section class="band"><ul class="check-list${newLook ? " post-grid" : ""}">${BLOG_POSTS.map((post, index) =>
         newLook
           ? `
-        <li class="post-row"><time datetime="${post.date}">${longDate(post.date)}</time>${postCover(post, index === 0)}<a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><span>${escapeHtml(post.description)}</span> ${index === 0 ? `<p class="post-read">${readingMinutes(post)} min read</p>` : ""}</li>`
+        <li class="post-row row-link"><time datetime="${post.date}">${longDate(post.date)}</time>${postCover(post, index === 0)}<a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><span>${escapeHtml(post.description)}</span> ${index === 0 ? `<p class="post-read">${readingMinutes(post)} min read</p>` : ""}</li>`
           : `
         <li><a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><br /><span>${escapeHtml(post.description)}</span> <time datetime="${post.date}">${longDate(post.date)}</time></li>`
       ).join("")}</ul>

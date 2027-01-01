@@ -27,7 +27,7 @@ const item = (
 ) => {
   const name = escapeHtml(checkName(check.title));
   return `
-            <li${newLook ? " data-filter-item" : ""}><span class="check-sev ${check.severity}">${check.severity}</span>${
+            <li${newLook ? `${check.issue ? ' class="row-link"' : ""} data-filter-item` : ""}><span class="check-sev ${check.severity}">${check.severity}</span>${
               check.issue ? `<a href="${origin}/issues/${check.issue}">${name}</a>` : `<span>${name}</span>`
             }</li>`;
 };
