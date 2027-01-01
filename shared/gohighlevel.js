@@ -1,3 +1,5 @@
+import { forCount } from "./for-count.js";
+
 export const GHL_API = "https://services.leadconnectorhq.com";
 export const GHL_API_VERSION = "2021-07-28";
 export const GHL_AUTHORIZE_URL = "https://marketplace.gohighlevel.com/oauth/chooselocation";
@@ -122,7 +124,7 @@ export function ghlLeadOpportunity(link, contactId, lead) {
 export function ghlLeadNote(lead, problems = [], origin = "") {
   const lines = [
     `SEO Fix Kit audit of ${lead.url}`,
-    `Score: ${lead.score}/100, ${lead.problems} problems found.`,
+    `Score: ${lead.score}/100, ${lead.problems} ${forCount(lead.problems, "problem", "problems")} found.`,
     ...(problems.length ? ["Fix these first:", ...problems.map((item) => `- ${clean(item.title, 200)}`)] : []),
     origin ? `All your audit leads: ${origin}/beta/developers/widget` : ""
   ].filter(Boolean);

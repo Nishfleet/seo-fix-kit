@@ -1,6 +1,7 @@
 import { hreflangSlip } from "../../iso-codes.js";
 import { DOCS } from "../limits.js";
 import { canonicalKey } from "../page-helpers.js";
+import { forCount } from "../../for-count.js";
 
 /** @param {import("../types").HreflangTag[]} hreflangs
  * @param {string} pageUrl */
@@ -95,7 +96,7 @@ export function pageRenderingFindings({ addRenderedGuard, finalUrl, issue, rende
     addRenderedGuard({
       title: "internal links exist after render",
       why: "The links are added by JavaScript. Raw HTML has none, but the loaded page does.",
-      evidence: `${rendered.internalLinks.length} rendered internal links found.`,
+      evidence: `${rendered.internalLinks.length} rendered internal ${forCount(rendered.internalLinks.length, "link", "links")} found.`,
       fix: "No change needed. Keep them as normal <a href> links."
     });
 
@@ -103,7 +104,7 @@ export function pageRenderingFindings({ addRenderedGuard, finalUrl, issue, rende
     addRenderedGuard({
       title: "rendered content is not thin",
       why: "Google runs the JavaScript, so the page is not thin for Google Search. Most AI crawlers read only the raw HTML; AI Answer Readiness covers that.",
-      evidence: `${rendered.wordCount} rendered words found.`,
+      evidence: `${rendered.wordCount} rendered ${forCount(rendered.wordCount, "word", "words")} found.`,
       fix: "No change needed."
     });
 

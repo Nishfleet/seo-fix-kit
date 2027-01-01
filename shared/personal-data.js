@@ -2,6 +2,8 @@
 /** @typedef {ReturnType<typeof findPersonalData>} PersonalData */
 /** @typedef {{ url: string, dataFile?: boolean, facts?: PersonalData | null }} DocumentFacts */
 
+import { forCount } from "./for-count.js";
+
 export const LIST_THRESHOLD = 10;
 export const DATA_FILE_PATTERN = /\.(csv|tsv|xlsx|xls)$/i;
 export const MAX_DOCUMENT_PROBES = 6;
@@ -369,8 +371,14 @@ const pathOf = (url) => {
 function describe(facts, threshold = LIST_THRESHOLD) {
   /** @type {string[]} */
   const parts = [];
-  if (facts.emails >= threshold) parts.push(`${facts.emails} email addresses (e.g. ${facts.emailSamples.join(", ")})`);
-  if (facts.phones >= threshold) parts.push(`${facts.phones} phone numbers (e.g. ${facts.phoneSamples.join(", ")})`);
+  if (facts.emails >= threshold)
+    parts.push(
+      `${facts.emails} email ${forCount(facts.emails, "address", "addresses")} (e.g. ${facts.emailSamples.join(", ")})`
+    );
+  if (facts.phones >= threshold)
+    parts.push(
+      `${facts.phones} phone ${forCount(facts.phones, "number", "numbers")} (e.g. ${facts.phoneSamples.join(", ")})`
+    );
   for (const id of facts.ids || []) parts.push(`${id.count} ${id.label} (e.g. ${id.samples.join(", ")})`);
   return parts.join(", ");
 }

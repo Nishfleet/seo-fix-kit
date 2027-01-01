@@ -9,6 +9,7 @@ import { complianceFacts } from "./compliance-rules.js";
 import { aiActFacts } from "./ai-act-rules.js";
 import { isFlashcardQuiz } from "./site-audit-rules.js";
 import { verifiedIssue as finding } from "./finding.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").StaticPageFacts} StaticPageFacts */
@@ -355,7 +356,11 @@ export function hygieneFindings({ pages = [] } = {}) {
         "notice",
         "Image alt text is too long",
         "Screen readers read alt text in full, with no way to skip, and long alt text often stuffs keywords. Aim for one short sentence.",
-        `${longAlt.reduce((sum, page) => sum + page.static.hygiene.longAltCount, 0)} images with alt text over ${LONG_ALT} characters on ${where(longAlt)}, e.g. "${longAlt[0].static.hygiene.longAlts[0]}".`,
+        `${longAlt.reduce((sum, page) => sum + page.static.hygiene.longAltCount, 0)} ${forCount(
+          longAlt.reduce((sum, page) => sum + page.static.hygiene.longAltCount, 0),
+          "image",
+          "images"
+        )} with alt text over ${LONG_ALT} characters on ${where(longAlt)}, e.g. "${longAlt[0].static.hygiene.longAlts[0]}".`,
         "Describe what the image shows in under 100 characters. Put longer explanations in a caption or the page text."
       )
     );
@@ -395,7 +400,11 @@ export function hygieneFindings({ pages = [] } = {}) {
         "notice",
         "External links open new tabs without rel=noopener",
         'Current browsers already treat target="_blank" as noopener, but older ones let the opened site take control of your tab (reverse tabnabbing).',
-        `${blank.reduce((sum, page) => sum + page.static.hygiene.blankNoOpenerCount, 0)} links on ${where(blank)}, e.g. ${blank[0].static.hygiene.blankNoOpener[0]}.`,
+        `${blank.reduce((sum, page) => sum + page.static.hygiene.blankNoOpenerCount, 0)} ${forCount(
+          blank.reduce((sum, page) => sum + page.static.hygiene.blankNoOpenerCount, 0),
+          "link",
+          "links"
+        )} on ${where(blank)}, e.g. ${blank[0].static.hygiene.blankNoOpener[0]}.`,
         'Add rel="noopener" to external links that use target="_blank".',
         { effort: "5-15 min", source: "https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/rel/noopener" }
       )
@@ -470,7 +479,11 @@ export function hygieneFindings({ pages = [] } = {}) {
         "warning",
         "Links Google can't follow",
         "Google follows only <a> elements with a real href. Links built from onclick handlers, javascript: URLs or data-href attributes look like links to visitors, but crawlers never discover or pass value to the pages behind them.",
-        `${uncrawlable.reduce((sum, page) => sum + page.static.hygiene.uncrawlableCount, 0)} script-only links on ${where(uncrawlable)}, e.g. to ${listed(uncrawlable.flatMap((page) => page.static.hygiene.uncrawlableLinks))}.`,
+        `${uncrawlable.reduce((sum, page) => sum + page.static.hygiene.uncrawlableCount, 0)} script-only ${forCount(
+          uncrawlable.reduce((sum, page) => sum + page.static.hygiene.uncrawlableCount, 0),
+          "link",
+          "links"
+        )} on ${where(uncrawlable)}, e.g. to ${listed(uncrawlable.flatMap((page) => page.static.hygiene.uncrawlableLinks))}.`,
         'Turn each one into <a href="/the-page">. Keep any click handler you need, but give the element a real href so crawlers can follow it.',
         { source: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable" }
       )
@@ -483,7 +496,11 @@ export function hygieneFindings({ pages = [] } = {}) {
         "warning",
         "Malformed link URLs",
         "A typo in an href (a doubled or misspelled https://, a www. address without the scheme, spaces or backslashes) sends visitors and crawlers to a 404 or to a URL that only some browsers repair.",
-        `${malformed.reduce((sum, page) => sum + page.static.hygiene.malformedCount, 0)} links on ${where(malformed)}: ${listed(malformed.flatMap((page) => page.static.hygiene.malformedLinks))}.`,
+        `${malformed.reduce((sum, page) => sum + page.static.hygiene.malformedCount, 0)} ${forCount(
+          malformed.reduce((sum, page) => sum + page.static.hygiene.malformedCount, 0),
+          "link",
+          "links"
+        )} on ${where(malformed)}: ${listed(malformed.flatMap((page) => page.static.hygiene.malformedLinks))}.`,
         "Correct each href to a full, valid URL (https://example.com/page) or a clean relative path (/page). Encode spaces as %20.",
         { effort: "5-15 min", source: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable" }
       )
@@ -593,7 +610,7 @@ export function hygieneFindings({ pages = [] } = {}) {
         "notice",
         "Pages have a very large DOM",
         "A large DOM uses more memory, slows style and layout work, and makes every interaction slower, which hurts Interaction to Next Paint.",
-        `${listed(bigDom.map((page) => `${label(page)} (${page.rendered.domHygiene.domNodes} elements)`))}.`,
+        `${listed(bigDom.map((page) => `${label(page)} (${page.rendered.domHygiene.domNodes} ${forCount(page.rendered.domHygiene.domNodes, "element", "elements")})`))}.`,
         "Remove hidden duplicate menus, render long lists in pages, and load off-screen sections when needed.",
         { source: "https://developer.chrome.com/docs/lighthouse/performance/dom-size" }
       )

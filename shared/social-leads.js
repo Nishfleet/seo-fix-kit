@@ -1,6 +1,7 @@
 import { FORUM_REPLY_FORMAT, FORUM_REPLY_RULES } from "./ai-visibility-depth.js";
 import { cleanSubreddit, disclosureWarning } from "./post-stack.js";
 import { cleanText } from "./text.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {{ severity?: string, title: string, fix: string }} LeadFinding */
 /** @typedef {{ metaRobots?: string, title?: unknown, rawWords?: unknown, jsonLd?: unknown[] | null, jsonLdProblems?: unknown[] | null, canonical?: unknown }} CheckedPage */
@@ -377,7 +378,7 @@ export function toolFindings(data, robots = null) {
   if (data?.page && Number(page.rawWords) < 150)
     out.push({
       severity: "warning",
-      title: `Only ${Number(page.rawWords) || 0} words in the HTML before JavaScript runs`,
+      title: `Only ${Number(page.rawWords) || 0} ${forCount(page.rawWords, "word", "words")} in the HTML before JavaScript runs`,
       fix: "Render the main text on the server: most AI crawlers don't run JavaScript."
     });
   if (data?.page && !(page.jsonLd || []).length)

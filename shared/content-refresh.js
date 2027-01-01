@@ -1,5 +1,6 @@
 import { pageKey } from "./search-data.js";
 import { pathOnly as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -177,7 +178,7 @@ export function contentRefreshRepairs(refresh) {
       affectedPages: losing.map((item) => ({ url: item.url })),
       pageUrl: lead.url,
       pageLabel: pathOf(lead.url),
-      proof: `${losing.length} ${losing.length === 1 ? "page" : "pages"} lost ${lost} clicks against the previous 28 days, led by ${pathOf(lead.url)} (${lead.previousClicks} to ${lead.clicks}${lead.lastUpdated ? `, last updated ${lead.lastUpdated}` : ""}).`,
+      proof: `${losing.length} ${losing.length === 1 ? "page" : "pages"} lost ${lost} ${forCount(lost, "click", "clicks")} against the previous 28 days, led by ${pathOf(lead.url)} (${lead.previousClicks} to ${lead.clicks}${lead.lastUpdated ? `, last updated ${lead.lastUpdated}` : ""}).`,
       fix: "Open each page next to the pages that now outrank it. Update facts, prices, screenshots and examples, answer the questions searchers ask today, tighten the title, then update dateModified and request indexing.",
       acceptance: "Search Console shows the page's clicks holding or recovering four weeks after the update.",
       estimatedEffort: "1-3 hours",
@@ -194,7 +195,7 @@ export function contentRefreshRepairs(refresh) {
       affectedPages: stale.map((item) => ({ url: item.url })),
       pageUrl: stale[0].url,
       pageLabel: pathOf(stale[0].url),
-      proof: `${stale.length} ${stale.length === 1 ? "page" : "pages"} with steady clicks were last dated over a year ago, led by ${pathOf(stale[0].url)} (${stale[0].clicks} clicks, last updated ${stale[0].lastUpdated}).`,
+      proof: `${stale.length} ${stale.length === 1 ? "page" : "pages"} with steady clicks ${forCount(stale.length, "was", "were")} last dated over a year ago, led by ${pathOf(stale[0].url)} (${stale[0].clicks} ${forCount(stale[0].clicks, "click", "clicks")}, last updated ${stale[0].lastUpdated}).`,
       fix: "Refresh these before they slip: check every fact and link, add what changed this year, and update dateModified only after a real edit.",
       acceptance: "Each page shows a recent dateModified that matches a real content update.",
       estimatedEffort: "30-90 min",

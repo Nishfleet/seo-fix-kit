@@ -25,6 +25,7 @@ import {
   retrievedNotCited,
   variantBreakdown
 } from "./ai-visibility-depth.js";
+import { forCount } from "./for-count.js";
 
 export const AI_VISIBILITY_LIMITS = Object.freeze({
   prompts: 25,
@@ -460,7 +461,7 @@ export function aiVisibilityRecommendations(summary, site) {
     items.push({
       kind: "source_gap",
       title: `Get covered on ${source.host}`,
-      detail: `AI answers cited ${source.host} ${source.count} times in this run. A listing, review or mention there feeds the answers directly.`
+      detail: `AI answers cited ${source.host} ${source.count} ${forCount(source.count, "time", "times")} in this run. A listing, review or mention there feeds the answers directly.`
     });
   }
 
@@ -510,7 +511,7 @@ export function aiVisibilityRecommendations(summary, site) {
       kind: "format_gap",
       title: `Publish ${FORMAT_LABELS[format.format].toLowerCase()}: they earn ${format.share}% of citations`,
       detail:
-        `${format.label} are the page type AI answers cite most for your questions (${format.count} citations), and none of the cited ones are yours. ${format.examples[0] ? `For example ${format.examples[0].host}.` : ""} Write one for your top question in that format, with the answer in the first paragraph.`
+        `${format.label} are the page type AI answers cite most for your questions (${format.count} ${forCount(format.count, "citation", "citations")}), and none of the cited ones are yours. ${format.examples[0] ? `For example ${format.examples[0].host}.` : ""} Write one for your top question in that format, with the answer in the first paragraph.`
           .replace(/\s+/g, " ")
           .trim(),
       url: format.examples[0]?.url || ""
@@ -545,7 +546,7 @@ export function aiVisibilityRecommendations(summary, site) {
     items.push({
       kind: "platform_gap",
       title: `Show up on the ${row.label} ${row.platform === "youtube" ? "videos" : row.platform === "reddit" ? "threads" : "posts"} AI cites`,
-      detail: `${row.label} was cited ${row.count} times. Start with ${row.urls[0]?.url || row.label}: answer honestly as ${brand}, without a sales pitch.`,
+      detail: `${row.label} was cited ${row.count} ${forCount(row.count, "time", "times")}. Start with ${row.urls[0]?.url || row.label}: answer honestly as ${brand}, without a sales pitch.`,
       url: row.urls[0]?.url || ""
     });
   }
@@ -554,7 +555,7 @@ export function aiVisibilityRecommendations(summary, site) {
     items.push({
       kind: "unsteady",
       title: `${brand} is named only some of the time`,
-      detail: `Asked the same question again, ${summary.consistency.sometimes} of ${summary.consistency.pairs} question-engine pairs named you only in some answers (inclusion ${summary.consistency.inclusionRate}%). More independent sources saying the same thing about ${brand} make answers steadier.`
+      detail: `Asked the same question again, ${summary.consistency.sometimes} of ${summary.consistency.pairs} question-engine ${forCount(summary.consistency.pairs, "pair", "pairs")} named you only in some answers (inclusion ${summary.consistency.inclusionRate}%). More independent sources saying the same thing about ${brand} make answers steadier.`
     });
   }
 
@@ -571,7 +572,7 @@ export function aiVisibilityRecommendations(summary, site) {
     items.push({
       kind: "chatgpt_business_profile",
       title: `Claim ${brand} in ChatGPT Business Hub`,
-      detail: `ChatGPT named ${brand} in ${chatgpt.mentioned} of ${chatgpt.answers} answers. OpenAI now lets businesses claim a profile in ChatGPT: open Business Hub, search for ${brand}, verify by phone, business email, domain or Shopify, then check your details and connect your product feed. It is free and is the first-party way to correct how ChatGPT describes you.`,
+      detail: `ChatGPT named ${brand} in ${chatgpt.mentioned} of ${chatgpt.answers} ${forCount(chatgpt.answers, "answer", "answers")}. OpenAI now lets businesses claim a profile in ChatGPT: open Business Hub, search for ${brand}, verify by phone, business email, domain or Shopify, then check your details and connect your product feed. It is free and is the first-party way to correct how ChatGPT describes you.`,
       url: "https://chatgpt.com/business-hub"
     });
   }
@@ -582,7 +583,7 @@ export function aiVisibilityRecommendations(summary, site) {
       items.push({
         kind: "engine_gap",
         title: `${PROVIDER_LABELS[provider] || provider} never named ${brand}`,
-        detail: `${row.answers} answers, no mention. Each engine searches its own index: check that ${site.brand.host} is not blocking its crawler in robots.txt and is listed on the sources it cites.`
+        detail: `${row.answers} ${forCount(row.answers, "answer", "answers")}, no mention. Each engine searches its own index: check that ${site.brand.host} is not blocking its crawler in robots.txt and is listed on the sources it cites.`
       });
     }
   }
@@ -600,7 +601,7 @@ export function aiVisibilityRecommendations(summary, site) {
     items.unshift({
       kind: "google_ai_excluded",
       title: `${site.brand.host} may be excluded from Google AI features`,
-      detail: `${site.brand.host} ranks in Google's top 10 for ${excluded.rankedWithOverview} searches that show an AI Overview, such as ${where}, but is never one of its sources${excluded.confidence === "strong" ? `, and Search Console shows 0 AI impressions over ${excluded.gscDays} days` : ""}. In Search Console, open Settings and check the setting that excludes the site from Google AI features (AI Overviews and AI Mode); a past owner or agency may have turned it on. Also check pages for nosnippet or a small max-snippet, which keep pages out of AI Overviews. Google-Extended in robots.txt doesn't affect AI Overviews. Until this is fixed, content and schema changes can't win Google AI citations.`,
+      detail: `${site.brand.host} ranks in Google's top 10 for ${excluded.rankedWithOverview} ${forCount(excluded.rankedWithOverview, "search that shows", "searches that show")} an AI Overview, such as ${where}, but is never one of its sources${excluded.confidence === "strong" ? `, and Search Console shows 0 AI impressions over ${excluded.gscDays} ${forCount(excluded.gscDays, "day", "days")}` : ""}. In Search Console, open Settings and check the setting that excludes the site from Google AI features (AI Overviews and AI Mode); a past owner or agency may have turned it on. Also check pages for nosnippet or a small max-snippet, which keep pages out of AI Overviews. Google-Extended in robots.txt doesn't affect AI Overviews. Until this is fixed, content and schema changes can't win Google AI citations.`,
       url: "https://search.google.com/search-console/settings"
     });
   }

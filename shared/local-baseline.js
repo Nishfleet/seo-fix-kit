@@ -1,3 +1,5 @@
+import { forCount } from "./for-count.js";
+
 const DAY_MS = 86_400_000;
 export const BASELINE_COMPARE_WEEKS = 12;
 const MONTHS = 3;
@@ -61,7 +63,7 @@ export function baselineFromReport(input = {}, now = Date.now()) {
       }
     : performance && !performance.metricsMissing
       ? {
-          months: `last ${performance.days} days to ${performance.through}`,
+          months: `last ${performance.days} ${forCount(performance.days, "day", "days")} to ${performance.through}`,
           calls: performance.current.calls,
           websiteClicks: performance.current.websiteClicks,
           directions: performance.current.directions

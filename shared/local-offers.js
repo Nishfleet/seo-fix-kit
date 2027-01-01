@@ -5,6 +5,8 @@
 /** @typedef {{ status?: string, business?: { listedName?: string, category?: string } | null, rivals?: ReturnType<typeof import("./local-rank-grid.js").rivalProfiles> | null }} OfferGrid */
 /** @typedef {{ href?: string, text?: string, rawHref?: string, position?: string, nav?: boolean }} OfferLink */
 
+import { forCount } from "./for-count.js";
+
 const MAX_EXAMPLES = 5;
 const SERVICE_PATH =
   /\/(?:services?|our-services|practice-areas?|areas-of-practice|treatments?|what-we-do|solutions|specialt(?:y|ies)|procedures?)\/[^/]+/i;
@@ -188,8 +190,10 @@ export function categoryFindings({ listing = null, grid = null, pages = [] } = {
         evidence: `${name} uses "${primary}". In your local pack, ${specific
           .slice(0, 3)
           .map((rival) => `${rival.name} uses "${rival.category}"`)
-          .join(", ")}${specific.length > 3 ? ` and ${specific.length - 3} more use specific categories` : ""}.`,
-        fix: `If it describes your main service, switch your primary category to "${suggestion}" (used by ${used} of your top ${rivals.length} rivals) and keep "${primary}" as an additional category. Pick the category for what most customers hire you for, not every service.`,
+          .join(
+            ", "
+          )}${specific.length > 3 ? ` and ${specific.length - 3} more ${forCount(specific.length - 3, "uses", "use")} specific categories` : ""}.`,
+        fix: `If it describes your main service, switch your primary category to "${suggestion}" (used by ${used} of your top ${rivals.length} ${forCount(rivals.length, "rival", "rivals")}) and keep "${primary}" as an additional category. Pick the category for what most customers hire you for, not every service.`,
         acceptance: "Your primary category names your main service as specifically as your top rivals' do.",
         source: "https://support.google.com/business/answer/7249669",
         workType: "listing",

@@ -1,4 +1,5 @@
 import { pathAndQuery as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -160,7 +161,7 @@ export function scrollPaginationFindings({ pages = [] } = {}) {
       severity: "warning",
       title: "Infinite scroll or “load more” hides items from search",
       why: "Google doesn't scroll or click buttons, so it only sees the first batch of items. Without plain links to ?page=2, ?page=3 and so on, products or posts further down the list may never be found.",
-      evidence: `${hit.length} page${hit.length === 1 ? "" : "s"} load more items by script with no crawlable page links: ${listed(hit.map((page) => pathOf(page.finalUrl || page.url)))}.`,
+      evidence: `${hit.length} page${hit.length === 1 ? "" : "s"} ${forCount(hit.length, "loads", "load")} more items by script with no crawlable page links: ${listed(hit.map((page) => pathOf(page.finalUrl || page.url)))}.`,
       fix: "Keep infinite scroll or the button for visitors, but also give each batch its own URL such as ?page=2, link to it with a normal <a href>, and update the address bar as visitors scroll. Each page should show its own items when loaded directly.",
       acceptance:
         "Each listed page has <a href> links to its next pages, and opening ?page=2 directly shows the second batch.",

@@ -1,6 +1,7 @@
 import { DIRECTION, FIVE_STAR, GATING, INCENTIVE } from "./local-depth.js";
 import { cleanText } from "./text.js";
 import { sameSite } from "./google-listing-rules.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").GoogleLocation & { metadata?: { newReviewUri?: string, placeId?: string } }} ReviewLocation */
 /** @typedef {ReturnType<typeof import("./local-depth.js").reviewVelocity>} ReviewTrend */
@@ -180,7 +181,7 @@ export function reviewFocus({ locations = [], host = "", trend = null, now = Dat
       : `${best.name}, your best location, gets about ${benchmark}`;
   const reason =
     pick.gap > 0
-      ? `${pick.name} gained about ${pick.perMonth} new Google reviews a month over the last three full months. ${against}. It trails the most, so this month's requests go to ${pick.name}.`
+      ? `${pick.name} gained about ${pick.perMonth} new Google ${forCount(pick.perMonth, "review", "reviews")} a month over the last three full months. ${against}. It trails the most, so this month's requests go to ${pick.name}.`
       : `Every location keeps pace with ${from === "rival" ? "your fastest local rival" : "the others"}. ${pick.name} has the fewest reviews, so this month's requests go there.`;
   return {
     month: window.month,

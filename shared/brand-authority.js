@@ -3,6 +3,8 @@
 /** @typedef {{ checked?: boolean, item?: string } | null} WikidataLookup */
 /** @typedef {{ found: false } | { found: true, title: string, subscribers: number | null, videos: number }} YoutubeStats */
 
+import { forCount } from "./for-count.js";
+
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 const PAGEVIEWS_API = "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article";
 const YOUTUBE_CHANNELS_API = "https://www.googleapis.com/youtube/v3/channels";
@@ -399,7 +401,7 @@ export function brandAuthority({
         [1000, 10],
         [10000, 15]
       ]),
-      detail: views === null ? "Not measured" : `${views.toLocaleString("en-US")} views`
+      detail: views === null ? "Not measured" : `${views.toLocaleString("en-US")} ${forCount(views, "view", "views")}`
     },
     {
       key: "profiles",
@@ -421,7 +423,7 @@ export function brandAuthority({
           ])
         : 0,
       detail: youtube?.found
-        ? `${youtube.title}${youtube.subscribers === null ? ", subscribers hidden" : `, ${youtube.subscribers.toLocaleString("en-US")} subscribers`}`
+        ? `${youtube.title}${youtube.subscribers === null ? ", subscribers hidden" : `, ${youtube.subscribers.toLocaleString("en-US")} ${forCount(youtube.subscribers, "subscriber", "subscribers")}`}`
         : youtube
           ? "The linked channel was not found."
           : "No channel linked, or YouTube isn't connected."

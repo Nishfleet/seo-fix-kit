@@ -1,6 +1,7 @@
 import { hreflangCodeProblem } from "./iso-codes.js";
 import { pathAndQueryOrRoot as pathOf } from "./url.js";
 import { verifiedIssue as finding } from "./finding.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").HreflangTag} HreflangTag */
@@ -389,7 +390,11 @@ export function siteSignalFindings({ pages = [], probes = {}, home: siteHome = n
         "warning",
         "Lazy-loaded images have no real src",
         "These images keep their address in data-src and show a placeholder until a script swaps it in on scroll. Google doesn't scroll, so it may index the placeholder and miss the images, which also keeps them out of Google Images.",
-        `${lazy.reduce((sum, page) => sum + (signals(page).lazyImageCount || 0), 0)} images on ${where(lazy)}, e.g. ${listed(lazy.flatMap((page) => signals(page).lazyImages || []))}.`,
+        `${lazy.reduce((sum, page) => sum + (signals(page).lazyImageCount || 0), 0)} ${forCount(
+          lazy.reduce((sum, page) => sum + (signals(page).lazyImageCount || 0), 0),
+          "image",
+          "images"
+        )} on ${where(lazy)}, e.g. ${listed(lazy.flatMap((page) => signals(page).lazyImages || []))}.`,
         'Use native lazy loading: put the real URL in src and add loading="lazy". If the script must stay, add a <noscript> copy of each image, and list the images in an image sitemap.',
         { source: "https://developers.google.com/search/docs/crawling-indexing/javascript/lazy-loading" }
       )
@@ -772,7 +777,7 @@ export function experienceFindings({ pages = [], probes = {} } = {}) {
         `Pages rate ${carbon.grade} for carbon, about ${carbon.avgGrams} g CO2e per view`,
         "Every megabyte a page downloads uses energy in data centres, networks and devices. Lighter pages load faster, cost less on mobile data and emit less CO2. The digital carbon rating runs from A+ (0.040 g or less per view) to F (over 0.359 g).",
         [
-          `Average of ${carbon.pages} pages: ${carbon.avgGrams} g per view, grade ${carbon.grade}`,
+          `Average of ${carbon.pages} ${forCount(carbon.pages, "page", "pages")}: ${carbon.avgGrams} g per view, grade ${carbon.grade}`,
           carbon.previousAvg != null ? `last audit ${carbon.previousAvg} g` : "",
           carbon.yearlyKg != null
             ? `about ${carbon.yearlyKg} kg CO2e a year at your Search Console and Analytics traffic`

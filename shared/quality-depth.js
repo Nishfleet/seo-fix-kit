@@ -8,6 +8,7 @@ import {
   passageCitability
 } from "./content-signals.js";
 import { pathOnly as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -218,7 +219,7 @@ export function buildQualityDepth({
         "warning",
         "Affiliate links with no disclosure",
         "Google's reviews guidance, the FTC and the UK ASA expect a clear disclosure wherever you earn from a link. Undisclosed affiliate links cap a page's trust and can trigger a manual action for unnatural links.",
-        `${plural(undisclosed.length, "page")} link to affiliate programmes or sponsored destinations with no disclosure wording: ${listed(undisclosed.map((item) => `${item.path} (${pathOf(item.signals.affiliateLinks[0]) || item.signals.affiliateLinks[0]})`))}.`,
+        `${plural(undisclosed.length, "page")} ${forCount(undisclosed.length, "links", "link")} to affiliate programmes or sponsored destinations with no disclosure wording: ${listed(undisclosed.map((item) => `${item.path} (${pathOf(item.signals.affiliateLinks[0]) || item.signals.affiliateLinks[0]})`))}.`,
         'Add a short disclosure near the top of each page ("We earn a commission if you buy through these links") and mark the links rel="sponsored".',
         {
           acceptance:
@@ -288,7 +289,7 @@ export function buildQualityDepth({
           "notice",
           "Articles don't use <article> and <time> markup",
           "<article> marks where the main content starts and ends, <time datetime> gives machines an exact date, and <cite> names sources. Parsers and AI crawlers use them to pick the right text and date.",
-          `${unmarked.length} of ${plural(articles.length, "article")} have neither an <article> element nor a <time> element; ${articles.filter((item) => item.signals?.cite).length} use <cite>. Examples: ${listed(unmarked.map((item) => item.path))}.`,
+          `${unmarked.length} of ${plural(articles.length, "article")} ${forCount(unmarked.length, "has", "have")} neither an <article> element nor a <time> element; ${articles.filter((item) => item.signals?.cite).length} use <cite>. Examples: ${listed(unmarked.map((item) => item.path))}.`,
           'Wrap the article body in <article>, put the published and updated dates in <time datetime="2026-01-31">, and wrap quoted source names in <cite>.',
           {
             acceptance: "Each article has an <article> element and a <time datetime> for its date.",
@@ -304,7 +305,7 @@ export function buildQualityDepth({
           "notice",
           "Authors show no credentials",
           "Expertise counts outside health and finance too. A line on what qualifies the author (role, years doing it, certifications) is what readers, raters and AI answers look for.",
-          `${noCredentials.length} of ${plural(bylined.length, "article")} with a byline say nothing about the author's role or experience: ${listed(noCredentials.map((item) => item.path))}.`,
+          `${noCredentials.length} of ${plural(bylined.length, "article")} with a byline ${forCount(noCredentials.length, "says", "say")} nothing about the author's role or experience: ${listed(noCredentials.map((item) => item.path))}.`,
           "Add a one-line author bio under each byline (role, years of experience, relevant certifications) and the same in the author page and Person jobTitle.",
           {
             acceptance: "Each listed article shows the author's role or experience next to the byline.",
@@ -337,7 +338,7 @@ export function buildQualityDepth({
         "notice",
         "Sections are hard for AI answers to quote",
         "AI answers lift single passages. A section that answers its heading in the first sentence, runs 120-180 words, names its subject and carries a number is the easiest to quote. This score is a heuristic from those four signals, not a forecast of citations.",
-        `${weak.length} of ${plural(passages.length, "H2/H3 section")} score under ${CITABILITY_LIMITS.weakScore}/100 (average ${citability?.average}). Weakest: ${listed(weak.map((row) => `${pathOf(row.url)} "${row.heading.slice(0, 50)}" (${row.score}: ${row.fixes[0]})`))}.`,
+        `${weak.length} of ${plural(passages.length, "H2/H3 section")} ${forCount(weak.length, "scores", "score")} under ${CITABILITY_LIMITS.weakScore}/100 (average ${citability?.average}). Weakest: ${listed(weak.map((row) => `${pathOf(row.url)} "${row.heading.slice(0, 50)}" (${row.score}: ${row.fixes[0]})`))}.`,
         'Rewrite the weakest sections first: answer the heading in the opening sentence, name the subject instead of "it" or "this", add one number or named source, and keep each block between 120 and 180 words.',
         {
           acceptance: `A rerun shows fewer than 40% of sections under ${CITABILITY_LIMITS.weakScore}/100.`,
@@ -407,7 +408,7 @@ export function buildQualityDepth({
         "notice",
         "No clear value proposition above the fold",
         "The headline and one supporting line should say what you offer and for whom before any scrolling. Otherwise visitors can't tell they're in the right place.",
-        `${plural(noValue.length, "page")} have no H1 in the first screen, or only a short H1 with no supporting sentence: ${listed(noValue.map((item) => `${item.path}${item.h1 ? ` ("${item.h1.slice(0, 40)}")` : ""}`))}.`,
+        `${plural(noValue.length, "page")} ${forCount(noValue.length, "has", "have")} no H1 in the first screen, or only a short H1 with no supporting sentence: ${listed(noValue.map((item) => `${item.path}${item.h1 ? ` ("${item.h1.slice(0, 40)}")` : ""}`))}.`,
         "Lead with a headline that names the outcome you deliver, then one sentence on who it's for and why you, both visible without scrolling.",
         {
           acceptance: "Each listed page shows an H1 and a supporting sentence in the first screen.",
@@ -421,7 +422,7 @@ export function buildQualityDepth({
         "notice",
         "Forms ask for too many fields",
         "Every extra field cuts completions. Most lead and signup forms convert best with three to five fields; the rest can be asked later.",
-        `${plural(longForms.length, "form")} with more than ${FORM_FIELDS} fields: ${listed(longForms.map((row) => `${row.item.path} (${row.fields} fields)`))}.`,
+        `${plural(longForms.length, "form")} with more than ${FORM_FIELDS} fields: ${listed(longForms.map((row) => `${row.item.path} (${row.fields} ${forCount(row.fields, "field", "fields")})`))}.`,
         "Cut each form to the fields you need to reply (name, email, one qualifying question). Move the rest to a follow-up step or make them optional.",
         {
           acceptance: `No lead or signup form asks for more than ${FORM_FIELDS} fields.`,

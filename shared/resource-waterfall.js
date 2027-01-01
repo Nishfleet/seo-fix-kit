@@ -1,5 +1,6 @@
 import { positiveNumber } from "./text.js";
 import { parseUrl, safeOrigin } from "./url.js";
+import { forCount } from "./for-count.js";
 
 const MAX_RESOURCE_ROWS = 50;
 const SLOW_RESOURCE_MS = 1000;
@@ -205,7 +206,7 @@ export function resourceWaterfallFindings(waterfall = {}, pageLabel = "home", so
       severity: "notice",
       title: `Large total page payload on ${pageLabel}`,
       why: "A heavy page is slow for mobile visitors and for search engine crawlers.",
-      evidence: `Browser resource timing observed ${formatWaterfallBytes(summary.totalTransferBytes)} across ${summary.totalRequests} requests.`,
+      evidence: `Browser resource timing observed ${formatWaterfallBytes(summary.totalTransferBytes)} across ${summary.totalRequests} ${forCount(summary.totalRequests, "request", "requests")}.`,
       fix: "Remove files you don't use, compress HTML, CSS and JavaScript, and lazy-load pictures and video below the fold."
     });
   }
@@ -215,7 +216,7 @@ export function resourceWaterfallFindings(waterfall = {}, pageLabel = "home", so
       severity: "notice",
       title: `Many third-party resources on ${pageLabel}`,
       why: "Each third-party script or tracking pixel adds load time you don't control.",
-      evidence: `${summary.thirdPartyRequests} third-party requests were observed, led by ${formatThirdPartyHosts(waterfall.thirdPartyHosts)}.`,
+      evidence: `${summary.thirdPartyRequests} third-party ${forCount(summary.thirdPartyRequests, "request was", "requests were")} observed, led by ${formatThirdPartyHosts(waterfall.thirdPartyHosts)}.`,
       fix: "Remove tags you no longer use, cut duplicate vendors, and load the rest after the main content."
     });
   }
@@ -270,7 +271,7 @@ export function resourceWaterfallBriefLines(waterfall = {}) {
 export function resourceWaterfallSummaryCopy(waterfall = {}) {
   if (waterfall.status !== "ready") return waterfall.reason || "No file timing data for this page.";
   const summary = /** @type {ResourceSummary} */ (waterfall.summary || {});
-  return `${summary.totalRequests} browser-loaded resources were captured with ${formatWaterfallBytes(summary.totalTransferBytes)} observed transfer, including ${summary.renderBlockingCandidates} render-blocking candidate${summary.renderBlockingCandidates === 1 ? "" : "s"} and ${summary.slowRequests} slow request${summary.slowRequests === 1 ? "" : "s"}.`;
+  return `${summary.totalRequests} browser-loaded ${forCount(summary.totalRequests, "resource was", "resources were")} captured with ${formatWaterfallBytes(summary.totalTransferBytes)} observed transfer, including ${summary.renderBlockingCandidates} render-blocking candidate${summary.renderBlockingCandidates === 1 ? "" : "s"} and ${summary.slowRequests} slow request${summary.slowRequests === 1 ? "" : "s"}.`;
 }
 
 /** @param {unknown} [bytes] */

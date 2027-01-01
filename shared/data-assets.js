@@ -2,6 +2,7 @@ import { classifyPage } from "./competitor-playbook.js";
 import { registrableDomain } from "./link-graph.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
 import { pathOnly as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").VerticalFacts} VerticalFacts */
@@ -583,7 +584,7 @@ export function buildDataAssetIdeas({
             .slice(0, 5)
             .map(
               (row) =>
-                `"${row.query}": ${count(row.impressions)} impressions${row.position ? `, position ${Math.round(row.position * 10) / 10}` : ""}`
+                `"${row.query}": ${count(row.impressions)} ${forCount(row.impressions, "impression", "impressions")}${row.position ? `, position ${Math.round(row.position * 10) / 10}` : ""}`
             )
         });
       }
@@ -591,17 +592,22 @@ export function buildDataAssetIdeas({
         feeds.push({
           source: "keywords",
           label: "Keyword data",
-          evidence: [`About ${count(demand.volume)} Google searches a month for the top query`]
+          evidence: [
+            `About ${count(demand.volume)} Google ${forCount(demand.volume, "search", "searches")} a month for the top query`
+          ]
         });
       }
       const type = DATA_ASSET_TYPES[idea.type];
       const signal = demand.impressions
-        ? `${count(demand.impressions)} Search Console impressions across ${plural(rows.length, "query", "queries")} like "${rows[0].query}"`
+        ? `${count(demand.impressions)} Search Console ${forCount(demand.impressions, "impression", "impressions")} across ${plural(rows.length, "query", "queries")} like "${rows[0].query}"`
         : proof.length
-          ? `${proof[0].domain}'s similar page earns links from ${count(proof[0].refDomains)} sites`
+          ? `${proof[0].domain}'s similar page earns links from ${count(proof[0].refDomains)} ${forCount(proof[0].refDomains, "site", "sites")}`
           : "No searches seen yet: the demand is from writers who need the numbers, so pitch it to them";
       const linkers = linkersFor(idea.type, idea.linkers || []);
-      if (proof.length) linkers.unshift(`The ${count(proof[0].refDomains)} sites that link to ${proof[0].url}`);
+      if (proof.length)
+        linkers.unshift(
+          `The ${count(proof[0].refDomains)} ${forCount(proof[0].refDomains, "site that links", "sites that link")} to ${proof[0].url}`
+        );
       const result = {
         title: capital(idea.title ? `${idea.title} ${year}` : type.title(idea.topic, year)),
         type: idea.type,

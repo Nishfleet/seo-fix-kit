@@ -1,3 +1,5 @@
+import { forCount } from "./for-count.js";
+
 const HERO_FIRST_SCREEN_PX = 900;
 const HERO_MIN_WIDTH_PX = 300;
 const DOCS = {
@@ -368,7 +370,7 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
   if (slop.phrases.length >= PAGE_CONTENT_LIMITS.minSlopHits)
     add("issue", "notice", "Boilerplate content reads as AI-written", {
       why: "Buyers and editors recognise stock AI phrasing and leave. Adjectives like these could sit on any competitor's page, so they give search engines and AI answers nothing specific to quote.",
-      evidence: `${slop.phrases.length} stock phrases: ${quoteList(slop.phrases)}.${slop.emDashes ? ` ${slop.emDashes} em dashes.` : ""}`,
+      evidence: `${slop.phrases.length} stock ${forCount(slop.phrases.length, "phrase", "phrases")}: ${quoteList(slop.phrases)}.${slop.emDashes ? ` ${slop.emDashes} em ${forCount(slop.emDashes, "dash", "dashes")}.` : ""}`,
       fix: 'Replace each phrase with the mechanism or number behind it ("builds in 11 seconds", not "blazing-fast"). Delete sentences that could appear unchanged on a competitor\'s site.',
       source: DOCS.helpfulContent,
       confidence: "needs-review",
@@ -391,7 +393,7 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
   if (wordCount >= PAGE_CONTENT_LIMITS.longFormWords && h2Count < PAGE_CONTENT_LIMITS.longFormMinH2)
     add("issue", "notice", "Long page has too few section headings", {
       why: "Search engines and AI tools split long pages into sections at each H2. With few sections, each one covers too much to be quoted as an answer.",
-      evidence: `${wordCount} ${rendered.source === "rendered-dom" ? "rendered" : "HTML"} words under ${h2Count} H2 ${h2Count === 1 ? "heading" : "headings"}.`,
+      evidence: `${wordCount} ${rendered.source === "rendered-dom" ? "rendered" : "HTML"} ${forCount(wordCount, "word", "words")} under ${h2Count} H2 ${h2Count === 1 ? "heading" : "headings"}.`,
       fix: "Break the page into at least 5 H2 sections, each answering one question, with the answer in its first sentence.",
       source: DOCS.headings,
       confidence: "needs-review",
@@ -455,7 +457,7 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
   if (unsized.length)
     add("issue", "notice", "Images without width and height risk layout shift", {
       why: "Without width and height the browser can't reserve space, so text jumps when the image loads. That is layout shift, a Core Web Vital.",
-      evidence: `${unsized.length}/${images.length} images lack width or height attributes, including ${unsized
+      evidence: `${unsized.length}/${images.length} ${forCount(images.length, "image lacks", "images lack")} width or height attributes, including ${unsized
         .slice(0, 3)
         .map((image) => image.src)
         .join(", ")}.`,
@@ -492,7 +494,7 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
   if (vagueLinks.length >= PAGE_CONTENT_LIMITS.minVagueAnchors)
     add("issue", "notice", "Vague link text", {
       why: 'Search engines use link text to learn what the target page is about. "Click here" and "Read more" pass on nothing.',
-      evidence: `${vagueLinks.length} links use text like ${quoteList([...new Set(vagueLinks)])}.`,
+      evidence: `${vagueLinks.length} ${forCount(vagueLinks.length, "link uses", "links use")} text like ${quoteList([...new Set(vagueLinks)])}.`,
       fix: 'Rewrite each link so its text names the page it opens, such as "see pricing for teams" instead of "learn more".',
       source: DOCS.links,
       confidence: "needs-review",
@@ -524,7 +526,7 @@ export function pageContentFindings(page = {}, { label = "page", currentYear } =
       why: "Search engines and AI crawlers can't watch a video. A transcript or a written summary gives them the words to index and quote, and helps people who can't play sound.",
       evidence: `${videos.length} video ${videos.length === 1 ? "embed" : "embeds"} (${videos
         .slice(0, 2)
-        .join(", ")}), ${wordCount} words of text, and no transcript on the page.`,
+        .join(", ")}), ${wordCount} ${forCount(wordCount, "word", "words")} of text, and no transcript on the page.`,
       fix: 'Add the transcript, or a written summary of the video\'s main points, under the video with a heading such as "Transcript". Most video hosts export captions you can tidy up.',
       source: DOCS.video,
       confidence: "needs-review",

@@ -3,6 +3,7 @@ import { hasNoindex, mayBeGeneralNoindex } from "../../robots-directives.js";
 import { buildSchemaSnippet } from "../../snippet-builders.js";
 import { DOCS } from "../limits.js";
 import { buildSocialSnippet, headerValue, isLocalhost } from "../page-helpers.js";
+import { forCount } from "../../for-count.js";
 
 /** @param {import("../types").ResourceCheck} check */
 function loadFailure(check) {
@@ -120,7 +121,7 @@ export function pageIndexingFindings({
       "warning",
       "Images missing alt attributes",
       "Screen readers read alt text aloud, and search engines use it to understand the image.",
-      `${rendered.imagesMissingAlt.length}/${rendered.images.length} images have no alt attribute. Intentionally empty alt="" images are treated as decorative, not scored.`,
+      `${rendered.imagesMissingAlt.length}/${rendered.images.length} ${forCount(rendered.images.length, "image has", "images have")} no alt attribute. Intentionally empty alt="" images are treated as decorative, not scored.`,
       'Describe each meaningful image in a few words. Give purely decorative images alt="".',
       { confidence: "needs-review" }
     );

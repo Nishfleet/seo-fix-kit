@@ -194,6 +194,6 @@ test("client reports show each tracked keyword's Google, engine and place positi
         }
       }
     }),
-    /1 of 1 tracked keywords in Google&#39;s top 10|1 of 1 tracked keywords in Google's top 10/
+    /1 of 1 tracked keyword in Google&#39;s top 10|1 of 1 tracked keyword in Google's top 10/
   );
 });
