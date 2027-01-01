@@ -6,7 +6,7 @@ import { PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
-import { useFetchWhileShort, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
+import { useFetchWhileShort, useHeldFirst, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
 import { GhostView } from "../../components/GhostView.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
@@ -117,16 +117,17 @@ export function SiteTableLoading({ view }) {
 
 const firstOnPage = (page, total) => Math.min(page, Math.max(0, Math.ceil(total / PAGE_SIZE) - 1)) * PAGE_SIZE;
 
-/** @param {{ first: number, shown: number, total: number, noun: string, onPage: (page: number) => void, more?: boolean }} props */
-function ListPager({ first, shown, total, noun, onPage, more = false }) {
+/** @param {{ first: number, shown: number, total: number, noun: string, onPage: (page: number) => void, more?: boolean,
+ *   waiting?: boolean }} props */
+function ListPager({ first, shown, total, noun, onPage, more = false, waiting = false }) {
   if (total <= PAGE_SIZE && !more) return null;
   return (
     <footer className="rl-foot nl-list-foot">
       <span aria-live="polite" className="rl-range">
-        {shown ? `${count(first + 1)} – ${count(first + shown)} of ${count(total)} ${noun}` : "Loading…"}
+        {shown && !waiting ? `${count(first + 1)} – ${count(first + shown)} of ${count(total)} ${noun}` : "Loading…"}
       </span>
       <PagerButtons
-        canNext={first + PAGE_SIZE < total || more}
+        canNext={!waiting && (first + PAGE_SIZE < total || more)}
         canPrevious={first > 0}
         className="nl-list-pager"
         onNext={() => onPage(first / PAGE_SIZE + 1)}
@@ -652,7 +653,11 @@ export function SiteReportsNew({ reports }) {
   const loaded = (reports.data?.pages || []).flatMap((part) => part.reports || []);
   const total = Number(reports.data?.pages[0]?.total ?? loaded.length);
   const first = firstOnPage(page, total);
-  useFetchWhileShort(reports, needAll || first + PAGE_SIZE > loaded.length);
+  const short = first + PAGE_SIZE > loaded.length;
+  const waiting = reports.isPending || (short && Boolean(reports.hasNextPage));
+  const drawnFirst = useHeldFirst(first, waiting);
+  const rowsFrom = drawnFirst ?? first;
+  useFetchWhileShort(reports, needAll || short);
   const onSort = (key) => {
     setSort((current) =>
       current.key === key
@@ -668,11 +673,13 @@ export function SiteReportsNew({ reports }) {
   if (!items.length) {
     return <EmptyState art="report" text="No reports for this site yet." />;
   }
-  const shown = items.slice(first, first + PAGE_SIZE);
+  const shown = items.slice(rowsFrom, rowsFrom + PAGE_SIZE);
+  const fetching = waiting && !reports.isError;
+  const unfetched = !shown.length || (fetching && drawnFirst === null);
   return (
     <>
-      {!shown.length && <LoadingState label="Loading older reports" rows={4} />}
-      <div className="nl-table-wrap" hidden={!shown.length}>
+      {unfetched && <LoadingState label="Loading older reports" rows={4} />}
+      <div aria-busy={fetching || undefined} className="nl-table-wrap" hidden={unfetched}>
         <table className="nl-table nl-site-reports" aria-label="Reports for this site">
           <colgroup>
             <col />
@@ -725,6 +732,7 @@ export function SiteReportsNew({ reports }) {
         onPage={setPage}
         shown={shown.length}
         total={Math.max(total, items.length)}
+        waiting={fetching}
       />
     </>
   );
