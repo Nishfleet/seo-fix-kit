@@ -32,3 +32,18 @@ test("a query string held on one line stays part of its sentence on every public
   }
   expect(broken).toEqual([]);
 });
+
+test("a glossary term's link ends above its definition, so its focus ring does not cross it", async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/glossary?look=new");
+    const crossing = await page.locator(".growth-terms li").evaluateAll((items) =>
+      items.flatMap((item) => {
+        const link = item.querySelector("a").getBoundingClientRect();
+        const text = item.querySelector(":scope > span").getBoundingClientRect();
+        return link.bottom <= text.top + 0.5 ? [] : [`${item.textContent.slice(0, 30)}: ${link.bottom - text.top}px`];
+      })
+    );
+    expect(crossing).toEqual([]);
+  }
+});
