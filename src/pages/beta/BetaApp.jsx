@@ -74,6 +74,7 @@ import { isFieldError } from "../../lib/use-field-errors.jsx";
 import { ProblemBoundary } from "../../components/look/ProblemBoundary.jsx";
 import { StartupFallback } from "../../components/StartupGuard.jsx";
 import { retryKeepingFocus, takeRetryFocus } from "../../lib/focus-revealed.js";
+import { aiShape, aiShapeKey } from "../../lib/ai-visibility-shape.js";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
@@ -1113,7 +1114,14 @@ export function BetaApp() {
     return shell(
       <Suspense
         fallback={
-          <LoadingAuditState page message="Loading AI visibility…" shape={{ shape: "cards", title: "AI visibility" }} />
+          <LoadingAuditState
+            page
+            message="Loading AI visibility…"
+            shape={{
+              shape: aiShape(storageGet(aiShapeKey(), "local"), sessionQuery.data) === "first" ? "first-site" : "cards",
+              title: "AI visibility"
+            }}
+          />
         }
       >
         <AiVisibilityPage />

@@ -11,6 +11,16 @@ const held = async (page, url) => {
   return release;
 };
 
+const places = async (tabs) => {
+  await settle(tabs.page());
+  return tabs.evaluateAll((all) =>
+    all.map((tab) => {
+      const { left, top } = tab.getBoundingClientRect();
+      return [Math.round(left), Math.round(top)];
+    })
+  );
+};
+
 const lefts = async (tabs) => {
   await settle(tabs.page());
   return tabs.evaluateAll((all) => all.map((tab) => Math.round(tab.getBoundingClientRect().left)));
@@ -46,6 +56,36 @@ test("no Clients tab moves when the client count and the follow-up count arrive"
   showFollowUps();
   await expect(page.getByLabel("1 to follow up")).toBeVisible();
   expect(await lefts(tabs), "after the follow-up count").toEqual(waiting);
+});
+
+test("no Clients tab moves when the approval and new-client notices arrive with the data", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "tabs-under-notices");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  await request.post("/__e2e/reports", { data: { ownerEmail: email, reportUrl: "https://client.example/" } });
+  let showClients = () => {};
+  const gate = new Promise((resolve) => (showClients = () => resolve(undefined)));
+  await page.route("**/api/agency/clients", async (route) => {
+    await gate;
+    const response = await route.fetch();
+    const json = await response.json();
+    json.clients[0].awaitingApproval = { reportId: "waiting" };
+    json.newIntake = [{ id: "new", name: "New client", host: "new.example" }];
+    await route.fulfill({ response, json });
+  });
+  await page.goto("/beta/agency?look=new");
+  const drawn = page.locator(".agency-page .nl-skel-tabstrip > a");
+  await expect(drawn.first()).toBeVisible();
+  const waiting = await places(drawn);
+
+  showClients();
+  await expect(page.getByText("waits for your approval")).toBeVisible();
+  await expect(page.getByText("filled in your form")).toBeVisible();
+  const tabs = page.getByRole("tablist", { name: "Agency tools" }).getByRole("tab");
+  expect(await places(tabs)).toEqual(waiting);
 });
 
 test("no site tab moves when the site's full report count arrives", async ({ page, request }, testInfo) => {
