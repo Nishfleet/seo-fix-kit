@@ -2547,6 +2547,44 @@
   }
 }
 
+/* Segmented controls: one that doesn't fit its line scrolls sideways, marked by the same data-more as the tab rows,
+   and fades at each end that still hides choices, at any width, so a cut word reads as "more this way". */
+:root[data-look="new"] .app-shell .severity-filter[data-more] {
+  --nl-tab-fade: 40px;
+  --nl-tab-dir: 90deg;
+}
+
+:root[data-look="new"] .app-shell .severity-filter:dir(rtl)[data-more] {
+  --nl-tab-dir: 270deg;
+}
+
+:root[data-look="new"] .app-shell .severity-filter[data-more="end"] {
+  -webkit-mask-image: linear-gradient(var(--nl-tab-dir), #000 calc(100% - var(--nl-tab-fade)), transparent);
+  mask-image: linear-gradient(var(--nl-tab-dir), #000 calc(100% - var(--nl-tab-fade)), transparent);
+}
+
+:root[data-look="new"] .app-shell .severity-filter[data-more="start"] {
+  -webkit-mask-image: linear-gradient(var(--nl-tab-dir), transparent, #000 var(--nl-tab-fade));
+  mask-image: linear-gradient(var(--nl-tab-dir), transparent, #000 var(--nl-tab-fade));
+}
+
+:root[data-look="new"] .app-shell .severity-filter[data-more="start end"] {
+  -webkit-mask-image: linear-gradient(
+    var(--nl-tab-dir),
+    transparent,
+    #000 var(--nl-tab-fade),
+    #000 calc(100% - var(--nl-tab-fade)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    var(--nl-tab-dir),
+    transparent,
+    #000 var(--nl-tab-fade),
+    #000 calc(100% - var(--nl-tab-fade)),
+    transparent
+  );
+}
+
 /* Empty states are one component (EmptyState in AppStates.jsx) everywhere. No frame: a small tinted picture on the
    left (an icon, or a ghost of what fills the space), then the title, one line and one action, starting at the left
    edge and the top. The tone colours the picture: empty (nothing yet), good (nothing left to do), warning, bad.

@@ -1069,6 +1069,25 @@
   border-color: var(--line-1);
 }
 
+/* A row whose label and value don't fit one line puts the whole value under the label, never two squeezed columns.
+   The chevron hangs in the row's start padding, so the second line starts where the label does. */
+:root[data-look="new"] .app-shell .agency-nl-panel .agency-section > summary {
+  align-content: center;
+  column-gap: 6px;
+  flex-wrap: wrap;
+  padding-inline-start: 16px;
+  row-gap: 2px;
+}
+
+:root[data-look="new"] .app-shell .agency-nl-panel .agency-section > summary::after {
+  margin-inline-start: -14px;
+}
+
+:root[data-look="new"] .app-shell .agency-nl-panel .agency-section > summary .agency-muted {
+  margin-inline-start: 0;
+  text-align: start;
+}
+
 @media (max-width: 640px) {
   :root[data-look="new"] .agency-nl-table {
     min-width: 0;
