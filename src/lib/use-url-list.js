@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useUrlState } from "./use-url-state.js";
 
 /** @param {string} [key] @returns {[number, (index: number) => void]} the zero-based page of a list, kept as a
@@ -10,22 +10,51 @@ export function useUrlPage(key = "page") {
   return [index, setIndex];
 }
 
-/** @param {{ hasNextPage: boolean, isFetchingNextPage: boolean, isError: boolean, fetchNextPage: () => unknown }} list
- * a list fetched in batches @param {boolean} short the rows fetched so far do not cover what is on screen: the page
- * the address names, or every row for a search or a re-sort */
-export function useFetchWhileShort({ hasNextPage, isFetchingNextPage, isError, fetchNextPage }, short) {
+/** @typedef {{ hasNextPage: boolean, isFetchingNextPage: boolean, isError: boolean, isFetchNextPageError: boolean,
+ *   isPending: boolean, fetchNextPage: () => unknown }} BatchedList a list fetched in batches */
+
+/** @param {BatchedList} list @param {boolean} short the rows fetched so far do not cover what is on screen: the page
+ * the address names, or every row for a search or a re-sort @param {number} asked the first row the address names;
+ * asking for another one retries a batch that failed */
+function useFetchWhileShort({ hasNextPage, isFetchingNextPage, isError, fetchNextPage }, short, asked) {
+  const last = useRef(asked);
   useEffect(() => {
-    if (short && hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
-  }, [short, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+    const again = last.current !== asked;
+    last.current = asked;
+    if (short && hasNextPage && !isFetchingNextPage && (!isError || again)) fetchNextPage();
+  }, [short, asked, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
 }
 
 /** @param {number} first the first row of the page the address names @param {boolean} waiting its rows are still being
  * fetched @returns {number | null} the first row to draw: while waiting, that of the page last drawn, so a list keeps
  * its rows and height until the next ones arrive; null when no page has been drawn yet */
-export function useHeldFirst(first, waiting) {
+function useHeldFirst(first, waiting) {
   const [held, setHeld] = useState(waiting ? null : first);
   if (!waiting && held !== first) setHeld(first);
   return waiting ? held : first;
+}
+
+/** @param {BatchedList} list
+ * @param {{ first: number, size: number, short: boolean, every: boolean, setPage: (page: number) => void }} page
+ * first is the first row of the page the address names, short that the rows fetched so far don't reach its end, and
+ * every that all rows are wanted
+ * @returns the rows to draw and where the pager leads. A page whose batch fails keeps the rows of the page last drawn:
+ * failed says so, Next asks for the same page again and Previous goes back to the rows on screen */
+export function useBatchedPage(list, { first, size, short, every, setPage }) {
+  useFetchWhileShort(list, every || short, first);
+  const waiting = list.isPending || (short && Boolean(list.hasNextPage));
+  const drawnFirst = useHeldFirst(first, waiting);
+  const failed = waiting && list.isFetchNextPageError && !list.isFetchingNextPage;
+  const asked = first / size;
+  const back = failed && drawnFirst !== null && drawnFirst < first ? drawnFirst / size : asked - 1;
+  return {
+    failed,
+    fetching: waiting && (!list.isError || list.isFetchingNextPage),
+    drawn: drawnFirst !== null,
+    rowsFrom: drawnFirst ?? first,
+    next: () => (failed ? list.fetchNextPage() : setPage(asked + 1)),
+    previous: () => setPage(back)
+  };
 }
 
 /** @template {{ key: string, dir: "asc" | "desc" } | null} S
