@@ -50,3 +50,20 @@ test("the first view opened from a scrolled report starts at its top, not at the
   await expect(page.getByRole("heading", { level: 1, name: "Repair board", exact: true })).toBeFocused();
   expect(await page.evaluate(() => window.scrollY), "the board opens at its top").toBe(0);
 });
+
+test("Back from a view leaves the report where it was left, even when its tabs are below the fold", async ({
+  page,
+  request
+}, testInfo) => {
+  const { width } = page.viewportSize() || { width: 390 };
+  await page.setViewportSize({ width, height: 420 });
+  await busyReport(page, request, testInfo, "board-back-place");
+  const heading = page.getByRole("heading", { level: 1, name: "Repair board", exact: true });
+  const menu = page.locator(".report-header .report-menu-button");
+  await expect(menu).toBeInViewport();
+  await reportMenu(page, "Repair board");
+  await expect(heading).toBeFocused();
+  await page.goBack();
+  await expect(menu).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY), "the report comes back at its top").toBe(0);
+});
