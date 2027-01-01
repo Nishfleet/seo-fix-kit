@@ -81,6 +81,8 @@ test("no card grid, link row or chip row on any template ends on a lone item nex
   const lone = [];
   for (const path of pages) {
     await page.goto(path);
+    // The home page draws its crawl map after it loads, so wait for it or the check passes on an empty card.
+    if (path === "/") await page.locator(".crawl-demo-legend").waitFor();
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       for (const { selector, rows } of await page.evaluate(loneLastItems))

@@ -371,6 +371,13 @@
   padding: 0;
 }
 
+/* Where the card is too narrow for all five keys on one line, they break three and two, never four and a lone one. */
+@media not all and (min-width: 844px) and (max-width: 1179px) {
+  .nh .crawl-demo-legend {
+    max-width: 500px;
+  }
+}
+
 .nh .crawl-demo-legend li {
   align-items: center;
   display: inline-flex;
