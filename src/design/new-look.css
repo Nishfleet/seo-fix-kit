@@ -1199,6 +1199,14 @@
   }
 }
 
+/* A confirm and its Cancel keep their own layout inside any row: rows style their words with descendant span rules,
+   which would otherwise flatten the wrapper and leave the two buttons touching. */
+:root[data-look="new"] .confirm-inline {
+  display: inline-flex;
+  gap: 12px;
+  margin: 0;
+}
+
 /* The bulk bar: one row of controls one control high. A text button in a row of bordered buttons (the bar's Clear, a
    teammate form's Cancel) is as tall as the buttons beside it. */
 :root[data-look="new"] .app-shell :is(.bulk-bar .bulk-bar-clear, .team-member-edit-actions > .text-button) {
@@ -1214,6 +1222,7 @@
 
   :root[data-look="new"] .app-shell .bulk-bar-row {
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
   }
 
@@ -1231,6 +1240,12 @@
     align-items: center;
     display: flex;
     gap: 6px;
+  }
+
+  /* A select keeps the width of its words; a bar short of room wraps to a second row instead. */
+  :root[data-look="new"] .app-shell .bulk-bar-field:has(select) {
+    flex: none;
+    max-width: 100%;
   }
 
   :root[data-look="new"] .app-shell .bulk-bar-field:has(select) span {
@@ -1255,6 +1270,10 @@
 
 /* Below 1200 the bar needs the room: Due names itself through the date field and the Set due beside it. */
 @media (min-width: 721px) and (max-width: 1199px) {
+  :root[data-look="new"] .app-shell .bulk-bar-field input[type="date"] {
+    width: 8rem;
+  }
+
   :root[data-look="new"] .app-shell .bulk-bar-due .bulk-bar-field span {
     block-size: 1px;
     clip-path: inset(50%);

@@ -128,6 +128,17 @@
   font-size: 12px;
 }
 
+/* The footer is one line: a window too narrow for both keeps the way into the shortcuts list and drops the key hint. */
+:root[data-look="new"] .command-nl .command-menu-foot .key-hint {
+  white-space: nowrap;
+}
+
+@media (max-width: 374px) {
+  :root[data-look="new"] .command-nl .command-menu-foot .key-hint {
+    display: none;
+  }
+}
+
 :root[data-look="new"] .command-menu.command-nl.is-help {
   width: min(720px, calc(100vw - 32px));
 }

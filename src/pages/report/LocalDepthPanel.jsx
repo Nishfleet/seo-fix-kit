@@ -283,7 +283,8 @@ function ReviewReplies({ reportId, standalone = false }) {
   const [failure, setFailure] = useState("");
   const [drafts, setDrafts] = useState({});
   const [posted, setPosted] = useState({});
-  const [busy, setBusy] = useState("");
+  const [drafting, setDrafting] = useState(false);
+  const [posting, setPosting] = useState({});
   const [pasted, setPasted] = useState({ comment: "", stars: "5" });
   const state = {
     reviews: loaded?.reviews || [],
@@ -293,7 +294,7 @@ function ReviewReplies({ reportId, standalone = false }) {
   };
 
   async function draft(reviews) {
-    setBusy("draft");
+    setDrafting(true);
     setFailure("");
     try {
       const payload = await draftReviewReplies(reportId, reviews);
@@ -301,11 +302,11 @@ function ReviewReplies({ reportId, standalone = false }) {
     } catch (error) {
       setFailure(error.message);
     }
-    setBusy("");
+    setDrafting(false);
   }
 
   async function post(id) {
-    setBusy(id);
+    setPosting((current) => ({ ...current, [id]: true }));
     setFailure("");
     try {
       await postReviewReply(reportId, id, drafts[id]);
@@ -313,7 +314,7 @@ function ReviewReplies({ reportId, standalone = false }) {
     } catch (error) {
       setFailure(error.message);
     }
-    setBusy("");
+    setPosting((current) => ({ ...current, [id]: false }));
   }
 
   if (!loaded) return null;
@@ -350,11 +351,11 @@ function ReviewReplies({ reportId, standalone = false }) {
         <>
           <BusyButton
             className="app-button-secondary"
-            disabled={busy === "draft"}
+            disabled={drafting}
             onClick={() => draft(state.reviews)}
             type="button"
           >
-            {busy === "draft" ? (
+            {drafting ? (
               "Drafting…"
             ) : (
               <>
@@ -393,11 +394,11 @@ function ReviewReplies({ reportId, standalone = false }) {
                     ) : (
                       <BusyButton
                         className="app-button"
-                        disabled={busy === review.id || !drafts[review.id].trim()}
+                        disabled={posting[review.id] || !drafts[review.id].trim()}
                         onClick={() => post(review.id)}
                         type="button"
                       >
-                        {busy === review.id ? "Posting…" : "Post reply"}
+                        {posting[review.id] ? "Posting…" : "Post reply"}
                       </BusyButton>
                     )}
                   </div>
@@ -441,8 +442,8 @@ function ReviewReplies({ reportId, standalone = false }) {
               ))}
             </select>
           </label>
-          <BusyButton className="app-button-secondary" disabled={busy === "draft"} type="submit">
-            {busy === "draft" ? "Drafting…" : "Draft a reply"}
+          <BusyButton className="app-button-secondary" disabled={drafting} type="submit">
+            {drafting ? "Drafting…" : "Draft a reply"}
           </BusyButton>
           {drafts[pastedId] && (
             <div className="content-score-form">
