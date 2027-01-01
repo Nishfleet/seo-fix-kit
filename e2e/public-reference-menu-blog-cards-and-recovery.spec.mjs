@@ -77,14 +77,37 @@ for (const [look, path] of [
       }
       await fields[0].fill("bad@@x");
       await fields[1].fill("also bad");
-      await page.locator("main form").evaluate((form) => {
-        form.noValidate = true;
-      });
       await page.getByRole("button", { name: "Email me a link" }).click();
-      const error = page.getByRole("alert");
-      await expect(error).toHaveText("Enter two full email addresses.");
-      await expect(error).toHaveCSS("font-size", "14px");
+      const errors = page.locator(".stacked-form .field-error");
+      await expect(errors).toHaveText(["Enter the account’s full email address.", "Enter your full email address."]);
+      await expect(errors.first()).toHaveCSS("font-size", "14px");
       await expect(fields[0]).toHaveAttribute("aria-invalid", "true");
     }
   });
 }
+
+for (const javaScriptEnabled of [true, false])
+  test(`an empty recovery form shows the site's own message under each field with JavaScript ${javaScriptEnabled ? "on" : "off"}`, async ({
+    browser,
+    baseURL
+  }) => {
+    for (const path of ["/account/recovery", "/account/recovery?look=new"]) {
+      const context = await browser.newContext({ baseURL, javaScriptEnabled, viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      await page.goto(path);
+      await page.getByRole("button", { name: "Email me a link" }).click();
+      for (const [label, message] of [
+        ["The account’s email", "Enter the account’s email address."],
+        ["Your email", "Enter your email address."]
+      ]) {
+        const field = page.getByLabel(label);
+        const note = page.getByText(message);
+        await expect(field).toHaveAccessibleDescription(message);
+        const above = await field.boundingBox();
+        const below = (await note.boundingBox()).y - (above.y + above.height);
+        expect(below).toBeGreaterThanOrEqual(0);
+        expect(below).toBeLessThanOrEqual(8);
+      }
+      await context.close();
+    }
+  });

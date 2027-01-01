@@ -378,21 +378,29 @@ async function cancelWaitingRecovery(env, accountEmail, now) {
   return results;
 }
 
+/** @description What is wrong with each address on the recovery form, or null when both can be used.
+ * @param {string} accountEmail
+ * @param {string} contactEmail
+ * @returns {{ account?: string, contact?: string } | null} */
+export function recoveryAddressErrors(accountEmail, contactEmail) {
+  const check = (/** @type {string} */ typed, /** @type {string} */ empty, /** @type {string} */ partial) => {
+    if (!String(typed || "").trim()) return empty;
+    return cleanNewEmail(normalizeEmail(typed)) ? "" : partial;
+  };
+  const account = check(accountEmail, "Enter the account’s email address.", "Enter the account’s full email address.");
+  const contact = check(contactEmail, "Enter your email address.", "Enter your full email address.");
+  if (!account && !contact) return null;
+  return { ...(account && { account }), ...(contact && { contact }) };
+}
+
 /** @description The contact asks to recover an account. The answer never says whether the address is a contact.
  * @param {any} env
  * @param {{ accountEmail: string, contactEmail: string, origin: string, now?: Date }} options
- * @returns {Promise<{ ok: boolean, status?: number, error?: string }>} */
+ * @returns {Promise<{ ok: boolean, status?: number }>} */
 export async function askToRecover(env, { accountEmail, contactEmail, origin, now = new Date() }) {
   const account = normalizeEmail(accountEmail);
   const contact = normalizeEmail(contactEmail);
-  if (!cleanNewEmail(account) || !cleanNewEmail(contact)) {
-    const typed = String(accountEmail || "").trim() && String(contactEmail || "").trim();
-    if (!typed) return { ok: false, status: 400, error: "Enter both email addresses." };
-    let error = "Enter two full email addresses.";
-    if (cleanNewEmail(account)) error = "Enter your full email address.";
-    if (cleanNewEmail(contact)) error = "Enter the account’s full email address.";
-    return { ok: false, status: 400, error };
-  }
+  if (recoveryAddressErrors(accountEmail, contactEmail)) return { ok: false, status: 400 };
   const row = await env.WAITLIST_DB.prepare(
     "SELECT contact_email FROM account_recovery_contacts WHERE owner_email = ? AND contact_email = ? AND status = 'active'"
   )

@@ -191,6 +191,7 @@ const unsubscribePageHtml = (origin, { title, message, action = "", final = fals
       .field[aria-invalid="true"] { border-color: var(--bad, #b42318); }
       p.field-error { color: var(--bad, #b42318); font-size: 14px; }
       p.field-error + .stacked-form { margin-top: 12px; }
+      .stacked-form p.field-error { margin: -6px 0 0; }
     </style>
   </head>
   <body data-site-header>

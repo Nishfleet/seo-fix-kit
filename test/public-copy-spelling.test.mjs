@@ -87,3 +87,8 @@ test("the link outreach note uses a curly apostrophe", () => {
   const panel = readFileSync(new URL("../src/pages/report/LinkOpportunitiesPanel.jsx", import.meta.url), "utf8");
   assert.match(panel, /you’ve contacted, are left out\./);
 });
+
+test("the share of mentions note uses a curly apostrophe", () => {
+  const screen = readFileSync(new URL("../src/pages/beta/AiVisibilityPage.jsx", import.meta.url), "utf8");
+  assert.match(screen, /Each brand’s share of all brand mentions/);
+});
