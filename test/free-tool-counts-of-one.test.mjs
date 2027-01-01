@@ -25,7 +25,7 @@ test("a one-character title and description are counted as 1 character", () => {
 
 test("keyword density of a one-word text counts 1 time and 1 word", () => {
   const result = keywordDensity({ text: "plumbing", keyword: "plumbing" });
-  assert.equal(result.preview.summary, '"plumbing" appears 1 time (100.0% of 1 word).');
+  assert.equal(result.preview.summary, "“plumbing” appears 1 time (100.0% of 1 word).");
   assert.match(texts(result), /The text has 1 word\./);
 });
 

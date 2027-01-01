@@ -114,7 +114,7 @@ test("a shortened path keeps its end, so a sentence's full stop never follows an
 
 test("a long quoted value on screen keeps both ends and holds the whole value in its title", () => {
   const value = `${SHOP}/teak-chair`;
-  const html = renderOutput({ notes: [{ level: "error", text: `"${value}" has two addresses on one line.` }] });
+  const html = renderOutput({ notes: [{ level: "error", text: `“${value}” has two addresses on one line.` }] });
   const [, title, shown] = html.match(/<span class="note-clip" title="([^"]*)">([^<]*)<\/span>/);
   assert.equal(title, value);
   assert.match(shown, /^https:\/\/www\.shop\.example\/.+….+\/teak-chair$/);

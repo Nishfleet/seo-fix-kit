@@ -116,7 +116,7 @@ export function aiFirewall(probes) {
   aiNotes.push({
     level: "info",
     text: answered.length
-      ? `We also requested this page as ${answered.map((probe) => probe.agent).join(", ")} from our own network. Firewalls that check a crawler's IP address can still treat the real bots differently, so confirm in your CDN's bot log.`
+      ? `We also requested this page as ${answered.map((probe) => probe.agent).join(", ")} from our own network. Firewalls that check a crawler’s IP address can still treat the real bots differently, so confirm in your CDN’s bot log.`
       : "A CDN or firewall can still block AI crawlers. Check your bot settings too."
   });
   return {
@@ -167,7 +167,7 @@ export function wallFirewall(probes, plain, stricter) {
     aiNotes: [
       {
         level: "info",
-        text: "We also asked as each AI bot from our own network. Firewalls that check a bot's IP address can let the real ones through, so confirm in your CDN's bot log."
+        text: "We also asked as each AI bot from our own network. Firewalls that check a bot’s IP address can let the real ones through, so confirm in your CDN’s bot log."
       }
     ],
     aiWalled: stricter.length
@@ -249,7 +249,7 @@ export async function inspectUrl(env, url, tool, fetcher = safeFetch) {
   if (tool !== "core-web-vitals" && isBotWall(baseline)) {
     data.botWall = true;
     const vendor = wallVendor(baseline);
-    data.wallText = `${vendor ? `${vendor}'s bot check` : "A bot check"} answered, not the page. Let us through`;
+    data.wallText = `${vendor ? `${vendor}’s bot check` : "A bot check"} answered, not the page. Let us through`;
     if (tool === "ai-crawler-checker") {
       const plain = new Set([wallFingerprint(baseline)]);
       const probes = await Promise.all(

@@ -85,7 +85,7 @@ test("a free fix request with missing or wrong fields shows an error under each 
     html,
     /<html data-look="new"/.test(html)
       ? /<p class="field-error" id="ff-agency-error">Enter your agency\u2019s website\.<\/p>/
-      : /<p class="field-error" id="ff-agency-error">Enter your agency&#39;s website\.<\/p>/
+      : /<p class="field-error" id="ff-agency-error">Enter your agency’s website\.<\/p>/
   );
   assert.match(
     html,

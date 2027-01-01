@@ -74,7 +74,7 @@ test("a redirect chain, noindex, canonical, broken JSON-LD and blocked answer bo
 
   const index = await run("indexability-checker");
   assert.equal(index.preview.headline, "Not indexable");
-  assert.ok(index.notes.some((note) => /robots meta tag says "noindex, follow"/.test(note.text)));
+  assert.ok(index.notes.some((note) => /robots meta tag says “noindex, follow”/.test(note.text)));
 
   const ai = await run("ai-crawler-checker");
   assert.ok(

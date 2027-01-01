@@ -54,7 +54,7 @@ test("FAQ questions and answers are read however they were pasted", () => {
 
 test("an FAQ line that may not be what it was read as is never marked ready", () => {
   const leftover = faqResult("- Q1? | A1\n2. Q2? | A2\nQ3 no answer");
-  assert.deepEqual(texts(leftover), ['"Q3 no answer" has no answer and was left out.']);
+  assert.deepEqual(texts(leftover), ["“Q3 no answer” has no answer and was left out."]);
   assert.doesNotMatch(leftover.code, /Q3/);
   for (const typed of [
     "Opening hours\n9 to 5",

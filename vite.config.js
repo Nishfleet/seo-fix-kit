@@ -98,8 +98,8 @@ function plainToolImports() {
 // pages alone, through ./live-lazy.js.
 // The browser's free-tools script never reads a tool's page copy (the Worker
 // renders it), so the assets build leaves that copy out of the catalog. Typed
-// examples and select choices are left out too: the Example button reads them
-// back from the form.
+// examples, labels and select choices are left out too: the Example button reads
+// them back from the form.
 const TOOL_PAGE_COPY = ["title", "description", "lead", "short", "related", "name", "category"];
 const FIELD_PAGE_COPY = ["faq", "howTo", "help", "placeholder", "label", "rows", "wide", "lines"];
 const FIELD_BUILDERS = ["text", "url", "area", "select"];
@@ -115,12 +115,30 @@ function slimToolCatalog() {
       const visit = (node) => {
         if (!node || typeof node.type !== "string") return;
         if (node.type === "CallExpression" && FIELD_BUILDERS.includes(node.callee.name)) {
-          const [, label, typed, chosen] = node.arguments;
-          cuts.push(label);
-          if (node.callee.name === "select") {
-            cuts.push({ start: typed.start, end: typed.end, text: "[{}]" });
-            if (chosen?.type === "Literal") cuts.push(chosen);
-          } else if (typed?.type === "Literal" || typed?.name === "SAMPLE_TEXT") cuts.push(typed);
+          const [name, label, typed, chosen] = node.arguments;
+          const isSelect = node.callee.name === "select";
+          const extra = node.arguments[isSelect ? 4 : 3];
+          const keepsExtra =
+            extra &&
+            (extra.type !== "ObjectExpression" ||
+              extra.properties.some((property) => !FIELD_PAGE_COPY.includes(property.key?.name)));
+          const dropsTyped = isSelect || typed?.type === "Literal" || typed?.name === "SAMPLE_TEXT";
+          if (dropsTyped && !keepsExtra) {
+            cuts.push({ start: name.end, end: node.end - 1, text: "" });
+            return;
+          }
+          cuts.push({ start: name.end, end: (isSelect ? (chosen ?? typed) : label).end, text: "" });
+          if (!isSelect && dropsTyped) cuts.push(typed);
+        }
+        if (node.type === "VariableDeclarator" && FIELD_BUILDERS.includes(node.id.name)) {
+          const [name, label, , value] = node.init.params;
+          const { properties } = node.init.body;
+          const at = (key) => properties.findIndex((property) => property.key?.name === key);
+          const isSelect = node.id.name === "select";
+          cuts.push({ start: name.end, end: (isSelect ? value : label).end, text: "" });
+          cuts.push({ start: properties[at("label")].start, end: properties[at("label") + 1].start, text: "" });
+          if (isSelect)
+            cuts.push({ start: properties[at("options")].start, end: properties[at("value") + 1].start, text: "" });
         }
         if (node.type === "ObjectExpression") {
           const isTool = node.properties.some((property) => ["slug", "live"].includes(property.key?.name));

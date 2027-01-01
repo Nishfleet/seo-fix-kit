@@ -5,7 +5,7 @@ import { serviceStatus } from "../worker/routes/status.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.test";
-const FRIENDLY = "We couldn't send the email. Try again in a minute, or sign in with Google.";
+const FRIENDLY = "We couldn’t send the email. Try again in a minute, or sign in with Google.";
 const PROVIDER_ERROR = "smtp 550: relay mailbox quota exceeded for tenant 42";
 
 function makeEnv({ failures = Infinity } = {}) {

@@ -44,8 +44,8 @@ function addCopyButton(wrap) {
     } catch {
       done = false;
     }
-    announce(done ? "Copied" : "Couldn't copy. Select the text and copy it instead.");
-    button.textContent = done ? "Copied" : "Couldn't copy";
+    announce(done ? "Copied" : "Couldn’t copy. Select the text and copy it instead.");
+    button.textContent = done ? "Copied" : "Couldn’t copy";
     setTimeout(() => (button.textContent = "Copy"), done ? 1600 : 3000);
   });
   wrap.append(button);
@@ -201,14 +201,12 @@ function followSections() {
     const frame = nav.getBoundingClientRect();
     if (box.top < frame.top || box.bottom > frame.bottom) nav.scrollTop += box.top - frame.top - frame.height / 3;
   };
-  let queued = false;
+  let queued = 0;
   addEventListener(
     "scroll",
     () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(() => {
-        queued = false;
+      queued ||= requestAnimationFrame(() => {
+        queued = 0;
         mark();
       });
     },
@@ -239,7 +237,7 @@ function enhance() {
     language = next;
     saveLanguage(next);
     for (const view of views) view(next);
-    if (from && top !== undefined) scrollBy(0, from.getBoundingClientRect().top - top);
+    if (from) scrollBy(0, from.getBoundingClientRect().top - top);
   };
   document.querySelectorAll("main .code-wrap[data-request]").forEach((wrap, index) => {
     const view = requestTabs(wrap, index, select);

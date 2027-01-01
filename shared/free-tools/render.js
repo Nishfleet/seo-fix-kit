@@ -63,7 +63,7 @@ export function webmcpFormAttributes(tool) {
     tool.live ? item.name === "url" : item.placeholder && !/^https?:\/\/$/.test(item.placeholder)
   );
   const sample = tool.live ? "https://example.com/page" : field?.placeholder;
-  const description = `${tool.description} Use it when someone asks for ${tool.title.toLowerCase()} and doesn't need an account. Returns the result on the page; nothing is saved or sent anywhere${tool.live ? " except the public URL it checks" : ""}. Example: ${field && sample ? `fill in ${field.label} with ${sample}` : "start from the built-in example"}.`;
+  const description = `${tool.description} Use it when someone asks for ${tool.title.toLowerCase()} and doesn’t need an account. Returns the result on the page; nothing is saved or sent anywhere${tool.live ? " except the public URL it checks" : ""}. Example: ${field && sample ? `fill in ${field.label} with ${sample}` : "start from the built-in example"}.`;
   return `toolname="${esc(name)}" tooldescription="${esc(description)}"`;
 }
 
@@ -186,13 +186,14 @@ function breakable(text) {
 /** @param {unknown} text */
 function clipQuotes(text) {
   return String(text)
-    .split(/("[^"]*")/)
+    .split(/(“[^”]*”|(?<=URL: ).{81,}|\S{80,}[^\s.])/)
     .map((part, i) => {
-      const full = part.slice(1, -1);
+      const quoted = part[0] === "“";
+      const full = quoted ? part.slice(1, -1) : part;
       const shown = clip(full);
-      return i % 2 && shown !== full
-        ? `"<span class="note-clip" title="${esc(full)}">${esc(shown)}</span>"`
-        : esc(part);
+      if (!(i % 2) || shown === full) return esc(part);
+      const span = `<span class="note-clip" title="${esc(full)}">${esc(shown)}</span>`;
+      return quoted ? `“${span}”` : span;
     })
     .join("");
 }

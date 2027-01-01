@@ -191,7 +191,7 @@ test("plugin and crawler redirect exports are converted, with a slash added to s
 });
 
 test("a typed redirect without a leading slash says so", () => {
-  assert.match(texts(redirects({ rules: "old-page /new" })), /"old-page" has no leading \/\. Write \/old-page\./);
+  assert.match(texts(redirects({ rules: "old-page /new" })), /“old-page” has no leading \/\. Write \/old-page\./);
 });
 
 test("a list of links asks for the old address instead of using the linking page", () => {
@@ -219,7 +219,7 @@ test("a home page redirect needs a slash that was written", () => {
 
 test("rows that cannot be used are counted and named, never dropped in silence", () => {
   const result = sitemapXml({ urls: `URL,Name\n${A}/one,a\n,b\n${A}/two,c,extra` });
-  assert.match(texts(result), /1 row with an empty cell in a column you need left out, such as "b"/);
+  assert.match(texts(result), /1 row with an empty cell in a column you need left out, such as “b”/);
   assert.match(texts(result), /1 row with more cells than the first row left out/);
   assert.match(texts(result), /Left out of your paste: Name\./);
 });

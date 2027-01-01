@@ -63,7 +63,7 @@ test("a robots.txt path line that cannot be read is left out and named", () => {
     assert.match(result.code, /^User-agent: \*\nDisallow:\n$/, typed);
   }
   const spaced = robotsTxt({ disallow: "/my page" });
-  assert.match(renderOutput(spaced), /was written as &quot;\/my%20page&quot;/);
+  assert.match(renderOutput(spaced), /was written as “\/my%20page”/);
 });
 
 test("several crawlers typed on one line of the robots.txt generator are blocked by name", () => {

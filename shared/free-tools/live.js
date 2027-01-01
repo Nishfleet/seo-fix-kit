@@ -127,7 +127,7 @@ export function redirectCheck(_values, _measure, data) {
 
 /** @param {string} value */
 const joinedNoindexNote = (value) =>
-  `X-Robots-Tag is "${value}". If noindex is its own header line, every crawler drops this URL. Check with curl -I.`;
+  `X-Robots-Tag is “${value}”. If noindex is its own header line, every crawler drops this URL. Check with curl -I.`;
 
 const HEADER_TILE_SHORT = 16;
 
@@ -137,9 +137,9 @@ export function headerCheck(_values, _measure, data) {
   if (data.error || data.botWall) return failed(data);
   const notes = [];
   const failing = data.status >= 400;
-  if (failing) notes.push(error(`The URL returns ${data.status}, so search engines won't index it.`));
+  if (failing) notes.push(error(`The URL returns ${data.status}, so search engines won’t index it.`));
   const robots = header(data, "x-robots-tag");
-  if (hasNoindex(robots)) notes.push(error(`X-Robots-Tag says "${robots}", so search engines will drop this URL.`));
+  if (hasNoindex(robots)) notes.push(error(`X-Robots-Tag says “${robots}”, so search engines will drop this URL.`));
   else if (mayBeGeneralNoindex(robots)) notes.push(warn(joinedNoindexNote(robots)));
   if (/text\/html/i.test(header(data, "content-type")) && !header(data, "content-encoding"))
     notes.push(warn("The HTML is not compressed. Turn on Brotli or gzip."));
@@ -210,15 +210,15 @@ export function indexabilityCheck(_values, _measure, data) {
   const blockers = [];
   if (data.status !== 200) blockers.push(error(`The URL returns ${data.status}, not 200.`));
   const metaRobots = page.metaRobots || "";
-  if (hasNoindex(metaRobots)) blockers.push(error(`The robots meta tag says "${metaRobots}".`));
+  if (hasNoindex(metaRobots)) blockers.push(error(`The robots meta tag says “${metaRobots}”.`));
   if (hasNoindex(header(data, "x-robots-tag")))
-    blockers.push(error(`The X-Robots-Tag header says "${header(data, "x-robots-tag")}".`));
+    blockers.push(error(`The X-Robots-Tag header says “${header(data, "x-robots-tag")}”.`));
   const headerMaybe = mayBeGeneralNoindex(header(data, "x-robots-tag"));
   const googlebot = robotsAllows(data.robotsTxt || "", "Googlebot", pathOf(data.finalUrl));
   if (!googlebot.allowed)
     blockers.push(
       error(
-        `robots.txt blocks Googlebot with "Disallow: ${/** @type {RobotsRule} a blocked path always has a deciding rule */ (googlebot.rule).path}".`
+        `robots.txt blocks Googlebot with “Disallow: ${/** @type {RobotsRule} a blocked path always has a deciding rule */ (googlebot.rule).path}”.`
       )
     );
   const notes = [...blockers];

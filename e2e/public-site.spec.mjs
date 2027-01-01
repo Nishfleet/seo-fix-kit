@@ -2062,8 +2062,8 @@ test.describe("new public look", () => {
     await page.goto("/docs/api?look=new");
     const copy = page.locator(".code-copy").first();
     await copy.evaluate((node) => node.click());
-    await expect(copy).toHaveText("Couldn't copy");
-    await expect(page.locator("#copy-status")).toContainText("Couldn't copy");
+    await expect(copy).toHaveText("Couldn’t copy");
+    await expect(page.locator("#copy-status")).toContainText("Couldn’t copy");
   });
 
   test("tool and integration filters announce how many match", async ({ page }) => {

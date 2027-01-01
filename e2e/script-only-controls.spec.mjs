@@ -79,7 +79,7 @@ test("the Open Graph preview loads a relative image from the page's own site and
   await expect(output.getByText("The image URL must be a full address starting with https://.")).toBeVisible();
   await image.fill("/og/relative.png");
   await expect(output.locator(".og-image img")).toHaveAttribute("src", "https://ridgeline.example/og/relative.png");
-  await expect(output.getByText(/"\/og\/relative\.png" is relative/)).toBeVisible();
+  await expect(output.getByText(/“\/og\/relative\.png” is relative/)).toBeVisible();
   await page.getByLabel("Page URL").fill("");
   await expect(output.locator(".og-image")).toHaveText("Image URL isn’t a web address");
   const origin = new URL(page.url()).origin;
@@ -93,7 +93,7 @@ test("the hreflang generator quotes a wrong code exactly as typed", async ({ pag
   const entries = page.locator("#tool-entries");
   await entries.fill("english-version | https://site.example/\nen_gb | https://site.example/uk/");
   const output = page.locator("[data-tool-output]");
-  await expect(output.getByText('"english-version" is not a valid language code', { exact: false })).toBeVisible();
+  await expect(output.getByText("“english-version” is not a valid language code", { exact: false })).toBeVisible();
   await expect(output.locator("[data-code]")).not.toContainText("english-version");
   await expect(output.locator("[data-code]")).toContainText('hreflang="en-GB"');
   await expect(output).not.toContainText("VERSION");

@@ -278,8 +278,8 @@
         document.body.append(live);
       }
       live.textContent = "";
-      setTimeout(() => (live.textContent = done ? "Copied" : "Couldn't copy. Select the text and copy it instead."), 50);
-      button.textContent = done ? "Copied" : "Couldn't copy";
+      setTimeout(() => (live.textContent = done ? "Copied" : "Couldn’t copy. Select the text and copy it instead."), 50);
+      button.textContent = done ? "Copied" : "Couldn’t copy";
       setTimeout(() => (button.textContent = "Copy"), done ? 1600 : 3000);
     });
     return button;

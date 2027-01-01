@@ -39,5 +39,5 @@ test("a sitemap over many hosts names three of them and counts the rest", () => 
 
 test("a long search phrase is shortened in the keyword summary", () => {
   const result = keywordDensity({ text: "one two three", keyword: LONG });
-  assert.ok(JSON.stringify(result).includes(`\\"${SHORTENED}\\" appears`));
+  assert.ok(JSON.stringify(result).includes(`“${SHORTENED}” appears`));
 });

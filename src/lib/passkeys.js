@@ -22,7 +22,7 @@ function cancelled(error) {
 }
 
 function friendlyError(error, fallback) {
-  if (cancelled(error)) return new Error("Passkey cancelled. Try again when you're ready.");
+  if (cancelled(error)) return new Error("Passkey cancelled. Try again when you’re ready.");
   if (error?.name === "InvalidStateError") return new Error("This device already has a passkey for your account.");
   return error instanceof Error && error.message ? error : new Error(fallback);
 }
@@ -32,7 +32,7 @@ export async function addPasskey(name = "") {
     const { options } = await apiFetch("/api/passkeys/register/options", {
       method: "POST",
       body: {},
-      fallbackError: "We couldn't start adding a passkey. Try again."
+      fallbackError: "We couldn’t start adding a passkey. Try again."
     });
     const credential = /** @type {PublicKeyCredential} */ (
       await navigator.credentials.create({
@@ -46,7 +46,7 @@ export async function addPasskey(name = "") {
     );
     const response = /** @type {AuthenticatorAttestationResponse} */ (credential.response);
     const publicKey = response.getPublicKey?.();
-    if (!publicKey) throw new Error("This browser can't save passkeys yet. Update it, or try another device.");
+    if (!publicKey) throw new Error("This browser can’t save passkeys yet. Update it, or try another device.");
     return await apiFetch("/api/passkeys/register", {
       method: "POST",
       body: {
@@ -59,10 +59,10 @@ export async function addPasskey(name = "") {
         transports: response.getTransports?.() || [],
         name
       },
-      fallbackError: "We couldn't save that passkey. Try again."
+      fallbackError: "We couldn’t save that passkey. Try again."
     });
   } catch (error) {
-    throw friendlyError(error, "We couldn't save that passkey. Try again.");
+    throw friendlyError(error, "We couldn’t save that passkey. Try again.");
   }
 }
 
@@ -71,7 +71,7 @@ export async function signInWithPasskey() {
     const { options } = await apiFetch("/api/passkeys/login/options", {
       method: "POST",
       body: {},
-      fallbackError: "We couldn't start passkey sign-in. Try again."
+      fallbackError: "We couldn’t start passkey sign-in. Try again."
     });
     const credential = /** @type {PublicKeyCredential} */ (
       await navigator.credentials.get({ publicKey: { ...options, challenge: toBytes(options.challenge) } })
@@ -85,9 +85,9 @@ export async function signInWithPasskey() {
         authenticatorData: toB64url(response.authenticatorData),
         signature: toB64url(response.signature)
       },
-      fallbackError: "That passkey didn't work. Use an email link instead."
+      fallbackError: "That passkey didn’t work. Use an email link instead."
     });
   } catch (error) {
-    throw friendlyError(error, "That passkey didn't work. Use an email link instead.");
+    throw friendlyError(error, "That passkey didn’t work. Use an email link instead.");
   }
 }

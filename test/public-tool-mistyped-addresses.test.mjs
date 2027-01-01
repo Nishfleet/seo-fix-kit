@@ -136,7 +136,7 @@ test("a website name that looks mistyped is pointed out by every generator that 
   for (const url of DOUBTFUL)
     for (const [tool, result] of Object.entries(toolsFor(url)))
       assert.ok(
-        texts(result, "warn").includes(`Check "${url}": its website name looks mistyped.`),
+        texts(result, "warn").includes(`Check “${url}”: its website name looks mistyped.`),
         `${tool} ${url} ${JSON.stringify(result.notes)}`
       );
   for (const url of SOUND)
@@ -155,7 +155,7 @@ test("an hreflang line that is only a URL gets one message asking for the langua
   ])
     assert.deepEqual(
       texts(hreflang({ entries: line }), "error"),
-      [`Add a language code and | before the URL in "${line}".`],
+      [`Add a language code and | before the URL in “${line}”.`],
       line
     );
   assert.deepEqual(texts(hreflang({ entries: "https://a.example/ | de" }), "error"), [
@@ -175,7 +175,7 @@ test("text after the URL on a line is reported and not written into the code", (
       schemaMarkup({ schemaType: "BreadcrumbList", breadcrumbs: `${line}\nShoes` })
     ]) {
       assert.ok(
-        texts(result, "error").some((text) => text.startsWith(`"${line}" has extra text`)),
+        texts(result, "error").some((text) => text.startsWith(`“${line}” has extra text`)),
         line
       );
       assert.doesNotMatch(result.code, /a\.example/, line);
@@ -196,10 +196,10 @@ test("the redirect generator quotes the line as typed and names a broken website
     "https://exa%20mple.com/x /y"
   ]) {
     const result = redirects({ rules: line });
-    assert.ok(texts(result, "error").includes(`"${line}" has a typo in its domain.`), line);
+    assert.ok(texts(result, "error").includes(`“${line}” has a typo in its domain.`), line);
     assert.doesNotMatch(result.code, /RewriteRule/, line);
   }
-  assert.match(texts(redirects({ rules: "/old to /new" }), "error")[0], /^"\/old to \/new" has extra text/);
+  assert.match(texts(redirects({ rules: "/old to /new" }), "error")[0], /^“\/old to \/new” has extra text/);
   assert.match(redirects({ rules: "https://a.example /new\n/o https://new.example" }).code, /RewriteRule/);
 });
 

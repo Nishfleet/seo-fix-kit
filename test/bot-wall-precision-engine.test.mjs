@@ -150,7 +150,7 @@ test("the free tools say a bot check answered instead of judging the page", asyn
   assert.doesNotMatch(JSON.stringify(out), /Not indexable/);
   assert.match(
     renderOutput(out),
-    /<a href="\/bot#cloudflare">Cloudflare&#39;s bot check answered, not the page\. Let us through<\/a>/
+    /<a href="\/bot#cloudflare">Cloudflare’s bot check answered, not the page\. Let us through<\/a>/
   );
 });
 
