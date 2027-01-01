@@ -21,7 +21,7 @@ const PANELS = [
   "details[open] > .report-menu-panel",
   "details[open] > .agency-menu-list",
   "details[open] > .agency-nl-menu",
-  "details[open].settings-hint > p"
+  "details[open].settings-hint > .settings-hint-text"
 ]
   .map((panel) => `${panel}:visible`)
   .join(", ");

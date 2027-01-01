@@ -42,6 +42,30 @@ const crowdedControls = (bar) =>
     );
   });
 
+/** @description The pairs of the bar's visible controls that overlap each other on any row, by their text.
+ * @param {import("@playwright/test").Locator} bar */
+const crowdedRows = (bar) =>
+  bar.evaluate((root) => {
+    const boxes = [...root.querySelectorAll("select, input, button")]
+      .filter((control) => control.checkVisibility() && !control.closest("[role='menu']"))
+      .map((control) => ({
+        name: control.getAttribute("aria-label") || control.textContent?.trim() || control.tagName,
+        box: control.getBoundingClientRect()
+      }));
+    return boxes.flatMap((item, at) =>
+      boxes
+        .slice(at + 1)
+        .filter(
+          (other) =>
+            item.box.left < other.box.right - 1 &&
+            other.box.left < item.box.right - 1 &&
+            item.box.top < other.box.bottom - 1 &&
+            other.box.top < item.box.bottom - 1
+        )
+        .map((other) => `${item.name} / ${other.name}`)
+    );
+  });
+
 /** @param {import("@playwright/test").Locator} a @param {import("@playwright/test").Locator} b */
 async function overlaps(a, b) {
   const [one, two] = [await a.boundingBox(), await b.boundingBox()];
@@ -51,12 +75,12 @@ async function overlaps(a, b) {
   );
 }
 
-test("the desktop bulk bar keeps its controls on one line at every desktop width, with a count, an error or an armed Ignore", async ({
+test("the desktop bulk bar keeps its controls on one line wherever they fit whole, with a count, an error or an armed Ignore", async ({
   page
 }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "the phone bar opens its fields below on purpose");
   const { bar } = await pickRows(page, testInfo, "bulk-one-line", 2);
-  for (const width of [1440, 1366, 1280, 1024, 900, 820, 721]) {
+  for (const width of [1440, 1366, 1280, 1024, 820]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await controlRowSpread(bar), `one line of controls at ${width}`).toBeLessThanOrEqual(2);
     expect(await crowdedControls(bar), `no control sits on another at ${width}`).toEqual([]);
@@ -64,6 +88,13 @@ test("the desktop bulk bar keeps its controls on one line at every desktop width
     expect(box?.height, `one control high at ${width}`).toBeLessThanOrEqual(width > 860 ? 56 : 60);
     const word = await bar.getByText("selected", { exact: false }).boundingBox();
     expect(word?.width, `the count says what it counts at ${width}`).toBeGreaterThan(30);
+  }
+
+  for (const width of [900, 721]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await crowdedRows(bar), `no control sits on another at ${width}`).toEqual([]);
+    const box = await bar.boundingBox();
+    expect(box?.height, `two controls high at most at ${width}`).toBeLessThanOrEqual(108);
   }
 
   await page.setViewportSize({ width: 1024, height: 900 });

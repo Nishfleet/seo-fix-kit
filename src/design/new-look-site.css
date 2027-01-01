@@ -8972,7 +8972,7 @@
 }
 
 /* A query string stays on one line: a browser would otherwise break it straight after its question mark. */
-:root[data-look="new"] body[data-site-header] main .glossary-query {
+:root[data-look="new"] body[data-site-header] main :is(.glossary-query, .keep-query) {
   white-space: nowrap;
 }
 
@@ -9010,4 +9010,43 @@
   :root[data-look="new"] body[data-site-header] main .csv-shared {
     display: inline;
   }
+}
+
+/* The narrowest phones: each week's squares take a row of their own under its date and count. */
+@media (max-width: 359.98px) {
+  :root[data-look="new"] main .art-tally.art-weeks li:not(.art-more) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+
+  :root[data-look="new"] main .art-tally.art-weeks li:not(.art-more) .art-map {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-block: 0 -3px;
+  }
+
+  :root[data-look="new"] main .art-tally.art-weeks li:not(.art-more) b {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* A template preview wraps its lines and stops after a whole one, fading out while more of the file follows. */
+:root[data-look="new"] body[data-site-header] main pre.growth-preview {
+  line-height: 22px;
+  max-height: calc(16 * 22px + 18px);
+  overflow-wrap: anywhere;
+  padding: 16px 16px 0;
+  white-space: pre-wrap;
+}
+
+:root[data-look="new"] body[data-site-header] main pre.growth-preview::after {
+  background: linear-gradient(transparent, var(--surface-card));
+  bottom: 0;
+  content: "";
+  display: block;
+  height: 66px;
+  margin-inline: -16px;
+  pointer-events: none;
+  position: sticky;
 }

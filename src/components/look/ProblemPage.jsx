@@ -19,6 +19,11 @@ const KINDS = {
     title: "You don’t have access to this",
     text: "Your workspace owner hasn’t given you this site. Ask them to add it to your access."
   },
+  refused: {
+    code: "",
+    title: "This didn’t load",
+    text: ""
+  },
   error: {
     code: "",
     title: "Something went wrong",
@@ -47,11 +52,11 @@ export function ProblemPage({ kind = "notFound", detail = "", onRetry = null, ba
       ? detail
       : "";
   return (
-    <div className="app-page nl-page nl-problem" role={kind === "error" ? "alert" : undefined}>
+    <div className="app-page nl-page nl-problem" role={kind === "error" || kind === "refused" ? "alert" : undefined}>
       <div className="nl-problem-body">
         {copy.code && <p className="nl-problem-code">{copy.code}</p>}
         <h1>{copy.title}</h1>
-        <p className="nl-problem-text">{copy.text}</p>
+        {copy.text && <p className="nl-problem-text">{copy.text}</p>}
         {extra && <p className="nl-problem-detail">{extra}</p>}
         <div className="nl-problem-actions">
           {onRetry ? (

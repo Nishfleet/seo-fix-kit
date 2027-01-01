@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useUrlState } from "./use-url-state.js";
 
 /** @param {string} [key] @returns {[number, (index: number) => void]} the zero-based page of a list, kept as a
@@ -17,6 +17,15 @@ export function useFetchWhileShort({ hasNextPage, isFetchingNextPage, isError, f
   useEffect(() => {
     if (short && hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
   }, [short, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+}
+
+/** @param {number} first the first row of the page the address names @param {boolean} waiting its rows are still being
+ * fetched @returns {number | null} the first row to draw: while waiting, that of the page last drawn, so a list keeps
+ * its rows and height until the next ones arrive; null when no page has been drawn yet */
+export function useHeldFirst(first, waiting) {
+  const [held, setHeld] = useState(waiting ? null : first);
+  if (!waiting && held !== first) setHeld(first);
+  return waiting ? held : first;
 }
 
 /** @template {{ key: string, dir: "asc" | "desc" } | null} S

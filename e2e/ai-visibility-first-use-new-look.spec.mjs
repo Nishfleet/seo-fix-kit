@@ -77,6 +77,48 @@ test("the first-use loading shape blocks in the drawing and every line of the in
   expect(Math.abs(after - before), `intro: loading ${before}, drawn ${after}`).toBeLessThanOrEqual(2);
 });
 
+test.describe("while the page's code is still loading", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("a first-use account sees the Track a site form blocked in where it will be drawn", async ({
+    page,
+    request
+  }, testInfo) => {
+    const email = uniqueEmail(testInfo, "aiv-first-use-code");
+    await signIn(page, request, email, { look: "new" });
+    await request.post("/__e2e/ai-visibility/subscribe", { data: { ownerEmail: email } });
+    let release = () => {};
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route(/\/assets\/AiVisibilityPage-[\w-]+\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/beta/ai-visibility?look=new");
+    const loading = page.getByRole("status", { name: "Loading AI visibility" });
+    await expect(loading.locator(".nl-skel-track-input")).toHaveCount(3);
+    await expect(loading.locator(".nl-skel-card"), "no dashboard cards").toHaveCount(0);
+    const before = {
+      drawing: await top(loading.locator(".nl-skel-track-art")),
+      title: await top(loading.locator(".nl-skel-track-title")),
+      field: await top(loading.locator(".nl-skel-track-input").first()),
+      button: await top(loading.locator(".nl-skel-track-button"))
+    };
+    release();
+    const drawn = {
+      drawing: page.locator(".app-empty-visual"),
+      title: page.getByRole("heading", { level: 2, name: /Track a site/ }),
+      field: page.getByLabel("Your site"),
+      button: page.getByRole("button", { name: "Start tracking" })
+    };
+    await expect(drawn.field).toBeVisible();
+    await expect(loading).toHaveCount(0);
+    for (const [part, locator] of Object.entries(drawn))
+      await expect
+        .poll(async () => Math.abs((await top(locator)) - before[part]), { message: part })
+        .toBeLessThanOrEqual(8);
+  });
+});
+
 test("switching the tracked site leaves focus on that site's button, not the page", async ({
   page,
   request

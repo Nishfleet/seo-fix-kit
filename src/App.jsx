@@ -3,6 +3,7 @@ import { useLocation, useNavigationType } from "./lib/router-hooks.js";
 import { controlToReturnTo } from "./lib/control-to-return-to.js";
 import { reportIdFromPath } from "./lib/browser.js";
 import { NEW_LOOK_ENABLED, useNewLook } from "./lib/new-look.js";
+import { useScrollbarLane } from "./lib/scrollbar-lane.js";
 import { WaitlistPage } from "./pages/LandingPage.jsx";
 import { StartupFallback, StartupGuard } from "./components/StartupGuard.jsx";
 import { loadBetaApp, loadedBetaApp } from "./lib/workspace-loader.js";
@@ -33,6 +34,7 @@ const BetaApp = lazy(() => {
 });
 
 export default function App() {
+  useScrollbarLane();
   return (
     <>
       <PageScroll />
@@ -119,8 +121,8 @@ function returnToTurnedPage(left) {
 
 /** @description Owns the page's scroll across navigations, so the browser never restores an offset by itself before
  *   the page it belongs to has drawn. A link opens a page at the top; Back or Forward to another page returns it to
- *   where it was left, and in the new look so does Back to another ?page= of the same list. A page's own views, such as
- *   a report's Repair board, place their own scroll. */
+ *   where it was left, and in the new look so does Back to another ?page= of the same list, while turning to one leaves
+ *   the page where it is. A page's own views, such as a report's Repair board, place their own scroll. */
 function PageScroll() {
   const { pathname, search } = useLocation();
   const listPage = new URLSearchParams(search).get("page") || "1";
@@ -128,6 +130,7 @@ function PageScroll() {
   const navigationType = useNavigationType();
   const offsets = useRef(/** @type {Map<string, number>} */ (new Map()));
   const lastPath = useRef(pathname);
+  const pagerTurn = useRef(false);
   useEffect(() => {
     window.history.scrollRestoration = "manual";
     const remember = () => offsets.current.set(window.location.pathname, window.scrollY);
@@ -139,6 +142,7 @@ function PageScroll() {
     lastPath.current = pathname;
     const turned = lastPage.current !== listPage;
     lastPage.current = listPage;
+    pagerTurn.current = turned && !moved && document.documentElement.dataset.look === "new";
     if (navigationType !== "POP") return undefined;
     if (moved) return scrollBackTo(offsets.current.get(pathname) ?? 0);
     const left = window.history.state?.left;
@@ -146,7 +150,8 @@ function PageScroll() {
     return undefined;
   }, [pathname, listPage, navigationType]);
   useEffect(() => {
-    if (navigationType === "PUSH" && !window.history.state?.usr?.keepScroll) window.scrollTo(0, 0);
+    if (navigationType === "PUSH" && !pagerTurn.current && !window.history.state?.usr?.keepScroll)
+      window.scrollTo(0, 0);
   }, [pathname, navigationType]);
   return null;
 }

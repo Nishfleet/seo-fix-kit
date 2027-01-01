@@ -157,6 +157,11 @@
   display: grid;
 }
 
+/* Escape hides a note that hover or focus would otherwise still show (new look). */
+.chart-note.is-hushed .chart-note-tip {
+  display: none;
+}
+
 .chart-note-tip > span,
 .chart-notes-list li > span {
   display: grid;

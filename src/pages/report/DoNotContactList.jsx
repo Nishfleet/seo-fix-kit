@@ -6,6 +6,8 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { settleText } from "../../lib/settle-field.js";
+import { refusalText } from "../../lib/load-error.js";
+import { isNewLook } from "../../lib/new-look.js";
 
 const REASON_TONES = { opted_out: "bad", refused: "warn", manual: "neutral", imported: "neutral" };
 const SHOWN = 50;
@@ -20,19 +22,24 @@ const addedText = ({ added, alreadyListed, skipped }) =>
     .join(" ");
 
 export function DoNotContactList({ site, refreshKey = 0, onChange }) {
-  const [list, setList] = useState({ status: "loading", entries: [], limit: 0 });
+  const [list, setList] = useState({ status: "loading", entries: [], limit: 0, error: null });
   const [text, setText] = useState("");
   const checks = useFieldErrors();
   const [filter, setFilter] = useState("");
   const [state, setState] = useState({ busy: false, message: "", tone: "" });
 
-  const readList = (payload) => ({ status: "ready", entries: payload.entries || [], limit: payload.limit || 0 });
+  const readList = (payload) => ({
+    status: "ready",
+    entries: payload.entries || [],
+    limit: payload.limit || 0,
+    error: null
+  });
 
   async function load() {
     try {
       setList(readList(await fetchDoNotContact()));
-    } catch {
-      setList((current) => ({ ...current, status: "error" }));
+    } catch (error) {
+      setList((current) => ({ ...current, status: "error", error }));
     }
   }
 
@@ -40,7 +47,7 @@ export function DoNotContactList({ site, refreshKey = 0, onChange }) {
     let live = true;
     fetchDoNotContact().then(
       (payload) => live && setList(readList(payload)),
-      () => live && setList((current) => ({ ...current, status: "error" }))
+      (error) => live && setList((current) => ({ ...current, status: "error", error }))
     );
     return () => {
       live = false;
@@ -130,7 +137,11 @@ export function DoNotContactList({ site, refreshKey = 0, onChange }) {
         </div>
       </form>
       {state.message && <StatusMessage tone={state.tone || undefined}>{state.message}</StatusMessage>}
-      {list.status === "error" && <StatusMessage tone="error">The list didn’t load. Try again.</StatusMessage>}
+      {list.status === "error" && (
+        <StatusMessage tone="error">
+          {(isNewLook() && refusalText(list.error)) || "The list didn’t load. Try again."}
+        </StatusMessage>
+      )}
       {list.entries.length > 10 && (
         <input
           aria-label="Find on the do-not-contact list"

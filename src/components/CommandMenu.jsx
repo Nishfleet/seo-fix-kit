@@ -129,11 +129,20 @@ function jumpItems(account, tabs, clients, look = false) {
   return items;
 }
 
+const SEARCH_KEYS = {
+  title: "In search",
+  items: [
+    { keys: ["↑", "↓"], label: "Move through results" },
+    { keys: ["Enter"], label: "Open the result" }
+  ]
+};
+
 /** @param {{ onReport: boolean }} props */
 function ShortcutSheet({ onReport }) {
+  const groups = shortcutGroups(onReport);
   return (
     <div className="command-sheet">
-      {shortcutGroups(onReport).map((group) => (
+      {(useNewLook() ? [...groups, SEARCH_KEYS] : groups).map((group) => (
         <section key={group.title}>
           <h3>{group.title}</h3>
           <dl>

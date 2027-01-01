@@ -64,7 +64,8 @@ export const publicAssetHead = (
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/tokens.css" />
     <script nonce="__SFK_NONCE__">document.documentElement.classList.add("js");${NEW_LOOK_HEAD_SCRIPT}</script>
-    <script src="/site.js"${rum ? ownRumAttribute() : ""}${chat ? "" : " data-no-chat"} defer></script>`;
+    <script src="/site.js"${rum ? ownRumAttribute() : ""}${chat ? "" : " data-no-chat"} defer></script>
+    <script src="/focus-clear.js" defer></script>`;
 
 /** @param {string} origin @param {string} [currentPath] */
 export function siteHeader(origin, currentPath = "") {

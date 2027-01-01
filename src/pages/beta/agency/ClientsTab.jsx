@@ -213,6 +213,7 @@ function SortHead({ label, field, sort, onSort, className }) {
 }
 
 const TAB_LABELS = { clients: "Clients", prospects: "Prospects", proposals: "Proposals", widget: "Lead widget" };
+const COUNTED_TABS = [TAB_LABELS.clients, TAB_LABELS.proposals];
 const TAB_VIEWS = { prospects: ProspectsNew, proposals: ProposalsNew, widget: WidgetNew };
 
 /** @param {{ tab?: string }} props the Clients tab the address asks for, so its own shape loads */
@@ -222,13 +223,18 @@ export function ClientsLoading({ tab = "clients" }) {
   if (Tab)
     return (
       <div className="agency-nl-loading">
-        <TabStrip className="agency-tabs" current={TAB_LABELS[tab]} labels={Object.values(TAB_LABELS)} />
+        <TabStrip
+          className="agency-tabs"
+          counted={COUNTED_TABS}
+          current={TAB_LABELS[tab]}
+          labels={Object.values(TAB_LABELS)}
+        />
         <Tab ghost />
       </div>
     );
   return (
     <div aria-busy="true" aria-label="Loading clients" className="agency-nl-loading" role="status">
-      <TabStrip className="agency-tabs" current="Clients" labels={Object.values(TAB_LABELS)} />
+      <TabStrip className="agency-tabs" counted={COUNTED_TABS} current="Clients" labels={Object.values(TAB_LABELS)} />
       <SearchShape />
       <table aria-hidden="true" className="nl-table agency-nl-table agency-nl-clients">
         <thead>

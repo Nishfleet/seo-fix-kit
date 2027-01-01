@@ -381,16 +381,17 @@ function agencyFixSteps(wordpressLive, newLook) {
 const freeFixHasErrors = ({ error = "", errors = {} } = {}) => Boolean(error) || Object.keys(errors).length > 0;
 
 /** @param {string} origin */
-function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix = {} } = {}) {
+function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix = /** @type {FreeFix} */ ({}) } = {}) {
   const limits = agencyLimits();
   const invoiceEmail = invoiceBillingEmail(env);
   const price = priceOf(OFFER_KEYS.AGENCY_WORKSPACE, prices);
   const wordpressLive = readyIntegrations(env).has("wordpress");
   return publicProductPageHtml({
     origin,
-    withHeroActions: true,
+    withHeroActions: !freeFix.sent,
+    ...(freeFix.sent ? { closing: "none" } : {}),
     path: "/agencies",
-    title: `${freeFixHasErrors(freeFix) ? "Error: " : ""}Finished SEO Fixes for Agencies`,
+    title: `${freeFixHasErrors(freeFix) ? "Error: " : ""}Finished SEO fixes for agencies`,
     description:
       "SEO fixes for agencies, finished: SEO Fix Kit finds on-page problems on each client site, writes the fix into the client's SEO plugin and reruns to prove it.",
     eyebrow: "For SEO agencies",
@@ -520,7 +521,7 @@ function pressHtml(origin, prices = {}, { newLook = false } = {}) {
     origin,
     ...(newLook ? { mainClass: "band-split" } : {}),
     path: "/press",
-    title: "Press Kit",
+    title: "Press kit",
     description: "SEO Fix Kit press kit: a short description, the facts, logos and a contact for press and partners.",
     eyebrow: "Press kit",
     heading: "SEO Fix Kit, in brief.",

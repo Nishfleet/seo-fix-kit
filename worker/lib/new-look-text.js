@@ -17,6 +17,8 @@ const VOID = new Set([
   "track",
   "wbr"
 ]);
+const PLAIN_TEXT_ONLY = new Set(["pre", "option", "title", "script", "style", "textarea", "svg"]);
+const QUERY_STRING = /\?[\w-]+=[^\s<>&"'?,;)]*[\w%-]|\?[\w-]+=/g;
 const BRAND_HEADINGS = new Set(["h1", "h2", "h3"]);
 const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", middot: "·", rarr: "→" };
 
@@ -68,18 +70,27 @@ const markDotLinks = (html) =>
 
 const TOKEN = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][\w-]*)([^>]*)>|[^<]+|</g;
 
+/** @description A browser breaks a query string straight after its question mark, so each one is kept on one line.
+ * @param {string} token */
+const wholeQueries = (token) => token.replace(QUERY_STRING, '<span class="keep-query">$&</span>');
+
 /** @param {string} html */
 function typesetMain(html) {
   const out = [];
   const open = [];
   let typed = 0;
   let headings = 0;
+  let plain = 0;
   TOKEN.lastIndex = 0;
   for (let match = TOKEN.exec(html); match; match = TOKEN.exec(html)) {
     const [token, closing, rawName, attrs = ""] = match;
     if (!rawName) {
-      if (token.startsWith("<") || typed) {
+      if (token.startsWith("<") || plain) {
         out.push(token);
+        continue;
+      }
+      if (typed) {
+        out.push(wholeQueries(token));
         continue;
       }
       const text = decode(token);
@@ -87,7 +98,7 @@ function typesetMain(html) {
       if (headings) next = next.replace(/SEO Fix Kit/g, "SEO\u00a0Fix\u00a0Kit");
       const parent = open.at(-1);
       if (parent?.name === "p") next = next.replace(/ · /g, "\u00a0· ");
-      out.push(next === text ? token : encode(next));
+      out.push(wholeQueries(next === text ? token : encode(next)));
       continue;
     }
     const name = rawName.toLowerCase();
@@ -98,6 +109,7 @@ function typesetMain(html) {
       for (const item of open.splice(at)) {
         if (item.typed) typed -= 1;
         if (item.heading) headings -= 1;
+        if (PLAIN_TEXT_ONLY.has(item.name)) plain -= 1;
       }
       continue;
     }
@@ -116,6 +128,7 @@ function typesetMain(html) {
     };
     if (item.typed) typed += 1;
     if (item.heading) headings += 1;
+    if (PLAIN_TEXT_ONLY.has(name)) plain += 1;
     open.push(item);
   }
   return out.join("");

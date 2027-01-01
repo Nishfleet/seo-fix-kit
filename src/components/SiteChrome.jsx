@@ -22,6 +22,13 @@ export function SiteHeader({ navStart = null, navEnd = null, signUp = null }) {
   }, []);
 
   useEffect(() => {
+    if (document.querySelector('script[src="/focus-clear.js"]')) return;
+    const script = document.createElement("script");
+    script.src = "/focus-clear.js";
+    document.head.append(script);
+  }, []);
+
+  useEffect(() => {
     let unwire = null;
     let gone = false;
     import("./site-header-keys.js").then(({ wireHeader }) => {

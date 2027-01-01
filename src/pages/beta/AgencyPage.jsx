@@ -90,6 +90,15 @@ export default function AgencyPage() {
     setTab("clients");
     setShowArchived(true);
   };
+  const attention = data && (
+    <Attention
+      awaiting={active.filter((client) => client.awaitingApproval)}
+      emailFailures={data.clientEmailFailures}
+      newIntake={data.newIntake}
+      onAdd={() => setAdding(true)}
+      onOpen={setOpenHost}
+    />
+  );
   return (
     <div className={`app-page agency-page${look ? " nl-page" : ""}`}>
       <PageHeader
@@ -126,13 +135,7 @@ export default function AgencyPage() {
       {clients.data && !clients.data.unlocked && <LockedCard />}
       {data && (
         <>
-          <Attention
-            awaiting={active.filter((client) => client.awaitingApproval)}
-            emailFailures={data.clientEmailFailures}
-            newIntake={data.newIntake}
-            onAdd={() => setAdding(true)}
-            onOpen={setOpenHost}
-          />
+          {!look && attention}
           {tab === "settings" ? (
             <button className="text-button agency-back" onClick={() => setTab("clients")} type="button">
               ‹ Clients
@@ -142,16 +145,23 @@ export default function AgencyPage() {
               {TABS.map(([key, label]) => (
                 <button aria-selected={tab === key} key={key} onClick={() => setTab(key)} role="tab" type="button">
                   {label}
-                  {key === "clients" && active.length > 0 && <span className="agency-tab-count">{active.length}</span>}
+                  {key === "clients" && (look || active.length > 0) && (
+                    <span className={`agency-tab-count${look ? " nl-tab-count" : ""}`}>{active.length || null}</span>
+                  )}
                   {key === "proposals" && followUps > 0 && (
-                    <span aria-label={`${followUps} to follow up`} className="agency-tab-count agency-tab-due">
+                    <span
+                      aria-label={`${followUps} to follow up`}
+                      className={`agency-tab-count agency-tab-due${look ? " nl-tab-count" : ""}`}
+                    >
                       {followUps}
                     </span>
                   )}
+                  {key === "proposals" && look && !followUps && <span className="nl-tab-count" />}
                 </button>
               ))}
             </div>
           )}
+          {look && attention}
           {tab === "clients" && (
             <ClientsTab
               active={shown}

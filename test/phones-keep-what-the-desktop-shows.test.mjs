@@ -9,6 +9,10 @@ const PUBLIC_SITE = /^(design\/new-look-site\.css|design\/site\.css|pages\/landi
 /** @description Every rule that hides something in the signed-in app below some width, with how a phone still gets what
  * it hides. A column or button that is only on the desktop does not belong here: stack it instead. */
 const STILL_REACHABLE = {
+  "components/command-menu-new.css": {
+    ':root[data-look="new"] .command-nl .command-menu-foot .key-hint':
+      "All shortcuts, beside it, lists the same keys under In search"
+  },
   "app.css": {
     ".bulk-bar:not([data-open]) :is(.bulk-bar-field, .bulk-bar-due, .bulk-bar-messages, .bulk-bar-actions > :not(.text-button))":
       "the Actions button opens them",

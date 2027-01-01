@@ -66,12 +66,12 @@ import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { focusInPlace } from "../../lib/focus-in-place.js";
 import { afterOverlayLeaves } from "../../lib/overlay-history.js";
 import { toast } from "../../lib/toast.js";
-import { BETA_EMAIL_KEY } from "../../lib/constants.js";
 import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { heldAt, rememberedHeights, useRememberedHeight } from "../../lib/remembered-height.js";
 import { forCount } from "../../../shared/for-count.js";
 import { settleField } from "../../lib/settle-field.js";
+import { aiShape, aiShapeKey } from "../../lib/ai-visibility-shape.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -125,13 +125,11 @@ const VIEWS = {
 const DRAWER_FILTERS = ["branding", "intent", "trend"];
 const SITE_PARAMS = ["view", "questions", ...DRAWER_FILTERS];
 
-const shapeKey = () => `seofixkit_aiv_shape:${storageGet(BETA_EMAIL_KEY) || ""}`;
-
 /** @returns the asks the single-run note offered when this page was last drawn here: 0 for no note; before the first
  *   look, the note with its button, as most plans draw it */
-const rememberedAsk = () => Number(storageGet(`${shapeKey()}:ask`, "local") || 2);
+const rememberedAsk = () => Number(storageGet(`${aiShapeKey()}:ask`, "local") || 2);
 
-const heightsKey = () => `${shapeKey()}:heights`;
+const heightsKey = () => `${aiShapeKey()}:heights`;
 
 const bar = (width, className = "") => (
   <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
@@ -167,7 +165,7 @@ const UNSEEN_LEDE = {
 /** @returns {Lede} the header line as it was last drawn here, so its stand-in wraps onto the same number of lines */
 const rememberedLede = () => {
   try {
-    return JSON.parse(storageGet(`${shapeKey()}:lede`, "local")) || UNSEEN_LEDE;
+    return JSON.parse(storageGet(`${aiShapeKey()}:lede`, "local")) || UNSEEN_LEDE;
   } catch {
     return UNSEEN_LEDE;
   }
@@ -209,13 +207,9 @@ const LOADING_SHAPES = { sites: AiLoading, first: AiFirstLoading, locked: AiLock
 /** @returns {keyof typeof LOADING_SHAPES | ""} what this browser last drew here, else what the session says the account
  *   tracks; "" while neither is known */
 function useLoadingShape() {
-  const [remembered] = useState(() => storageGet(shapeKey(), "local"));
+  const [remembered] = useState(() => storageGet(aiShapeKey(), "local"));
   const session = useQuery({ queryKey: queryKeys.session, enabled: false });
-  const { aiSites, aiIncluded } = /** @type {{ aiSites?: boolean, aiIncluded?: boolean }} */ (session.data || {});
-  if (remembered) return /** @type {keyof typeof LOADING_SHAPES} */ (remembered);
-  if (aiIncluded === false) return "locked";
-  if (aiSites === undefined) return "";
-  return aiSites ? "sites" : "first";
+  return aiShape(remembered, session.data);
 }
 
 /** @description The cold-load placeholder for the first-use page: the page's own drawing and form, unseen. */
@@ -313,6 +307,28 @@ const UnnamedRoom = () => (
   <NoBrand action={<span className="text-button aiv-nl-link">{unseen(SEE_NEXT)}</span>} word={unseen} />
 );
 
+/** @description "Who gets named" for a site whose latest answers name no one but its own brand: what is missing, and for
+ * a site with no competitors the way to add them.
+ * @param {{ tracked: boolean, onAdd: () => void }} props */
+const NoRivals = ({ tracked, onAdd }) => (
+  <EmptyState
+    action={
+      tracked ? null : (
+        <button className="text-button aiv-nl-link" onClick={onAdd} type="button">
+          Add competitors
+        </button>
+      )
+    }
+    text={
+      tracked
+        ? "Their share of the mentions shows here next to yours."
+        : "Add them to see each brand’s share of the mentions."
+    }
+    title={tracked ? "Competitors show after the next check" : "No competitors yet"}
+    visual={<EmptyVisual kind="bars" />}
+  />
+);
+
 /** @description The two summary cards with typical words unseen, in the drawn cards' own boxes, so they are as tall as
  * those cards at any width before this browser has measured them.
  * @param {{ heights: Record<string, number> }} props */
@@ -332,14 +348,14 @@ const SummaryLoading = ({ heights }) => (
               <Unseen>Competitors</Unseen>
             </span>
           }
-          room={storageGet(`${shapeKey()}:named`, "local") === "none" ? <TypicalShares /> : <UnnamedRoom />}
+          room={storageGet(`${aiShapeKey()}:named`, "local") === "none" ? <TypicalShares /> : <UnnamedRoom />}
           title={
             <div className="nl-card-title">
               <Unseen>Who gets named</Unseen>
             </div>
           }
         >
-          {storageGet(`${shapeKey()}:named`, "local") === "none" ? <UnnamedRoom /> : <TypicalShares />}
+          {storageGet(`${aiShapeKey()}:named`, "local") === "none" ? <UnnamedRoom /> : <TypicalShares />}
         </NamedSection>
       </div>
     </div>
@@ -422,7 +438,7 @@ export function AiVisibilityPage() {
   useEffect(() => {
     if (!data) return;
     const found = data.sites.length ? "sites" : "first";
-    storageSet(shapeKey(), data.plan.included ? found : "locked", "local");
+    storageSet(aiShapeKey(), data.plan.included ? found : "locked", "local");
   }, [data]);
   const engines = (data?.engines || []).filter((engine) => engine.on);
   const shownSite = data?.sites.find((row) => row.host === siteHost) || data?.sites[0];
@@ -432,11 +448,12 @@ export function AiVisibilityPage() {
   const [shown, setShown] = useState({ id: shownId, changes: 0 });
   if (shownId !== undefined && shown.id !== shownId)
     setShown({ id: shownId, changes: shown.id === undefined ? 0 : shown.changes + 1 });
-  const named = mentionTotal(shownSite?.latest?.summary?.shareOfVoice) ? "shares" : "none";
+  const shownShares = shownSite?.latest?.summary?.shareOfVoice;
+  const named = (shownShares?.length || 0) > 1 && mentionTotal(shownShares) ? "shares" : "none";
   useEffect(() => {
     if (!checked) return;
-    storageSet(`${shapeKey()}:ask`, String(ask), "local");
-    storageSet(`${shapeKey()}:named`, named, "local");
+    storageSet(`${aiShapeKey()}:ask`, String(ask), "local");
+    storageSet(`${aiShapeKey()}:named`, named, "local");
   }, [checked, ask, named]);
   if (!data)
     return (
@@ -868,7 +885,7 @@ function SiteView({ data, site, sites, engines, view, staleAt, focusRequest, onS
   };
   const remembered = JSON.stringify(lede);
   useEffect(() => {
-    storageSet(`${shapeKey()}:lede`, remembered, "local");
+    storageSet(`${aiShapeKey()}:lede`, remembered, "local");
   }, [remembered]);
   const [focusField, setFocusField] = useState("");
   const open = (key, field = "") => {
@@ -1261,6 +1278,7 @@ function NewOverview({ site, summary, onOpen }) {
   const brands = [...(summary.shareOfVoice || [])].sort((a, b) => b.share - a.share || (a.isBrand ? -1 : 1));
   const brand = brands.find((row) => row.isBrand);
   const voices = mentionTotal(brands);
+  const alone = brands.length <= 1;
   const next = (summary.recommendations || [])[0];
   return (
     <Columns
@@ -1297,47 +1315,49 @@ function NewOverview({ site, summary, onOpen }) {
                 )
               }
             />
-            {brands.length > 1 && (
-              <NamedSection
-                action={
+            <NamedSection
+              action={
+                alone ? null : (
                   <button className="text-button aiv-nl-link" onClick={() => onOpen("competitors")} type="button">
                     Competitors
                   </button>
-                }
-                room={<div className="nl-unseen">{voices ? <UnnamedRoom /> : <TypicalShares />}</div>}
-                title={<h2 className="nl-card-title">Who gets named</h2>}
-              >
-                {voices ? (
-                  <>
-                    <p className="nl-caption">{SHARES_NOTE}</p>
-                    <ul aria-label="Who gets named">
-                      {brands.map((row) => (
-                        <li data-brand={row.isBrand || undefined} key={row.name}>
-                          <span className="aiv-nl-brand">
-                            {row.name}
-                            {row.isBrand ? " (you)" : ""}
-                          </span>
-                          <span aria-hidden="true" className="aiv-nl-bar">
-                            <span style={{ width: `${row.share}%` }} />
-                          </span>
-                          <span className="aiv-nl-share">{shareText(row, voices)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <NoBrand
-                    action={
-                      next ? (
-                        <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
-                          {SEE_NEXT}
-                        </button>
-                      ) : null
-                    }
-                  />
-                )}
-              </NamedSection>
-            )}
+                )
+              }
+              room={<div className="nl-unseen">{voices && !alone ? <UnnamedRoom /> : <TypicalShares />}</div>}
+              title={<h2 className="nl-card-title">Who gets named</h2>}
+            >
+              {alone ? (
+                <NoRivals onAdd={() => onOpen("settings", "competitors")} tracked={site.competitors.length > 0} />
+              ) : voices ? (
+                <>
+                  <p className="nl-caption">{SHARES_NOTE}</p>
+                  <ul aria-label="Who gets named">
+                    {brands.map((row) => (
+                      <li data-brand={row.isBrand || undefined} key={row.name}>
+                        <span className="aiv-nl-brand">
+                          {row.name}
+                          {row.isBrand ? " (you)" : ""}
+                        </span>
+                        <span aria-hidden="true" className="aiv-nl-bar">
+                          <span style={{ width: `${row.share}%` }} />
+                        </span>
+                        <span className="aiv-nl-share">{shareText(row, voices)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <NoBrand
+                  action={
+                    next ? (
+                      <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
+                        {SEE_NEXT}
+                      </button>
+                    ) : null
+                  }
+                />
+              )}
+            </NamedSection>
           </Card>
         </Panel>
       }
@@ -2248,6 +2268,7 @@ function EditForm({
       />
       <label htmlFor={`aiv-rivals-${site.id}`}>Competitors (one per line, up to 5)</label>
       <textarea
+        data-autofocus={focusField === "competitors" || undefined}
         id={`aiv-rivals-${site.id}`}
         onChange={(event) => setCompetitors(event.target.value)}
         rows={4}
