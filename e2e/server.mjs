@@ -303,6 +303,7 @@ function slowDatabase(database, ms) {
 
 const sharedEnv = {
   ADMIN_EXPORT_TOKEN: "e2e-admin-token",
+  SEOFIXKIT_API_WEBHOOK_SECRET: "e2e-api-webhook-secret",
   DODO_SEOFIXKIT_API_KEY: "dodo-e2e-key",
   DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix_pack",
   DODO_SEOFIXKIT_BRAND_ID: "brand-e2e",

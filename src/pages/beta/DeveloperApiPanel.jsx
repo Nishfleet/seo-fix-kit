@@ -431,7 +431,7 @@ export function DeveloperApiPanel({
                 <SkeletonRows rows={2} label="Loading API keys" />
               )
             ) : tokens.length ? (
-              <div className="app-table" role="table" aria-label="API keys">
+              <div className="app-table app-table-api-keys" role="table" aria-label="API keys">
                 <div className="app-table-row app-table-headrow app-table-row-keys app-table-row-stack" role="row">
                   <span role="columnheader">Name</span>
                   <span role="columnheader" className="app-table-fact">

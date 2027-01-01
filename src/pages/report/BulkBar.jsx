@@ -12,9 +12,11 @@ import { bulkUpdateIssues, generateAiFixDrafts, loadTrackers, pushIssuesToTracke
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { useNewLook } from "../../lib/new-look.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const PHONE_LAYOUT = "(max-width: 720px)";
+const NARROW_BESIDE_SIDEBAR = "(min-width: 901px) and (max-width: 1023px)";
 const NO_DATES = "None of the picked problems has a due date.";
 
 /** @param {string} reportId @param {string[]} ids @param {Record<string, string | null>} change
@@ -62,6 +64,9 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
   const [failure, setFailure] = useState("");
   const [toolsOpen, setToolsOpen] = useState(false);
   const phone = useMediaQuery(PHONE_LAYOUT);
+  const newLook = useNewLook();
+  const narrow = useMediaQuery(NARROW_BESIDE_SIDEBAR);
+  const folds = phone || (newLook && narrow);
   const dueRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const barRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   usePublishedHeight(barRef, "--bulk-bar-h");
@@ -273,7 +278,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
     <div
       aria-label={`${plural(ids.length, "problem")} selected`}
       className="bulk-bar"
-      data-open={toolsOpen || !phone ? "" : undefined}
+      data-open={toolsOpen || !folds ? "" : undefined}
       ref={barRef}
       role="toolbar"
     >
@@ -282,7 +287,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
           {ids.length}
           <span className="bulk-bar-count-word"> selected</span>
         </strong>
-        {phone && (
+        {folds && (
           <button
             aria-expanded={toolsOpen}
             className="app-button-secondary bulk-bar-toggle"
