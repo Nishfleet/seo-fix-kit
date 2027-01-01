@@ -68,6 +68,7 @@ export function ConfirmButton({
       <BusyButton
         aria-describedby={confirmDescription ? descriptionId : undefined}
         className={`${className} danger-text`.trim()}
+        data-menu-close
         disabled={disabled}
         onClick={() => {
           wasAsking.current = false;

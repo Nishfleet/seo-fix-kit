@@ -40,7 +40,8 @@
 
 :root[data-look="new"] .rl-count {
   display: inline-block;
-  min-width: 2ch;
+  inline-size: 2ch;
+  white-space: nowrap;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
