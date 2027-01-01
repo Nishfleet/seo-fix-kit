@@ -198,3 +198,11 @@ export async function signOutOfApp(page, isMobile) {
     await page.locator(".app-sidebar .nl-account-button").click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
 }
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function dayLabel(value) {
+  const date = new Date(value);
+  const label = `${date.getUTCDate()} ${MONTH_NAMES[date.getUTCMonth()]}`;
+  return date.getUTCFullYear() === new Date().getUTCFullYear() ? label : `${label} ${date.getUTCFullYear()}`;
+}
