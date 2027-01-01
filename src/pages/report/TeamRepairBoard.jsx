@@ -62,6 +62,7 @@ import { preloadableLazy } from "../../lib/preloadable-lazy.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { InviteTeammateForm, SeatTags, SitesPicker } from "../../components/TeammateInvite.jsx";
 import { focusIfLost, focusRevealed, handOnFocus } from "../../lib/focus-revealed.js";
+import { settleForm } from "../../lib/settle-field.js";
 
 const NO_ITEMS = [];
 const { Component: BulkBar, preload: preloadBulkBar } = preloadableLazy(() => import("./BulkBar.jsx"));
@@ -372,7 +373,7 @@ export function TeamRepairBoard({ report }) {
     try {
       const { all, hosts, ...member } = draftMember;
       await createTeamMember({ ...member, hosts: hostsPayload({ all, hosts }) });
-      setDraftMember(NEW_MEMBER);
+      settleForm(setDraftMember, draftMember, NEW_MEMBER);
       await reloadBoard("Teammate added.");
     } catch (error) {
       showResult("error", error.message || "The teammate wasn’t added. Check the email and try again.");

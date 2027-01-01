@@ -8,6 +8,7 @@ import { sentences } from "../../lib/sentences.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { settleForm } from "../../lib/settle-field.js";
 
 const QUERY_KEY = ["bigquery-export"];
 
@@ -42,7 +43,7 @@ function ConnectForm({ host, onSaved }) {
           allSites: form.scope === "all"
         }
       });
-      setForm({ ...form, key: "" });
+      settleForm(setForm, form, { key: "" });
       setState({ busy: false, error: "" });
       onSaved();
     } catch (failure) {

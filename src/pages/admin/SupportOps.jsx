@@ -3,6 +3,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { apiFetch } from "../../api.js";
 import { formatDate } from "../../lib/format.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { settleField, settleForm, settleText } from "../../lib/settle-field.js";
 
 const STATUS_LABELS = { open: "Needs reply", waiting: "Replied", closed: "Closed" };
 const ROADMAP_LABELS = { planned: "Planned", in_progress: "In progress", shipped: "Shipped" };
@@ -352,8 +353,8 @@ function FreeReportUnlocks() {
     event.preventDefault();
     const saved = await send("/admin/report-grants", "POST", { email, site, note }, `Unlocked ${site} for ${email}.`);
     if (saved) {
-      setSite("");
-      setNote("");
+      settleField(setSite, site, "");
+      settleText(setNote, note);
     }
   }
 
@@ -539,7 +540,7 @@ function AgencyOutreach() {
       { agencySite: form.agencySite, contact: form.contact, channel: form.channel, sentAt, note: form.note },
       `Logged the message to ${form.agencySite}.`
     );
-    if (saved) setForm({ ...form, agencySite: "", contact: "", note: "" });
+    if (saved) settleForm(setForm, form, { agencySite: "", contact: "", note: "" });
   }
 
   return (
@@ -704,8 +705,8 @@ function RoadmapManager() {
   async function create(event) {
     event.preventDefault();
     if (await send("/admin/roadmap", "POST", { title, summary })) {
-      setTitle("");
-      setSummary("");
+      settleField(setTitle, title, "");
+      settleText(setSummary, summary);
     }
   }
 

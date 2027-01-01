@@ -13,6 +13,7 @@ import { PlanBriefButton } from "./PlanBriefButton.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { settleField } from "../../lib/settle-field.js";
 
 const PLACEMENT = { top: "top of the page", middle: "among the first results", bottom: "lower down" };
 
@@ -242,8 +243,8 @@ function TagRules({ rules, busy, onSave }) {
       onSubmit={checks.guard(async (event) => {
         event.preventDefault();
         if (await onSave({ addRule: { tag, match, value } })) {
-          setTag("");
-          setValue("");
+          settleField(setTag, tag, "");
+          settleField(setValue, value, "");
         }
       })}
     >

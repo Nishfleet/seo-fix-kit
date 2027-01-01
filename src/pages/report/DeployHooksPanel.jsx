@@ -6,6 +6,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { Link } from "../../lib/router.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { settleField } from "../../lib/settle-field.js";
 
 const TABS = [
   { key: "vercel", label: "Vercel" },
@@ -101,11 +102,11 @@ export default function DeployHooksPanel({ reportId }) {
   };
   const saveSecret = async (event) => {
     event.preventDefault();
-    await run(
+    const saved = await run(
       () => call(`${base}/secret`, { method: "PUT", body: { provider: tab, secret } }),
       secret ? "Secret saved. Unsigned deploys are now turned away." : "Secret removed."
     );
-    setSecret("");
+    if (saved !== null) settleField(setSecret, secret, "");
   };
   const remove = () => run(() => call(base, { method: "DELETE" }), "Deploy hook removed.").then(() => setUrl(""));
   if (status.isError) return <PanelLoadError query={status} title="Audit this site each time you ship" />;

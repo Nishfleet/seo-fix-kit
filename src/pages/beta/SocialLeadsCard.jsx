@@ -13,6 +13,7 @@ import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { settleForm } from "../../lib/settle-field.js";
 
 const send = (method, path, body) => apiFetch(path, { method, body, fallbackError: "That didn’t work. Try again." });
 const keyFor = (mode, status) => ["social-leads", mode, status];
@@ -140,8 +141,9 @@ function AddLead({ mode, onAdded }) {
   const add = useMutation({
     mutationFn: () =>
       send("POST", "/api/social-leads", { mode, url: form.url, text: form.text, site_url: form.siteUrl }),
-    onSuccess: () => {
-      setForm({ url: "", text: "", siteUrl: "" });
+    onMutate: () => form,
+    onSuccess: (_data, _variables, sent) => {
+      settleForm(setForm, sent, { url: "", text: "", siteUrl: "" });
       onAdded();
     }
   });

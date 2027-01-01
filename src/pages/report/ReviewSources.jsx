@@ -18,6 +18,7 @@ import { reviewSourcesQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { settleField } from "../../lib/settle-field.js";
 
 const PROMPTS = {
   tripadvisor: { placeholder: "https://www.tripadvisor.com/Restaurant_Review-g…-d12345-…", button: "Add Tripadvisor" },
@@ -61,7 +62,7 @@ function SourceReview({ reportId, source, review, onPosted }) {
               onClick={() =>
                 act("draft", async () => {
                   const payload = await draftReviewReplies(reportId, [review]);
-                  setText(payload.replies?.[0]?.reply || text);
+                  settleField(setText, text, payload.replies?.[0]?.reply || text);
                 })
               }
               type="button"

@@ -20,6 +20,7 @@ import { Link } from "../../../lib/router.jsx";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 import { busyControl } from "../../../lib/busy-control.js";
 import { forCount } from "../../../../shared/for-count.js";
+import { settleField, settleText } from "../../../lib/settle-field.js";
 
 export function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevious = null, position = "" }) {
   const name = client.name || client.host;
@@ -56,16 +57,20 @@ function ClientDetails({ client, look, workspace }) {
   const update = useMutation({
     mutationFn: (/** @type {Record<string, unknown>} */ body) =>
       send("PATCH", `/api/agency/clients/${enc(client.host)}`, body),
-    onSuccess: refresh
+    onSuccess: (_data, body) => {
+      if (look && "archived" in body) toast(body.archived ? `${client.host} archived.` : `${client.host} restored.`);
+      return refresh();
+    }
   });
   const setRegionalField = (field, value) => {
     setRegional((current) => ({ ...current, [field]: value }));
     update.mutate({ [field]: value });
   };
   const addUser = useMutation({
-    mutationFn: () => send("POST", `/api/agency/clients/${enc(client.host)}/portal-users`, { email: portalEmail }),
-    onSuccess: () => {
-      setPortalEmail("");
+    mutationFn: (/** @type {string} */ email) =>
+      send("POST", `/api/agency/clients/${enc(client.host)}/portal-users`, { email }),
+    onSuccess: (_data, sent) => {
+      settleField(setPortalEmail, sent, "");
       refresh();
     },
     onError: (error) => {
@@ -91,6 +96,11 @@ function ClientDetails({ client, look, workspace }) {
   const latest = `/beta/reports/${enc(client.lastReportId)}`;
   return (
     <>
+      {look && client.archived && (
+        <p>
+          <Badge>Archived</Badge>
+        </p>
+      )}
       <p className="agency-muted">
         {client.name ? <>{client.host} · </> : ""}
         {plural(client.reports, "audit")} · last {look ? shortDate(client.lastAuditAt) : formatDay(client.lastAuditAt)}
@@ -192,7 +202,7 @@ function ClientDetails({ client, look, workspace }) {
                 className="agency-inline-form"
                 onSubmit={portalChecks.guard((event) => {
                   event.preventDefault();
-                  addUser.mutate();
+                  addUser.mutate(portalEmail);
                 })}
               >
                 <label htmlFor={`portal-${client.host}`}>Give a client portal login</label>
@@ -261,7 +271,7 @@ function ClientDetails({ client, look, workspace }) {
             </div>
           </Section>
         )}
-        <Section label="More" value={client.archived ? "Restore client" : "Intake link, archive"}>
+        <Section label="More" value={client.archived ? (look ? "" : "Restore client") : "Intake link, archive"}>
           <div className="agency-actions">
             {!client.archived && <IntakeLink host={client.host} manage url={client.intakeUrl} />}
             <BusyButton
@@ -329,9 +339,9 @@ function WorkLog({ host, look }) {
   const [note, setNote] = useState("");
   const checks = useFieldErrors();
   const add = useMutation({
-    mutationFn: () => send("POST", `/api/agency/clients/${enc(host)}/log`, { note }),
-    onSuccess: (data) => {
-      setNote("");
+    mutationFn: (/** @type {string} */ text) => send("POST", `/api/agency/clients/${enc(host)}/log`, { note: text }),
+    onSuccess: (data, sent) => {
+      settleText(setNote, sent);
       queryClient.setQueryData(key, data);
     },
     onError: (error) => {
@@ -345,7 +355,7 @@ function WorkLog({ host, look }) {
         className="agency-row"
         onSubmit={checks.guard((event) => {
           event.preventDefault();
-          add.mutate();
+          add.mutate(note);
         })}
       >
         <input

@@ -392,14 +392,15 @@ export default function ContentEditor({ reportId, serpAvailable }) {
     setDraft({ title: version.title || "", body: version.body || "" });
   }
 
-  function showBrief(next, serverDraft) {
+  function showBrief(next, serverDraft, sent) {
     const picked = pickDraft(next.id, serverDraft);
     lastSaved.current = serverDraft ? JSON.stringify({ title: serverDraft.title, body: serverDraft.body }) : "";
     serverAt.current = serverDraft?.updatedAt ?? null;
     keepPrevious.current = false;
     setConflict(null);
     setBrief(next);
-    setDraft({ title: picked.title || "", body: picked.body || "" });
+    const opened = { title: picked.title || "", body: picked.body || "" };
+    setDraft((current) => (sent && current !== sent ? current : opened));
     setSaved({ status: serverDraft ? "saved" : "idle", at: serverDraft?.updatedAt || "" });
   }
 
@@ -421,7 +422,7 @@ export default function ContentEditor({ reportId, serpAvailable }) {
     }
     plannedId.current = "";
     setOpenPlanned("");
-    showBrief(payload.brief, payload.draft || null);
+    showBrief(payload.brief, payload.draft || null, replaces ? draft : undefined);
     setState({ status: "idle", error: "" });
     loadBriefs();
   }

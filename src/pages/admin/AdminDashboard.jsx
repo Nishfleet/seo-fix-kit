@@ -9,6 +9,7 @@ import { FixPackQueue } from "./FixPackQueue.jsx";
 import { AlertDelivery } from "./AlertDelivery.jsx";
 import { ScheduledJobs } from "./ScheduledJobs.jsx";
 import { FIX_PACK_RERUN_SENTENCE } from "../../../shared/offers.js";
+import { settleField } from "../../lib/settle-field.js";
 
 const SupportOps = lazy(() => import("./SupportOps.jsx").then((module) => ({ default: module.SupportOps })));
 const RevenueProductPanel = lazy(() =>
@@ -49,8 +50,8 @@ export function AdminDashboard({
     });
     setInviteResult(result);
     if (result?.ok) {
-      setInviteEmail("");
-      setInviteLabel("");
+      settleField(setInviteEmail, inviteEmail, "");
+      settleField(setInviteLabel, inviteLabel, "");
       onInviteCreated();
     }
   }
