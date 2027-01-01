@@ -150,7 +150,7 @@ for (const [path, date] of [
   ["/proof", "20 June 2026"],
   ["/agencies", "18 December"],
   ["/changelog", "December"],
-  ["/status", "2026"]
+  ["/status", /\d{1,2} [A-Z][a-z]{2,8} 20\d\d/]
 ]) {
   test(`dates on ${path} spell the month out`, async ({ browser, baseURL }) => {
     const { context, page } = await open(browser, baseURL, path);
