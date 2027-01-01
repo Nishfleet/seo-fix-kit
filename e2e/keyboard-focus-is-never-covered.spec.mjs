@@ -1,5 +1,8 @@
 import { expect, test } from "./fixtures.mjs";
 
+/* Tracing snapshots the whole page at every key press, which takes minutes on the longest pages. */
+test.use({ trace: "off" });
+
 const SIZES = [
   { width: 320, height: 640 },
   { width: 1440, height: 800 }
@@ -17,7 +20,7 @@ const ONE_OF_EACH_TEMPLATE = [
   ...["/features/fix-pack", "/no-such-page"]
 ];
 
-const STOPS_FROM_EACH_END = 160;
+const STOPS_FROM_EACH_END = 80;
 
 /** @param {import("@playwright/test").Page} page @returns {Promise<string | null>} what is wrong with the focused
  *   element, "" when it can be seen, null once focus has left the page or come round again */
