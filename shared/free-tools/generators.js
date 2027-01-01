@@ -1080,9 +1080,7 @@ export function schemaMarkup(values) {
             warn(`Check “${q}”. The question should be on its own and end in ?, with only the answer after it.`)
           );
         if (also)
-          notes.push(
-            warn(`“${also}” was read as part of an answer. Put a new question on its own line, ending in ?.`)
-          );
+          notes.push(warn(`“${also}” was read as part of an answer. Put a new question on its own line, ending in ?.`));
       }
       notes.push(
         info(
