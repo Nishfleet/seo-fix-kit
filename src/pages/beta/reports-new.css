@@ -168,18 +168,27 @@
   }
 }
 
+/* Narrower still, beside the sidebar: the figures close up as on a phone, so an ordinary hostname stays whole. */
 @container reports-list (max-width: 559px) {
   :root[data-look="new"] .rl-table thead .nl-num {
     width: 56px;
   }
 
   :root[data-look="new"] .rl-table thead .rl-change {
-    width: 72px;
+    width: 70px;
+  }
+
+  :root[data-look="new"] .rl-table :is(th, td).nl-num {
+    padding-inline: 0 12px;
+  }
+
+  :root[data-look="new"] .rl-table :is(.rl-site-col, .rl-site) {
+    padding-inline-end: 4px;
   }
 
   :root[data-look="new"] .rl-table .rl-date {
-    padding-inline-start: 8px;
-    width: calc(8px + var(--date-room));
+    padding-inline-start: 4px;
+    width: calc(4px + var(--date-room));
   }
 }
 
