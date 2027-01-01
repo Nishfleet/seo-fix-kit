@@ -1081,12 +1081,12 @@ export function schemaMarkup(values) {
           );
         if (also)
           notes.push(
-            warn(`“${also}” was read as part of an answer. A new question goes on its own line, ending in ?.`)
+            warn(`“${also}” was read as part of an answer. Put a new question on its own line, ending in ?.`)
           );
       }
       notes.push(
         info(
-          "Google stopped showing FAQ rich results on 7 May 2026. The markup still helps Google, Bing and AI answer engines read your questions and answers."
+          "Google stopped showing FAQ rich results on 7 May 2026. The markup still helps Google, Bing and AI answer engines read them."
         )
       );
       break;
