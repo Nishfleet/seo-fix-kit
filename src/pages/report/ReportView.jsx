@@ -19,6 +19,7 @@ import {
 import { createPortal } from "react-dom";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
 import { focusArrival, focusInPlace, handBackToRow } from "../../lib/focus-in-place.js";
+import { reveal } from "../../lib/reveal.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
@@ -1089,10 +1090,10 @@ function ReportPage({
                 <button
                   className="app-button"
                   onClick={() => {
-                    tabsRef.current?.("problems");
-                    const buy = document.getElementById("fix-pack-buy");
-                    document.getElementById("fix-pack")?.scrollIntoView({ behavior: "smooth", block: "center" });
-                    if (buy instanceof HTMLElement) buy.focus({ preventScroll: true });
+                    tabsRef.current?.("problems", () => {
+                      reveal(document.getElementById("fix-pack"), "center");
+                      document.getElementById("fix-pack-buy")?.focus({ preventScroll: true });
+                    });
                   }}
                   type="button"
                 >
@@ -1836,8 +1837,12 @@ function ReportTabs({
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const heldAt = useRef(/** @type {number | null} */ (null));
+  const revealNext = useRef(/** @type {(() => void) | null} */ (null));
   useLayoutEffect(() => {
-    if (heldAt.current !== null) window.scrollTo(0, heldAt.current);
+    const jump = revealNext.current;
+    revealNext.current = null;
+    if (jump) jump();
+    else if (heldAt.current !== null) window.scrollTo(0, heldAt.current);
     heldAt.current = null;
   }, [shownView]);
 
@@ -1947,10 +1952,13 @@ function ReportTabs({
   });
 
   useEffect(() => {
-    selectRef.current = (key) => {
+    selectRef.current = (key, arrive) => {
       if (!keys.includes(key)) return;
+      const jump = arrive || (() => reveal(listRef.current, "start"));
+      const later = !isView(key) && key !== shownView;
+      if (later) revealNext.current = jump;
       select(key);
-      listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (!later) jump();
     };
   });
 

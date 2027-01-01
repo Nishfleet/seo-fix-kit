@@ -16,7 +16,7 @@ import { useNewLook } from "../../lib/new-look.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const PHONE_LAYOUT = "(max-width: 720px)";
-const NARROW_BESIDE_SIDEBAR = "(min-width: 901px) and (max-width: 1023px)";
+const NARROW_BESIDE_SIDEBAR = "(min-width: 901px) and (max-width: 1059px)";
 const NO_DATES = "None of the picked problems has a due date.";
 
 /** @param {string} reportId @param {string[]} ids @param {Record<string, string | null>} change

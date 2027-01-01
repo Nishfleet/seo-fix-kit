@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useActionResult } from "../../lib/use-action-result.js";
+import { reveal } from "../../lib/reveal.js";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchClientTools } from "./client-tools.js";
@@ -96,7 +97,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
     const button = createLinkRef.current;
     if (!focusCreateLink || focusCreateLink === focusedRequest.current || status === "loading" || !button) return;
     focusedRequest.current = focusCreateLink;
-    button.scrollIntoView({ behavior: "smooth", block: "center" });
+    reveal(button, "center");
     button.focus({ preventScroll: true });
   }, [focusCreateLink, status]);
   const message =

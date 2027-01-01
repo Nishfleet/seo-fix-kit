@@ -1284,7 +1284,7 @@
 
 /* Just past the sidebar's breakpoint the bar has no room for one row of fields, so they fold behind Actions, as on a
    phone, and come back when asked for. */
-@media (min-width: 901px) and (max-width: 1023px) {
+@media (min-width: 901px) and (max-width: 1059px) {
   :root[data-look="new"] .app-shell .bulk-bar:not([data-open]) .bulk-bar-row > :is(.bulk-bar-field, .bulk-bar-due) {
     display: none;
   }

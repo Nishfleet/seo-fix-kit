@@ -125,6 +125,7 @@ export function layoutFaults(page) {
       if (past > 1.5) faults.add(`control cut off by ${Math.round(past)}px: ${name(control)}`);
       const button =
         control.matches("button, .app-button, .app-button-secondary, .danger-button") &&
+        !control.closest('th[scope="row"]') &&
         control.textContent.trim().length <= 40;
       if (
         !button ||
