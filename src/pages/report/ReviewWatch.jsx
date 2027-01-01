@@ -9,7 +9,8 @@ import { forCount } from "../../../shared/for-count.js";
 
 export default function ReviewWatch({ reportId }) {
   const [state, setState] = useState({ status: "loading", watch: null, replies: [], error: "" });
-  const [busy, setBusy] = useState("");
+  const [savingMode, setSavingMode] = useState(false);
+  const [removing, setRemoving] = useState(() => /** @type {Set<string>} */ (new Set()));
 
   useEffect(() => {
     let live = true;
@@ -30,18 +31,18 @@ export default function ReviewWatch({ reportId }) {
   }, [reportId]);
 
   async function change(mode) {
-    setBusy("mode");
+    setSavingMode(true);
     try {
       const payload = await saveReviewWatch(reportId, mode);
       setState((current) => ({ ...current, watch: payload.watch, error: "" }));
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }));
     }
-    setBusy("");
+    setSavingMode(false);
   }
 
   async function undo(reviewId) {
-    setBusy(reviewId);
+    setRemoving((current) => new Set(current).add(reviewId));
     try {
       await undoAutoReply(reportId, reviewId);
       setState((current) => ({
@@ -52,7 +53,7 @@ export default function ReviewWatch({ reportId }) {
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }));
     }
-    setBusy("");
+    setRemoving((current) => new Set([...current].filter((id) => id !== reviewId)));
   }
 
   if (state.status !== "ready") return null;
@@ -61,7 +62,7 @@ export default function ReviewWatch({ reportId }) {
     <div className="content-score-form">
       <label>
         New review alerts
-        <select onChange={(event) => change(event.target.value)} value={mode} {...busyControl(busy === "mode")}>
+        <select onChange={(event) => change(event.target.value)} value={mode} {...busyControl(savingMode)}>
           {Object.entries(REVIEW_WATCH_MODES).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
@@ -102,11 +103,11 @@ export default function ReviewWatch({ reportId }) {
                 <BusyButton
                   ref={handOnFocus}
                   className="app-button-secondary"
-                  disabled={busy === row.reviewId}
+                  disabled={removing.has(row.reviewId)}
                   onClick={() => undo(row.reviewId)}
                   type="button"
                 >
-                  {busy === row.reviewId ? "Removing…" : "Remove reply"}
+                  {removing.has(row.reviewId) ? "Removing…" : "Remove reply"}
                 </BusyButton>
               )}
             </article>

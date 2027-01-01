@@ -58,7 +58,7 @@ const WidgetCheckBody = body({
   timeToSubmitMs: number().transform((ms) => Math.round(ms || 0))
 });
 
-function newWidgetId() {
+export function newWidgetId() {
   const bytes = crypto.getRandomValues(new Uint8Array(10));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
