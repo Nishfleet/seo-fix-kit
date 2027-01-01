@@ -238,7 +238,7 @@ const proofDetails = (newLook) =>
 /** @param {string} origin @param {OwnSiteSpeed | null} [speed] @param {CustomerQuote[]} [quotes] @param {{ newLook?: boolean }} [options] @param {OwnHistory | null} [history] */
 export function proofCaseHtml(origin, speed = null, quotes = [], { newLook = false } = {}, history = null) {
   const description = `Case study: a portfolio site went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} after two owner-approved fixes, measured by the same audit each time.`;
-  const title = "Case Study: 85 to 100 in Two Fixes - SEO Fix Kit";
+  const title = "Case study: 85 to 100 in two fixes - SEO Fix Kit";
   return `<!doctype html>
 <html lang="en" data-theme="light">
   <head>

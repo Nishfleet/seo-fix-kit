@@ -86,7 +86,7 @@ export const smallBusinessSeoAuditHtml = (origin, { newLook = false } = {}) =>
     withHeroActions: newLook,
     afterHero: newLook ? exampleCardHtml(SMALL_BUSINESS_EXAMPLE) : "",
     path: "/small-business-seo-audit",
-    title: "Small Business SEO Audit",
+    title: "Small business SEO audit",
     description:
       "An SEO audit for small business sites: check one page free, see the evidence behind each problem, and pay for repairs only when something real needs a fix.",
     eyebrow: "Small business SEO audit",
@@ -156,7 +156,7 @@ export const renderedVsStaticAuditHtml = (origin, { newLook = false } = {}) =>
     origin,
     withHeroActions: newLook,
     path: "/rendered-vs-static-seo-audit",
-    title: "Rendered vs Static SEO Audit",
+    title: "Rendered vs static SEO audit",
     description:
       "AI crawlers like GPTBot read raw HTML and skip JavaScript. Compare the raw HTML with the rendered page to see what they miss, without false alarms.",
     eyebrow: "JavaScript sites and AI crawlers",
@@ -280,7 +280,7 @@ export const aiAnswerReadinessHtml = (origin, env = {}, { newLook = false } = {}
     withHeroActions: newLook,
     afterHero: newLook ? exampleCardHtml(AI_READINESS_EXAMPLE) : "",
     path: "/ai-answer-readiness",
-    title: "AI Answer Readiness Check",
+    title: "AI answer readiness check",
     description:
       "Check whether AI answer engines can read and use your pages: rendered content, schema, links and sitemap. Rank problems by your Search Console traffic.",
     eyebrow: "AI Answer Readiness",
@@ -502,7 +502,7 @@ export function shopifySeoAuditHtml(origin, { newLook = false } = {}) {
     withHeroActions: newLook,
     afterHero: chart,
     path: "/shopify-seo-audit",
-    title: "SEO Audit for Shopify Stores",
+    title: "SEO audit for Shopify stores",
     description:
       `What an SEO audit finds on real Shopify stores: problem counts from ${s.completed} public stores, ` +
       "each with its evidence and fix. Check one page of your store free.",

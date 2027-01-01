@@ -115,13 +115,16 @@ const formToken = async (request) => {
 /** @param {string} iso */
 const when = (iso) => recoveryTime(iso, same);
 /** @param {URL} url */
+const homeAction = (url) =>
+  `<div class="links"><a class="btn btn-primary" href="${url.origin}/">Go to SEO Fix Kit</a></div>`;
+/** @param {URL} url */
 const deadLink = (url) =>
   page(
     url,
     {
       title: "This link doesn’t work",
       message: "It has expired, was replaced by a newer one, or the recovery was cancelled.",
-      action: `<div class="links"><a class="btn btn-primary" href="${url.origin}/">Go to SEO Fix Kit</a></div>`
+      action: homeAction(url)
     },
     404
   );
@@ -214,7 +217,8 @@ async function askRecovery(request, env) {
   await askToRecover(env, { accountEmail: account, contactEmail: contact, origin: url.origin });
   return page(url, {
     title: "Check your email",
-    message: `If ${escapeHtml(contact)} is the recovery contact for that account, we’ve emailed it a link. Nothing happens until you open it.`
+    message: `If ${escapeHtml(contact)} is the recovery contact for that account, we’ve emailed it a link. Nothing happens until you open it.`,
+    action: homeAction(url)
   });
 }
 

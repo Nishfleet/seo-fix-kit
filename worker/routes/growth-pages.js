@@ -509,7 +509,9 @@ export function templateHtml(/** @type {string} */ origin, /** @type {string} */
     }
       <section class="growth-section">
         <h2>Preview</h2>
-        <pre class="code-block growth-preview" tabindex="0" aria-label="${esc(item.filename)} preview"${csv ? " hidden" : ""}>${esc(item.content)}</pre>${csv}
+        <pre class="code-block growth-preview" tabindex="0" aria-label="${esc(item.filename)} preview"${csv ? " hidden" : ""}>${esc(item.content)}</pre>${csv}${
+          newLook && !csv ? `\n        <p class="growth-note">The download has the whole file.</p>` : ""
+        }
       </section>
       <section class="growth-section">
         <h2>More templates</h2>
