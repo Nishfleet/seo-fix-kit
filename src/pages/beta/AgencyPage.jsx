@@ -156,7 +156,6 @@ export default function AgencyPage() {
                       {followUps}
                     </span>
                   )}
-                  {key === "proposals" && look && !followUps && <span className="nl-tab-count" />}
                 </button>
               ))}
             </div>

@@ -344,7 +344,7 @@ function ViewSkeleton({ label, title, view = "", id = "" }) {
 }
 
 /** @param {{ labels: string[], current?: string, className?: string, counted?: string[] }} props counted names the
- *   tabs whose count arrives with the data, so the strip holds its place */
+ *   tabs whose count arrives with the data, so the strip is drawn with a counted strip's gap */
 export function TabStrip({ labels, current = "", className = "", counted = [] }) {
   return (
     <div aria-hidden="true" className={`report-tabs nl-skel-tabstrip ${className}`.trim()} inert>
