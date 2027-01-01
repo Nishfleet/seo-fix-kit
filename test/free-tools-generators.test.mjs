@@ -398,7 +398,10 @@ test("keyword density: repeated phrases are ranked, the target is counted, and s
 test("keyword density names a long keyword once, cut to 60 characters, and does not judge a short text as stuffed", () => {
   const keyword = `https://${"a".repeat(700)}`;
   const result = keywordDensity({ text: `${keyword} one two three four five six seven eight nine ten`, keyword });
-  assert.equal(result.preview.summary, `"https://${"a".repeat(52)}…" appears 1 time (16.7% of 12 words).`);
+  assert.equal(
+    result.preview.summary,
+    `"https://${"a".repeat(21)}…${"a".repeat(30)}" appears 1 time (16.7% of 12 words).`
+  );
   const echoed = [result.preview.summary, ...texts(result)].join(" ").match(/https:\/\/a+/g);
   assert.equal(echoed.length, 1);
   assert.ok(!has(result, "warn", /stuffed/));

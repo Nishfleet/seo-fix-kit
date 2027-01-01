@@ -1,5 +1,6 @@
 import { SERP_LIMITS, estimateTextWidth, truncateToWidth } from "./generators.js";
 import { isFieldVisible } from "./catalog.js";
+import { clip } from "./columns.js";
 
 /** @typedef {{ label?: unknown, value?: unknown, plain?: boolean }} Detail */
 /** @typedef {{ label?: unknown, value?: unknown, tone?: string, wide?: boolean }} StatRow */
@@ -182,17 +183,17 @@ function breakable(text) {
   return esc(text).replace(/(\/+|\.|\?|&amp;|=)/g, "$1<wbr>");
 }
 
-const QUOTE_SHOWN_MAX = 60;
-
 /** @param {unknown} text */
 function clipQuotes(text) {
-  return String(text ?? "")
+  return String(text)
     .split(/("[^"]*")/)
-    .map((part) =>
-      part.length > QUOTE_SHOWN_MAX + 2 && part.startsWith('"') && part.endsWith('"')
-        ? `"<span class="note-clip" title="${esc(part.slice(1, -1))}">${esc(part.slice(1, QUOTE_SHOWN_MAX - 2).trimEnd())}…</span>"`
-        : esc(part)
-    )
+    .map((part, i) => {
+      const full = part.slice(1, -1);
+      const shown = clip(full);
+      return i % 2 && shown !== full
+        ? `"<span class="note-clip" title="${esc(full)}">${esc(shown)}</span>"`
+        : esc(part);
+    })
     .join("");
 }
 

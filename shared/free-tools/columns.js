@@ -10,10 +10,7 @@ const LINK_LIST = /^(anchor( text)?|alt( text)?|link (type|position|path|origin)
 export const unquote = (cell) => cell.trim().replace(/^"(.*)"$/, (_, text) => text.replace(/""/g, '"'));
 
 /** @param {string} text */
-export const clip = (text) => {
-  const chars = [...text];
-  return chars.length > 60 ? `${chars.slice(0, 60).join("").trimEnd()}…` : text;
-};
+export const clip = (text) => text.replace(/^(.{29})..+(.{30})$/u, "$1…$2");
 
 /** @param {string[]} names @returns {string} */
 export const listed = (names) =>

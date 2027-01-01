@@ -543,7 +543,7 @@ function meant(typed) {
   const rest = typed.replace(BROKEN_SCHEME, "");
   if (!startsWithHost(rest)) return "";
   const fixed = `${/^http[^s]/i.test(typed) ? "http" : "https"}://${rest.replace(/^\/\//, "")}`;
-  return fixed !== typed && isAbsoluteUrl(fixed) && !hostDoubt(fixed) ? ` Did you mean ${clip(fixed)}?` : "";
+  return fixed !== typed && isAbsoluteUrl(fixed) && !hostDoubt(fixed) ? ` Did you mean ${fixed}?` : "";
 }
 
 /** @template [P=null] @param {{ code?: string, language?: string, filename?: string, notes?: ToolNote[], preview?: P, empty?: boolean, unusable?: boolean }} input */
@@ -1642,10 +1642,10 @@ function missingBar(line) {
 /** @param {string} line @param {string} code @param {string} url */
 function hreflangShape(line, code, url) {
   const fixed = missingBar(line);
-  if (fixed) return `Put | between code and URL: ${clip(fixed)}`;
+  if (fixed) return `Put | between code and URL: ${fixed}`;
   if (isAbsoluteUrl(code) || looksLikeAddress(code) || code.startsWith("/"))
     return HREFLANG_PATTERN.test(normalizeHreflang(url))
-      ? `Put the language code first: ${clip(url)} | ${clip(code)}`
+      ? `Put the language code first: ${url} | ${code}`
       : `Add a language code and | before the URL in "${clip(line)}".`;
   return extraText(line, url);
 }
@@ -1866,12 +1866,18 @@ function lineProblem(platform, rule) {
     rule.from.includes("#")
   )
     return slashed(rule.from) === `/${rule.from}`
-      ? `"${clip(rule.from)}" has no leading /. Write /${clip(rule.from)}.`
+      ? `"${clip(rule.from)}" has no leading /. Write /${rule.from}.`
       : `"${clip(rule.from.includes("/") ? rule.from : line)}" must be a path like /old-page.${meant(rule.from)}`;
   if (!safeRedirectTarget(rule.to))
     return `"${clip(rule.to)}" must be a path like /new-page or an https:// address.${meant(rule.to)}`;
   return unmatchable(platform, rule);
 }
+
+/** @param {string[]} values */
+const apart = (values) => {
+  const shown = values.map(clip);
+  return (new Set(shown).size < new Set(values).size ? values : shown).join(" → ");
+};
 
 /** @param {ToolValues} values */
 export function redirects(values) {
@@ -1979,9 +1985,7 @@ export function redirects(values) {
         notes.push(error(`${clip(first.from)} redirects to itself.${why}`));
       } else
         notes.push(
-          error(
-            `Redirect loop: ${[...members, first].map((rule) => clip(rule.from)).join(" → ")}. Those rules are left out.`
-          )
+          error(`Redirect loop: ${apart([...members, first].map((rule) => rule.from))}. Those rules are left out.`)
         );
     }
     for (const rule of stuck) if (!looping.has(rule)) leadsToLoop.add(rule);
@@ -1997,9 +2001,7 @@ export function redirects(values) {
     const end = hops[hops.length - 1].to;
     if (hops.length > 1)
       notes.push(
-        warn(
-          `Chain: ${[...hops.map((hop) => hop.from), end].map(clip).join(" → ")}. Point ${clip(rule.from)} straight at ${clip(end)}.`
-        )
+        warn(`Chain: ${apart([...hops.map((hop) => hop.from), end])}. Point ${clip(rule.from)} straight at ${end}.`)
       );
   }
   notes.push(...addressNotes(written, false));

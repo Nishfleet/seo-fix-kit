@@ -306,7 +306,7 @@ function wireTool(root, tool) {
   }
 
   function announceResult() {
-    const status = String(output.querySelector(".tool-status")?.textContent || "").trim();
+    const status = output.querySelector(".tool-status")?.textContent.trim();
     if (status) live.textContent = `${status}.`;
   }
 

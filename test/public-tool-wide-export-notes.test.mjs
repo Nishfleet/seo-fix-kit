@@ -4,7 +4,7 @@ import { keywordDensity, sitemapXml } from "../shared/free-tools/generators.js";
 
 const HEADER = ["Address", "Content Type", "Status Code", ...Array.from({ length: 29 }, (_, i) => `Measure ${i}`)];
 const LONG = "a".repeat(300);
-const SHORTENED = `${"a".repeat(60)}…`;
+const SHORTENED = `${"a".repeat(29)}…${"a".repeat(30)}`;
 const row = (address) => HEADER.map((_, i) => (i ? LONG : address)).join("\t");
 const texts = (result) => result.notes.map((note) => note.text);
 
