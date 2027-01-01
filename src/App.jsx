@@ -120,10 +120,10 @@ function returnToTurnedPage(left) {
 }
 
 /** @description Owns the page's scroll across navigations, so the browser never restores an offset by itself before
- *   the page it belongs to has drawn. A link opens a page at the top, in the new
- *   look also one to another address of the page being read; Back or Forward to another page returns it to
- *   where it was left, and in the new look so does Back to another ?page= of the same list, while turning to one leaves
- *   the page where it is (use-url-state marks it keepScroll). A page's own views, such as a report's Repair board, place their own scroll. */
+ *   the page it belongs to has drawn. A link opens a page at the top, in the new look also one to another address of the
+ *   page being read; Back or Forward to another page returns it to where it was left, and in the new look so does Back
+ *   to another ?page= of the same list, while turning to one leaves the page where it is (use-url-state marks that step
+ *   keepScroll). A page's own views, such as a report's Repair board, place their own scroll. */
 function PageScroll() {
   const { pathname, search } = useLocation();
   const listPage = new URLSearchParams(search).get("page") || "1";
