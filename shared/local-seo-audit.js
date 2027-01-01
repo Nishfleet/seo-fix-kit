@@ -3,6 +3,7 @@ import { gridSetting } from "./local-rank-grid.js";
 import { fetchPublicUrl, isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
 import { cleanText, splitDelimitedLine } from "./text.js";
 import { isLocalBusinessType } from "./local-business-types.js";
+import { forCount } from "./for-count.js";
 
 const MAX_CITATION_ROWS = 30;
 const MAX_LOCAL_KEYWORDS = 30;
@@ -904,7 +905,7 @@ function localSeoRepairOpportunities({ localInput, siteChecks, citationRows, key
     items.push({
       severity: "notice",
       title: "Local keyword coverage is thin",
-      proof: `${missingKeywords.length} supplied local keyword${missingKeywords.length === 1 ? "" : "s"} were not found in rendered page copy. Example: ${missingKeywords[0].keyword}`,
+      proof: `${missingKeywords.length} supplied local keyword${missingKeywords.length === 1 ? "" : "s"} ${forCount(missingKeywords.length, "was", "were")} not found in rendered page copy. Example: ${missingKeywords[0].keyword}`,
       fix: "Mention the services and places you cover in plain sentences on the right page. Don't repeat exact phrases just for search.",
       acceptance: "Rerun the audit. Your main services and locations appear in the page text.",
       estimatedEffort: "30-90 min",

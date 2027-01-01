@@ -4,6 +4,8 @@ const NOUN = /^[a-z-]+s$|^(people|children|Pins|[A-Z]{2,}s)$/;
 const NOT_NOUNS =
   /(ss|us|is)$|^(has|was|as|this|its|does|goes|says|yes|gets|shows|means|comes|takes|makes|needs|uses|asks|reads|runs|stays|holds|keeps|opens|starts|ends|lists|sits|vs|ms)$/;
 const STOP = /^(is|was|has|of|to|in|on|and|or|for|from|with|at|by|the|a)$/;
+const PLURAL_VERB =
+  /^\s+(are|were|have|do|add|link|list|point|put|register|score|send|share|show|use|write)\b|^\s+now rank\b/;
 const AGAINST_ONE = /(===|!==|==|!=|>|<=)\s*-?1\b/;
 
 const nounAfter = (text) => {
@@ -15,7 +17,7 @@ const nounAfter = (text) => {
   return "";
 };
 
-/** @param {string} source @returns {string[]} every `count noun` pair whose plural noun is written for any count */
+/** @param {string} source @returns {string[]} every `count noun` pair whose plural noun is written for any count, and every `plural()` subject followed by a plural verb */
 export function unwordedCounts(source) {
   const ast = parse(source, { sourceType: "module", plugins: ["jsx"] });
   const found = new Set();
@@ -74,7 +76,12 @@ export function unwordedCounts(source) {
     if (!node || typeof node.type !== "string") return;
     const inside = [...parents, node];
     if (node.type === "TemplateLiteral") {
-      node.expressions.forEach((value, index) => report(value, node.quasis[index + 1].value.raw, inside));
+      node.expressions.forEach((value, index) => {
+        const after = node.quasis[index + 1].value.raw;
+        report(value, after, inside);
+        const verb = value.type === "CallExpression" && value.callee.name === "plural" && after.match(PLURAL_VERB);
+        if (verb) found.add(`${code(value)} ${verb[0].trim()}`);
+      });
     }
     if (node.type === "JSXElement" || node.type === "JSXFragment") jsxChildren(node, inside);
     if (node.type === "BinaryExpression" && node.operator === "+" && node.right.type === "StringLiteral") {

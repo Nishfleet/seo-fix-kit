@@ -1,4 +1,5 @@
 import { upcomingHolidays } from "./public-holidays.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").GoogleLocation} GoogleLocation */
 /** @typedef {import("./audit/types").GoogleListings} GoogleListings */
@@ -132,7 +133,7 @@ function reviewFindings(listing, now) {
       severity: summary.unansweredLow || summary.unanswered >= 3 ? "warning" : "notice",
       title: `${summary.unanswered} Google ${summary.unanswered === 1 ? "review has" : "reviews have"} no reply`,
       why: "Google says replying to reviews shows customers you value them, and people reading your listing see whether you answer, above all on low ratings.",
-      evidence: `${name}: ${summary.unanswered} of the latest ${summary.read} reviews have no owner reply${summary.unansweredLow ? `, ${summary.unansweredLow} of them 3 stars or fewer` : ""}. The oldest is ${summary.oldestUnansweredDays} days old.`,
+      evidence: `${name}: ${summary.unanswered} of the latest ${summary.read} ${forCount(summary.read, "review", "reviews")} ${forCount(summary.unanswered, "has", "have")} no owner reply${summary.unansweredLow ? `, ${summary.unansweredLow} of them 3 stars or fewer` : ""}. The oldest is ${summary.oldestUnansweredDays} ${forCount(summary.oldestUnansweredDays, "day", "days")} old.`,
       fix: "Reply to each review in Google Business Profile, lowest ratings first: thank them, address the problem, and offer a way to follow up.",
       acceptance: "Every recent review has an owner reply.",
       source: "https://support.google.com/business/answer/3474050",
@@ -144,9 +145,9 @@ function reviewFindings(listing, now) {
     findings.push({
       type: "issue",
       severity: "warning",
-      title: `Your Google rating is ${summary.average} from ${summary.total} reviews`,
+      title: `Your Google rating is ${summary.average} from ${summary.total} ${forCount(summary.total, "review", "reviews")}`,
       why: "Ratings show next to your name in Maps and local results, and people often skip businesses under four stars.",
-      evidence: `${name} averages ${summary.average} stars across ${summary.total} reviews.`,
+      evidence: `${name} averages ${summary.average} ${forCount(summary.average, "star", "stars")} across ${summary.total} ${forCount(summary.total, "review", "reviews")}.`,
       fix: "Fix what the low reviews have in common, reply to each one, and ask happy customers for a review after each sale. Never offer anything in return for a review.",
       acceptance: "The average rating rises to 4.0 or more.",
       source: "https://support.google.com/business/answer/3474122",
@@ -257,7 +258,7 @@ function merchantFindings(merchant, host) {
       severity: "critical",
       title: `Google Shopping rejected ${summary.disapproved} of your products`,
       why: "Disapproved products don't appear in Shopping ads or free listings, so shoppers searching for them never see your store.",
-      evidence: `${summary.disapproved} of ${summary.products} products from ${host} are disapproved in Merchant Center. Top issues: ${examples}.`,
+      evidence: `${summary.disapproved} of ${summary.products} ${forCount(summary.products, "product", "products")} from ${host} ${forCount(summary.disapproved, "is", "are")} disapproved in Merchant Center. Top issues: ${examples}.`,
       fix: "Open Merchant Center, go to Products, filter by Not approved, and fix each listed issue in your product data or on the product page.",
       acceptance: "Merchant Center shows no disapproved products for this site.",
       source: "https://support.google.com/merchants/answer/12153802",
@@ -271,7 +272,7 @@ function merchantFindings(merchant, host) {
       severity: "warning",
       title: `Google Shopping limits ${summary.demoted} of your products`,
       why: "Products with limited performance still show, but less often, until the data issues are fixed.",
-      evidence: `${summary.demoted} of ${summary.products} products from ${host} have limiting issues in Merchant Center.${summary.disapproved ? "" : ` Top issues: ${examples}.`}`,
+      evidence: `${summary.demoted} of ${summary.products} ${forCount(summary.products, "product", "products")} from ${host} ${forCount(summary.demoted, "has", "have")} limiting issues in Merchant Center.${summary.disapproved ? "" : ` Top issues: ${examples}.`}`,
       fix: "In Merchant Center, open Products, filter by Limited, and fill in the missing or mismatched product details.",
       acceptance: "Merchant Center shows no limited products for this site.",
       source: "https://support.google.com/merchants/answer/12153802",

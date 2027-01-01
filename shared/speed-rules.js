@@ -1,4 +1,5 @@
 import { imageDimensions, svgDimensions } from "./image-size.js";
+import { forCount } from "./for-count.js";
 const DAY_SECONDS = 86_400;
 const TTFB_NOTICE_MS = 800;
 const TTFB_WARNING_MS = 1800;
@@ -145,7 +146,7 @@ export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = 
           "notice",
           "Static files are cached for less than a day",
           "Without long cache lifetimes, returning visitors download the same scripts, styles and images again on every visit.",
-          `${assets.shortCache.length} of ${assets.checked} own static files have no cache lifetime or one under a day, including ${listed(assets.shortCache.map(pathOf))}.`,
+          `${assets.shortCache.length} of ${assets.checked} own static ${forCount(assets.checked, "file", "files")} ${forCount(assets.shortCache.length, "has", "have")} no cache lifetime or one under a day, including ${listed(assets.shortCache.map(pathOf))}.`,
           "Serve versioned scripts, styles, fonts and images with Cache-Control: public, max-age=31536000, immutable, and change the file name when the file changes.",
           { snippet: "Cache-Control: public, max-age=31536000, immutable" }
         )
@@ -182,7 +183,8 @@ export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = 
         oversized.push(`${pathOf(image.src)} (${image.naturalWidth}px shown at ${image.displayWidth}px)`);
     const fold = (page.rendered?.viewportHeight || 800) * 1.5;
     const below = images.filter((image) => Number(image.top) > fold && image.loading !== "lazy" && image.src);
-    if (below.length >= LAZY_MIN_IMAGES) eager.push(`${pathOf(page.finalUrl || page.url)} (${below.length} images)`);
+    if (below.length >= LAZY_MIN_IMAGES)
+      eager.push(`${pathOf(page.finalUrl || page.url)} (${below.length} ${forCount(below.length, "image", "images")})`);
   }
   if (oversized.length)
     findings.push(
@@ -269,6 +271,6 @@ export function faviconProblem({ url = "", probe = null, allowed = true } = {}) 
   if (Math.abs(size.width - size.height) > Math.max(1, size.width * 0.02))
     return `${url} is ${pixels}${size.format === "svg" ? " (its viewBox)" : " pixels"}, not square. Google shows only a square favicon, in search results and beside a Business Profile's "Order online" link.`;
   if (size.format !== "svg" && size.width < 48)
-    return `${url} is ${pixels} pixels. Google needs at least 48x48, or it shows a generic globe.`;
+    return `${url} is ${pixels} ${forCount(pixels, "pixel", "pixels")}. Google needs at least 48x48, or it shows a generic globe.`;
   return "";
 }

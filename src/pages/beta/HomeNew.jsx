@@ -37,6 +37,8 @@ import { issuePatternKey } from "../../../shared/fix-patterns.js";
 import "./home-new.css";
 import { Link } from "../../lib/router.jsx";
 import { forCount } from "../../../shared/for-count.js";
+import PasskeyRequiredCard from "./PasskeyRequiredCard.jsx";
+import TeamInviteCard from "./TeamInviteCard.jsx";
 
 const RANGES = [
   { value: "4", label: "4 weeks" },
@@ -413,7 +415,13 @@ export function HomeNew({
       )}
       {status === "error" && !loaded && <LoadError message={message} onRetry={onRetry} />}
       {status === "error" && loaded && <StaleNotice at={account.dataUpdatedAt} onRetry={onRetry} />}
-      {notice}
+      {loaded && (
+        <div className="nl-home-actions">
+          <TeamInviteCard invited={accountData.teamAsks?.invites} />
+          <PasskeyRequiredCard asked={accountData.teamAsks?.gate} />
+          {notice}
+        </div>
+      )}
 
       {loaded && showAudit && hasReports && (
         <SidePanel className="nl-audit-sheet" onClose={onCloseAudit} title="New audit">

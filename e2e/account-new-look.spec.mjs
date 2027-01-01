@@ -46,7 +46,7 @@ test("in the new look a paid owner tracks a site in AI answers and works through
 
   const more = page.getByRole("button", { name: "More actions" });
   await more.click();
-  await page.getByRole("button", { name: /^Insights/ }).click();
+  await page.getByRole("menuitem", { name: "Insights" }).click();
   await page
     .getByRole("dialog", { name: "Insights" })
     .getByRole("button", { name: /^Questions AI suggests next/ })
@@ -72,8 +72,8 @@ test("in the new look a paid owner tracks a site in AI answers and works through
   await expect(answer).toBeHidden();
 
   await more.click();
-  await expect(page.getByRole("button", { name: /^Check now/ })).toBeDisabled();
-  await expect(page.getByRole("button", { name: /^Check now/ })).toContainText("Already checked in the last 24 hours");
+  await expect(page.getByRole("menuitem", { name: "Check now" })).toBeDisabled();
+  await expect(page.getByRole("menuitem", { name: "Check now" })).toContainText("Already checked in the last 24 hours");
   await page.keyboard.press("Escape");
 });
 

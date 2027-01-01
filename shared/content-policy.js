@@ -1,4 +1,5 @@
 import { pathOnly as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 export const CONTENT_POLICY_RULE_LIMIT = 30;
 export const CONTENT_POLICY_TEXT_CHARS = 200_000;
@@ -149,7 +150,7 @@ export function contentPolicyFindings(rules = [], pages = []) {
         ? `"${rule.phrase}" appears on ${plural(hits.length, "page")}: ${listed(hits.map((hit) => `${pathOf(hit.url)} ("…${hit.found[0]}…")`))}.`
         : rule.kind === "require"
           ? `"${rule.phrase}" is missing from ${plural(hits.length, "page")}${where}: ${listed(hits.map((hit) => pathOf(hit.url)))}.`
-          : `Your brand is "${rule.phrase}" but ${plural(hits.length, "page")} write it differently: ${listed(hits.map((hit) => `${pathOf(hit.url)} (${hit.found.map((item) => `"${item}"`).join(", ")})`))}.`;
+          : `Your brand is "${rule.phrase}" but ${plural(hits.length, "page")} ${forCount(hits.length, "writes", "write")} it differently: ${listed(hits.map((hit) => `${pathOf(hit.url)} (${hit.found.map((item) => `"${item}"`).join(", ")})`))}.`;
     findings.push({
       type: "issue",
       severity: rule.kind === "brand" ? "notice" : "warning",

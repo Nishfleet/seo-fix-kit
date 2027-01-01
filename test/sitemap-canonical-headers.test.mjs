@@ -83,7 +83,7 @@ test("a canonical in the HTTP Link header counts, and conflicts or doubles with 
   assert.doesNotMatch(unreadable.evidence, /\/sitemap\.xml /);
   const nested = report.findings.find((f) => f.title === "Sitemap index lists another sitemap index");
   assert.match(nested?.why || "", /3 URLs/);
-  assert.match(nested.evidence, /\/nested\.xml \(listed in \/sitemap_index\.xml, 1 sitemaps\)/);
+  assert.match(nested.evidence, /\/nested\.xml \(listed in \/sitemap_index\.xml, 1 sitemap\)/);
   assert.ok(!report.findings.some((f) => f.title === "Sitemap not found"));
 });
 

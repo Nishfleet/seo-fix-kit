@@ -13,6 +13,7 @@ import { extractionCsvRows } from "./custom-extraction.js";
 import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
 import { STORE_FEED_DESCRIPTIONS, expiredItemsCsvRows, storeFeedFiles } from "./store-markup.js";
 import { VERTICAL_FILE_DESCRIPTIONS, verticalFixFiles } from "./vertical-rules.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").RenderedPageFacts} RenderedPageFacts */
@@ -509,7 +510,7 @@ function snippetNote(group, codeFiles = []) {
   const others = group.pages.length - 1;
   if (own.length >= others) {
     const names = own.slice(0, 3).map((file) => file.path);
-    return `Code for ${group.snippetPage} only. Each other page has its own version in ${names.join(", ")}${own.length > 3 ? ` and ${own.length - 3} more files in code/` : ""}.`;
+    return `Code for ${group.snippetPage} only. Each other page has its own version in ${names.join(", ")}${own.length > 3 ? ` and ${own.length - 3} more ${forCount(own.length - 3, "file", "files")} in code/` : ""}.`;
   }
   return `Code for ${group.snippetPage} only. Adapt it for each other page; don't paste the same text on every page.`;
 }
@@ -531,7 +532,7 @@ function fixesMarkdown(report, groups, codeFiles = []) {
     lines.push(`## ${index + 1}. ${group.title}`);
     lines.push("");
     lines.push(
-      `- [ ] ${SEVERITY_LABEL[group.severity]}${group.scoreGain ? ` · about +${group.scoreGain} points` : ""}${group.effort ? ` · effort: ${group.effort}` : ""}`
+      `- [ ] ${SEVERITY_LABEL[group.severity]}${group.scoreGain ? ` · about +${group.scoreGain} ${forCount(group.scoreGain, "point", "points")}` : ""}${group.effort ? ` · effort: ${group.effort}` : ""}`
     );
     if (group.pages.length) {
       lines.push(

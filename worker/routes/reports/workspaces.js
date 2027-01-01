@@ -12,6 +12,7 @@ import { sha256Hex } from "../../lib/security.js";
 import { ipAccessStatus } from "../../lib/ip-allowlist.js";
 import { passkeyGateFor, passkeyRequiredMessage } from "../../lib/workspace-security.js";
 import { jsonNoStore } from "../../lib/http.js";
+import { teamInvitesFor } from "../../lib/team-asks.js";
 import { body, parseJsonBody, text } from "../../lib/validation.js";
 
 /** @typedef {{ owner: string, role: string }} Workspace A workspace the user was invited to, as workspacesFor lists it */
@@ -63,16 +64,10 @@ export async function listWorkspaces(request, env) {
   const passkey = await Promise.all(
     shared.map((/** @type {Workspace} */ item) => passkeyGateFor(env, item.owner, access))
   );
-  /** @type {D1Result<{ owner_email: string, role: string }>} */
-  const invites = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, role FROM team_members WHERE member_email = ? AND status = 'invited' AND
-      (revoked_at IS NULL OR revoked_at = '') ORDER BY created_at DESC LIMIT 20`
-  )
-    .bind(userEmail)
-    .all();
+  const invites = await teamInvitesFor(env, userEmail);
   return jsonNoStore({
     ok: true,
-    invites: (invites.results || []).map((row) => ({ owner: String(row.owner_email), role: String(row.role) })),
+    invites,
     current: access.memberEmail ? access.ownerEmail : "",
     role: access.teamRole || "owner",
     ...(access.blockedWorkspace ? { blockedWorkspace: access.blockedWorkspace } : {}),

@@ -297,7 +297,13 @@ export function TeaserReport({ report }) {
               Authority <strong>{report.linkProfile.authority}/100</strong> from{" "}
               {plural(report.linkProfile.referringDomains, "referring domain")}
               {report.linkProfile.linkGapCount > 0 && (
-                <>{`. ${plural(report.linkProfile.linkGapCount, "site")} link to your competitors but not to you`}</>
+                <>
+                  {forCount(
+                    report.linkProfile.linkGapCount,
+                    ". 1 site links to your competitors but not to you",
+                    `. ${report.linkProfile.linkGapCount} sites link to your competitors but not to you`
+                  )}
+                </>
               )}
               {report.linkProfile.backlinkCount > 0 && (
                 <>{`. ${plural(report.linkProfile.backlinkCount, "backlink")} found with their anchor text`}</>

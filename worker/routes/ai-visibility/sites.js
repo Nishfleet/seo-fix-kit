@@ -82,6 +82,11 @@ export async function siteView(env, row, { detail = false, runs: loaded = null }
     prompts: tagPrompts(site.prompts, site.brand),
     running: running ? { startedAt: running.startedAt, progress: running.progress } : null,
     dailyRunning: Boolean(dailyRunning),
+    queued:
+      !running &&
+      site.status === "active" &&
+      site.nextRunAt <= new Date().toISOString() &&
+      configuredEngines(env).length > 0,
     daily: dailyView(
       dailyRuns.filter((run) => run.status === "done"),
       DAILY_DAYS
@@ -286,7 +291,7 @@ export async function createAiVisibilitySite(request, env) {
       .bind(access.ownerEmail, host)
       .first();
     return tracked
-      ? json({ error: `${host} is already tracked.`, code: "ALREADY_TRACKED" }, 409)
+      ? json({ error: `${host} is already tracked.`, code: "ALREADY_TRACKED", field: "url" }, 409)
       : siteLimitReached(plan);
   }
   const row = /** @type {VisibilitySiteRow} @description inserted just above */ (await ownedSite(env, access, id));

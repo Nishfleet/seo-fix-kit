@@ -32,6 +32,7 @@ import {
 } from "./aeo-signals.js";
 import { hasPriceText } from "./page-content-rules.js";
 import { cleanText, clipAtWord } from "./text.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").RenderedPageFacts} RenderedPageFacts */
@@ -202,7 +203,7 @@ export function aiAnswerReadinessBriefLines(audit = {}) {
         ]
       : []),
     summary.trafficRanked
-      ? `Order: by imported Search Console traffic (${summary.trafficRowsUsed || 0} rows). Problems on pages with more clicks and impressions come first.`
+      ? `Order: by imported Search Console traffic (${summary.trafficRowsUsed || 0} ${forCount(summary.trafficRowsUsed, "row", "rows")}). Problems on pages with more clicks and impressions come first.`
       : "Order: as found. Import Search Console data to put problems on your busiest pages first.",
     ""
   ];
@@ -751,7 +752,7 @@ function aiReadinessRepairOpportunities(checks, trafficIndex) {
       severity: "warning",
       title: "AI Answer Readiness: rendered pages lack extractable detail",
       affectedPages: pages,
-      proof: `${pages.length} rendered ${pages.length === 1 ? "page has" : "pages have"} fewer than 250 words, led by ${lead.label} with ${lead.wordCount} words.`,
+      proof: `${pages.length} rendered ${pages.length === 1 ? "page has" : "pages have"} fewer than 250 words, led by ${lead.label} with ${lead.wordCount} ${forCount(lead.wordCount, "word", "words")}.`,
       why: "AI tools and search engines can only quote what the page says. Pages this short give them little to work with. This is a rule of thumb, not a ranking rule.",
       fix: "Add visible text that explains what the page offers, who it's for, answers to common questions (FAQs) and what to do next. Structured data and meta tags can't replace it.",
       acceptance: "Rerun the audit. The page shows at least 250 rendered words about its own topic.",
@@ -788,7 +789,7 @@ function aiReadinessRepairOpportunities(checks, trafficIndex) {
       affectedPages: pages,
       proof: [
         checks.sourceClarity.missingCanonicalPages?.length
-          ? `${checks.sourceClarity.missingCanonicalPages.length} page${checks.sourceClarity.missingCanonicalPages.length === 1 ? "" : "s"} lacked rendered canonical URLs.`
+          ? `${checks.sourceClarity.missingCanonicalPages.length} page${checks.sourceClarity.missingCanonicalPages.length === 1 ? "" : "s"} lacked ${forCount(checks.sourceClarity.missingCanonicalPages.length, "a rendered canonical URL", "rendered canonical URLs")}.`
           : "",
         checks.sourceClarity.isolatedPages?.length
           ? `${checks.sourceClarity.isolatedPages.length} page${checks.sourceClarity.isolatedPages.length === 1 ? "" : "s"} had no rendered internal links.`
@@ -951,7 +952,7 @@ function addAeoRepairs(checks = {}, add) {
       severity: "warning",
       title: "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
       affectedPages: js.pages,
-      proof: `${plural(js.count, "page")} ${js.count === 1 ? "shows most of its" : "show most of their"} text only after JavaScript runs, led by ${lead.label}: ${lead.staticWordCount} words in the raw HTML, ${lead.wordCount} after rendering.`,
+      proof: `${plural(js.count, "page")} ${js.count === 1 ? "shows most of its" : "show most of their"} text only after JavaScript runs, led by ${lead.label}: ${lead.staticWordCount} ${forCount(lead.staticWordCount, "word", "words")} in the raw HTML, ${lead.wordCount} after rendering.`,
       why: "Google renders JavaScript, but most AI crawlers (ChatGPT, Claude, Perplexity) read only the HTML your server sends. Text that appears later is invisible to them.",
       fix: "Serve the page's text in the HTML: server-side rendering, static generation or prerendering for marketing, pricing and docs pages. Keep JavaScript for interactivity only.",
       acceptance: `Fetching the page with JavaScript off (curl or view-source) shows at least ${Math.round(AEO_LIMITS.jsStaticShare * 100)}% of the rendered text.`,
@@ -1108,7 +1109,7 @@ function addAeoRepairs(checks = {}, add) {
       title: "AI Answer Readiness: sitemap dates can't be trusted",
       affectedPages: [],
       proof: dates.missing
-        ? `Only ${dates.withDates} of ${dates.urls} sitemap URLs have a lastmod date.`
+        ? `Only ${dates.withDates} of ${dates.urls} sitemap ${forCount(dates.urls, "URL has", "URLs have")} a lastmod date.`
         : `${dates.topShare}% of dated sitemap URLs share one lastmod date (${dates.topDate}), so it shows when the sitemap was built, not when pages changed.`,
       why: "Crawlers use lastmod to decide what to recrawl. Missing dates or one date everywhere makes freshness useless.",
       fix: "Set each URL's lastmod to the date its content last changed. Most CMSs and sitemap plugins can do this from the page's updated date.",
@@ -1370,7 +1371,7 @@ function prioritizeReadinessRepairs(items, trafficIndex) {
     if (trafficRanked) {
       proof =
         clicks || impressions
-          ? `Imported Search Console rows show ${formatCount(clicks)} clicks and ${formatCount(impressions)} impressions on the affected pages.`
+          ? `Imported Search Console rows show ${formatCount(clicks)} ${forCount(clicks, "click", "clicks")} and ${formatCount(impressions)} ${forCount(impressions, "impression", "impressions")} on the affected pages.`
           : "No imported Search Console rows matched these pages.";
     }
     return {
@@ -1493,7 +1494,7 @@ export function fanOutResult(report = {}, answers = [], meta = {}) {
         affectedPages: gaps.map((row) => ({ url: row.url, label: row.label })),
         pageUrl: lead.url,
         pageLabel: lead.label,
-        proof: `${totalMissing} of ${totalQuestions} follow-up searches an AI engine generated are not answered on the page. For "${lead.seed}" on ${lead.label} it would also search ${lead.questions
+        proof: `${totalMissing} of ${totalQuestions} follow-up ${forCount(totalQuestions, "search", "searches")} an AI engine generated ${forCount(totalMissing, "is", "are")} not answered on the page. For "${lead.seed}" on ${lead.label} it would also search ${lead.questions
           .filter((question) => !question.covered)
           .slice(0, 3)
           .map((question) => `"${question.query}"`)

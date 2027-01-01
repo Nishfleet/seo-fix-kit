@@ -1,4 +1,5 @@
 import { listingAddress, reviewSummary, sameSite } from "./google-listing-rules.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").GoogleLocation} GoogleLocation */
@@ -129,7 +130,7 @@ function locationFindings(rows) {
     findings.push({
       type: "issue",
       severity: "warning",
-      title: `${homepage.length} of your ${total} Google listings link to your homepage`,
+      title: `${homepage.length} of your ${total} Google ${forCount(total, "listing", "listings")} ${forCount(homepage.length, "links", "link")} to your homepage`,
       why: "When each listing links to its own location page, Google can match the listing to a page about that place, and people land on the right address, hours and phone number.",
       evidence: `Homepage links: ${names(homepage)}.`,
       fix: "Give each location its own page with its name, address, phone, hours and map, and set that page as the listing's website in Business Profile.",
@@ -204,7 +205,10 @@ function locationFindings(rows) {
       why: "Each location is judged on its own rating and replies in Maps, so one neglected branch can lose customers the others win.",
       evidence: weak
         .slice(0, MAX_EXAMPLES)
-        .map((row) => `${row.name}: ${row.rating ?? "?"} stars, ${row.unanswered ?? 0} without a reply`)
+        .map(
+          (row) =>
+            `${row.name}: ${row.rating ?? "?"} ${forCount(row.rating, "star", "stars")}, ${row.unanswered ?? 0} without a reply`
+        )
         .join("; "),
       fix: "Reply to every review at these locations, lowest ratings first, and ask recent customers there for a review.",
       acceptance: "Every location has its recent reviews answered and a rating of 4.0 or more.",

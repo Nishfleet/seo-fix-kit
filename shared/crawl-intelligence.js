@@ -1,5 +1,6 @@
 import { cleanText } from "./text.js";
 import { pathLabel } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {{ url?: string, origin?: string, pages?: AuditPage[] }} CrawlReport */
@@ -209,7 +210,7 @@ export function crawlIntelligenceSummaryCopy(audit = {}) {
   if (audit.status !== "ready") return "Link structure analysis is not available for this report.";
   /** @type {Partial<ReadyCrawlIntelligence["summary"]>} */
   const summary = audit.summary || {};
-  return `${summary.linkedEdges || 0} internal links across ${summary.crawledPages || 0} pages. ${summary.orphanInventoryCandidates || 0} sitemap pages with no links to them, ${summary.duplicateContentPairs || 0} near-duplicate page pairs, ${summary.cannibalizationGroups || 0} groups of pages competing for the same search.`;
+  return `${summary.linkedEdges || 0} internal ${forCount(summary.linkedEdges, "link", "links")} across ${summary.crawledPages || 0} ${forCount(summary.crawledPages, "page", "pages")}. ${summary.orphanInventoryCandidates || 0} sitemap ${forCount(summary.orphanInventoryCandidates, "page with no links to it", "pages with no links to them")}, ${summary.duplicateContentPairs || 0} near-duplicate page ${forCount(summary.duplicateContentPairs, "pair", "pairs")}, ${summary.cannibalizationGroups || 0} ${forCount(summary.cannibalizationGroups, "group", "groups")} of pages competing for the same search.`;
 }
 
 /** @description The pages whose text is compared for duplicates: the first MAX_CONTENT_PAIR_CHECKS with at least 40 words that count. Only these get a fingerprint, so a 1,000-page crawl doesn't tokenise every page's text at once. */
@@ -536,7 +537,7 @@ function crawlIntelligenceRepairs(checks = {}, crawlInventory = {}) {
     add({
       severity: "notice",
       title: "Sitemap inventory exceeds rendered proof depth",
-      proof: `${crawlInventory.summary?.uncrawledInventoryUrls} sitemap URL${crawlInventory.summary?.uncrawledInventoryUrls === 1 ? "" : "s"} were discovered beyond the selected rendered crawl depth.`,
+      proof: `${crawlInventory.summary?.uncrawledInventoryUrls} sitemap URL${crawlInventory.summary?.uncrawledInventoryUrls === 1 ? "" : "s"} ${forCount(crawlInventory.summary?.uncrawledInventoryUrls, "was", "were")} discovered beyond the selected rendered crawl depth.`,
       fix: "Raise the page limit for this site, or audit your most important sitemap sections first.",
       confidence: "needs-review",
       estimatedEffort: "5-15 min"
@@ -556,7 +557,7 @@ function crawlIntelligenceRepairs(checks = {}, crawlInventory = {}) {
     add({
       severity: "warning",
       title: "Duplicate title tags across crawled pages",
-      proof: `${checks.duplicateTitles.length} duplicate title group${checks.duplicateTitles.length === 1 ? "" : "s"} found, including "${checks.duplicateTitles[0].value}" on ${checks.duplicateTitles[0].pages.length} pages.`,
+      proof: `${checks.duplicateTitles.length} duplicate title group${checks.duplicateTitles.length === 1 ? "" : "s"} found, including "${checks.duplicateTitles[0].value}" on ${checks.duplicateTitles[0].pages.length} ${forCount(checks.duplicateTitles[0].pages.length, "page", "pages")}.`,
       fix: "Give each page its own title that says what that page is about.",
       workType: "content",
       acceptance: "Every page you want in search has its own title."
@@ -589,7 +590,7 @@ function crawlIntelligenceRepairs(checks = {}, crawlInventory = {}) {
     add({
       severity: "warning",
       title: "Pages cover the same topic in different words",
-      proof: `${checks.semanticDuplicatePairs.length} page pair${checks.semanticDuplicatePairs.length === 1 ? "" : "s"} use the same distinctive vocabulary though the wording differs, led by ${top.left.label} and ${top.right.label} at ${top.similarityPercent}% topical overlap.`,
+      proof: `${checks.semanticDuplicatePairs.length} page pair${checks.semanticDuplicatePairs.length === 1 ? "" : "s"} ${forCount(checks.semanticDuplicatePairs.length, "uses", "use")} the same distinctive vocabulary though the wording differs, led by ${top.left.label} and ${top.right.label} at ${top.similarityPercent}% topical overlap.`,
       fix: "Decide which page should rank for the topic. Merge the other into it with a 301 redirect, or rewrite it so it answers a clearly different question.",
       workType: "content",
       estimatedEffort: "1-3 hours",
@@ -601,7 +602,7 @@ function crawlIntelligenceRepairs(checks = {}, crawlInventory = {}) {
     add({
       severity: "notice",
       title: "Pages are off-topic for the rest of the site",
-      proof: `${checks.offTopicPages.length} crawled page${checks.offTopicPages.length === 1 ? "" : "s"} share almost no distinctive vocabulary with the rest of the site, including ${listedLabels(checks.offTopicPages)}.`,
+      proof: `${checks.offTopicPages.length} crawled page${checks.offTopicPages.length === 1 ? "" : "s"} ${forCount(checks.offTopicPages.length, "shares", "share")} almost no distinctive vocabulary with the rest of the site, including ${listedLabels(checks.offTopicPages)}.`,
       fix: "Check whether each page serves your visitors. Link it into a relevant section and tie it to your main topics, move it to a site where it fits, or noindex or remove it if it doesn't belong.",
       workType: "content",
       estimatedEffort: "30-90 min",
@@ -613,7 +614,7 @@ function crawlIntelligenceRepairs(checks = {}, crawlInventory = {}) {
     add({
       severity: "notice",
       title: "Keyword cannibalization candidates",
-      proof: `${checks.cannibalizationGroups.length} query-intent group${checks.cannibalizationGroups.length === 1 ? "" : "s"} had multiple crawled pages, including "${checks.cannibalizationGroups[0].keyword}" across ${checks.cannibalizationGroups[0].pages.length} pages.`,
+      proof: `${checks.cannibalizationGroups.length} query-intent group${checks.cannibalizationGroups.length === 1 ? "" : "s"} had multiple crawled pages, including "${checks.cannibalizationGroups[0].keyword}" across ${checks.cannibalizationGroups[0].pages.length} ${forCount(checks.cannibalizationGroups[0].pages.length, "page", "pages")}.`,
       fix: "Pick one main page per search topic, merge overlapping pages, and add internal links from the others to the main page.",
       confidence: "needs-review",
       workType: "content"

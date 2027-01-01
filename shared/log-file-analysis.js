@@ -1,6 +1,7 @@
 import { createAgentBrowserTally } from "./agent-browsers.js";
 import { registrableDomain } from "./link-graph.js";
 import { aiReferrerName } from "./link-opportunities.js";
+import { forCount } from "./for-count.js";
 
 export const MAX_LOG_BYTES = 25_000_000;
 export const MAX_LOG_LINES = 500_000;
@@ -933,7 +934,8 @@ function logFindings({
       why: "ChatGPT, Perplexity and Claude can only cite pages their crawlers can fetch. Most of their requests here failed, often because a firewall rule blocks them.",
       evidence: answerErrors
         .map(
-          (bot) => `${bot.name}: ${bot.statuses["4xx"] + bot.statuses["5xx"]} of ${bot.hits} requests got 4xx or 5xx`
+          (bot) =>
+            `${bot.name}: ${bot.statuses["4xx"] + bot.statuses["5xx"]} of ${bot.hits} ${forCount(bot.hits, "request", "requests")} got 4xx or 5xx`
         )
         .join("; ")
         .concat("."),

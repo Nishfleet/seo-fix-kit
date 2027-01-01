@@ -4139,10 +4139,6 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
     grid-template-columns: minmax(0, 1.6fr) auto;
   }
 
-  .app-table-row > :last-child {
-    display: none;
-  }
-
   .signin-card {
     padding: 24px;
   }
@@ -4316,10 +4312,6 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
 @media (max-width: 560px) {
   .app-table-row-reports {
     grid-template-columns: minmax(0, 1.6fr) auto minmax(56px, auto);
-  }
-
-  .app-table-row-reports > :nth-child(3) {
-    display: none;
   }
 }
 
@@ -4621,26 +4613,8 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .app-table-row-job > :nth-child(2) {
-    display: none;
-  }
-
-  .app-table-row-job > :last-child,
-  .app-table-row-keys > :last-child,
-  .app-table-row-hooks > :last-child,
-  .app-table-row-payments > :last-child {
-    display: block;
-  }
-
   .app-table-row-keys {
     grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .app-table-row-keys > :nth-child(2),
-  .app-table-row-keys > :nth-child(3),
-  .app-table-row-keys > :nth-child(4),
-  .app-table-row-hooks > :nth-child(2) {
-    display: none;
   }
 
   .app-table-row-hooks {
@@ -4651,8 +4625,49 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
     grid-template-columns: minmax(0, 1fr) 80px 88px;
   }
 
-  .app-table-row-payments > :first-child {
-    display: none;
+  /* A phone never drops a column: the cells that don't fit across take their own line under the row, and a table of
+     controls stacks into one column. */
+  .app-table-row {
+    row-gap: 4px;
+  }
+
+  .app-table-row > .app-table-fact {
+    grid-column: 1 / -1;
+    order: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .app-table-headrow > .app-table-fact {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+
+  .app-table-row > [data-label]::before {
+    content: attr(data-label) " ";
+  }
+
+  .app-table-row.app-table-row-stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-table-row-stack > .app-table-fact {
+    order: 0;
+  }
+
+  .app-table-row-stack > .app-table-primary {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .app-table-row-stack > .app-table-action {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    justify-self: start;
   }
 }
 

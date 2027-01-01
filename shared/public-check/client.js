@@ -152,7 +152,7 @@ function crawlerBlock(crawlers) {
   const note = search.length
     ? `robots.txt blocks ${search.map((bot) => bot.agent).join(" and ")}, so this page can’t appear in that search engine.`
     : answers.length
-      ? `robots.txt blocks ${answers.map((bot) => bot.product).join(", ")}, so those AI tools can’t quote this page in answers.`
+      ? `robots.txt blocks ${answers.map((bot) => bot.product).join(", ")}, so ${answers.length > 1 ? "those AI tools" : "that AI tool"} can’t quote this page in answers.`
       : blocked.length
         ? "Only AI training bots are blocked. Search engines and AI answer tools can still read this page."
         : "Every search engine and AI tool we check can read this page.";

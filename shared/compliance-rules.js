@@ -2,6 +2,7 @@ import { hasNoindex } from "./robots-directives.js";
 import { AD_PIXELS, APPOINTMENT_PATH } from "./vertical-rules.js";
 import { inlineSchemaJson } from "./inline-markup.js";
 import { verifiedIssue as finding } from "./finding.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
@@ -237,7 +238,7 @@ export function complianceFindings({ pages = [] } = {}) {
         "critical",
         "An age gate redirects every page to one address",
         "When every URL redirects to the same verification page, search engines see one page instead of your site. Your pages drop out of search, and the gate itself can end up indexed in their place.",
-        `${funnel[1]} crawled pages redirected to ${funnel[0]}.`,
+        `${funnel[1]} crawled ${forCount(funnel[1], "page", "pages")} redirected to ${funnel[0]}.`,
         "Show the age check as an overlay on each page, keeping the page's own URL, HTML, title and links. If pages must stay fully gated, keep them out of search with noindex instead of redirecting. Serve search engines the same page visitors see after the check, never a different one.",
         {
           source: "https://developers.google.com/search/docs/specialty/explicit/guidelines",
@@ -252,7 +253,7 @@ export function complianceFindings({ pages = [] } = {}) {
         "warning",
         "Age-gated pages show search engines only the gate",
         "These pages are indexable, but their HTML holds little more than the age check. Search engines index the gate text instead of the page, so the pages rank for nothing and can look like thin or duplicate content.",
-        `${listed(blank.map((row) => `${row.label} (${words(row.page)} words)`))}.`,
+        `${listed(blank.map((row) => `${row.label} (${words(row.page)} ${forCount(words(row.page), "word", "words")})`))}.`,
         "Render the age check as an overlay on top of the real content so the page's text stays in the HTML, or add noindex to pages that must stay hidden until verification. Don't serve search engines a different page from verified visitors.",
         {
           source: "https://developers.google.com/search/docs/specialty/explicit/guidelines",
@@ -340,9 +341,9 @@ export function complianceFindings({ pages = [] } = {}) {
         const average = ratings.reduce((sum, value) => sum + value, 0) / ratings.length;
         const aggregate = row.facts.aggregate?.value;
         if (aggregate != null && average - aggregate > 0.8)
-          return `${row.label}: the ${ratings.length} reviews shown average ${average.toFixed(1)}, the overall rating is ${aggregate.toFixed(1)}`;
+          return `${row.label}: the ${ratings.length} ${forCount(ratings.length, "review shown averages", "reviews shown average")} ${average.toFixed(1)}, the overall rating is ${aggregate.toFixed(1)}`;
         if (ratings.length > 20 && Math.min(...ratings) >= 4)
-          return `${row.label}: none of the ${ratings.length} reviews shown is under 4 stars`;
+          return `${row.label}: none of the ${ratings.length} ${forCount(ratings.length, "review", "reviews")} shown is under 4 stars`;
         return null;
       })
       .filter(Boolean)

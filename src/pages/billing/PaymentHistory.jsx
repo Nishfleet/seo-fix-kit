@@ -72,6 +72,8 @@ export function PaymentHistory({ payments, newLook }) {
     ...(plan?.payments || []).map(planRow)
   ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const day = (date) => (date ? (newLook ? shortDate(date) : formatDay(date)) : "–");
+  const dateFact = newLook ? "" : " app-table-fact";
+  const typeFact = newLook ? "app-table-fact" : undefined;
 
   return (
     <section className="app-card" aria-labelledby="payments-title">
@@ -89,14 +91,18 @@ export function PaymentHistory({ payments, newLook }) {
       {rows.length ? (
         <div className="app-table" role="table" aria-label="Payments">
           <div className="app-table-row app-table-headrow app-table-row-payments" role="row">
-            <span role="columnheader">Date</span>
+            <span role="columnheader" className={dateFact.trim() || undefined}>
+              Date
+            </span>
             <span role="columnheader">Description</span>
             <span role="columnheader">Amount</span>
-            <span role="columnheader">Type</span>
+            <span role="columnheader" className={typeFact}>
+              Type
+            </span>
           </div>
           {rows.map((row) => (
             <div className="app-table-row app-table-row-payments" role="row" key={row.key}>
-              <span role="cell" className="app-table-muted">
+              <span role="cell" className={`app-table-muted${dateFact}`}>
                 {day(row.date)}
               </span>
               <span role="cell" className="app-table-primary">
@@ -116,7 +122,7 @@ export function PaymentHistory({ payments, newLook }) {
                 )}
               </span>
               <span role="cell">{(newLook ? wholeDollars(row.amount) : row.amount) || "–"}</span>
-              <span role="cell">
+              <span role="cell" className={typeFact}>
                 <Badge tone={PAYMENT_TONES[row.type] || "neutral"}>{row.typeLabel || paymentTypeLabel(row.type)}</Badge>
               </span>
             </div>

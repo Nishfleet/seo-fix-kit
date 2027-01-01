@@ -2,6 +2,7 @@ import { anchorsIn, pageDirectives } from "./link-check.js";
 import { registrableDomain } from "./link-graph.js";
 import { safeUrl } from "./link-outreach.js";
 import { cleanText, slug } from "./text.js";
+import { forCount } from "./for-count.js";
 
 const enc = encodeURIComponent;
 
@@ -206,12 +207,17 @@ export function draftWarnings(channelId, post, { keyword = "", link = "", brand 
   const body = String(post?.body || "");
   const warnings = [];
   if (!body.trim()) warnings.push("The post is empty.");
-  if (body.length > channel.maxChars) warnings.push(`Longer than ${channel.label}'s ${channel.maxChars} characters.`);
+  if (body.length > channel.maxChars)
+    warnings.push(
+      `Longer than ${channel.label}'s ${channel.maxChars} ${forCount(channel.maxChars, "character", "characters")}.`
+    );
   if (channel.link === "inline" && link && !body.includes(link)) warnings.push("The link to your page is missing.");
   if (channel.link === "bio" && /https?:\/\//.test(body)) warnings.push("Instagram captions can't link: use your bio.");
   const limit = body.length > 1500 ? 4 : 2;
   if (keywordCount(body, keyword) > limit)
-    warnings.push(`"${keyword}" appears more than ${limit} times. Write for people, not for the keyword.`);
+    warnings.push(
+      `"${keyword}" appears more than ${limit} ${forCount(limit, "time", "times")}. Write for people, not for the keyword.`
+    );
   if ((body.match(/#[\p{L}\p{N}_]+/gu) || []).length > 5) warnings.push("More than 5 hashtags.");
   const disclosure = channel.disclosure ? disclosureWarning(body, brand) : "";
   if (disclosure) warnings.push(disclosure);

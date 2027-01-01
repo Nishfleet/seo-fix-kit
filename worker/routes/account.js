@@ -20,6 +20,7 @@ import {
 import { KEY_PAGE_CADENCE, keyPageWatchPlan } from "../../shared/key-page-watch.js";
 import { homeGlance } from "../lib/home-glance.js";
 import { proposalFollowUps } from "../lib/proposal-follow-ups.js";
+import { teamAsks } from "../lib/team-asks.js";
 import { uptimeAlertsIncluded } from "../lib/uptime.js";
 import {
   auditJobResponse,
@@ -63,6 +64,7 @@ async function getAccountSummary(request, env) {
   if (!access.ok) return betaAccessResponse(access);
 
   const glance = homeGlance(env, access.ownerEmail);
+  const asks = teamAsks(env, access);
   const agencyAccess = agencyWorkspaceAccessForOwner(env, access.ownerEmail);
   const followUps = agencyAccess.then((agency) => (agency.status === "active" ? proposalFollowUps(env, access) : null));
   /** @type {Promise<D1Result<ReportListRow>>} */
@@ -168,7 +170,8 @@ async function getAccountSummary(request, env) {
     entitlements,
     agencyExtras,
     progress,
-    glanceData
+    glanceData,
+    asked
   ] = await Promise.all([
     repairRows,
     fallbackReportById,
@@ -185,7 +188,8 @@ async function getAccountSummary(request, env) {
       access.ownerEmail,
       audited.filter((site) => !removed.has(site.host))
     ),
-    glance
+    glance,
+    asks
   ]);
   const checks =
     access.accessMode === "founder-override" ? schedules : markOverLimit(schedules, Number(monitoring.limit || 0));
@@ -250,6 +254,7 @@ async function getAccountSummary(request, env) {
     keyPageWatch,
     agencyExtras,
     glance: glanceData,
+    teamAsks: asked,
     nextActions: accountNextActions(recentReports, requests, sites, recentAuditJobs, repairAgent)
   });
 }

@@ -1,4 +1,5 @@
 import { noteLastDay } from "./chart-notes.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {{ provider?: unknown, prompt?: unknown, mentioned?: unknown, cited?: unknown, error?: unknown, createdAt?: unknown }} VerdictSample */
 /** @typedef {{ id?: string, kind?: string, day?: string, end?: string, text?: string }} VerdictNote */
@@ -129,10 +130,11 @@ export function fixVerdict({
 /** @param {FixVerdict} verdict @param {string} [host] */
 export function verdictSentence(verdict, host = "the site") {
   /** @param {VerdictMetric} m */
-  const range = (m) => `${m.change > 0 ? "+" : ""}${m.change} points (95% range ${m.interval[0]} to ${m.interval[1]})`;
+  const range = (m) =>
+    `${m.change > 0 ? "+" : ""}${m.change} ${forCount(Math.abs(m.change), "point", "points")} (95% range ${m.interval[0]} to ${m.interval[1]})`;
   const base = {
     no_baseline: `Not enough AI answers before ${verdict.day} to compare. Track the questions for a few weeks before the next change.`,
-    too_early: `Too early to tell: ${verdict.answers.after} matched answers since ${verdict.day}. Check back in about ${verdict.checkBackInDays} days.`,
+    too_early: `Too early to tell: ${verdict.answers.after} matched ${forCount(verdict.answers.after, "answer", "answers")} since ${verdict.day}. Check back in about ${verdict.checkBackInDays} ${forCount(verdict.checkBackInDays, "day", "days")}.`,
     moved_up: `AI answers moved toward ${host} after ${verdict.day}: cited ${range(verdict.cited)}, named ${range(verdict.named)}.`,
     moved_down: `AI answers moved away from ${host} after ${verdict.day}: cited ${range(verdict.cited)}, named ${range(verdict.named)}.`,
     no_clear_change: `No change bigger than chance after ${verdict.day}: cited ${range(verdict.cited)}, named ${range(verdict.named)}.`
@@ -142,7 +144,7 @@ export function verdictSentence(verdict, host = "the site") {
     : "";
   const early =
     verdict.earlyDays !== undefined
-      ? ` Early read: ${verdict.earlyDays} days since the change. Changes this young often fade, so treat it as a sign until ${VERDICT_EARLY_DAYS} days have passed.`
+      ? ` Early read: ${verdict.earlyDays} ${forCount(verdict.earlyDays, "day", "days")} since the change. Changes this young often fade, so treat it as a sign until ${VERDICT_EARLY_DAYS} days have passed.`
       : "";
   return base + early + (verdict.status === "no_baseline" || verdict.status === "too_early" ? "" : other);
 }

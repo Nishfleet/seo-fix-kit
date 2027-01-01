@@ -2,7 +2,7 @@ import { languageDirection } from "../../shared/report-language.js";
 import { isUiLanguage, pickUiLanguage, translateText } from "../../shared/ui-language.js";
 
 const STORAGE_KEY = "seofixkit-language";
-const ATTRIBUTES = ["placeholder", "aria-label", "title", "alt"];
+const ATTRIBUTES = ["placeholder", "aria-label", "title", "alt", "data-label"];
 const SKIP = "script, style, code, pre, textarea, [translate='no'], [contenteditable='true']";
 
 const sources = new WeakMap();

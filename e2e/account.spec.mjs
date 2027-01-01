@@ -1278,7 +1278,7 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   const more = page.getByRole("button", { name: "More actions" });
   const insights = page.getByRole("dialog", { name: "Insights" });
   await more.click();
-  await page.getByRole("button", { name: /^Insights/ }).click();
+  await page.getByRole("menuitem", { name: "Insights" }).click();
   await insights.getByRole("button", { name: /^Competitors/ }).click();
   const competitors = page.getByRole("dialog", { name: "Competitors" });
   await expect(competitors.getByRole("list", { name: "Share of voice" }).getByText("Globex")).toBeVisible();
@@ -1286,7 +1286,7 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await expect(competitors).toBeHidden();
 
   await more.click();
-  await page.getByRole("button", { name: /^Insights/ }).click();
+  await page.getByRole("menuitem", { name: "Insights" }).click();
   await insights.getByRole("button", { name: /^What to do next/ }).click();
   const next = page.getByRole("dialog", { name: "What to do next" });
   await expect(next.getByText(/Get covered on g2\.com/)).toBeVisible();
@@ -1295,7 +1295,7 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await next.getByRole("button", { name: "Close" }).click();
 
   await more.click();
-  await page.getByRole("button", { name: /^Insights/ }).click();
+  await page.getByRole("menuitem", { name: "Insights" }).click();
   await insights.getByRole("button", { name: /^Questions AI suggests next/ }).click();
   const followUps = page.getByRole("dialog", { name: "Questions AI suggests next" });
   await expect(followUps.getByRole("region", { name: "Questions AI suggests next" })).toBeVisible();
@@ -1319,8 +1319,8 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   });
 
   await more.click();
-  await expect(page.getByRole("button", { name: /^Check now/ })).toBeDisabled();
-  await expect(page.getByRole("button", { name: /^Check now/ })).toContainText("Already checked in the last 24 hours");
+  await expect(page.getByRole("menuitem", { name: "Check now" })).toBeDisabled();
+  await expect(page.getByRole("menuitem", { name: "Check now" })).toContainText("Already checked in the last 24 hours");
   await page.keyboard.press("Escape");
 
   await page.goto("/beta/ai-visibility?look=new");

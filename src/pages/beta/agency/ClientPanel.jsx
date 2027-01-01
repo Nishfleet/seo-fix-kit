@@ -50,6 +50,7 @@ function ClientDetails({ client, look, workspace }) {
   const accessDone = client.access.filter((row) => row.status === "granted" || row.status === "not-needed").length;
   const [portalEmail, setPortalEmail] = useState("");
   const portalChecks = useFieldErrors();
+  const [hadLogins] = useState(client.portalUsers.length > 0);
   const [regional, setRegional] = useState({ language: client.language || "", timeZone: client.timeZone || "" });
   const refresh = () => queryClient.invalidateQueries({ queryKey: KEYS.clients });
   const update = useMutation({
@@ -155,7 +156,7 @@ function ClientDetails({ client, look, workspace }) {
         </StatusMessage>
       )}
       <div className="agency-sections">
-        {!client.archived && (
+        {(!client.archived || hadLogins) && (
           <Section label="Portal logins" value={client.portalUsers.length || "None"}>
             {client.portalUsers.length > 0 && (
               <ul className="agency-list" aria-label="Portal logins">
@@ -179,32 +180,40 @@ function ClientDetails({ client, look, workspace }) {
                 ))}
               </ul>
             )}
-            <form
-              {...portalChecks.formProps}
-              className="agency-inline-form"
-              onSubmit={portalChecks.guard((event) => {
-                event.preventDefault();
-                addUser.mutate();
-              })}
-            >
-              <label htmlFor={`portal-${client.host}`}>Give a client portal login</label>
-              <div className="agency-row">
-                <input
-                  {...portalChecks.fieldProps(`portal-${client.host}`, "Email")}
-                  autoComplete="off"
-                  onChange={(event) => setPortalEmail(event.target.value)}
-                  placeholder="name@client.com"
-                  ref={portalField}
-                  required
-                  type="email"
-                  value={portalEmail}
-                />
-                <BusyButton className="app-button-secondary" disabled={addUser.isPending} type="submit">
-                  {addUser.isPending ? "Adding…" : "Add login"}
-                </BusyButton>
-              </div>
-              {portalChecks.errorFor(`portal-${client.host}`)}
-            </form>
+            {client.archived ? (
+              <p className="app-card-subtle" ref={portalField} tabIndex={-1}>
+                {client.portalUsers.length
+                  ? "These logins can’t open this client while it is archived. Restore the client to let them in again."
+                  : "No portal logins. Restore the client to add one."}
+              </p>
+            ) : (
+              <form
+                {...portalChecks.formProps}
+                className="agency-inline-form"
+                onSubmit={portalChecks.guard((event) => {
+                  event.preventDefault();
+                  addUser.mutate();
+                })}
+              >
+                <label htmlFor={`portal-${client.host}`}>Give a client portal login</label>
+                <div className="agency-row">
+                  <input
+                    {...portalChecks.fieldProps(`portal-${client.host}`, "Email")}
+                    autoComplete="off"
+                    onChange={(event) => setPortalEmail(event.target.value)}
+                    placeholder="name@client.com"
+                    ref={portalField}
+                    required
+                    type="email"
+                    value={portalEmail}
+                  />
+                  <BusyButton className="app-button-secondary" disabled={addUser.isPending} type="submit">
+                    {addUser.isPending ? "Adding…" : "Add login"}
+                  </BusyButton>
+                </div>
+                {portalChecks.errorFor(`portal-${client.host}`)}
+              </form>
+            )}
           </Section>
         )}
         <Section label="Work log">
