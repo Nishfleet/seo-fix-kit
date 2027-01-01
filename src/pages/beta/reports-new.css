@@ -365,6 +365,10 @@
     display: block;
   }
 
+  :root[data-look="new"] .rl-job-sub[data-label]::after {
+    content: " · " attr(data-label);
+  }
+
   :root[data-look="new"] .rl-foot {
     align-items: flex-start;
     flex-direction: column;

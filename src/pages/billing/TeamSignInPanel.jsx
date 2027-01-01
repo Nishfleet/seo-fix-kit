@@ -124,11 +124,11 @@ export default function TeamSignInPanel() {
               <span role="cell" className="app-table-primary">
                 {item.email}, {item.name}
               </span>
-              <span role="cell" className="app-table-muted app-table-fact">
-                <span className="app-table-fact-label">Added</span> {formatDate(item.createdAt)}
+              <span role="cell" className="app-table-muted app-table-fact" data-label="Added">
+                {formatDate(item.createdAt)}
               </span>
-              <span role="cell" className="app-table-muted app-table-fact">
-                <span className="app-table-fact-label">Opens anyway on</span> {formatDate(item.heldUntil)}
+              <span role="cell" className="app-table-muted app-table-fact" data-label="Opens anyway on">
+                {formatDate(item.heldUntil)}
               </span>
               <span role="cell" className="app-table-action">
                 <BusyButton

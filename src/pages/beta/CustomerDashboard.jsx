@@ -60,8 +60,7 @@ function ReportRows({ reports, detailed = false }) {
             <ScoreBadge score={item.score} />
           </span>
           {detailed && (
-            <span role="cell" className="app-table-num app-table-fact">
-              <span className="app-table-fact-label">Pages</span>{" "}
+            <span role="cell" className="app-table-num app-table-fact" data-label="Pages">
               {Number(item.pagesScanned || 0).toLocaleString("en-US")}
             </span>
           )}
@@ -215,8 +214,7 @@ function ReportsPageToday({ accountData, message, status, onRetry }) {
                     </Link>
                   </span>
                   <span role="cell">{request.statusLabel || statusLabel(request.status)}</span>
-                  <span role="cell" className="app-table-muted app-table-fact">
-                    <span className="app-table-fact-label">Updated</span>{" "}
+                  <span role="cell" className="app-table-muted app-table-fact" data-label="Updated">
                     {formatDate(request.updatedAt || request.createdAt)}
                   </span>
                 </div>

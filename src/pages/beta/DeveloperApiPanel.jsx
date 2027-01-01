@@ -466,8 +466,7 @@ export function DeveloperApiPanel({
                         </small>
                       )}
                     </span>
-                    <span role="cell" className="app-table-fact">
-                      <span className="app-table-fact-label">Key</span>{" "}
+                    <span role="cell" className="app-table-fact" data-label="Key">
                       <code className="app-code">
                         {token.tokenPrefix
                           ? token.tokenPrefix.includes("...")
@@ -476,16 +475,14 @@ export function DeveloperApiPanel({
                           : "hidden"}
                       </code>
                     </span>
-                    <span role="cell" className="app-table-muted app-table-fact">
-                      <span className="app-table-fact-label">Last used</span>{" "}
+                    <span role="cell" className="app-table-muted app-table-fact" data-label="Last used">
                       {token.lastUsedAt
                         ? newLook
                           ? shortDate(token.lastUsedAt)
                           : formatDate(token.lastUsedAt)
                         : "Never"}
                     </span>
-                    <span role="cell" className="app-table-fact">
-                      <span className="app-table-fact-label">This month</span>{" "}
+                    <span role="cell" className="app-table-fact" data-label="This month">
                       <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
                     </span>
                     <span role="cell" className="app-table-action">

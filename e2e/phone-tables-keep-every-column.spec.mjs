@@ -10,6 +10,16 @@ const missingCells = (row) =>
       cells.filter((cell) => !cell.getClientRects().length).map((cell) => cell.textContent || "empty")
     );
 
+/** @param {import("@playwright/test").Locator} row @returns {Promise<string[]>} the column names the row draws
+ *   beside its values */
+const labels = (row) =>
+  row.getByRole("cell").evaluateAll((cells) =>
+    cells
+      .filter((cell) => getComputedStyle(cell, "::before").content !== "none")
+      .map((cell) => cell.getAttribute("data-label") || "")
+      .filter(Boolean)
+  );
+
 for (const look of ["old", "new"]) {
   test(`a phone shows an API key's prefix, last use and usage and can set its cap, ${look} look`, async ({
     page,
@@ -24,11 +34,11 @@ for (const look of ["old", "new"]) {
     await page.getByRole("button", { name: "Create API key" }).click();
     const keys = page.getByRole("table", { name: "API keys" });
     const row = keys.getByRole("row").filter({ hasText: "Zapier" });
+    await expect(row).toBeVisible();
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
       expect(await missingCells(row), `cells not drawn at ${width}px`).toEqual([]);
-      for (const label of ["Key", "Last used", "This month"])
-        await expect(row.getByText(label, { exact: true })).toBeVisible();
+      expect(await labels(row), `labels drawn at ${width}px`).toEqual(["Key", "Last used", "This month"]);
       const spill = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(spill, `the page scrolls sideways at ${width}px`).toBeLessThanOrEqual(0);
     }
@@ -59,7 +69,9 @@ test("a phone shows a saved report's page count and date in the reports list @ol
   const row = page.getByRole("table", { name: "Reports" }).getByRole("row").nth(1);
   await expect(row).toBeVisible();
   expect(await missingCells(row)).toEqual([]);
-  await expect(row.getByText("Pages", { exact: true })).toBeVisible();
+  expect(await labels(row)).toEqual(["Pages"]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect(await labels(row), "a wide screen has the column head instead").toEqual([]);
 });
 
 test("Developers holds its tab row and settings columns in place while its code is on the way", async ({

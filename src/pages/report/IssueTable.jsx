@@ -24,9 +24,8 @@ export function IssueTable({ caption, issues, pageLabel = "Page" }) {
       <tbody>
         {issues.map((issue, index) => (
           <tr className={issue.severity} key={`${issue.id || issue.title}-${index}`}>
-            <th scope="row">
+            <th data-label={issue.pageLabel || pagePath(issue.pageUrl) || undefined} scope="row">
               {String(issue.title || "").replace(/\s+on\s+(?:home|\/\S*)$/i, "")}
-              <span className="rnl-issue-page-under">{issue.pageLabel || pagePath(issue.pageUrl)}</span>
             </th>
             <td className="rnl-row-sev">
               <i aria-hidden="true" />

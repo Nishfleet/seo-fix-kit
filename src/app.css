@@ -4402,10 +4402,6 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
   justify-self: end;
 }
 
-.app-table-fact-label {
-  display: none;
-}
-
 .confirm-inline {
   display: inline-flex;
   gap: 12px;
@@ -4650,8 +4646,8 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
     width: 1px;
   }
 
-  .app-table-fact-label {
-    display: inline;
+  .app-table-row > [data-label]::before {
+    content: attr(data-label) " ";
   }
 
   .app-table-row.app-table-row-stack {

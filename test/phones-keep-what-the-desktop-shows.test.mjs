@@ -91,7 +91,7 @@ const STILL_REACHABLE = {
       ".rnl-row-meta repeats them under the title",
     ':root[data-look="new"] .rnl-teaser-table th:nth-child(3), :root[data-look="new"] .rnl-teaser-table td:nth-child(3)':
       ".rnl-row-meta repeats the area",
-    ':root[data-look="new"] .rnl-issue-table .rnl-issue-page': ".rnl-issue-page-under repeats it under the problem",
+    ':root[data-look="new"] .rnl-issue-table .rnl-issue-page': "the problem's cell draws it underneath from data-label",
     ':root[data-look="new"] .rnl-checks .rnl-check-this': "the row's date matches the report's header",
     ':root[data-look="new"] .rnl-band-extra': "the All sections button",
     ':root[data-look="new"] .rnl-hero .rnl-bar, :root[data-look="new"] .rnl-hero .rnl-steps':
