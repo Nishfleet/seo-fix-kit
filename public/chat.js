@@ -65,6 +65,7 @@
       <p class="sfk-chat-announce" role="status"></p>`;
     root.append(panel);
     form = panel.querySelector("form");
+    import("/quoted-fields.js").catch(() => {});
     message = form.elements.message;
     status = panel.querySelector(".sfk-chat-status");
     suggestions = panel.querySelector(".sfk-chat-answers");

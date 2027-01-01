@@ -281,10 +281,15 @@ function DownloadDataRow({ ghost = false }) {
 function DeleteAccountRow({ ownerEmail, onDeleted, ghost = false }) {
   const checks = useFieldErrors();
   const dialogRef = useRef(/** @type {HTMLDialogElement | null} */ (null));
+  const emailRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [confirmEmail, setConfirmEmail] = useState("");
   const remove = useMutation({ mutationFn: deleteOwnAccount, onSuccess: onDeleted });
   const typed = confirmEmail.trim().toLowerCase();
   const matches = Boolean(typed) && typed === String(ownerEmail || "").toLowerCase();
+  function open() {
+    dialogRef.current?.showModal();
+    emailRef.current?.focus();
+  }
   function close() {
     dialogRef.current?.close();
     setConfirmEmail("");
@@ -299,7 +304,7 @@ function DeleteAccountRow({ ownerEmail, onDeleted, ghost = false }) {
             Cancels any paid plan and deletes your reports, sites and settings. This can’t be undone.
           </p>
         </div>
-        <button className="danger-button" onClick={() => dialogRef.current?.showModal()} type="button">
+        <button className="danger-button" onClick={open} type="button">
           Delete account
         </button>
       </div>
@@ -334,6 +339,7 @@ function DeleteAccountRow({ ownerEmail, onDeleted, ghost = false }) {
               autoComplete="off"
               inputMode="email"
               onChange={(event) => setConfirmEmail(event.target.value)}
+              ref={emailRef}
               spellCheck={false}
               type="email"
               value={confirmEmail}

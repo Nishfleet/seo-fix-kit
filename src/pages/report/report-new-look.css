@@ -1320,7 +1320,11 @@
   display: none;
 }
 
-@media (max-width: 720px) {
+:root[data-look="new"] .rnl-history {
+  container: score-history / inline-size;
+}
+
+@container score-history (max-width: 599px) {
   :root[data-look="new"] .rnl-checks .rnl-check-wide {
     display: none;
   }

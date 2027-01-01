@@ -1,6 +1,12 @@
 (() => {
   const ADDRESS_ERRORS = new Set(["INVALID", "PRIVATE_ADDRESS", "DOMAIN_NOT_FOUND"]);
 
+  const folded = (text) =>
+    text
+      .toLowerCase()
+      .replace(/[‘’‚‛ʼ′]/g, "'")
+      .replace(/[“”„‟″«»]/g, '"');
+
   const make = (tag, props = {}, text = "") => {
     const el = Object.assign(document.createElement(tag), props);
     if (text) el.textContent = text;
@@ -39,10 +45,10 @@
     };
     input.addEventListener("input", () => {
       if (chips) pick("");
-      const query = input.value.trim().toLowerCase();
+      const query = folded(input.value.trim());
       let shown = 0;
       for (const item of items) {
-        const hit = !query || `${item.textContent} ${item.dataset.filterItem}`.toLowerCase().includes(query);
+        const hit = !query || folded(`${item.textContent} ${item.dataset.filterItem}`).includes(query);
         item.hidden = !hit;
         if (hit) shown += 1;
       }

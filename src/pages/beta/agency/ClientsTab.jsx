@@ -213,7 +213,7 @@ function SortHead({ label, field, sort, onSort, className }) {
 }
 
 const TAB_LABELS = { clients: "Clients", prospects: "Prospects", proposals: "Proposals", widget: "Lead widget" };
-const COUNTED_TABS = [TAB_LABELS.clients, TAB_LABELS.proposals];
+const COUNTED_TABS = [TAB_LABELS.clients];
 const TAB_VIEWS = { prospects: ProspectsNew, proposals: ProposalsNew, widget: WidgetNew };
 
 /** @param {{ tab?: string }} props the Clients tab the address asks for, so its own shape loads */

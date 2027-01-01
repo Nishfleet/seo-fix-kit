@@ -1160,7 +1160,8 @@ export function BetaApp() {
               title: "Clients",
               described: true,
               tabs: CLIENT_TABS,
-              counted: [CLIENT_TABS[0], CLIENT_TABS[2]],
+              counted: [CLIENT_TABS[0]],
+              tabsClass: "agency-tabs",
               tools: true
             }}
           />

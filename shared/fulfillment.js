@@ -1,3 +1,4 @@
+import { unquoted } from "./quoted-value.js";
 import {
   emailButton,
   emailDetails,
@@ -305,9 +306,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
 
 /** @param {unknown} input */
 export function normalizeEmail(input) {
-  const email = String(input || "")
-    .trim()
-    .toLowerCase();
+  const email = unquoted(input || "").toLowerCase();
   if (email.length > 254) return "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "";
   return email;

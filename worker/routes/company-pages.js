@@ -1,3 +1,4 @@
+import { unquoted } from "../../shared/quoted-value.js";
 import { AI_ANSWER_PROVIDER_NAMES, AI_FAN_OUT_CLAUSE, AI_GOOGLE_DATA_SHORT } from "../../shared/subprocessors.js";
 import { OFFER_CATALOG, OFFER_KEYS } from "../../shared/offers.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
@@ -321,7 +322,7 @@ function freeFixForm(origin, { values = {}, errors = {}, error = "" } = {}, now 
 
 const FREE_FIX_EMAIL_KEY = "sfk-free-fix-email";
 
-const FREE_FIX_KEEP_EMAIL_SCRIPT = `<script nonce="__SFK_NONCE__">(function(){try{var form=document.currentScript.previousElementSibling;sessionStorage.removeItem("${FREE_FIX_EMAIL_KEY}");form.addEventListener("submit",function(){var email=(form.elements.email&&form.elements.email.value||"").trim();if(/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))sessionStorage.setItem("${FREE_FIX_EMAIL_KEY}",email)})}catch(e){}})()</script>`;
+const FREE_FIX_KEEP_EMAIL_SCRIPT = `<script nonce="__SFK_NONCE__">(function(){try{var form=document.currentScript.previousElementSibling;sessionStorage.removeItem("${FREE_FIX_EMAIL_KEY}");form.addEventListener("submit",function(){var email=(${unquoted.toString()})(form.elements.email&&form.elements.email.value);if(/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))sessionStorage.setItem("${FREE_FIX_EMAIL_KEY}",email)})}catch(e){}})()</script>`;
 
 const FREE_FIX_SHOW_EMAIL_SCRIPT = `<script nonce="__SFK_NONCE__">(function(){try{var email=sessionStorage.getItem("${FREE_FIX_EMAIL_KEY}");sessionStorage.removeItem("${FREE_FIX_EMAIL_KEY}");var to=document.querySelector(".free-fix-sent [data-reply-to]");if(email&&to)to.textContent=email}catch(e){}})()</script>`;
 

@@ -1197,7 +1197,23 @@
   display: none;
 }
 
-@media (max-width: 640px) {
+/* The agency's tables and settings rows sit beside the sidebar, so they answer to the room they have. */
+:root[data-look="new"] .agency-nl-scroll {
+  container: agency-list / inline-size;
+}
+
+:root[data-look="new"] .agency-nl-rows {
+  container: agency-rows / inline-size;
+}
+
+@container agency-rows (max-width: 759px) {
+  :root[data-look="new"] .agency-nl-setting {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+}
+
+@container agency-list (max-width: 679px) {
   :root[data-look="new"] .agency-nl-prospects {
     min-width: 0;
     table-layout: auto;

@@ -286,7 +286,25 @@
   font-weight: 600;
 }
 
-@media (max-width: 720px) {
+/* The title goes above its controls once the panel itself is too narrow for both side by side. */
+:root[data-look="new"] .app-site .site-panel {
+  container: site-panel / inline-size;
+}
+
+:root[data-look="new"] .app-site .site-setting.site-remove > .confirm-inline {
+  margin-top: var(--target-reach, 0px);
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* This confirm names the site, and a long hostname wraps rather than pushing the page wider. */
+:root[data-look="new"] .app-site .site-setting.site-remove > .confirm-inline button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+@container site-panel (max-width: 679px) {
   :root[data-look="new"] .app-site .site-setting {
     min-height: 0;
     padding-inline-start: 0;
@@ -443,6 +461,13 @@
 
 :root[data-look="new"] .nl-site-col-h1 {
   width: 32%;
+}
+
+/* Below 1100px the wrapper scrolls, so the last column keeps room for the sort arrow that hangs past its label. */
+@media (max-width: 1099px) {
+  :root[data-look="new"] :is(.nl-site-reports, .nl-site-pages) :is(th, td).nl-num:last-child {
+    padding-inline-end: 12px;
+  }
 }
 
 /* Mid widths (up to about 1280px, where the content is under about 960px): the site name takes the free width.

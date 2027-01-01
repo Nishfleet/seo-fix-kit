@@ -30,7 +30,7 @@ const TOOLS_STYLE = `
       .tool-panel-head { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; margin: 0 0 18px; }
       .tool-panel-head h2 { font-size: 16px; margin: 0; }
       .tool-panel-head .actions { display: flex; gap: 8px; }
-      .tool-output-panel { position: sticky; top: calc(var(--header-height) + 16px); }
+      .tool-output-panel { max-height: calc(100vh - var(--header-height) - 32px); overflow-y: auto; position: sticky; top: calc(var(--header-height) + 16px); }
       .tool-form { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .tool-field { display: grid; gap: 6px; min-width: 0; }
       .tool-field[hidden] { display: none; }
@@ -161,9 +161,14 @@ const TOOLS_STYLE = `
       .auto-tag { background: var(--accent-surface); border-radius: 999px; color: var(--accent-strong); font-size: 12px; font-style: normal; font-weight: 600; margin-left: 4px; padding: 1px 8px; white-space: nowrap; }
       .checklist-item a { font-size: 13px; margin-left: 4px; white-space: nowrap; }
       .sr-live { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+<<<<<<< HEAD
       @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { position: static; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .column-picker-jump { align-items: center; display: flex; min-height: 44px; } }
       @media (max-width: 640px) { .tool-panel-head .actions { margin-inline-start: -15px; } .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } .checklist-progress { gap: 8px 12px; padding: 8px 12px; } .checklist-bar { flex: 1 1 32px; } }
       @media (max-width: 380px) { .checklist-progress { padding-bottom: 12px; } .checklist-progress p { font-size: 14px; margin-inline-end: auto; } .checklist-bar { bottom: 4px; height: 4px; left: 12px; position: absolute; right: 12px; } }`;
+=======
+      @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { max-height: none; overflow: visible; position: static; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 640px) { .tool-panel-head .actions { margin-inline-start: -15px; } .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } }`;
+>>>>>>> origin/main
 
 const toolCard = (
   /** @type {string} */ origin,

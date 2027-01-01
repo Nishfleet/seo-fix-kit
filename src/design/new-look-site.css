@@ -4068,8 +4068,8 @@
 @media (max-width: 760px) {
   :root[data-look="new"] body[data-site-header] main .growth-terms li > a {
     display: inline-block;
-    margin-block: -10px -8px;
-    padding-block: 10px 8px;
+    margin-block: -12px 0;
+    padding-block: 12px 4px;
   }
 }
 
@@ -6329,8 +6329,8 @@
 
   :root[data-look="new"] body[data-site-header] main .growth-terms li > a {
     display: inline-block;
-    margin-block: -11px -9px;
-    padding-block: 11px 9px;
+    margin-block: -16px 0;
+    padding-block: 16px 4px;
   }
 
   :root[data-look="new"] body[data-site-header] main a.link-arrow {
@@ -6516,10 +6516,13 @@
   :root[data-look="new"] body[data-site-header] main.aside-page > .support-top {
     grid-area: aside;
     grid-template-columns: minmax(0, 1fr);
-    margin: 0;
+    margin: -4px;
+    max-height: calc(100vh - var(--header-height) - 40px);
     max-width: none;
+    overflow-y: auto;
+    padding: 4px;
     position: sticky;
-    top: calc(var(--header-height) + 24px);
+    top: calc(var(--header-height) + 20px);
   }
 
   :root[data-look="new"] body[data-site-header] main.aside-page > .site-cta {

@@ -1,8 +1,10 @@
+import { unquoted } from "../quoted-value.js";
+
 const MAX_URL_LENGTH = 2000;
 
 /** @param {unknown} value */
 export function checkedPageUrl(value) {
-  const raw = String(value || "").trim();
+  const raw = unquoted(value || "");
   if (!raw || raw.length > MAX_URL_LENGTH) return "";
   let parsed;
   try {

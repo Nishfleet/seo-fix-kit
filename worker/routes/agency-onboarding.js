@@ -1,3 +1,4 @@
+import { unquoted } from "../../shared/quoted-value.js";
 import {
   ACCESS_ITEMS,
   ACCESS_STATUSES,
@@ -346,8 +347,8 @@ export async function saveSenderSettings(/** @type {Request} */ request, /** @ty
   const parsed = await parseJsonBody(request, SenderBody);
   if (parsed.error) return json(parsed.error, 400);
   const senderName = cleanSenderName(parsed.data.senderName);
-  const replyTo = String(parsed.data.replyTo || "").toLowerCase();
-  const senderAddress = String(parsed.data.senderAddress || "").toLowerCase();
+  const replyTo = unquoted(parsed.data.replyTo).toLowerCase();
+  const senderAddress = unquoted(parsed.data.senderAddress).toLowerCase();
   if (replyTo && !validSenderEmail(replyTo)) return json({ error: "Enter a valid reply address." }, 400);
   if (senderAddress && !validSenderEmail(senderAddress)) return json({ error: "Enter a valid sender address." }, 400);
   const current = senderSettingsFromRow(await senderSettingsRow(env, gate.owner));

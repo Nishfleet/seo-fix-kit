@@ -365,6 +365,29 @@ export function createSeedRoutes({ env, sentEmails, githubPulls, deliverWebhook 
     },
     {
       method: "POST",
+      path: "/__e2e/webhook",
+      kind: "seed",
+      scope: "owner",
+      handle: ({ body, scope }) => {
+        const { url = "https://example.com/hooks/seo", sites = [] } = body;
+        const now = new Date().toISOString();
+        const id = crypto.randomUUID();
+        db.insert("api_webhooks", {
+          id,
+          owner_email: scope,
+          url,
+          events_json: "[]",
+          events_mode: "all",
+          sites_json: JSON.stringify(sites),
+          status: "active",
+          created_at: now,
+          updated_at: now
+        });
+        return { id };
+      }
+    },
+    {
+      method: "POST",
       path: "/__e2e/site",
       kind: "seed",
       scope: "owner",
