@@ -445,7 +445,9 @@ test("the Core Web Vitals checker says it didn't run when real-user lookups are 
 test("a live check that couldn't reach the address says so once, in the result panel", () => {
   const tool = FREE_TOOLS.find((item) => item.slug === "redirect-checker");
   const html = renderOutput(
-    tool.generate({}, undefined, { error: "The site didn’t respond. Check that the address is right and the site is up." })
+    tool.generate({}, undefined, {
+      error: "The site didn’t respond. Check that the address is right and the site is up."
+    })
   );
   assert.match(html, /<p class="tool-status is-failed">Couldn’t check that address<\/p>/);
   assert.match(
