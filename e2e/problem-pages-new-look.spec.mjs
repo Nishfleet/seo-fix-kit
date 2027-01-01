@@ -64,3 +64,19 @@ test("in the old look an unknown app address still opens Home @old-look", async 
   await page.goto("/beta/clients-old");
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 });
+
+test.describe("leaving a page before the app starts", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("in the old look ?look=old holds even when the page is left before the app starts @old-look", async ({
+    page,
+    request
+  }, testInfo) => {
+    await signIn(page, request, testInfo);
+    await page.route("**/*.js", (route) => route.abort());
+    await page.goto("/beta?look=old");
+    await page.unroute("**/*.js");
+    await page.goto("/beta/clients-old");
+    await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  });
+});
