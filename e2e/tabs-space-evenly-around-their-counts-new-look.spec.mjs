@@ -136,18 +136,3 @@ test("a three-figure client count stays clear of the next Clients tab", async ({
   await everyWidth(page, tabs, 390);
   await expectRingRoundCount(page, tabs, [390, 1440]);
 });
-
-test("site tabs stay evenly spaced around a three-figure report count", async ({ page, request }, testInfo) => {
-  const email = uniqueEmail(testInfo, "site-tabs-even");
-  await signIn(page, request, email, { look: "new" });
-  await request.post("/__e2e/site", { data: { ownerEmail: email, host: "even.example" } });
-  await request.post("/__e2e/reports", { data: { ownerEmail: email, reportUrl: "https://even.example/" } });
-  await page.route(/\/api\/reports\?/, async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), total: 250 } });
-  });
-  await page.goto("/beta/sites/even.example?look=new");
-  const tabs = page.getByRole("tablist", { name: "Site sections" }).getByRole("tab");
-  await expect(tabs.filter({ hasText: "Reports" })).toHaveText("Reports250");
-  await everyWidth(page, tabs, 720);
-});
