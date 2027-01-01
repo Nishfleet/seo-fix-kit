@@ -89,8 +89,13 @@
         const by = shiftNeeded(target);
         if (Math.abs(by) < 1) return;
         const before = window.scrollY;
+        const at = target.getBoundingClientRect().top;
         window.scrollBy({ top: by, behavior: "instant" });
         if (window.scrollY === before) return;
+        if (Math.abs(target.getBoundingClientRect().top - at) < 1) {
+          window.scrollTo({ top: before, behavior: "instant" });
+          return;
+        }
       }
     });
   });
