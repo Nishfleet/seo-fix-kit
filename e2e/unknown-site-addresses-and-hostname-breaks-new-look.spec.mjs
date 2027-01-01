@@ -18,7 +18,7 @@ test("an address under a site that does not exist shows the not-found page", asy
 
 /** @returns {string[]} the character before each place the heading wraps */
 function wrapPoints(heading) {
-  const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(heading, window.NodeFilter.SHOW_TEXT);
   const breaks = [];
   let previous = null;
   for (let node = walker.nextNode(); node; node = walker.nextNode())
