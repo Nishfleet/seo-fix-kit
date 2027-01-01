@@ -19,6 +19,7 @@ import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { AuditFormShape, LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
 import { SkeletonRows } from "../../components/AppStates.jsx";
+import { DeveloperShape } from "./DeveloperShape.jsx";
 import { loadErrorText } from "../../lib/load-error.js";
 import { pageStartedAt, reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
@@ -1146,7 +1147,15 @@ export function BetaApp() {
     return shell(
       <div className={newLookOn() ? "app-page nl-page settings-page" : "app-page settings-page"}>
         <PageHeader title="Developers" />
-        <Suspense fallback={<SkeletonRows rows={2} label="Loading developer settings" />}>
+        <Suspense
+          fallback={
+            newLookOn() ? (
+              <DeveloperShape label="Loading developer settings" pathname={location.pathname} />
+            ) : (
+              <SkeletonRows rows={2} label="Loading developer settings" />
+            )
+          }
+        >
           <DeveloperApiPanel
             apiTokenSecret={apiTokenSecret}
             developerData={developerData}

@@ -39,9 +39,15 @@ function ReportRows({ reports, detailed = false }) {
       <div className={`${rowClass} app-table-headrow`} role="row">
         <span role="columnheader">Page</span>
         <span role="columnheader">Score</span>
-        {detailed && <span role="columnheader">Pages</span>}
+        {detailed && (
+          <span role="columnheader" className="app-table-fact">
+            Pages
+          </span>
+        )}
         {detailed && <span role="columnheader">Problems</span>}
-        <span role="columnheader">Date</span>
+        <span role="columnheader" className="app-table-fact">
+          Date
+        </span>
       </div>
       {reports.map((item) => (
         <div className={`${rowClass} app-table-linkrow`} role="row" key={item.id}>
@@ -54,7 +60,8 @@ function ReportRows({ reports, detailed = false }) {
             <ScoreBadge score={item.score} />
           </span>
           {detailed && (
-            <span role="cell" className="app-table-num">
+            <span role="cell" className="app-table-num app-table-fact">
+              <span className="app-table-fact-label">Pages</span>{" "}
               {Number(item.pagesScanned || 0).toLocaleString("en-US")}
             </span>
           )}
@@ -63,7 +70,7 @@ function ReportRows({ reports, detailed = false }) {
               {item.toFixPending ? "–" : Number(item.toFix ?? item.totalFindings ?? 0).toLocaleString("en-US")}
             </span>
           )}
-          <span role="cell" className="app-table-muted">
+          <span role="cell" className="app-table-muted app-table-fact">
             {formatDate(item.createdAt || item.savedAt || item.generatedAt)}
           </span>
         </div>
@@ -146,7 +153,7 @@ function ReportsPageToday({ accountData, message, status, onRetry }) {
                 <span role="cell" className="app-table-primary">
                   {job.targetHost || safeHostnameLabel(job.targetUrl)}
                 </span>
-                <span role="cell" className="app-table-muted">
+                <span role="cell" className="app-table-muted app-table-fact">
                   {auditJobDetail(job)}
                 </span>
                 <span role="cell">
@@ -196,7 +203,9 @@ function ReportsPageToday({ accountData, message, status, onRetry }) {
               <div className="app-table-row app-table-headrow" role="row">
                 <span role="columnheader">Site</span>
                 <span role="columnheader">Status</span>
-                <span role="columnheader">Updated</span>
+                <span role="columnheader" className="app-table-fact">
+                  Updated
+                </span>
               </div>
               {fixRequests.map((request) => (
                 <div className="app-table-row app-table-linkrow" role="row" key={request.id}>
@@ -206,7 +215,8 @@ function ReportsPageToday({ accountData, message, status, onRetry }) {
                     </Link>
                   </span>
                   <span role="cell">{request.statusLabel || statusLabel(request.status)}</span>
-                  <span role="cell" className="app-table-muted">
+                  <span role="cell" className="app-table-muted app-table-fact">
+                    <span className="app-table-fact-label">Updated</span>{" "}
                     {formatDate(request.updatedAt || request.createdAt)}
                   </span>
                 </div>

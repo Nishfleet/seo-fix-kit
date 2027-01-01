@@ -121,7 +121,9 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
       <tr className="rl-job" key={job.id}>
         <td className="rl-site">
           <span className="rl-host">{job.targetHost || safeHostnameLabel(job.targetUrl)}</span>
-          <span className={active ? "rl-job-sub" : "rl-job-sub rl-job-failed"}>{active ? "Running" : whyButton}</span>
+          <span className={active ? "rl-job-sub" : "rl-job-sub rl-job-failed"}>
+            {active ? auditJobDetail(job) : whyButton}
+          </span>
         </td>
         <td className="rl-score" />
         <td className="rl-wide rl-job-detail" colSpan={3}>

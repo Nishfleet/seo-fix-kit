@@ -10,6 +10,8 @@ import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusResult } from "../../lib/use-focus-result.js";
 import { formatDate } from "../../lib/format.js";
 import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
+import { ApiKeysHead } from "./DeveloperShape.jsx";
+import { DEVELOPER_TABS, developerTabFromPath } from "../../lib/developer-tabs.js";
 import { IntegrationsShape } from "./IntegrationsCard.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
@@ -130,19 +132,6 @@ function KeyCapCell({ busy, onSave, token }) {
       </BusyButton>
     </span>
   );
-}
-
-const DEVELOPER_TABS = [
-  ["keys", "API keys"],
-  ["webhooks", "Webhooks and chat"],
-  ["widget", "Audit widget"],
-  ["integrations", "Integrations"],
-  ["docs", "Docs"]
-];
-
-function developerTabFromPath(pathname = "") {
-  const key = pathname.replace(/^\/beta\/developers\/?/, "").split("/")[0];
-  return DEVELOPER_TABS.some(([tab]) => tab === key) ? key : "keys";
 }
 
 function DeveloperTabs({ tab }) {
@@ -338,17 +327,7 @@ export function DeveloperApiPanel({
         {tab === "docs" && <QuickStart code={quickStart} />}
         {tab === "keys" && (
           <section className="app-card" aria-labelledby="api-keys-title">
-            <div className="app-card-head">
-              <div>
-                <h2 id="api-keys-title">
-                  API keys <HelpLink article="api-keys" label="API keys" />
-                </h2>
-                <p className="app-card-subtle">
-                  Run audits and read results from your own code or an AI agent. Each API or MCP call uses one unit; cap
-                  a key to keep a script within budget.
-                </p>
-              </div>
-            </div>
+            <ApiKeysHead />
             <div className="developer-key-bar">
               <span className="app-progress-label">{loading ? "" : `${liveKeys} of ${API_KEY_LIMIT} keys`}</span>
               {!creating && (
@@ -451,17 +430,23 @@ export function DeveloperApiPanel({
               )
             ) : tokens.length ? (
               <div className="app-table" role="table" aria-label="API keys">
-                <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
+                <div className="app-table-row app-table-headrow app-table-row-keys app-table-row-stack" role="row">
                   <span role="columnheader">Name</span>
-                  <span role="columnheader">Key</span>
-                  <span role="columnheader">Last used</span>
-                  <span role="columnheader">This month</span>
+                  <span role="columnheader" className="app-table-fact">
+                    Key
+                  </span>
+                  <span role="columnheader" className="app-table-fact">
+                    Last used
+                  </span>
+                  <span role="columnheader" className="app-table-fact">
+                    This month
+                  </span>
                   <span role="columnheader">
                     <span className="visually-hidden">Actions</span>
                   </span>
                 </div>
                 {tokens.map((token) => (
-                  <div className="app-table-row app-table-row-keys" role="row" key={token.id}>
+                  <div className="app-table-row app-table-row-keys app-table-row-stack" role="row" key={token.id}>
                     <span role="cell" className="app-table-primary">
                       {token.label || "API key"}
                       <small className="app-table-muted">
@@ -480,7 +465,8 @@ export function DeveloperApiPanel({
                         </small>
                       )}
                     </span>
-                    <span role="cell">
+                    <span role="cell" className="app-table-fact">
+                      <span className="app-table-fact-label">Key</span>{" "}
                       <code className="app-code">
                         {token.tokenPrefix
                           ? token.tokenPrefix.includes("...")
@@ -489,14 +475,16 @@ export function DeveloperApiPanel({
                           : "hidden"}
                       </code>
                     </span>
-                    <span role="cell" className="app-table-muted">
+                    <span role="cell" className="app-table-muted app-table-fact">
+                      <span className="app-table-fact-label">Last used</span>{" "}
                       {token.lastUsedAt
                         ? newLook
                           ? shortDate(token.lastUsedAt)
                           : formatDate(token.lastUsedAt)
                         : "Never"}
                     </span>
-                    <span role="cell">
+                    <span role="cell" className="app-table-fact">
+                      <span className="app-table-fact-label">This month</span>{" "}
                       <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
                     </span>
                     <span role="cell" className="app-table-action">
@@ -639,14 +627,14 @@ export function DeveloperApiPanel({
             ) : webhooks.length ? (
               <div className="app-table" role="table" aria-label="Webhook endpoints">
                 {webhooks.map((webhook) => (
-                  <div className="app-table-row app-table-row-hooks" role="row" key={webhook.id}>
+                  <div className="app-table-row app-table-row-hooks app-table-row-stack" role="row" key={webhook.id}>
                     <span role="cell" className="app-table-primary">
                       {CHAT_CHANNELS[webhook.kind] || webhook.url}
                       <span className="webhook-row-sites">
                         {webhook.sites?.length ? `Sites: ${webhook.sites.join(", ")}` : "All sites"}
                       </span>
                     </span>
-                    <span role="cell" className="app-table-muted">
+                    <span role="cell" className="app-table-muted app-table-fact">
                       {webhookEventsSummary(webhook)}
                       {webhook.lastDeliveryStatus ? <>{` · last delivery: ${webhook.lastDeliveryStatus}`}</> : ""}
                     </span>
