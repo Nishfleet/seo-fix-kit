@@ -6,7 +6,7 @@ export function unquoted(value) {
   let text = String(value ?? "").trim();
   for (;;) {
     const wrapped =
-      /^(?:<([\s\S]*)>|\(([\s\S]*)\)|\[(?![\da-f]*:[\da-f:.]*\]$)([\s\S]*)\]|["'“”„‘’‚«‹]([\s\S]*)["'“”‘’»›])$/i.exec(
+      /^(?:<([\s\S]*)>|\(([\s\S]*)\)|\[(?![\da-f]*:[\da-f:.]*\]$)([\s\S]*)\]|["'`“”„‘’‚«‹]([\s\S]*)["'`“”‘’»›])$/i.exec(
         text
       );
     if (!wrapped) return text;
