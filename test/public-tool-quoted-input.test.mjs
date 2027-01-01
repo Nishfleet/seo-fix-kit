@@ -256,3 +256,61 @@ test("text pasted into the word counter is counted as typed", () => {
 test("a comma separated row in curly quotes is read as cells, commas inside them kept", () => {
   assert.deepEqual(csvCells("“en-us”, “https://example.com/a,b”"), ["en-us", "https://example.com/a,b"]);
 });
+
+const BRACKETS = ["()", "[]", "<>"];
+const BRACKETED_FIELDS = [
+  ["robots-txt-tester", "path", "/checkout"],
+  ["robots-txt-tester", "path", "https://example.com/checkout"],
+  ["robots-txt", "disallow", "/checkout"],
+  ["robots-txt", "disallow", "*.pdf"],
+  ["robots-txt", "allow", "/checkout/help"],
+  ["robots-txt", "sitemaps", A],
+  ["robots-txt", "sitemaps", "example.com/sitemap.xml"],
+  ["meta-tags", "url", A],
+  ["meta-tags", "twitterHandle", "@brand"],
+  ["open-graph", "image", `${A}.png`],
+  ["open-graph", "locale", "en_US"],
+  ["schema", "email", "Sam@Example.com"],
+  ["schema", "currency", "usd"],
+  ["schema", "country", "US"],
+  ["hreflang", "entries", `de | ${A}`, (q) => `${q("de")} | ${q(A)}`],
+  ["hreflang", "entries", `en-us | ${A}`, (q) => `${q("en-us")} | ${q(A)}`],
+  ["hreflang", "xDefault", A],
+  ["redirects", "rules", "/old /new", (q) => `${q("/old")} ${q("/new")}`],
+  ["sitemap-generator", "urls", "example.com/c"],
+  ["utm-builder", "url", A],
+  ["disavow", "entries", "spam.example"],
+  ["disavow", "entries", "domain:cheap.example", (q) => `domain:${q("cheap.example")}`]
+];
+
+for (const [slug, field, value, make = (q) => q(value)] of BRACKETED_FIELDS)
+  test(`${slug} reads a bracketed ${field} of ${value} the same as a plain one`, () => {
+    const extra = { schemaType: "LocalBusiness", price: "5", name: "Ridgeline", street: "1 Main St" };
+    const values = (q) => ({ ...(slug === "schema" ? extra : {}), [field]: make(q) });
+    for (const [open, close] of BRACKETS)
+      assert.deepEqual(
+        run(
+          slug,
+          values((typed) => `${open}${typed}${close}`)
+        ),
+        run(slug, values(bare)),
+        `${open}${close}`
+      );
+  });
+
+test("a bracketed path is blocked by the rule that blocks the path", () => {
+  for (const path of ["</checkout>", "(/checkout)", "[/checkout]", '"[/checkout]"'])
+    assert.match(
+      run("robots-txt-tester", { robots: "User-agent: *\nDisallow: /checkout", path }).preview.headline,
+      /^Blocked/,
+      path
+    );
+});
+
+test("brackets that are part of a title, description or note are kept", () => {
+  for (const value of ["[Sale]", "(Beta) shoes", "<Button>", "[FAQ]", "(Node.js)", "(e.g.)", "(/old) and (/new)"]) {
+    assert.equal(run("serp-preview", { title: value }).preview.title, value);
+  }
+  for (const typed of ["(https://example.com/a]", "[example.com>"])
+    assert.equal(run("serp-preview", { title: typed }).preview.title, typed);
+});

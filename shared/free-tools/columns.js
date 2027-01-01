@@ -8,6 +8,7 @@ const LINK_LIST = /^(anchor( text)?|alt( text)?|link (type|position|path|origin)
 
 const WRAPPED_IN_QUOTES =
   /^(?:"((?:[^"]|"")*)["”]|“([^“”]*)["”]|['‘]((?:[^'‘’]|(?<=\p{L})['’](?=\p{L}))*)['’]|`([^`]*)`)$/u;
+const WRAPPED_ADDRESS = /^[([<]((?:\/|\*[./]|https?:|\S*@|[a-z\d.-]+\.[a-z]{2})\S*)[)\]>]$/;
 
 /** @param {string} cell */
 export const unquote = (cell) =>
@@ -15,7 +16,8 @@ export const unquote = (cell) =>
     .trim()
     .replace(WRAPPED_IN_QUOTES, (_, straight, curly, single, tick) =>
       (straight?.replace(/""/g, '"') ?? curly ?? single ?? tick).trim()
-    );
+    )
+    .replace(WRAPPED_ADDRESS, (all, inner) => ("()[]<>".includes(all.replace(inner, "")) ? inner : all));
 
 /** @param {string} text */
 export const clip = (text) => text.replace(/^(.{29})..+(.{30})$/u, "$1…$2");

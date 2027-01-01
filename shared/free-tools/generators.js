@@ -95,6 +95,9 @@ export function truncateToWidth(text, maxPx, font, measure = estimateTextWidth) 
 /** @param {unknown} value */
 const clean = (value) => unquote(String(value ?? "").replace(UNSEEN, ""));
 
+/** @param {unknown} value */
+const bareCode = (value) => clean(value).replace(/^[([<]|[)\]>]$/g, "");
+
 const BULLET = /^(?:(?:[-*+•◦▪‣·–—]|\[[ x]?\]|#+)\s+)+/i;
 const MARKER = /^(?:(?:[-*+•◦▪‣·–—]|\[[ x]?\]|\(?\d{1,3}[.)])\s+)+/i;
 const QUOTED_ROW = /^"(?:[^"]|"")*"(\s*,\s*"(?:[^"]|"")*")*\s*,?$/;
@@ -787,7 +790,7 @@ export function openGraph(values) {
   const image = absoluteOnly(typedImage);
   const imageAlt = prose(values.imageAlt);
   const siteName = prose(values.siteName);
-  const locale = clean(values.locale).replace(
+  const locale = bareCode(values.locale).replace(
     /^([a-z]{2,3})[-_]([a-z]{2})$/i,
     (_, language, region) => `${language.toLowerCase()}_${region.toUpperCase()}`
   );
@@ -958,7 +961,7 @@ function readPrice(typed) {
 
 /** @param {unknown} typed */
 function currencyCode(typed) {
-  const code = clean(typed).toUpperCase() || "USD";
+  const code = bareCode(typed).toUpperCase() || "USD";
   return /^[A-Z]{3}$/.test(code) ? code : "";
 }
 
@@ -969,7 +972,7 @@ const postalAddress = (values) => ({
   addressLocality: clean(values.city),
   addressRegion: clean(values.region),
   postalCode: clean(values.postalCode),
-  addressCountry: clean(values.country)
+  addressCountry: bareCode(values.country)
 });
 
 /** @param {ToolValues} values */
@@ -1300,7 +1303,7 @@ export function robotsTxt(values) {
     ...names.flatMap((line) => {
       const rest = unquote(line.replace(/^user-agent\s*:|\s#.*/gi, ""));
       const names = /[/(:<]/.test(rest) ? [rest] : rest.split(/\s*[,;|]\s*|(?<=bot)\s+(?=\S*bot)/i);
-      return names.map(unquote).filter((name) => {
+      return names.map(bareCode).filter((name) => {
         if (!name) return false;
         const bad = /[/(:<*]/.test(name) || looksLikeAddress(name);
         if (bad) notes.push(error(`“${name}” is not a crawler name, so it was left out.`));
@@ -1620,7 +1623,7 @@ const NOT_COUNTRIES = new Set("AC CP CQ DG EA EU EZ IC SU TA UN XA XB XK ZZ".spl
 
 /** @param {unknown} code */
 export function normalizeHreflang(code) {
-  const parts = clean(code).split(/[-_]/);
+  const parts = bareCode(code).split(/[-_]/);
   if (parts[0].toLowerCase() === "x" && parts[1]?.toLowerCase() === "default") return "x-default";
   return parts
     .map((part, index) => {
@@ -1662,7 +1665,8 @@ export function hreflang(values) {
   /** @type {ToolNote[]} */
   const notes = [];
   const entries = lines(values.entries, LANGUAGE_LIST, notes, "entries", values, "$1 | $2").map((line) => {
-    const [code, url] = splitPair(line);
+    const [typed, url] = splitPair(line);
+    const code = bareCode(typed);
     return hreflangEntry(code, url, hreflangShape(line, code, url));
   });
   const xDefault = clean(values.xDefault);
@@ -1787,7 +1791,7 @@ export function parseRedirects(
     const rest = line.slice(apache?.[0].length).replace(/\s*([-=]+>|→|\|)\s*(?=["'“]?(\/|https?:|30[1278]\b))/g, " ");
     let parts = rest.split(/\s+/);
     if (parts.length === 1) parts = rest.split(",");
-    parts = parts.map((part) => plain(part.replace(/^[,;"'“”‘’]+|[,;"'“”‘’]+$/g, ""))).filter(Boolean);
+    parts = parts.map((part) => plain(unquote(part.replace(/^[,;"'“”‘’]+|[,;"'“”‘’]+$/g, "")))).filter(Boolean);
     if (/^30[1278]$/.test(parts[0])) parts.push(/** @type {string} */ (parts.shift()));
     if (apache)
       parts.splice(2, 0, (apache[2] || apache[1] || "temp").replace(/permanent/i, "301").replace(/temp/i, "302"));
