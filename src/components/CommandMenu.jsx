@@ -278,6 +278,11 @@ export default function CommandMenu({ mode, onClose, onMode }) {
         event.preventDefault();
         dismiss();
       }}
+      onKeyDown={(event) => {
+        if (!look || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        dismiss();
+      }}
       ref={dialogRef}
     >
       {mode === "help" ? (

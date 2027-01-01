@@ -59,6 +59,7 @@ export function ScoreChart({
     const current = active ?? last;
     const moves = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: last };
     if (event.key === "Escape") {
+      if (active != null) event.preventDefault();
       setActive(null);
       return;
     }

@@ -17,12 +17,16 @@ export function AccountMenu({ who, switcher, language, onSignOut }) {
   useEffect(() => {
     if (!open) return undefined;
     focusOpenedMenu(panel.current, panel.current?.querySelector(FOCUSABLE));
-    const onPointer = (event) => {
+    const closeOutside = (event) => {
       const target = /** @type {Node} */ (event.target);
       if (!panel.current?.contains(target) && !button.current?.contains(target)) setOpen(false);
     };
-    document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
   }, [open]);
   const close = () => {
     setOpen(false);
@@ -53,6 +57,7 @@ export function AccountMenu({ who, switcher, language, onSignOut }) {
         aria-expanded={open}
         className="nl-account-button"
         onClick={() => setOpen((value) => !value)}
+        onKeyDown={open ? onKeyDown : undefined}
         ref={button}
         type="button"
       >
