@@ -183,3 +183,26 @@ test("a header menu that scrolls adds no tab stop or group name", async ({ page 
   }).toPass();
   for (const name of ["tabindex", "role", "aria-label"]) await expect(menu).not.toHaveAttribute(name, /./);
 });
+
+test("a scrolling dialog with controls is not a tab stop of its own and fades none of them", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/pricing?look=new");
+  await page.waitForFunction(() => document.querySelector('script[src="/scroll-boxes.js"]'));
+  await page.evaluate(() => {
+    const tall = '<div style="height:900px"></div>';
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div role="dialog" aria-label="Test">
+        <div id="held" style="height:200px;overflow:auto"><h2>The fix</h2><button>Show all lines</button>${tall}</div>
+        <div id="bare" style="height:200px;overflow:auto"><h2>Notes</h2>${tall}</div>
+      </div>`
+    );
+  });
+  const held = page.locator("#held");
+  await expect(held).toHaveAttribute("data-more", "bottom");
+  await expect(held).not.toHaveAttribute("tabindex", /./);
+  await expect(held).not.toHaveAttribute("aria-label", /./);
+  await expect(held).toHaveCSS("mask-image", "none");
+  await expect(held).toHaveCSS("box-shadow", /inset/);
+  await expect(page.locator("#bare")).toHaveAttribute("tabindex", "0");
+});

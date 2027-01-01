@@ -4,6 +4,7 @@
   const FOCUSABLE = "a[href], button, input, select, textarea, summary, iframe";
   const NAMELESS = /^(DIV|PRE|P|SPAN|CODE)$/;
   const BOXES = "[data-scroll-box]";
+  const DIALOGS = "dialog, [role=dialog]";
   const CUE = "rgba(15, 23, 42, 0.22)";
 
   const textOf = (node) => (node?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -80,7 +81,7 @@
     };
     return {
       hidden,
-      covers: covers(style),
+      covers: covers(style) || !!box.closest(DIALOGS),
       shadow: ownShadow(box, style),
       rtl: style.direction === "rtl",
       focused: box === document.activeElement && box.matches(":focus-visible")
@@ -116,9 +117,14 @@
   const apply = (box, found) => {
     if (box.matches(".tool-output-panel pre")) box.tabIndex = found ? 0 : -1;
     if (!found) return release(box);
-    const added = (box.dataset.scrollBox || "").split(" ").filter(Boolean);
-    const menu = box.closest(".site-header") && box.querySelector(FOCUSABLE);
-    if (!menu && !box.matches(OWN_KEYS) && !box.matches(FOCUSABLE) && !box.querySelector(":scope > [role=tab]")) {
+    let added = (box.dataset.scrollBox || "").split(" ").filter(Boolean);
+    const held = box.closest(`.site-header, ${DIALOGS}`) && box.querySelector(FOCUSABLE);
+    if (held && added.length) {
+      for (const name of added) box.removeAttribute(name);
+      box.style.removeProperty("outline-offset");
+      added = [];
+    }
+    if (!held && !box.matches(OWN_KEYS) && !box.matches(FOCUSABLE) && !box.querySelector(":scope > [role=tab]")) {
       give(box, "tabindex", "0", added);
       if (added.includes("tabindex")) {
         if (NAMELESS.test(box.tagName)) give(box, "role", "group", added);
