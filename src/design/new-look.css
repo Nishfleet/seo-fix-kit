@@ -1981,6 +1981,16 @@
   }
 }
 
+/* A stuck header row covers 32px under the top bar, so a focused row stops below both. It comes off while focus is in
+   the header itself, which the padding would otherwise scroll away from. */
+@media (min-width: 861px) {
+  :root[data-look="new"]:has(.app-main :is(.nl-table thead, .page-table-head)):not(
+      :has(:is(thead, .page-table-head) :focus)
+    ) {
+    scroll-padding-top: calc(60px + 32px + var(--space-8));
+  }
+}
+
 @media (min-width: 1100px) {
   :root[data-look="new"] .app-main :is(.nl-table-wrap, .rl-scroll, .agency-nl-scroll) {
     overflow: visible;

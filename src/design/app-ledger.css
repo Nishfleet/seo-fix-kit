@@ -176,11 +176,11 @@
 
   /* What floats over the foot of the screen is not space a focused control can scroll into. */
   :root:has(.app-tabbar) {
-    scroll-padding-bottom: calc(var(--app-tabbar-h) + var(--space-8));
+    --foot-covered: calc(var(--app-tabbar-h) + var(--space-8));
   }
 
   :root:has(.app-tabbar):has(.bulk-bar):not(:has(.bulk-bar :focus-within)) {
-    scroll-padding-bottom: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
+    --foot-covered: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
   }
 
   .app-shell {
