@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures.mjs";
+import { dayLabel, expect, test } from "./fixtures.mjs";
 
 const TOKEN = "ab".repeat(20);
 const SHARED_BRIEF = {
@@ -63,7 +63,7 @@ test("in the new look a shared brief is a white page with a 28px title and no bo
   const title = page.getByRole("heading", { level: 1, name: "trail running shoes" });
   await expect(title).toBeVisible();
   expect(await title.evaluate((element) => getComputedStyle(element).fontSize)).toBe(isMobile ? "24px" : "28px");
-  await expect(page.getByText("read 18 Dec.", { exact: false })).toBeVisible();
+  await expect(page.getByText(`read ${dayLabel(SHARED_BRIEF.brief.checkedAt)}.`, { exact: false })).toBeVisible();
   const editor = await page.locator(".content-editor").evaluate((element) => {
     const style = getComputedStyle(element);
     return { border: style.borderTopStyle, background: style.backgroundColor, padding: style.paddingTop };

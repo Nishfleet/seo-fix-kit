@@ -108,7 +108,7 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
     await expect(sub).toBeVisible();
     await expect(sub).toContainText("Bright Smile Family Dental · $1,450");
     await expect(sub.locator(".agency-nl-pill-due")).toHaveText("Follow up");
-    await expect(sub).toContainText(/(Sent|Opened) \d+ \w+ · No answer by/);
+    await expect(sub).toContainText(/(Sent|Opened) \d+ \w+( \d{4})? · No answer by/);
     expect((await sub.boundingBox()).y).toBeGreaterThan((await title.boundingBox()).y);
   } else {
     await expect(row.locator(".agency-nl-phone-sub")).toBeHidden();
