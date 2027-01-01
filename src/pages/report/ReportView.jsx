@@ -1735,6 +1735,12 @@ function onceNoModal(move) {
   else move();
 }
 
+/** @param {Element} node */
+function whollyOnScreen(node) {
+  const box = node.getBoundingClientRect();
+  return box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight;
+}
+
 /** @description One report view. Views that aren't open draw at idle priority with their effects paused, so the open
  *   view draws first and a view you open next is ready and keeps its state. The open view comes from the tabs above
  *   by context, so a switch changes only which view shows, and leaves each view's own tree as it was. The tab row
@@ -1840,9 +1846,14 @@ function ReportTabs({
     heldAt.current = null;
   }, [shownView]);
 
-  /** @param {string} key a tab @param {boolean} shortcut whether a keyboard shortcut asked for it */
-  function focusTab(key, shortcut) {
+  /** @param {string} key a tab @param {boolean} shortcut whether a keyboard shortcut asked for it
+   * @param {boolean} [fromView] a view was just left: if the tab is off screen where the report was left, the menu that
+   *   opens views takes focus, so the page stays put */
+  function focusTab(key, shortcut, fromView = false) {
     const tab = listRef.current?.querySelector(`#report-tab-${key}`);
+    const menu = /** @type {HTMLElement | null} */ (document.querySelector(".report-header .report-menu-button"));
+    if (fromView && !shortcut && menu && tab && !whollyOnScreen(tab) && whollyOnScreen(menu))
+      return menu.focus({ preventScroll: true });
     if (shortcut) focusArrival(tab, true);
     else tab?.focus({ preventScroll: true });
     tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -1857,7 +1868,7 @@ function ReportTabs({
     if (isView(shownView) || (focusNext.current !== shownView && location.type !== "POP")) return;
     focusNext.current = "";
     const shortcut = byShortcut.current;
-    onceNoModal(() => focusTab(shownView, shortcut));
+    onceNoModal(() => focusTab(shownView, shortcut, isView(left)));
   });
 
   useEffect(() => {
