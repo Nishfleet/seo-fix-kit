@@ -66,12 +66,12 @@ import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { focusInPlace } from "../../lib/focus-in-place.js";
 import { afterOverlayLeaves } from "../../lib/overlay-history.js";
 import { toast } from "../../lib/toast.js";
-import { BETA_EMAIL_KEY } from "../../lib/constants.js";
 import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { heldAt, rememberedHeights, useRememberedHeight } from "../../lib/remembered-height.js";
 import { forCount } from "../../../shared/for-count.js";
 import { settleField } from "../../lib/settle-field.js";
+import { aiShape, aiShapeKey } from "../../lib/ai-visibility-shape.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -125,13 +125,11 @@ const VIEWS = {
 const DRAWER_FILTERS = ["branding", "intent", "trend"];
 const SITE_PARAMS = ["view", "questions", ...DRAWER_FILTERS];
 
-const shapeKey = () => `seofixkit_aiv_shape:${storageGet(BETA_EMAIL_KEY) || ""}`;
-
 /** @returns the asks the single-run note offered when this page was last drawn here: 0 for no note; before the first
  *   look, the note with its button, as most plans draw it */
-const rememberedAsk = () => Number(storageGet(`${shapeKey()}:ask`, "local") || 2);
+const rememberedAsk = () => Number(storageGet(`${aiShapeKey()}:ask`, "local") || 2);
 
-const heightsKey = () => `${shapeKey()}:heights`;
+const heightsKey = () => `${aiShapeKey()}:heights`;
 
 const bar = (width, className = "") => (
   <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
@@ -167,7 +165,7 @@ const UNSEEN_LEDE = {
 /** @returns {Lede} the header line as it was last drawn here, so its stand-in wraps onto the same number of lines */
 const rememberedLede = () => {
   try {
-    return JSON.parse(storageGet(`${shapeKey()}:lede`, "local")) || UNSEEN_LEDE;
+    return JSON.parse(storageGet(`${aiShapeKey()}:lede`, "local")) || UNSEEN_LEDE;
   } catch {
     return UNSEEN_LEDE;
   }
@@ -209,13 +207,9 @@ const LOADING_SHAPES = { sites: AiLoading, first: AiFirstLoading, locked: AiLock
 /** @returns {keyof typeof LOADING_SHAPES | ""} what this browser last drew here, else what the session says the account
  *   tracks; "" while neither is known */
 function useLoadingShape() {
-  const [remembered] = useState(() => storageGet(shapeKey(), "local"));
+  const [remembered] = useState(() => storageGet(aiShapeKey(), "local"));
   const session = useQuery({ queryKey: queryKeys.session, enabled: false });
-  const { aiSites, aiIncluded } = /** @type {{ aiSites?: boolean, aiIncluded?: boolean }} */ (session.data || {});
-  if (remembered) return /** @type {keyof typeof LOADING_SHAPES} */ (remembered);
-  if (aiIncluded === false) return "locked";
-  if (aiSites === undefined) return "";
-  return aiSites ? "sites" : "first";
+  return aiShape(remembered, session.data);
 }
 
 /** @description The cold-load placeholder for the first-use page: the page's own drawing and form, unseen. */
@@ -354,14 +348,14 @@ const SummaryLoading = ({ heights }) => (
               <Unseen>Competitors</Unseen>
             </span>
           }
-          room={storageGet(`${shapeKey()}:named`, "local") === "none" ? <TypicalShares /> : <UnnamedRoom />}
+          room={storageGet(`${aiShapeKey()}:named`, "local") === "none" ? <TypicalShares /> : <UnnamedRoom />}
           title={
             <div className="nl-card-title">
               <Unseen>Who gets named</Unseen>
             </div>
           }
         >
-          {storageGet(`${shapeKey()}:named`, "local") === "none" ? <UnnamedRoom /> : <TypicalShares />}
+          {storageGet(`${aiShapeKey()}:named`, "local") === "none" ? <UnnamedRoom /> : <TypicalShares />}
         </NamedSection>
       </div>
     </div>
@@ -444,7 +438,7 @@ export function AiVisibilityPage() {
   useEffect(() => {
     if (!data) return;
     const found = data.sites.length ? "sites" : "first";
-    storageSet(shapeKey(), data.plan.included ? found : "locked", "local");
+    storageSet(aiShapeKey(), data.plan.included ? found : "locked", "local");
   }, [data]);
   const engines = (data?.engines || []).filter((engine) => engine.on);
   const shownSite = data?.sites.find((row) => row.host === siteHost) || data?.sites[0];
@@ -458,8 +452,8 @@ export function AiVisibilityPage() {
   const named = (shownShares?.length || 0) > 1 && mentionTotal(shownShares) ? "shares" : "none";
   useEffect(() => {
     if (!checked) return;
-    storageSet(`${shapeKey()}:ask`, String(ask), "local");
-    storageSet(`${shapeKey()}:named`, named, "local");
+    storageSet(`${aiShapeKey()}:ask`, String(ask), "local");
+    storageSet(`${aiShapeKey()}:named`, named, "local");
   }, [checked, ask, named]);
   if (!data)
     return (
@@ -891,7 +885,7 @@ function SiteView({ data, site, sites, engines, view, staleAt, focusRequest, onS
   };
   const remembered = JSON.stringify(lede);
   useEffect(() => {
-    storageSet(`${shapeKey()}:lede`, remembered, "local");
+    storageSet(`${aiShapeKey()}:lede`, remembered, "local");
   }, [remembered]);
   const [focusField, setFocusField] = useState("");
   const open = (key, field = "") => {
