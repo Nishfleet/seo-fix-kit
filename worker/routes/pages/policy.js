@@ -110,6 +110,9 @@ const underSubheads = (newLook, parts) =>
     ? parts.map(([heading, text]) => `<h3>${heading}</h3>\n      <p>${text}</p>`).join("\n      ")
     : `<p>${parts.map(([, text]) => text).join(" ")}</p>`;
 
+/** @param {string} item a list item whose sentence after a nested list reads as its own paragraph */
+const closingParagraph = (item) => item.replace(/<\/ul>\s*([^<\s][^<]*)<\/li>$/, "</ul><p>$1</p></li>");
+
 /** @param {boolean} newLook */
 const privacyDataList = (newLook) => {
   if (!newLook)
@@ -126,7 +129,7 @@ const privacyDataList = (newLook) => {
     .map(
       (group) => `<h2 class="legal-subhead">${group.heading}</h2>
       <ul>
-        ${group.items.join("\n        ")}
+        ${group.items.map(closingParagraph).join("\n        ")}
       </ul>`
     )
     .join("\n      ");

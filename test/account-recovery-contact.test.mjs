@@ -809,3 +809,34 @@ test("a recovery request with an address left empty says both are needed", async
   assert.equal(refused.status, 400);
   assert.match(refused.text, /Enter both email addresses\./);
 });
+
+const postInNewLook = (env, form) =>
+  app.fetch(
+    new Request(`${ORIGIN}/account/recovery`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", cookie: "sfk_look=new" },
+      body: new URLSearchParams(form).toString()
+    }),
+    env,
+    { waitUntil() {}, passThroughOnException() {} }
+  );
+
+test("every answer to the recovery form is in the new look and is still never stored", async () => {
+  const { env } = world();
+  for (const contact of [CONTACT, "a@b"]) {
+    const answer = await postInNewLook(env, { account: OWNER, contact });
+    assert.match(await answer.text(), /<html data-look="new"[\s\S]*class="btn btn-primary btn-sm header-signup"/);
+    assert.equal(answer.headers.get("cache-control"), "no-store");
+  }
+});
+
+test("a rate-limited recovery request keeps both addresses and faults neither", async () => {
+  const { env } = world();
+  let last;
+  for (let ask = 0; ask < 11; ask += 1)
+    last = await call(env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: CONTACT } });
+  assert.equal(last.status, 429);
+  assert.match(last.text, new RegExp(`name="account"[^>]* value="${OWNER}"`));
+  assert.match(last.text, new RegExp(`name="contact"[^>]* value="${CONTACT}"`));
+  assert.doesNotMatch(last.text, /aria-invalid="true" aria-describedby/);
+});

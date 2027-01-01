@@ -531,7 +531,7 @@ export const CHANGELOG = [
       "Paid ads: audit your Google Ads and Microsoft Advertising accounts and approve pauses, budget moves and negatives.",
       "Passkeys, active sessions and sign out everywhere.",
       "The app and reports in 15 languages.",
-      "A public page for every audit check, a searchable help center and an API reference with JavaScript and Python SDKs.",
+      "A public page for every audit check, a searchable help centre and an API reference with JavaScript and Python SDKs.",
       "Alerts when Google clicks drop, a page turns noindex, or a domain or SSL certificate is about to expire, in email, Teams, Discord or Google Chat."
     ]
   },

@@ -156,12 +156,14 @@ const refusedAttrs = ({ name, value }, first) =>
     ? ""
     : ` aria-invalid="true" aria-describedby="recovery-error"${name === first ? " autofocus" : ""}`;
 
-/** @param {URL} url @param {string} [error] @param {{ account: string, contact: string }} [typed] the addresses a refused send carried */
-const askForm = (url, error = "", typed) => {
+/** @param {URL} url @param {string} [error] @param {{ account: string, contact: string }} [typed] the addresses a refused send carried @param {boolean} [atFault] whether those addresses are why it was refused */
+const askForm = (url, error = "", typed, atFault = true) => {
   const fields = typed ? Object.entries(typed).map(([name, value]) => ({ name, value })) : [];
   const first = fields.find(({ value }) => !cleanNewEmail(value))?.name || "";
   const attrs = (/** @type {"account" | "contact"} */ name) =>
-    typed ? ` value="${escapeHtml(typed[name])}"${refusedAttrs({ name, value: typed[name] }, first)}` : "";
+    typed
+      ? ` value="${escapeHtml(typed[name])}"${atFault ? refusedAttrs({ name, value: typed[name] }, first) : ""}`
+      : "";
   return `${error ? `<p role="alert" id="recovery-error" class="field-error">${escapeHtml(error)}</p>` : ""}<form method="post" action="/account/recovery" class="stacked-form">
   <label for="recovery-account">The account’s email</label>
   <input id="recovery-account" class="field" name="account" type="email" autocomplete="off" required${attrs("account")} />
@@ -189,6 +191,7 @@ async function askRecovery(request, env) {
   const url = new URL(request.url);
   const form = await request.formData().catch(() => null);
   const contact = String(form?.get("contact") || "").trim();
+  const account = String(form?.get("account") || "").trim();
   const hour = hourWindow(new Date());
   const quota = await checkQuotaSet(env, [
     {
@@ -199,8 +202,7 @@ async function askRecovery(request, env) {
       error: "Too many recovery requests from this network. Try again in an hour."
     }
   ]);
-  if (!quota.ok) return page(url, askPage(askForm(url, quota.error)), 429);
-  const account = String(form?.get("account") || "").trim();
+  if (!quota.ok) return page(url, askPage(askForm(url, quota.error, { account, contact }, false)), 429);
   const result = await askToRecover(env, {
     accountEmail: account,
     contactEmail: contact,
