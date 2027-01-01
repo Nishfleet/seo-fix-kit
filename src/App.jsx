@@ -153,8 +153,11 @@ function PageScroll() {
     return undefined;
   }, [pathname, listPage, navigationType, newLook]);
   useEffect(() => {
+    if (navigationType === "PUSH" && !window.history.state?.usr?.keepScroll) window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
+  useEffect(() => {
     if (navigationType === "PUSH" && !viewPlaces.current && !window.history.state?.usr?.keepScroll)
       window.scrollTo(0, 0);
-  }, [pathname, query, navigationType]);
+  }, [query, navigationType]);
   return null;
 }
