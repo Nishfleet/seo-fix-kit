@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { rememberEmptyList, rememberedEmptyList } from "../../../lib/report-shape.js";
 import StatusMessage from "../../../StatusMessage.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../../components/AppStates.jsx";
@@ -15,6 +15,7 @@ import { Link } from "../../../lib/router.jsx";
 import { enc, get, send, KEYS, plural } from "./helpers.js";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 import { handOnFocus } from "../../../lib/focus-revealed.js";
+import { useRemovalFocus } from "../../../lib/use-removal-focus.js";
 import { ReportMenu } from "../../report/ReportMenu.jsx";
 import { toast } from "../../../lib/toast.js";
 
@@ -244,6 +245,11 @@ export function ProposalsNew({ ghost = false }) {
     if (loaded) rememberEmptyList("proposals", !loaded.length);
   }, [loaded]);
   const rows = pending ? (wasEmpty ? [] : GHOST_PROPOSALS) : loaded || [];
+  const noRowLeft = useRef(null);
+  const removal = useRemovalFocus(
+    rows.map((row) => row.id),
+    noRowLeft
+  );
   if (!pending && proposals.isError) return <LoadError error={proposals.error} onRetry={() => proposals.refetch()} />;
   if (!rows.length) {
     const empty = (
@@ -286,7 +292,7 @@ export function ProposalsNew({ ghost = false }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr ref={handOnFocus} className="agency-nl-hoverrow" key={row.id}>
+            <tr className="agency-nl-hoverrow" key={row.id}>
               <td className="agency-nl-client">
                 <a className="agency-nl-link" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
                   {row.title}
@@ -311,7 +317,7 @@ export function ProposalsNew({ ghost = false }) {
                     className="agency-nl-more"
                     panelClassName="agency-nl-menu"
                     summary={
-                      <summary aria-label={`More for ${row.title}`}>
+                      <summary aria-label={`More for ${row.title}`} ref={removal.actionRef(row.id)}>
                         <Icon name="more" size={16} />
                       </summary>
                     }
@@ -322,7 +328,10 @@ export function ProposalsNew({ ghost = false }) {
                       confirmLabel="Withdraw proposal"
                       disabled={revoke.isPending}
                       label="Withdraw"
-                      onConfirm={() => revoke.mutate(row.id)}
+                      onConfirm={() => {
+                        removal.removing(row.id);
+                        revoke.mutate(row.id);
+                      }}
                     />
                   </ReportMenu>
                 </span>

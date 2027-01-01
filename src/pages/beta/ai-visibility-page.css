@@ -883,6 +883,18 @@
   white-space: nowrap;
 }
 
+/* Beside the sidebar a narrow window leaves the question little room: it wraps whole rather than being cut. */
+@media (min-width: 721px) and (max-width: 1099px) {
+  :root[data-look="new"] .aiv-nl-table .aiv-question {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  :root[data-look="new"] .aiv-nl-table .aiv-instead {
+    min-width: 0;
+  }
+}
+
 :root[data-look="new"] .aiv-nl-table .aiv-dot-col {
   min-width: 104px;
   text-align: center;
