@@ -1,6 +1,7 @@
 import { isAssetUrl } from "./backlinks.js";
 import { registrableDomain } from "./link-graph.js";
 import { csv } from "./text.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {{ label: string, weight: number, plural: string }} PageTypeInfo */
 /** @typedef {{ url: string, title?: string, topKeyword?: string, traffic?: number | null, value?: number | null, refDomains?: number | null, keywords?: number | null, topKeywordVolume?: number | null, position?: number | null, lastmod?: string }} CompetitorCsvPage */
@@ -632,13 +633,13 @@ function gapReason(gap, hasTraffic) {
       : `${gap.competitors[0]} has this page`;
   const traffic =
     hasTraffic && gap.traffic
-      ? `; it brings them about ${Math.round(gap.traffic).toLocaleString("en-US")} visits a month`
+      ? `; it brings them about ${Math.round(gap.traffic).toLocaleString("en-US")} ${forCount(Math.round(gap.traffic), "visit", "visits")} a month`
       : "";
   const links =
     gap.refDomains === 0
       ? " with no referring domains, so it needs content, not links"
       : gap.refDomains
-        ? ` with ${gap.refDomains} referring domains`
+        ? ` with ${gap.refDomains} referring ${forCount(gap.refDomains, "domain", "domains")}`
         : "";
   const pattern = gap.programmatic ? `. It is part of their ${PAGE_TYPES[gap.type].label.toLowerCase()} pattern` : "";
   const partial = gap.status === "partial" ? `. You touch this topic on ${gap.ownUrl} but do not target it` : "";

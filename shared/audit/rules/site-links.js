@@ -4,6 +4,7 @@ import { isPrivateSignInPage } from "../../nav-rules.js";
 import { safeOrigin } from "../../url.js";
 import { DOCS, RESOURCE_LIMITS } from "../limits.js";
 import { crawlKey, formatResourceUrl, isBrokenResource, isSameSiteOrigin, resourceErrorText } from "../page-helpers.js";
+import { forCount } from "../../for-count.js";
 
 const EXTERNAL_UNREACHABLE_MIN = 5;
 
@@ -229,7 +230,7 @@ export function siteLinkFindings(
         .slice(0, 5)
         .map(
           ({ check, pages: count, region }) =>
-            `${formatResourceUrl(check.url)} returned ${check.status || resourceErrorText(check.error)} on ${count} pages${region ? ` (in the ${region})` : ""}`
+            `${formatResourceUrl(check.url)} returned ${check.status || resourceErrorText(check.error)} on ${count} ${forCount(count, "page", "pages")}${region ? ` (in the ${region})` : ""}`
         )
         .join("; "),
       fix: "Fix the link once in the shared menu, footer or sidebar template: point it at a page that loads, add a redirect, or remove it.",

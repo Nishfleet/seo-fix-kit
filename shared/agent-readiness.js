@@ -1,5 +1,6 @@
 import { servedByCloudflare } from "./cloudflare-insights.js";
 import { collectAgentTools } from "./agent-tool-quality.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AgentToolFacts} AgentToolFacts */
@@ -685,7 +686,7 @@ export function addAgentReadinessRepairs(check = {}, add) {
       severity: "warning",
       title: "AI Answer Readiness: pages are too heavy for AI agents to read whole",
       affectedPages: check.heavyPages.map((row) => ({ url: row.url, label: row.label })),
-      proof: `${plural(check.heavyPages.length, "page")} send more than ${HEAVY_PAGE_TOKENS.toLocaleString("en-US")} tokens of HTML, led by ${lead.label} at about ${lead.htmlTokens.toLocaleString("en-US")} tokens; its text alone is about ${lead.markdownTokens.toLocaleString("en-US")}.`,
+      proof: `${plural(check.heavyPages.length, "page")} ${forCount(check.heavyPages.length, "sends", "send")} more than ${HEAVY_PAGE_TOKENS.toLocaleString("en-US")} tokens of HTML, led by ${lead.label} at about ${lead.htmlTokens.toLocaleString("en-US")} ${forCount(lead.htmlTokens, "token", "tokens")}; its text alone is about ${lead.markdownTokens.toLocaleString("en-US")}.`,
       why: "ChatGPT, Claude and Perplexity fetch tools cut long pages off or skip them. Inline scripts, huge JSON blobs and repeated menus push the real text past the cut.",
       fix: "Move large inline JSON and scripts into files, trim repeated menus and hidden markup, and serve Markdown to agents that ask for it.",
       acceptance: `Rerun the audit. Every page sends under ${HEAVY_PAGE_TOKENS.toLocaleString("en-US")} tokens of HTML, or serves Markdown on request.`,
@@ -702,7 +703,7 @@ export function addAgentReadinessRepairs(check = {}, add) {
       severity: "notice",
       title: "AI Answer Readiness: AI agents can't ask for Markdown",
       affectedPages: [{ url: markdown.url || "", label: "home" }],
-      proof: `A request for the homepage with "Accept: text/markdown" got ${markdown.contentType || "no content type"} (status ${markdown.status ?? "none"}).${markdown.alternateUrl ? ` The page's Markdown link, ${markdown.alternateUrl}, didn't return Markdown either (status ${markdown.alternateStatus ?? "none"}).` : ""}${sample ? ` As Markdown the page would be about ${sample.markdownTokens.toLocaleString("en-US")} tokens instead of ${sample.htmlTokens.toLocaleString("en-US")}.` : ""} Across checked pages that is ${check.tokenSavingsPercent}% fewer tokens.`,
+      proof: `A request for the homepage with "Accept: text/markdown" got ${markdown.contentType || "no content type"} (status ${markdown.status ?? "none"}).${markdown.alternateUrl ? ` The page's Markdown link, ${markdown.alternateUrl}, didn't return Markdown either (status ${markdown.alternateStatus ?? "none"}).` : ""}${sample ? ` As Markdown the page would be about ${sample.markdownTokens.toLocaleString("en-US")} ${forCount(sample.markdownTokens, "token", "tokens")} instead of ${sample.htmlTokens.toLocaleString("en-US")}.` : ""} Across checked pages that is ${check.tokenSavingsPercent}% fewer tokens.`,
       why: "AI agents increasingly ask for Markdown, which carries the same text in a fraction of the tokens, so more of your page fits in their answer. Cloudflare found about 4% of sites serve it.",
       fix: 'Turn on Markdown for Agents in Cloudflare (AI Crawl Control), or use the edge Worker in this report, which answers Accept: text/markdown with your page as Markdown and adds Vary: Accept. Or publish a Markdown copy at its own address and link it from the page with <link rel="alternate" type="text/markdown" href="...">. Keep the Markdown the same content as the page.',
       snippet: `curl -sI -H 'Accept: text/markdown' ${markdown.url || check.homeUrl || "/"} | grep -i -E 'content-type|vary'`,
@@ -802,7 +803,7 @@ export function addAgentReadinessRepairs(check = {}, add) {
       severity: "warning",
       title: "AI Answer Readiness: WebMCP tools use the old navigator.modelContext API",
       affectedPages: check.navigatorOnly,
-      proof: `${plural(check.navigatorOnly.length, "page")} register WebMCP tools on navigator.modelContext and never on document.modelContext.`,
+      proof: `${plural(check.navigatorOnly.length, "page")} ${forCount(check.navigatorOnly.length, "registers", "register")} WebMCP tools on navigator.modelContext and never on document.modelContext.`,
       why: "Chrome removed navigator.modelContext in favour of document.modelContext, so tools registered the old way no longer exist for browser agents.",
       fix: "Call document.modelContext.registerTool(...) instead of navigator.modelContext.registerTool(...). If you must support older builds, feature-detect both.",
       snippet:

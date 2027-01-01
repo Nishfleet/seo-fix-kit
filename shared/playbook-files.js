@@ -2,6 +2,7 @@ import { hasLocalData, localPlanMarkdown } from "./local-plan.js";
 import { issuePatternKey } from "./fix-patterns.js";
 import { pageVideoSources } from "./video-sources.js";
 import { preambleOpener, staleTitleYear, vagueHeadings } from "./page-content-rules.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").RenderedPageFacts} RenderedPageFacts */
@@ -208,7 +209,7 @@ export function moneyPage(report = {}) {
   if (striking) {
     return {
       url: striking.pageUrl,
-      reason: `It ranks around position ${striking.position.toFixed(1)} for "${striking.query}" with ${striking.impressions} impressions, so page 2 is one push from page 1.`
+      reason: `It ranks around position ${striking.position.toFixed(1)} for "${striking.query}" with ${striking.impressions} ${forCount(striking.impressions, "impression", "impressions")}, so page 2 is one push from page 1.`
     };
   }
   const pages = playbookPages(report);
@@ -321,7 +322,7 @@ function brandVoiceProfile(report, pages, spec) {
     "## How the site writes",
     "",
     `- It ${who}.`,
-    `- Sentences average ${voice.sentenceWords} words.`,
+    `- Sentences average ${voice.sentenceWords} ${forCount(voice.sentenceWords, "word", "words")}.`,
     `- ${voice.contractions ? "It uses contractions" : "It avoids contractions"}.`,
     `- ${voice.exclamations ? "It uses exclamation marks sometimes" : "It doesn't use exclamation marks"}.`,
     `- Words it keeps using: ${voice.words.join(", ")}.`,
@@ -331,7 +332,7 @@ function brandVoiceProfile(report, pages, spec) {
     ...voice.samples.map((sample) => `> ${clean(sample, 200)}`).flatMap((line) => [line, ""]),
     "## Rules",
     "",
-    `- Keep sentences near ${voice.sentenceWords} words.`,
+    `- Keep sentences near ${voice.sentenceWords} ${forCount(voice.sentenceWords, "word", "words")}.`,
     `- Speak to ${voice.you >= voice.we ? "the reader" : "what you do"} the same way the lines above do.`,
     `- Never invent a claim the site doesn't make: ${NEEDS("proof or number")} instead.`,
     ""
@@ -780,7 +781,9 @@ function oneTopicPlan(report, pages, spec) {
       ""
     );
     for (const row of fixFirst)
-      lines.push(`- [ ] "${row.query}": position ${row.position.toFixed(1)}, ${row.impressions} impressions`);
+      lines.push(
+        `- [ ] "${row.query}": position ${row.position.toFixed(1)}, ${row.impressions} ${forCount(row.impressions, "impression", "impressions")}`
+      );
   } else lines.push("- None of this page's searches sit at 8 to 30. Start with the pages around it.");
   lines.push("");
   const pickWords = new Set(pick.queries.flatMap((row) => topicWords(row.query)));
@@ -1093,7 +1096,7 @@ function syndication(report, pages, spec) {
   lines.push(
     `## Page to syndicate: ${pick.url}`,
     "",
-    `"${pick.title || pick.h1}", ${pick.wordCount} words. Sections: ${pick.headings.slice(0, 6).join("; ") || "none found"}.`,
+    `"${pick.title || pick.h1}", ${pick.wordCount} ${forCount(pick.wordCount, "word", "words")}. Sections: ${pick.headings.slice(0, 6).join("; ") || "none found"}.`,
     ""
   );
   lines.push(
@@ -1226,7 +1229,10 @@ export function refreshGaps(page, year) {
   if (page.headings.length && !page.headings.some((text) => QUESTION_HEADING.test(text)))
     gaps.push("No H2 is phrased as a question buyers ask");
   if (page.wordCount >= 600 && !page.tableCount) gaps.push("No HTML table to compare options, prices or steps");
-  if (page.title && page.title.length > 60) gaps.push(`Title is ${page.title.length} characters, so Google cuts it`);
+  if (page.title && page.title.length > 60)
+    gaps.push(
+      `Title is ${page.title.length} ${forCount(page.title.length, "character", "characters")}, so Google cuts it`
+    );
   return gaps;
 }
 
@@ -1275,14 +1281,21 @@ function postRefresh(report, pages, spec) {
   );
   candidates.forEach(({ page, rows, gaps }, index) => {
     lines.push(`## ${index + 1}. ${page.path}`, "");
-    lines.push(`- Title: ${page.title || NEEDS("title")} (${page.title.length} characters)`);
+    lines.push(
+      `- Title: ${page.title || NEEDS("title")} (${page.title.length} ${forCount(page.title.length, "character", "characters")})`
+    );
     lines.push(`- H1: ${page.h1 || NEEDS("H1")}`);
-    lines.push(`- Length: ${page.wordCount} words, ${page.headings.length} H2s, ${page.tableCount} tables`);
+    lines.push(
+      `- Length: ${page.wordCount} ${forCount(page.wordCount, "word", "words")}, ${page.headings.length} ${forCount(page.headings.length, "H2", "H2s")}, ${page.tableCount} ${forCount(page.tableCount, "table", "tables")}`
+    );
     if (stale.has(page.url)) lines.push(`- Last dated: ${stale.get(page.url) || "over two years ago"}`);
     if (rows.length) {
       lines.push(
         `- Searches it already shows for: ${rows
-          .map((row) => `"${row.query}" (position ${row.position.toFixed(1)}, ${row.impressions} impressions)`)
+          .map(
+            (row) =>
+              `"${row.query}" (position ${row.position.toFixed(1)}, ${row.impressions} ${forCount(row.impressions, "impression", "impressions")})`
+          )
           .join("; ")}`
       );
     } else {

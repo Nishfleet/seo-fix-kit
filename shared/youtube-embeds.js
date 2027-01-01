@@ -6,6 +6,8 @@
 /** @typedef {Awaited<ReturnType<typeof checkYouTubeVideos>>} YouTubeCheck */
 /** @typedef {ReturnType<typeof youtubeEmbedSummary>} YouTubeEmbedSummary */
 
+import { forCount } from "./for-count.js";
+
 export const YOUTUBE_EMBED_LIMIT = 50;
 const EMBED_ID = /(?:youtube(?:-nocookie)?\.com\/(?:embed|shorts|v)\/|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/;
 const TIMEOUT_MS = 6_000;
@@ -165,7 +167,7 @@ export function youtubeEmbedFindings(summary) {
       severity: "notice",
       title: "Some YouTube embeds couldn’t be checked",
       why: "YouTube didn’t answer in time, so these videos may or may not play.",
-      evidence: `${summary.unknown} of ${summary.checked} embedded videos are unknown: ${summary.videos
+      evidence: `${summary.unknown} of ${summary.checked} embedded ${forCount(summary.checked, "video", "videos")} ${forCount(summary.unknown, "is", "are")} unknown: ${summary.videos
         .filter((video) => video.status === "unknown")
         .slice(0, 5)
         .map((video) => video.id)

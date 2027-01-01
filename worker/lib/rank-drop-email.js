@@ -4,6 +4,7 @@ import { emailButton } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { emailSender } from "./email.js";
 import { deliverAlertEmail } from "./alert-delivery.js";
+import { forCount } from "../../shared/for-count.js";
 
 /** @typedef {import("../../shared/serp-insights.js").RankDrop} RankDrop */
 /** @typedef {Partial<ReturnType<typeof import("../../shared/serp-insights.js").rankMoves>>} RankMoves */
@@ -65,7 +66,8 @@ function subjectFor({ drops, lines, engine, site, moves }) {
     if (lines.pages.length)
       return `"${/** @type {Required<RankMoves>} lines.pages has a line, so moves.pageChanged has a row */ (moves).pageChanged[0].keyword}" now ranks a different page on ${engine} for ${site}`;
   }
-  if (!lines.down.length && !lines.pages.length) return `${lines.up.length} keywords moved up on ${engine} for ${site}`;
+  if (!lines.down.length && !lines.pages.length)
+    return `${lines.up.length} ${forCount(lines.up.length, "keyword", "keywords")} moved up on ${engine} for ${site}`;
   return `${total} keyword changes on ${engine} for ${site}`;
 }
 

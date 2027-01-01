@@ -2,6 +2,7 @@ import { buildFactBenchmark, factSentences, scoreFacts } from "./fact-coverage.j
 import { stripRawTextBlocks } from "./html.js";
 import { inclusiveLanguage } from "./inclusive-language.js";
 import { STOPWORDS } from "./stopwords.js";
+import { forCount } from "./for-count.js";
 
 export const CONTENT_SCORE_MAX_COMPETITORS = 5;
 /** @param {unknown} text */
@@ -221,7 +222,9 @@ export function scoreAgainstBenchmark(benchmark, page) {
   /** @type {string[]} */
   const actions = [];
   if (page.wordCount < targetWords * 0.8)
-    actions.push(`Grow the page from ${page.wordCount} to about ${targetWords} words, covering the topics below.`);
+    actions.push(
+      `Grow the page from ${page.wordCount} to about ${targetWords} ${forCount(targetWords, "word", "words")}, covering the topics below.`
+    );
   const askedFor = missing.filter((entry) => entry.yoursOnly);
   const shared = missing.filter((entry) => !entry.yoursOnly);
   if (askedFor.length)
@@ -244,7 +247,7 @@ export function scoreAgainstBenchmark(benchmark, page) {
   if (headingGaps.length)
     actions.push(
       headingGaps[0].competitors
-        ? `Add sections like "${headingGaps[0].heading}", which ${headingGaps[0].competitors} competing pages have.`
+        ? `Add sections like "${headingGaps[0].heading}", which ${headingGaps[0].competitors} competing ${forCount(headingGaps[0].competitors, "page has", "pages have")}.`
         : `Add the "${headingGaps[0].heading}" section the brief asks for.`
     );
   if (

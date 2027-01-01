@@ -1,3 +1,5 @@
+import { forCount } from "./for-count.js";
+
 export const CONNECTION_LABELS = Object.freeze({
   google: "Google (Search Console, Analytics, Business Profile)",
   bing: "Bing Webmaster Tools"
@@ -261,8 +263,11 @@ export function answerCoverage({
     rule.stale !== false && freshAsOf ? Math.floor((now - Date.parse(`${freshAsOf}T23:59:59Z`)) / 86_400_000) : 0;
   const parts = [`Sources: ${rule.sources.join(", ")}.`];
   if (dateRange) parts.push(`Dates ${dateRange.from} to ${dateRange.to}.`);
-  if (staleDays > 7) parts.push(`Newest data is ${staleDays} days old.`);
-  if (rows?.capped) parts.push(`${rows.returned} rows, the most this answer returns; more may exist.`);
+  if (staleDays > 7) parts.push(`Newest data is ${staleDays} ${forCount(staleDays, "day", "days")} old.`);
+  if (rows?.capped)
+    parts.push(
+      `${rows.returned} ${forCount(rows.returned, "row", "rows")}, the most this answer returns; more may exist.`
+    );
   if (sampled) parts.push("This answer is a sample or was cut short.");
   for (const row of missing)
     parts.push(

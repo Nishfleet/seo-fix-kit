@@ -25,6 +25,7 @@ import { body, email, number, parseJsonBody, text, z } from "../lib/validation.j
 import { auditUrl } from "./audits.js";
 import { friendlyCheckError, publicCheckQuotaChecks, validatePublicCheckUrl } from "./public-check.js";
 import { deliverAlertEmail } from "../lib/alert-delivery.js";
+import { forCount } from "../../shared/for-count.js";
 
 /** @typedef {Awaited<ReturnType<typeof auditUrl>> & { url?: string, score?: number, summary?: { critical?: number, warnings?: number, notices?: number }, repairPlan?: import("../../shared/audit/types").RepairPlanItem[] }} WidgetReport */
 
@@ -189,12 +190,12 @@ export function buildWidgetLeadEmail(
   return {
     subject: `New lead: ${host} scored ${lead.score}/100`,
     preheader: `${lead.email} just checked ${host} with your audit widget.`,
-    text: `${lead.email} just checked ${lead.url} with your audit widget.\n\nScore: ${lead.score}/100, ${lead.problems} problems.\n${list}\n\nReply to them at ${lead.email}. All your leads: ${origin}/beta/developers/widget`,
+    text: `${lead.email} just checked ${lead.url} with your audit widget.\n\nScore: ${lead.score}/100, ${lead.problems} ${forCount(lead.problems, "problem", "problems")}.\n${list}\n\nReply to them at ${lead.email}. All your leads: ${origin}/beta/developers/widget`,
     html: [
       emailEyebrow("New lead"),
       emailHeading(`${host} scored ${lead.score}/100`),
       emailText(
-        `<strong style="font-weight:600">${escapeHtml(lead.email)}</strong> just checked ${emailLink(lead.url, host)} with your audit widget. It has ${escapeHtml(String(lead.problems))} problems.`,
+        `<strong style="font-weight:600">${escapeHtml(lead.email)}</strong> just checked ${emailLink(lead.url, host)} with your audit widget. It has ${escapeHtml(String(lead.problems))} ${forCount(lead.problems, "problem", "problems")}.`,
         { html: true }
       ),
       problems.length

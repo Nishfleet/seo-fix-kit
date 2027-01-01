@@ -1,5 +1,6 @@
 import { cleanText } from "./text.js";
 import { rateChange } from "./rate-range.js";
+import { forCount } from "./for-count.js";
 
 export const DEPTH_LIMITS = Object.freeze({
   personas: 3,
@@ -1675,7 +1676,11 @@ export function promptIdeas({
   for (const question of peopleAlsoAsk) add(question.text || question, "people_also_ask", question.keyword || "");
   for (const row of [...searchQueries].sort((a, b) => Number(b.impressions || 0) - Number(a.impressions || 0))) {
     if (QUESTION.test(row.query || ""))
-      add(row.query, "search", row.impressions ? `${row.impressions} impressions` : "");
+      add(
+        row.query,
+        "search",
+        row.impressions ? `${row.impressions} ${forCount(row.impressions, "impression", "impressions")}` : ""
+      );
   }
   for (const row of fanOut) add(row.query || row, "fan_out", row.seed || "");
   for (const thread of forumThreads) {

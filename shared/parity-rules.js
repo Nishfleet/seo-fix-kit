@@ -1,5 +1,6 @@
 import { hasNoindex } from "./robots-directives.js";
 import { pathAndQueryOrRoot as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AddressedPage} AddressedPage */
 /** @typedef {import("./audit/types").StaticPageFacts} StaticPageFacts */
@@ -29,10 +30,10 @@ export function parityDifferences(desktop = {}, mobile = {}) {
   const gaps = [];
   const words = [desktop.wordCount || 0, mobile.wordCount || 0];
   if (words[0] >= 100 && words[1] < words[0] * 0.7)
-    gaps.push(`mobile has ${words[1]} words against ${words[0]} on desktop`);
+    gaps.push(`mobile has ${words[1]} ${forCount(words[1], "word", "words")} against ${words[0]} on desktop`);
   const links = [desktop.internalLinks?.length || 0, mobile.internalLinks?.length || 0];
   if (links[0] >= 10 && links[1] < links[0] * 0.7)
-    gaps.push(`mobile has ${links[1]} internal links against ${links[0]} on desktop`);
+    gaps.push(`mobile has ${links[1]} internal ${forCount(links[1], "link", "links")} against ${links[0]} on desktop`);
   if ((desktop.title || "") !== (mobile.title || "")) gaps.push("the titles differ");
   if ((desktop.canonical || "") !== (mobile.canonical || "")) gaps.push("the canonical tags differ");
   if (hasNoindex(mobile.robots) && !hasNoindex(desktop.robots)) gaps.push("mobile is noindexed and desktop isn't");

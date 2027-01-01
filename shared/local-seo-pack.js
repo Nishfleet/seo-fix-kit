@@ -1,6 +1,7 @@
 import { CITATION_DIRECTORIES } from "./citation-directories.js";
 import { registrableDomain } from "./link-graph.js";
 import { normalizeName } from "./local-rank-grid.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
 /** @typedef {ReturnType<typeof import("./local-rank-grid.js").rivalProfiles>[number]} RivalProfile */
@@ -126,7 +127,7 @@ function listingFindings(pack, host) {
     findings.push({
       type: "issue",
       severity: "warning",
-      title: `${plural(differs.length, "directory listing")} show a different phone number`,
+      title: `${plural(differs.length, "directory listing")} ${forCount(differs.length, "shows", "show")} a different phone number`,
       why: "Different phone numbers across directories make Google less sure the listings are the same business, which weakens all of them.",
       evidence: differs.map((row) => `${row.name}: ${row.url}`).join("; "),
       fix: `Update each listing to ${pack.phone}, the number on your site.`,
@@ -159,8 +160,8 @@ function listingFindings(pack, host) {
       severity: "warning",
       title: `The businesses that take the map pack have more Google reviews than you (${reviews.yours} vs ${reviews.leaderMost})`,
       why: "Review count and rating are among the strongest signals for the local map pack, and they are what people compare before they call.",
-      evidence: `You have ${plural(reviews.yours, "review")}${reviews.yourRating ? ` (${reviews.yourRating} stars)` : ""}. The businesses that take the top 3 most often around you: ${leaders}.`,
-      fix: `Aim for ${reviews.target} reviews: ask every happy customer for a review right after the job with a direct link, reply to every review, and never offer anything in return for one.`,
+      evidence: `You have ${plural(reviews.yours, "review")}${reviews.yourRating ? ` (${reviews.yourRating} ${forCount(reviews.yourRating, "star", "stars")})` : ""}. The businesses that take the top 3 most often around you: ${leaders}.`,
+      fix: `Aim for ${reviews.target} ${forCount(reviews.target, "review", "reviews")}: ask every happy customer for a review right after the job with a direct link, reply to every review, and never offer anything in return for one.`,
       acceptance: `Your listing has ${reviews.target} or more Google reviews.`,
       source: "https://support.google.com/business/answer/3474122",
       workType: "listing",
@@ -187,7 +188,7 @@ function listingFindings(pack, host) {
       severity: "notice",
       title: `The local leaders use the category "${profile.leaderCategory.category}"`,
       why: "Your primary category is one of the biggest factors in which searches your listing shows for.",
-      evidence: `Your listing's category is "${profile.category}". ${plural(profile.leaderCategory.count, "of the businesses")} that take the top 3 around you use "${profile.leaderCategory.category}".`,
+      evidence: `Your listing's category is "${profile.category}". ${profile.leaderCategory.count} of the businesses that take the top 3 around you ${forCount(profile.leaderCategory.count, "uses", "use")} "${profile.leaderCategory.category}".`,
       fix: `If it describes your main service, make "${profile.leaderCategory.category}" your primary category in the report's Business Profile editor (Primary category keeps "${profile.category}" as an additional one). If it's only a side service, add it under Additional categories instead.`,
       acceptance: "Your primary category matches your main service.",
       source: "https://support.google.com/business/answer/7249669",

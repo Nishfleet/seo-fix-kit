@@ -1,6 +1,7 @@
 import { validateOp } from "./fix-apply/ops.js";
 import { planTemplateEdits } from "./fix-apply/repo-templates.js";
 import { buildFixKitFiles, groupedFixes } from "./fix-kit-files.js";
+import { forCount } from "./for-count.js";
 
 /** @import { TemplateChange, TemplateSkip } from "./fix-apply/platform-types.js" */
 /** @typedef {import("./fix-apply/ops.js").FixOpInput} FixOpInput */
@@ -224,7 +225,7 @@ export function planFixPullRequest(report, repo) {
     keptInKit,
     title,
     body,
-    commitMessage: `Add SEO Fix Kit fixes for ${host}\n\n${groups.length} problems from the audit of ${mdText(report.url || report.origin)}.${editedLine}`
+    commitMessage: `Add SEO Fix Kit fixes for ${host}\n\n${groups.length} ${forCount(groups.length, "problem", "problems")} from the audit of ${mdText(report.url || report.origin)}.${editedLine}`
   };
 }
 
@@ -290,7 +291,9 @@ function pullRequestBody({ report, groups, live, edited, templateSkipped, keptIn
   lines.push("", "### Fix checklist", "");
   groups.slice(0, MAX_LISTED_FIXES).forEach((group) => {
     const pages = group.pages.length ? ` · ${group.pages.length} ${group.pages.length === 1 ? "page" : "pages"}` : "";
-    const gain = group.scoreGain ? ` · about +${Number(group.scoreGain)} points` : "";
+    const gain = group.scoreGain
+      ? ` · about +${Number(group.scoreGain)} ${forCount(group.scoreGain, "point", "points")}`
+      : "";
     lines.push(`- [ ] **${severity[String(group.severity)] || "Notice"}**: ${mdText(group.title)}${pages}${gain}`);
   });
   if (groups.length > MAX_LISTED_FIXES) {

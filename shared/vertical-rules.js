@@ -2,6 +2,7 @@ import { isAffiliateLink } from "./technical-rules.js";
 import { imageDimensions } from "./image-size.js";
 import { cleanText } from "./text.js";
 import { shortPath as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -896,7 +897,7 @@ function newsChecks({ rows, inventoryUrls, sitemaps, home, now, kinds }) {
       incomplete.length &&
         `${plural(incomplete.length, "entry", "entries")} missing news:name, news:language or news:title`,
       big.length &&
-        `${listed(big.map((sitemap) => `${pathOf(sitemap.url)} (${sitemap.newsCount} URLs)`))} over the 1,000 URL limit`,
+        `${listed(big.map((sitemap) => `${pathOf(sitemap.url)} (${sitemap.newsCount} ${forCount(sitemap.newsCount, "URL", "URLs")})`))} over the 1,000 URL limit`,
       nameSet.length > 1 && `more than one publication name (${listed(nameSet)})`
     ].filter(Boolean);
     if (problems.length)
@@ -919,7 +920,7 @@ function newsChecks({ rows, inventoryUrls, sitemaps, home, now, kinds }) {
         "notice",
         "No Google News sitemap",
         "A news sitemap helps Google find new stories within minutes instead of hours, which matters most for Top Stories.",
-        `${plural(rows.filter((row) => row.facts.articles.some((article) => NEWS.test(article.type))).length, "page")} use NewsArticle markup, but no sitemap has news:news entries.`,
+        `${plural(rows.filter((row) => row.facts.articles.some((article) => NEWS.test(article.type))).length, "page")} ${forCount(rows.filter((row) => row.facts.articles.some((article) => NEWS.test(article.type))).length, "uses", "use")} NewsArticle markup, but no sitemap has news:news entries.`,
         "Add a separate news sitemap that lists articles from the last 2 days with news:publication, news:publication_date and news:title, and list it in robots.txt.",
         { source: SOURCES.newsSitemap, workType: "technical", effort: "1-3 hours" }
       )
@@ -974,7 +975,7 @@ function newsChecks({ rows, inventoryUrls, sitemaps, home, now, kinds }) {
           "notice",
           "No new articles in over a month",
           "Google News and Top Stories favour publishers that post regularly. A long gap makes Google crawl the site less often, so new stories are picked up later.",
-          `The newest article date found is ${new Date(newest).toISOString().slice(0, 10)}, ${Math.round((now - newest) / DAY)} days ago.`,
+          `The newest article date found is ${new Date(newest).toISOString().slice(0, 10)}, ${Math.round((now - newest) / DAY)} ${forCount(Math.round((now - newest) / DAY), "day", "days")} ago.`,
           "Publish on a steady schedule, or check that your newest articles are linked from the homepage and listed in the sitemap.",
           { source: SOURCES.publisherCenter, confidence: "needs-review", workType: "content", effort: "Ongoing" }
         )
@@ -1197,7 +1198,7 @@ function jobChecks({ rows, now }) {
         "warning",
         "Job markup on job list pages",
         "Google only accepts JobPosting markup on the page for one job. Markup on search or list pages breaks the job posting rules and can lead to a manual action.",
-        `${listed(lists.map((row) => `${row.label} (${row.facts.counts.jobs} jobs)`))}.`,
+        `${listed(lists.map((row) => `${row.label} (${row.facts.counts.jobs} ${forCount(row.facts.counts.jobs, "job", "jobs")})`))}.`,
         "Remove JobPosting from list and search pages and keep one JobPosting on each job's own page.",
         { source: SOURCES.jobPolicy }
       )
@@ -1343,7 +1344,7 @@ function eventChecks({ rows, now }) {
         "notice",
         "Several events share one page",
         "Google works best with one event per page. Event list pages should link to each event's own page, which carries the Event markup.",
-        `${listed(multi.map((row) => `${row.label} (${row.facts.counts.events} events)`))}.`,
+        `${listed(multi.map((row) => `${row.label} (${row.facts.counts.events} ${forCount(row.facts.counts.events, "event", "events")})`))}.`,
         "Give each event its own URL with its own Event markup, and keep the list page as a plain list or an ItemList of links.",
         { source: SOURCES.event, confidence: "needs-review", effort: "1-3 hours" }
       )
@@ -1364,7 +1365,7 @@ function recipeChecks({ rows }) {
         "warning",
         "Full recipe markup on collection pages",
         "Google wants full Recipe markup only on the page for one dish. Round-ups should use an ItemList of links to each recipe page, which can earn the recipe carousel.",
-        `${listed(collections.map((row) => `${row.label} (${row.facts.counts.recipes} recipes)`))}.`,
+        `${listed(collections.map((row) => `${row.label} (${row.facts.counts.recipes} ${forCount(row.facts.counts.recipes, "recipe", "recipes")})`))}.`,
         "Keep Recipe markup on single recipe pages. On round-ups, use an ItemList whose ListItems point at each recipe URL.",
         { source: SOURCES.recipe }
       )
@@ -1414,7 +1415,7 @@ function recipeChecks({ rows }) {
         "warning",
         "Recipe reviews look made up",
         "Google removes review stars, and can take manual action, when reviews have placeholder names, the same author on every review or copied text.",
-        `${listed(fakes.map((row) => row.label))} have reviews by names like "Admin" or "Anonymous", one author for every review, or repeated review text.`,
+        `${listed(fakes.map((row) => row.label))} ${forCount(fakes.length, "has", "have")} reviews by names like "Admin" or "Anonymous", one author for every review, or repeated review text.`,
         "Only mark up real reader reviews with the reader's name. Remove made-up or copied reviews.",
         {
           source: "https://developers.google.com/search/docs/appearance/structured-data/review-snippet",
@@ -1452,7 +1453,7 @@ function videoChecks({ rows, now }) {
         "notice",
         "Video isn't the main content of the page",
         'Google only shows video results for watch pages, where the video is the main thing on the page. In Search Console these show as "Video isn\'t on a watch page".',
-        `${listed(notMain.map((row) => `${row.label} (${row.words} words)`))} are long articles with a video in them.`,
+        `${listed(notMain.map((row) => `${row.label} (${row.words} ${forCount(row.words, "word", "words")})`))} ${forCount(notMain.length, "is a long article", "are long articles")} with a video in ${forCount(notMain.length, "it", "them")}.`,
         "Give important videos their own page with the player above the fold and a short description, and link to it from the article.",
         { source: SOURCES.videoIndexing, confidence: "needs-review", workType: "content", effort: "1-3 hours" }
       )
@@ -1601,7 +1602,7 @@ function restaurantChecks({ rows }) {
         `${listed(
           broken.map(({ row, menu }) =>
             menu.items
-              ? `${row.label} (${menu.unnamed} of ${menu.items} items have no name)`
+              ? `${row.label} (${menu.unnamed} of ${menu.items} ${forCount(menu.items, "item", "items")} ${forCount(menu.unnamed, "has", "have")} no name)`
               : `${row.label} (no MenuItem)`
           )
         )}.`,
@@ -1618,7 +1619,7 @@ function restaurantChecks({ rows }) {
         "notice",
         "Menu items have no prices",
         "Prices in your menu markup let search and AI answers say what a dish costs, which is one of the first things people ask.",
-        `${listed(unpriced.map(({ row, menu }) => `${row.label} (${menu.unpriced} of ${Math.min(menu.items, MENU_ITEMS_CHECKED)} items)`))}.`,
+        `${listed(unpriced.map(({ row, menu }) => `${row.label} (${menu.unpriced} of ${Math.min(menu.items, MENU_ITEMS_CHECKED)} ${forCount(Math.min(menu.items, MENU_ITEMS_CHECKED), "item", "items")})`))}.`,
         "Add offers with price and priceCurrency to each MenuItem.",
         { source: SOURCES.menu, workType: "content", effort: "30-60 min" }
       )
@@ -1707,7 +1708,7 @@ function ymylChecks({ rows, now }) {
         "warning",
         'Rates are shown without an "as of" date',
         "Interest rates and APRs change often. Without a date readers and Google can't tell if the numbers are current, and regulators expect rates to be dated.",
-        `${listed(rates.map((row) => row.label))} show rates with no "as of" date.`,
+        `${listed(rates.map((row) => row.label))} ${forCount(rates.length, "shows", "show")} rates with no "as of" date.`,
         'Add "Rates as of 5 December 2026" next to every rate table, and update it whenever the rates change.',
         { source: SOURCES.eeat, confidence: "needs-review", workType: "content", effort: "15-30 min" }
       )
@@ -1776,7 +1777,7 @@ function imageChecks({ rows, imageProbes }) {
         "notice",
         "Licensable image markup is incomplete",
         "Google Images shows a Licensable badge and a link to buy a licence when an image has license and acquireLicensePage. Creator, credit and copyright tell people who to credit.",
-        `${listed([...new Set(incomplete.map((image) => image.label))])} have images missing ${[...new Set(incomplete.flatMap((image) => [!image.license && "license", !image.acquire && "acquireLicensePage", !image.creator && "creator", !image.credit && "creditText", !image.copyright && "copyrightNotice"].filter(Boolean)))].join(", ")}.`,
+        `${listed([...new Set(incomplete.map((image) => image.label))])} ${forCount(new Set(incomplete.map((image) => image.label)).size, "has", "have")} images missing ${[...new Set(incomplete.flatMap((image) => [!image.license && "license", !image.acquire && "acquireLicensePage", !image.creator && "creator", !image.credit && "creditText", !image.copyright && "copyrightNotice"].filter(Boolean)))].join(", ")}.`,
         "Give each ImageObject contentUrl, license, acquireLicensePage, creator, creditText and copyrightNotice, and keep the same details in the file's IPTC metadata.",
         { source: SOURCES.imageRights, effort: "30-60 min" }
       )

@@ -1,4 +1,5 @@
 import { pathAndQuery as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -171,7 +172,7 @@ export function presenceFindings({ pages = [] } = {}) {
       severity: "warning",
       title: "Ads crowd the main content",
       why: "Google's page experience and helpful content guidance treat pages where ads push down or break up the main content as a poor experience, and the Better Ads Standards count ad density above 30% as intrusive. Visitors leave faster and Discover can stop showing the page.",
-      evidence: `${listed(heavyAds.map(({ label, ads }) => `${label} (${ads.slots} ad slot${ads.slots === 1 ? "" : "s"}, ${ads.inMain} beside the main text${ads.mainWords ? ` of ${ads.mainWords} words` : ""}, ${ads.aboveFoldShare}% of the first screen)`))}.`,
+      evidence: `${listed(heavyAds.map(({ label, ads }) => `${label} (${ads.slots} ad slot${ads.slots === 1 ? "" : "s"}, ${ads.inMain} beside the main text${ads.mainWords ? ` of ${ads.mainWords} ${forCount(ads.mainWords, "word", "words")}` : ""}, ${ads.aboveFoldShare}% of the first screen)`))}.`,
       fix: "Keep ads under 30% of the first screen, start the main text before the first ad, and space in-content ads at least every 300 to 400 words. Lazy-load ads below the fold.",
       acceptance:
         "On each listed page, ads cover under 30% of the first screen and there is at least 200 words of text per in-content ad.",

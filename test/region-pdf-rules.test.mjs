@@ -42,7 +42,7 @@ test("an out-of-date copyright year is a notice", () => {
   const fresh = page("https://a.com/x", "", "© 2026 Acme");
   const [finding] = regionFindings({ pages: [old, fresh], now: NOW });
   assert.equal(finding.severity, "notice");
-  assert.match(finding.evidence, /^1 page show © 2023 instead of 2026/);
+  assert.match(finding.evidence, /^1 page shows © 2023 instead of 2026/);
   assert.deepEqual(
     regionFindings({ pages: [page("https://a.com/", "", "© 2026 Acme")], now: "2027-01-10T00:00:00Z" }),
     []

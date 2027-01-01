@@ -3,6 +3,8 @@
  * (server/smoke-production.mjs). Each check takes a fetcher, so the same code runs over the network or
  * against the Worker's fetch handler. */
 
+import { forCount } from "./for-count.js";
+
 export const CHECK_PAGE_MARKER = "Check any page the way a browser sees it.";
 const MCP_ACCEPT = "application/json, text/event-stream";
 
@@ -123,7 +125,7 @@ export async function checkMcp({ base, fetcher, env = {} }) {
     if (!init.serverInfo?.name) fail("/mcp initialize has no serverInfo");
     const listed = await mcpCall(base, fetcher, token, "tools/list", 2);
     if (!listed.tools?.length) fail("/mcp tools/list is empty");
-    return `initialize + ${listed.tools.length} tools`;
+    return `initialize + ${listed.tools.length} ${forCount(listed.tools.length, "tool", "tools")}`;
   }
   const anonymous = await fetcher(`${base}/mcp`, {
     method: "POST",
@@ -135,7 +137,7 @@ export async function checkMcp({ base, fetcher, env = {} }) {
   }
   const card = await readJson(await fetcher(`${base}/.well-known/mcp/server-card.json`), "mcp server card");
   if (!card.tools?.length) fail("MCP server card lists no tools");
-  return `auth challenge + ${card.tools.length} tools`;
+  return `auth challenge + ${card.tools.length} ${forCount(card.tools.length, "tool", "tools")}`;
 }
 
 /** @param {CheckOptions} options */

@@ -1,4 +1,5 @@
 import { comparableUrl, indexabilityOf } from "./site-audit-rules.js";
+import { forCount } from "./for-count.js";
 
 const DOCS = "https://developers.google.com/search/docs/crawling-indexing/links-crawlable";
 const EXAMPLE_LIMIT = 5;
@@ -117,7 +118,7 @@ export function navFindings({ pages = [], rules = null, knownUrls = [] } = {}) {
         severity: "warning",
         title: "Menu links need JavaScript",
         why: "Most AI crawlers and Google's first pass read the server HTML only. Menu links that appear after JavaScript runs (hover menus, mega menus, mobile menus mounted on click) don't pass authority to the pages that matter most.",
-        evidence: `${missing.length} of ${menu.length} menu links on ${pathOf(navKey(home.url)) || "the homepage"} are missing from the server HTML: ${examples(missing.map(pathOf))}.`,
+        evidence: `${missing.length} of ${menu.length} menu ${forCount(menu.length, "link", "links")} on ${pathOf(navKey(home.url)) || "the homepage"} ${forCount(missing.length, "is", "are")} missing from the server HTML: ${examples(missing.map(pathOf))}.`,
         fix: "Render every menu item as a real <a href> in the server HTML, including dropdown and mega-menu items. Hide closed menus with CSS, not by unmounting them, and don't swap the desktop menu out on mobile with JavaScript.",
         snippet: `curl -s ${home.rendered?.finalUrl || home.url} | grep -o 'href="${missing[0] ? pathOf(missing[0]) : "/"}"'`,
         source: DOCS,
@@ -188,7 +189,7 @@ export function navFindings({ pages = [], rules = null, knownUrls = [] } = {}) {
         severity: "notice",
         title: "Pricing page is missing from the main menu",
         why: "Pages linked from the main menu are one click from every page, so they collect the most internal authority. Buyers and AI answers look for the price first, and a pricing page buried in the footer ranks below it.",
-        evidence: `${path} exists and can be indexed, but none of the ${menu.length} main menu links on the homepage point to it.`,
+        evidence: `${path} exists and can be indexed, but none of the ${menu.length} main menu ${forCount(menu.length, "link", "links")} on the homepage ${forCount(menu.length, "points", "point")} to it.`,
         fix: `Add ${path} to the main menu with plain link text such as "Pricing".`,
         source: DOCS,
         confidence: "needs-review",

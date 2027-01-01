@@ -2,6 +2,7 @@ import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } fro
 import { escapeHtml } from "../../shared/html.js";
 import { dictionaryFor, localizeEmail, recipientLanguage, same } from "./email-language.js";
 import { EMAIL_LOOK } from "../../shared/new-look-switch.js";
+import { forCount } from "../../shared/for-count.js";
 
 /** @param {string} sentence
  * @param {string} value
@@ -175,7 +176,11 @@ export function teammatePasskeyMessage({ teammate, name, added, heldHours = 0, t
   const body = added
     ? heldHours
       ? t(
-          `Your teammate ${teammate} added a passkey called "${name}". It waits for your approval: it can open your workspace in ${heldHours} hours, or as soon as you approve it under Billing, Sign-in and security. If you didn't expect this, choose Block there: that keeps the passkey out of your workspace.`
+          forCount(
+            heldHours,
+            `Your teammate ${teammate} added a passkey called "${name}". It waits for your approval: it can open your workspace in 1 hour, or as soon as you approve it under Billing, Sign-in and security. If you didn't expect this, choose Block there: that keeps the passkey out of your workspace.`,
+            `Your teammate ${teammate} added a passkey called "${name}". It waits for your approval: it can open your workspace in ${heldHours} hours, or as soon as you approve it under Billing, Sign-in and security. If you didn't expect this, choose Block there: that keeps the passkey out of your workspace.`
+          )
         )
       : t(
           `Your teammate ${teammate} added a passkey called "${name}" while signed in with a passkey or single sign-on. If you didn't expect this, check with them, and remove them from the workspace if needed.`
@@ -191,7 +196,11 @@ export function teammateJoinedMessage({ teammate, held, heldHours = 0, t = same 
   const subject = t(`${teammate} joined your workspace`);
   const body = held
     ? t(
-        `${teammate} accepted your invite and joined your workspace. Their passkeys can open it once you approve them under Billing, Sign-in and security, or in ${heldHours} hours. If you didn't expect this, choose Block there and remove them from the workspace.`
+        forCount(
+          heldHours,
+          `${teammate} accepted your invite and joined your workspace. Their passkeys can open it once you approve them under Billing, Sign-in and security, or in 1 hour. If you didn't expect this, choose Block there and remove them from the workspace.`,
+          `${teammate} accepted your invite and joined your workspace. Their passkeys can open it once you approve them under Billing, Sign-in and security, or in ${heldHours} hours. If you didn't expect this, choose Block there and remove them from the workspace.`
+        )
       )
     : t(
         `${teammate} accepted your invite and joined your workspace. If you didn't expect this, remove them under Team.`
