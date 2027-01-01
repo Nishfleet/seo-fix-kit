@@ -41,12 +41,12 @@ export const AGENCY_TOOLS = [
     url: "https://agencyanalytics.com/",
     vsSlug: "agencyanalytics",
     suits:
-      "Agencies whose main job is cross-channel client reporting: SEO, ads, social and more in white-labeled dashboards and reports.",
+      "Agencies whose main job is cross-channel client reporting: SEO, ads, social and more in white-labelled dashboards and reports.",
     startsAt:
       "AgencyAnalytics' pricing page lists its core plan at $20 per client a month, billed annually, with volume pricing for agencies managing 25 or more clients.",
     theyWin: [
       "90+ marketing integrations and unlimited reports and dashboards for every client, according to its pricing page.",
-      "A white-labeled client portal with your logo, colours, custom domain and custom email on its core plan.",
+      "A white-labelled client portal with your logo, colours, custom domain and custom email on its core plan.",
       "Unlimited staff and client users, according to its pricing page.",
       "Report scheduling, approvals, roll-up reports and AI summaries, plus MCP access from ChatGPT and Claude."
     ],
@@ -98,7 +98,7 @@ export const AGENCY_TOOLS = [
     theyWin: [
       "One suite: its pricing page lists OTTO next to content writing, rank tracking, AI visibility tracking and, from Growth up, Meta and Google ad tools.",
       "Its OTTO page says fixes ship through a Cloudflare Worker or native connectors for WordPress, HubSpot, Webflow, Shopify, Contentful and Duda.",
-      "OTTO runs on autopilot or in an approval mode, and its OTTO page says every optimization stays live even after cancellation.",
+      "OTTO runs on autopilot or in an approval mode, and its OTTO page says every optimisation stays live even after cancellation.",
       "Client portals and branded dashboards on its Agency plan, according to its pricing page."
     ],
     weWin: [
@@ -125,7 +125,7 @@ export const AGENCY_TOOLS = [
     theyWin: [
       "Rank tracking, keyword and backlink research and a website audit in one plan, according to its pricing page.",
       "AI visibility tracking across 5 AI engines on every plan, according to its pricing page.",
-      "Its Agency Pack adds a white-labeled platform, client seats, unlimited scheduled reports and a lead generator.",
+      "Its Agency Pack adds a white-labelled platform, client seats, unlimited scheduled reports and a lead generator.",
       "A free 14-day trial with no credit card, according to its pricing page."
     ],
     weWin: [
@@ -145,12 +145,12 @@ export const AGENCY_TOOLS = [
     suits:
       "Agencies that want keyword, competitor and AI search research, rank tracking and a site audit in one platform, with white-label reports as an add-on.",
     startsAt:
-      "Semrush's pricing page lists its SEO plan at $139 a month billed monthly, for 5 websites and 500 tracked keywords. The same pricing page lists extra users from $45 a month, and branding and white-labeling in a $20-a-month Pro Report add-on.",
+      "Semrush's pricing page lists its SEO plan at $139 a month billed monthly, for 5 websites and 500 tracked keywords. The same pricing page lists extra users from $45 a month, and branding and white-labelling in a $20-a-month Pro Report add-on.",
     theyWin: [
       "Keyword research, competitor analysis, position tracking and a site audit in one platform, according to its pricing page.",
       "AI visibility tracking, with daily prompt tracking from its Starter plan up, according to its pricing page.",
       "A free plan with no credit card, and a 7-day free trial of paid plans, according to its pricing page.",
-      "Reports with branding and white-labeling, delivery at a set time and sharing by link, as a paid add-on."
+      "Reports with branding and white-labelling, delivery at a set time and sharing by link, as a paid add-on."
     ],
     weWin: [
       "Each problem comes with the fix written out, and a rerun confirms it on the live page.",

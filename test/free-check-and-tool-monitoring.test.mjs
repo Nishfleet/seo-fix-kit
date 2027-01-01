@@ -243,3 +243,14 @@ test("a free page check that runs past its deadline, finds no free browser or is
   );
   assert.deepEqual(counted, { timeout: 1, busy: 1, paused: 1 });
 });
+
+test("the status page joins the AI engines it checks with 'and'", async () => {
+  const env = {
+    ...workingEnv(createTestD1()),
+    AI_VISIBILITY_OPENAI_API_KEY: "k",
+    AI_VISIBILITY_PERPLEXITY_API_KEY: "k"
+  };
+  const { integrations } = await serviceStatus(env);
+  const engines = integrations.find((entry) => entry.key === "ai-engines");
+  assert.equal(engines.detail, "Weekly checks of ChatGPT and Perplexity.");
+});

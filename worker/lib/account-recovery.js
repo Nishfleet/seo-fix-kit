@@ -387,7 +387,11 @@ export async function askToRecover(env, { accountEmail, contactEmail, origin, no
   const contact = normalizeEmail(contactEmail);
   if (!cleanNewEmail(account) || !cleanNewEmail(contact)) {
     const typed = String(accountEmail || "").trim() && String(contactEmail || "").trim();
-    return { ok: false, status: 400, error: typed ? "Enter two full email addresses." : "Enter both email addresses." };
+    if (!typed) return { ok: false, status: 400, error: "Enter both email addresses." };
+    let error = "Enter two full email addresses.";
+    if (cleanNewEmail(account)) error = "Enter your full email address.";
+    if (cleanNewEmail(contact)) error = "Enter the account’s full email address.";
+    return { ok: false, status: 400, error };
   }
   const row = await env.WAITLIST_DB.prepare(
     "SELECT contact_email FROM account_recovery_contacts WHERE owner_email = ? AND contact_email = ? AND status = 'active'"

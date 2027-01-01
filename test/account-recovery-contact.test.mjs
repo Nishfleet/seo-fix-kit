@@ -776,6 +776,7 @@ test("one network can ask to recover 10 times an hour", async () => {
   });
   assert.equal(blocked.status, 429);
   assert.match(blocked.text, /Too many recovery requests from this network/);
+  assert.match(blocked.text, /If someone named you as their recovery contact/);
 });
 
 test("a refused recovery request keeps both addresses and marks the one that is wrong", async () => {
@@ -789,10 +790,17 @@ test("a refused recovery request keeps both addresses and marks the one that is 
   );
   assert.match(input("recovery-account"), new RegExp(`value="${OWNER}"`));
   assert.doesNotMatch(input("recovery-account"), /aria-invalid/);
-  assert.match(
-    refused.text,
-    /<p role="alert" id="recovery-error" class="field-error">Enter two full email addresses\./
-  );
+  assert.match(refused.text, /<p role="alert" id="recovery-error" class="field-error">Enter your full email address\./);
+});
+
+test("a refused recovery request names only the address that is wrong and keeps the page's explanation", async () => {
+  const { env } = world();
+  const ask = (account, contact) => call(env, "/account/recovery", { method: "POST", form: { account, contact } });
+  const account = await ask("a@b", CONTACT);
+  assert.match(account.text, /Enter the account’s full email address\./);
+  assert.match(account.text, /If someone named you as their recovery contact/);
+  assert.doesNotMatch(account.text, /<p><\/p>/);
+  assert.match((await ask("a@b", "c@d")).text, /Enter two full email addresses\./);
 });
 
 test("a recovery request with an address left empty says both are needed", async () => {

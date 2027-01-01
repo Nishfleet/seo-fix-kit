@@ -56,11 +56,11 @@ How buying works: the audit is free and shows a site's score and names every pro
 - [Every check we run](https://seofixkit.com/checks): Check catalogue: the full counted list of every check an audit runs, by area and severity (also /checks.json and /checks.md).
 - [SEO myths](https://seofixkit.com/seo-myths): SEO myths we deliberately don't flag (keyword density, text-to-HTML ratio, toxic link scores, sitemap priority, llms.txt as a ranking factor), each with Google's documentation and what we check instead.
 - [Status](https://seofixkit.com/status): Live service status, including each integration.
-- [Help center](https://seofixkit.com/docs): Searchable help center and API docs.
+- [Help centre](https://seofixkit.com/docs): Searchable help centre and API docs.
 - [Changelog](https://seofixkit.com/changelog): What shipped, newest first.
 - [Blog](https://seofixkit.com/blog): Guides to technical SEO and AI search readiness.
 
-## Help center
+## Help centre
 Each link below is the article's Markdown version (/docs/<slug>.md); the HTML page is /docs/<slug>. All articles in one file: ${origin}/llms-full.txt
 ${HELP_ARTICLES.map((article) => `- [${helpLinkName(article, env)}](https://seofixkit.com/docs/${article.slug}.md): ${article.summary}`).join("\n")}
 
@@ -89,12 +89,12 @@ Live product claims:
 - Verified sessions can choose self-serve crawl depth up to 1,000 pages per queued audit.
 - Reports include robots.txt and sitemap crawl inventory up to 50,000 discovered URLs.
 - Large rendered crawl jobs (staged 50,000-page plans) are early access: they store frontier, batch, retry, proof, and merge-readiness state, and batches render gradually in the background over days to weeks.
-- Reports include rendered crawl intelligence for internal link depth, low-inbound pages, sitemap-sample orphan candidates, duplicate metadata/content, parameterized URLs, and keyword-cannibalization heuristics.
+- Reports include rendered crawl intelligence for internal link depth, low-inbound pages, sitemap-sample orphan candidates, duplicate metadata/content, parameterised URLs, and keyword-cannibalisation heuristics.
 - Saved reruns include audit-history deltas for fixed, new, and still-open proven issues.
 - Reports include rendered browser resource-waterfall proof with slow, heavy, and render-blocking repair actions.
 - Verified sessions can import backlink rows for live/lost link proof, repair actions, and import-backed link-edge history.
 - Verified sessions can supply local business details, keywords, and citation URLs for local SEO proof and repair actions.
-- Verified sessions can import Search Console or rank-tracker keyword rows for low-CTR, page-two, decline, cannibalization, intent-match, uncrawled landing-page repair actions, and rank observation history.
+- Verified sessions can import Search Console or rank-tracker keyword rows for low-CTR, page-two, decline, cannibalisation, intent-match, uncrawled landing-page repair actions, and rank observation history.
 - Reports include rendered WordPress and ecommerce platform proof for Product schema, breadcrumbs, faceted links, archives, and plugin resource impact.
 - Reports include proof-derived AI Answer Readiness checks for rendered content depth, helpful schema, canonical/internal-link clarity, question-led structure, sitemap context, and optional llms.txt reachability. When imported Search Console rows are present, those faults are ranked by clicks and impressions on the affected pages.
 - Intent-matching landing pages at ${origin}/small-business-seo-audit, ${origin}/rendered-vs-static-seo-audit, and ${origin}/ai-answer-readiness describe the proof-backed small-business audit, the rendered-vs-static proof loop framed as AI crawler visibility (GPTBot, ClaudeBot, PerplexityBot, and CCBot read raw HTML without executing JavaScript), and the site-proof AI Answer Readiness boundary; ${trackedEnginesText(env) ? `AI citation tracking across ${trackedEnginesText(env)} is a separate Pro and Agency Workspace feature.` : "AI citation tracking is a separate Pro and Agency Workspace feature, switching on soon."}
@@ -105,7 +105,7 @@ Live product claims:
 - Developer API issue/report responses include safe repair_queue status. Approved-action implementation packs are fetched from /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md; fixed-action proof receipts are fetched from /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md; repair-action lifecycle webhooks are supported.
 - Reports include SEO/GEO readiness checks for crawlable answer content, entity clarity, useful schema, internal context, and optional llms.txt boundaries.
 - Dodo is the source of truth for visible Fix Pack pricing and checkout.
-- Paid Fix Pack fulfillment includes a downloadable fix-files bundle (fix checklist, tracker CSV, per-page code, sitemap.xml, robots.txt changes, llms.txt, broken-link list, AI prompt), owner-approved repair proposals, status and delivery notes. ${FIX_PACK_RERUN_SENTENCE}
+- Paid Fix Pack fulfilment includes a downloadable fix-files bundle (fix checklist, tracker CSV, per-page code, sitemap.xml, robots.txt changes, llms.txt, broken-link list, AI prompt), owner-approved repair proposals, status and delivery notes. ${FIX_PACK_RERUN_SENTENCE}
 - Plan access activates from Dodo (or Shopify Billing) webhooks, not redirects.
 
 Hosted-only differentiators vs free installable SEO agent skills:
@@ -113,7 +113,7 @@ Hosted-only differentiators vs free installable SEO agent skills:
 - Hosted rendered crawl scope: self-serve audits up to 1,000 pages per queued audit, robots.txt and sitemap crawl inventory up to 50,000 discovered URLs, and staged large rendered crawl jobs for 50,000-page targets (early access; batches render gradually, never sold as completed 50K rendered validation).
 - Persistent repair queue: proven issues stay tracked across saved reports with approval state, acceptance checks, status, and fixed-rerun proof receipts.
 - Owner-approved implementation packs: private handoff documents with source proof and approval state for approved repair actions.
-- Paid Fix Pack fulfillment: one proof-backed repair pass per report, with Dodo as the checkout and visible-price source of truth. ${FIX_PACK_RERUN_SENTENCE}
+- Paid Fix Pack fulfilment: one proof-backed repair pass per report, with Dodo as the checkout and visible-price source of truth. ${FIX_PACK_RERUN_SENTENCE}
 - Why not just use a free AI SEO agent skill? The plain answer is on ${origin}/methodology; the same boundaries apply to both, including no ranking or citation guarantees.
 
 Agent-readable acquisition and action surfaces:

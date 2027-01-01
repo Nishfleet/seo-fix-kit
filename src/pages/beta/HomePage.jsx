@@ -11,6 +11,7 @@ import "./home.css";
 import { Sparkline } from "../../components/Sparkline.jsx";
 import { newLookOn, useNewLook } from "../../lib/new-look.js";
 import { fetchWorkspaces } from "../../lib/requests.js";
+import ProposalFollowUps from "./ProposalFollowUps.jsx";
 
 const loadHomeNew = () => import("./HomeNew.jsx").then((module) => ({ default: module.HomeNew }));
 if (newLookOn()) loadHomeNew();
@@ -18,7 +19,6 @@ const HomeNew = lazy(loadHomeNew);
 
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
 const HeardAbout = lazy(() => import("../../components/HeardAbout.jsx"));
-const ProposalFollowUps = lazy(() => import("./ProposalFollowUps.jsx"));
 const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
 const TeamInviteCard = lazy(() => import("./TeamInviteCard.jsx"));
 const HOME_SITES = 4;
@@ -335,8 +335,8 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
                 <Suspense fallback={null}>
                   <TeamInviteCard />
                   <PasskeyRequiredCard />
-                  {accountData?.agencyWorkspace?.status === "active" && <ProposalFollowUps />}
                 </Suspense>
+                <ProposalFollowUps followUps={accountData.proposalFollowUps} />
               </div>
             )
           }
@@ -388,10 +388,10 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
         </>
       )}
       {loaded && !setupDone && <SetupSteps onAudit={openAudit} steps={steps} />}
+      {loaded && <ProposalFollowUps followUps={accountData.proposalFollowUps} />}
       {loaded && (
         <Suspense fallback={null}>
           <HeardAbout on="signup" />
-          {accountData?.agencyWorkspace?.status === "active" && <ProposalFollowUps />}
           <TeamInviteCard />
           <PasskeyRequiredCard>
             <PasskeyNudge />

@@ -8782,3 +8782,37 @@
     grid-template-rows: subgrid;
   }
 }
+
+/* "Skip to content" lands with the top of the page clear of the sticky header. The whole column takes focus only to
+   move the keyboard past the header, so it draws no ring; the next control does. */
+:root[data-look="new"] body[data-site-header] main[tabindex="-1"] {
+  scroll-margin-top: calc(var(--header-height) + 16px);
+}
+
+:root[data-look="new"] body[data-site-header] main[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* The one edge fade for every row that scrolls sideways: the preview script marks which ends still hide something
+   (data-more), and only those fade, so a cut label reads as "more this way". */
+:root[data-look="new"]
+  body[data-site-header]
+  main
+  :is(.demo-tablist, .group-chips, .help-sections ul, .tool-index ol)[data-more] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--strip-fade-start, 0px),
+    #000 calc(100% - var(--strip-fade-end, 0px)),
+    transparent
+  );
+  scroll-padding-inline: 24px 32px;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-more~="start"] {
+  --strip-fade-start: 24px;
+}
+
+:root[data-look="new"] body[data-site-header] main [data-more~="end"] {
+  --strip-fade-end: 32px;
+}

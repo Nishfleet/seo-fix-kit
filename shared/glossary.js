@@ -108,7 +108,7 @@ export const GLOSSARY = [
     "URL parameters",
     "The part of a URL after the question mark, such as ?sort=price or ?utm_source=news.",
     "Parameters can create thousands of near-duplicate URLs that split signals and use crawl budget.",
-    "Canonicalize parameter versions to the clean URL, avoid linking to tracking parameters, and block infinite combinations.",
+    "Canonicalise parameter versions to the clean URL, avoid linking to tracking parameters, and block infinite combinations.",
     { category: "crawl", related: ["canonical-tag", "faceted-navigation", "crawl-budget"] }
   ),
   T(
@@ -116,7 +116,7 @@ export const GLOSSARY = [
     "Faceted navigation",
     "Filters on category pages (size, colour, price) that each create a new URL.",
     "Combinations multiply into millions of thin URLs, a common crawl trap on online stores.",
-    "Let only valuable filter pages be indexed, canonicalize or noindex the rest, and avoid crawlable links to every combination.",
+    "Let only valuable filter pages be indexed, canonicalise or noindex the rest, and avoid crawlable links to every combination.",
     { category: "crawl", related: ["url-parameters", "crawl-budget"] }
   ),
   T(
@@ -221,7 +221,7 @@ export const GLOSSARY = [
   ),
   T(
     "keyword-cannibalization",
-    "Keyword cannibalization",
+    "Keyword cannibalisation",
     "Two or more pages on one site competing for the same search query.",
     "Search engines swap between them, so neither ranks as well as one strong page would.",
     "Pick one page per intent. Merge or differentiate the others and point internal links at the winner.",
@@ -309,7 +309,7 @@ export const GLOSSARY = [
   ),
   T(
     "image-optimization",
-    "Image optimization",
+    "Image optimisation",
     "Serving images in modern formats (WebP, AVIF) at the size they are displayed, compressed, with width and height set.",
     "Images are usually the heaviest part of a page and often the LCP element.",
     "Resize to display size, use srcset, compress, set dimensions and lazy-load only below-the-fold images.",
@@ -461,8 +461,8 @@ export const GLOSSARY = [
   ),
   T(
     "generative-engine-optimization",
-    "GEO (generative engine optimization)",
-    "Making content easy for AI answer engines such as ChatGPT, Perplexity, Gemini and Copilot to find, understand and cite. Also called AEO or AI search optimization.",
+    "GEO (generative engine optimisation)",
+    "Making content easy for AI answer engines such as ChatGPT, Perplexity, Gemini and Copilot to find, understand and cite. Also called AEO or AI search optimisation.",
     "More questions are answered by AI assistants, which cite only a few sources each time.",
     "Let AI crawlers in, put the answer in plain HTML, define your entity clearly and track whether you are cited.",
     { category: "ai", tool: "/ai-answer-readiness", related: ["ai-crawlers", "llms-txt", "ai-overviews", "entity"] }
@@ -586,7 +586,7 @@ const LEADS = {
   hydration:
     "Hydration is the step where client-side JavaScript takes over server-rendered HTML and makes it interactive.",
   "keyword-cannibalization":
-    "Keyword cannibalization is when two or more pages on one site compete for the same search query.",
+    "Keyword cannibalisation is when two or more pages on one site compete for the same search query.",
   "search-intent":
     "Search intent is what a searcher actually wants from a query: to learn, compare, buy or reach a specific site.",
   "e-e-a-t":

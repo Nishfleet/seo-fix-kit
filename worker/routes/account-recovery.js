@@ -171,14 +171,17 @@ const askForm = (url, error = "", typed) => {
 </form>`;
 };
 
+/** @param {string} action */
+const askPage = (action) => ({
+  title: "Recover an account",
+  message: `If someone named you as their recovery contact and they’ve lost access to their email, you can ask to take their account over. We email you a link, then email the owner, who has ${RECOVERY_WAIT_DAYS} days to cancel.`,
+  action
+});
+
 /** @param {Request} request */
 async function showRecoveryStart(request) {
   const url = new URL(request.url);
-  return page(url, {
-    title: "Recover an account",
-    message: `If someone named you as their recovery contact and they’ve lost access to their email, you can ask to take their account over. We email you a link, then email the owner, who has ${RECOVERY_WAIT_DAYS} days to cancel.`,
-    action: askForm(url)
-  });
+  return page(url, askPage(askForm(url)));
 }
 
 /** @param {Request} request @param {Env} env */
@@ -196,19 +199,14 @@ async function askRecovery(request, env) {
       error: "Too many recovery requests from this network. Try again in an hour."
     }
   ]);
-  if (!quota.ok) return page(url, { title: "Recover an account", message: "", action: askForm(url, quota.error) }, 429);
+  if (!quota.ok) return page(url, askPage(askForm(url, quota.error)), 429);
   const account = String(form?.get("account") || "").trim();
   const result = await askToRecover(env, {
     accountEmail: account,
     contactEmail: contact,
     origin: url.origin
   });
-  if (!result.ok)
-    return page(
-      url,
-      { title: "Recover an account", message: "", action: askForm(url, result.error || "", { account, contact }) },
-      400
-    );
+  if (!result.ok) return page(url, askPage(askForm(url, result.error || "", { account, contact })), 400);
   return page(url, {
     title: "Check your email",
     message: `If ${escapeHtml(contact)} is the recovery contact for that account, we’ve emailed it a link. Nothing happens until you open it.`
