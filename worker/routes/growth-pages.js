@@ -28,7 +28,7 @@ const GROWTH_STYLE = `
       .growth-crumbs a { color: inherit; }
       .growth-terms { columns: 3 220px; column-gap: 24px; list-style: none; margin: 0; padding: 0; }
       .growth-terms li { break-inside: avoid; font-size: 15px; margin: 0 0 16px; }
-      .growth-terms li span { color: var(--ink-soft); display: block; font-size: 14px; line-height: 1.5; margin-top: 2px; }
+      .growth-terms li > span { color: var(--ink-soft); display: block; font-size: 14px; line-height: 1.5; margin-top: 2px; }
       .growth-preview { max-height: 420px; overflow: auto; white-space: pre; }
       .growth-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 0; }
       @media (max-width: 860px) { .growth-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -195,7 +195,7 @@ export function integrationHtml(
   return publicProductPageHtml({
     origin,
     path: `/integrations/${item.slug}`,
-    title: `${item.name} integration`,
+    title: fitTitle(`${item.name} integration`, `${item.name.replace(/ \(.*\)$/, "")} integration`),
     description: `${item.summary} How it works and how to set it up.`,
     eyebrow: item.status === "soon" ? `${category.label} · ${item.soonLabel || "Coming soon"}` : category.label,
     heading: `SEO Fix Kit + ${item.name}`,
