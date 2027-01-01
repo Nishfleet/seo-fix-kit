@@ -102,7 +102,8 @@ async function cancelAccountRecovery(request, env) {
 /** @param {URL} url */
 const tokenFrom = (url) => String(url.searchParams.get("token") || "");
 /** @param {URL} url @param {import("./email-preferences.js").PageParts} parts @param {number} [status] */
-const page = (url, parts, status = 200) => htmlResponse(unsubscribePageHtml(url.origin, parts), status);
+const page = (url, parts, status = 200) =>
+  htmlResponse(unsubscribePageHtml(url.origin, { ...parts, final: true }), status);
 /** @param {string} path @param {string} token @param {string} label */
 const tokenForm = (path, token, label) =>
   `<form method="post" action="${path}"><input type="hidden" name="token" value="${escapeHtml(token)}" /><button class="btn btn-primary" type="submit">${escapeHtml(label)}</button></form>`;

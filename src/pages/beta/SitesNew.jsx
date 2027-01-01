@@ -123,7 +123,7 @@ function ListPager({ first, shown, total, noun, onPage, more = false }) {
   return (
     <footer className="rl-foot nl-list-foot">
       <span aria-live="polite" className="rl-range">
-        {`${count(first + 1)} – ${count(first + shown)} of ${count(total)} ${noun}`}
+        {shown ? `${count(first + 1)} – ${count(first + shown)} of ${count(total)} ${noun}` : "Loading…"}
       </span>
       <PagerButtons
         canNext={first + PAGE_SIZE < total || more}
@@ -669,10 +669,10 @@ export function SiteReportsNew({ reports }) {
     return <EmptyState art="report" text="No reports for this site yet." />;
   }
   const shown = items.slice(first, first + PAGE_SIZE);
-  if (!shown.length) return <LoadingState label="Loading older reports" rows={4} />;
   return (
     <>
-      <div className="nl-table-wrap">
+      {!shown.length && <LoadingState label="Loading older reports" rows={4} />}
+      <div className="nl-table-wrap" hidden={!shown.length}>
         <table className="nl-table nl-site-reports" aria-label="Reports for this site">
           <colgroup>
             <col />

@@ -13,7 +13,7 @@ test("every bullet of the privacy policy is one colour and the sentence after a 
   for (const width of [390, 1440]) {
     await openNewLook(page, "/privacy", width);
     const colours = await page
-      .locator("main .legal-body li:not(:has(> p)), main .legal-body li > p")
+      .locator("main .legal-body > ul li:not(:has(> p)), main .legal-body > ul li > p")
       .evaluateAll((nodes) => [...new Set(nodes.map((node) => getComputedStyle(node).color))]);
     expect(colours, `at ${width}px`).toHaveLength(1);
     const closing = page.locator("main .legal-body li > p", { hasText: "We keep each access token" });

@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,7 +30,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium
       - run: npm run build
-      - run: npx playwright test --shard=${{ matrix.shard }}/4 --repeat-each=3
+      - run: npx playwright test --shard=${{ matrix.shard }}/6 --repeat-each=3
         env:
           E2E_QUARANTINE: include
       - if: failure()

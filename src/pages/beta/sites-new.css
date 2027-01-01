@@ -614,6 +614,13 @@
   }
 }
 
+/* The narrowest common phones: the names start at the page's own edge, which gives a long hostname the last 8px. */
+@media (max-width: 374px) {
+  :root[data-look="new"] .nl-sites-table :is(th, td):first-child {
+    padding-inline-start: 0;
+  }
+}
+
 @media (max-width: 640px) {
   :root[data-look="new"] .app-site .site-connection-row {
     display: flex;

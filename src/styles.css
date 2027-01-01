@@ -301,6 +301,20 @@ a {
   margin: 0;
 }
 
+/* A cold load of the app in the new look, before the app's own styles: the page is already the startup screen's white
+   (navy in dark mode), and no floating Chat button shows, since the app opens chat from Help. */
+:root[data-look="new"] body:has(> #root:empty, .app-loading:not(.app-startup-problem)) {
+  background: #ffffff;
+}
+
+:root[data-look="new"]:not([data-theme="light"]) body:has(> #root:empty, .app-loading:not(.app-startup-problem)) {
+  background: #0b131e;
+}
+
+:root[data-look="new"] body:has(> #root:empty, .app-loading:not(.app-startup-problem)) #sfk-chat .sfk-chat-toggle {
+  display: none !important;
+}
+
 /* Startup screens in the new look (these show before the app's own styles load): the sign-in page's mark and
    navy ink on white, or on the app's navy in dark mode, and one 32px green button. */
 :root[data-look="new"] :is(.app-loading, .app-startup-problem) {

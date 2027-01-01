@@ -62,7 +62,14 @@ import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders, refundApiKeyUnit, unitRefundedFor } from "./lib/api-key-caps.js";
 import { betaAccessStatus } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
-import { hasLookSwitch, lookCookieHeader, previewLook, withNewHomeBoot, withServerLook } from "./lib/new-look.js";
+import {
+  hasLookSwitch,
+  lookCookieHeader,
+  previewLook,
+  withNewHomeBoot,
+  withServerLook,
+  withShellLook
+} from "./lib/new-look.js";
 import { withPageShape } from "./lib/new-look-shape.js";
 import { parseLocalizedPath } from "../shared/localized-pages.js";
 import { refreshLocalizedPages } from "./routes/localized-pages.js";
@@ -502,11 +509,12 @@ async function betaShell(c) {
   const connectingApp = await pendingConnectApp(c);
   if (drawn && connectingApp !== null) shell = fetchShell("/beta-shell");
   const named = (html) => (connectingApp === null ? html : withPendingConnect(html, connectingApp));
+  const marked = (html) => (c.get("look") === "new" ? withShellLook(html) : html);
   if (!wantsInlineSummary(c.req.raw)) {
     const signedOut = isSignedOutShell(c.req.raw);
     const page = withPrivateHeaders(await shell);
     if (
-      (connectingApp === null && !signedOut) ||
+      (connectingApp === null && !signedOut && c.get("look") !== "new") ||
       page.status !== 200 ||
       !(page.headers.get("content-type") || "").includes("text/html")
     )
@@ -514,7 +522,7 @@ async function betaShell(c) {
     const headers = new Headers(page.headers);
     headers.delete("content-length");
     if (signedOut) headers.set("vary", "cookie");
-    const html = named(await page.text());
+    const html = marked(named(await page.text()));
     return new Response(signedOut ? withSignedOutMark(html) : html, {
       status: page.status,
       statusText: page.statusText,
@@ -534,7 +542,7 @@ async function betaShell(c) {
           path: new URL(c.req.url).pathname,
           shape: withPageShape
         })
-      : html;
+      : marked(html);
   return shellWithSummary(page, summary, {
     rewrite: (html) => looked(named(withLiveReportDomainClaims(withLiveCmsClaims(html, c.env), c.env)))
   });
