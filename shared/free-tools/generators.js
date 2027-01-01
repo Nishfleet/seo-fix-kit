@@ -93,10 +93,7 @@ export function truncateToWidth(text, maxPx, font, measure = estimateTextWidth) 
 }
 
 /** @param {unknown} value */
-const clean = (value) =>
-  String(value ?? "")
-    .replace(UNSEEN, "")
-    .trim();
+const clean = (value) => unquote(String(value ?? "").replace(UNSEEN, ""));
 
 const BULLET = /^(?:(?:[-*+•◦▪‣·–—]|\[[ x]?\]|#+)\s+)+/i;
 const MARKER = /^(?:(?:[-*+•◦▪‣·–—]|\[[ x]?\]|\(?\d{1,3}[.)])\s+)+/i;
@@ -106,7 +103,7 @@ const QUOTED_ROW = /^"(?:[^"]|"")*"(\s*,\s*"(?:[^"]|"")*")*\s*,?$/;
 const unlink = (text, to) => text.replace(/!?\[([^\]]*)\]\(\s*<?([^()\s]*)>?\s*\)/g, to);
 
 /** @param {string} text */
-const unwrap = (text) => text.replace(/[\s,;]+$/, "").replace(/^(["'`“‘])(.*)["'`”’]$/, "$2");
+const unwrap = (text) => unquote(text.replace(/[\s,;]+$/, ""));
 
 const WRAPPED = /^(\*\*\*|\*\*|___|__|_|`|\*(?=[\p{L}\p{N}]))((?:(?!\1(?![\p{L}\p{N}])).)+)\1(?=[,;]*$)/u;
 const NAME_THEN_URL = /^(?![*_`]*https?:)((?:"[^"]*"|[^,|"])+),(?=[*_`"]*https?:)/i;
@@ -148,7 +145,7 @@ function barredLine(line) {
   const cells = tableCells(line);
   return (/^\|.*\|$/.test(line) || cells.length > 1 ? barred(cells) : line)
     .split("|")
-    .map((cell) => cell.replace(cell.trim(), () => plain(cell.trim())))
+    .map((cell) => cell.replace(cell.trim(), () => plain(unquote(cell))))
     .join("|");
 }
 
@@ -568,18 +565,12 @@ const result = ({
   };
 };
 
-/** @param {string} text */
-const singleQuoted = (text) =>
-  text
-    .replace(/“(?:"([^"“”]*)"|“([^"“”]*)”|'([^"“”]*)'(?=”)|‘([^"“”]*)’(?=”))(?= ?\||”)/g, "“$1$2$3$4")
-    .replace(/([ |])(?:"([^"“”]*)"|“([^"“”]*)”)”/g, "$1$2$3”");
-
 /** @param {string} text @returns {ToolNote} */
-export const warn = (text) => ({ level: "warn", text: singleQuoted(text) });
+export const warn = (text) => ({ level: "warn", text });
 /** @param {string} text @returns {ToolNote} */
-export const error = (text) => ({ level: "error", text: singleQuoted(text) });
+export const error = (text) => ({ level: "error", text });
 /** @param {string} text @returns {ToolNote} */
-export const info = (text) => ({ level: "info", text: singleQuoted(text) });
+export const info = (text) => ({ level: "info", text });
 
 /** @param {string} label @param {string} value @param {{ min: number, max: number }} limits */
 function lengthNotes(label, value, { min, max }) {
@@ -866,7 +857,7 @@ export const SCHEMA_TYPES = [
 /** @param {string} line */
 function splitPair(line) {
   const index = line.indexOf("|");
-  return index === -1 ? [line.trim(), ""] : [line.slice(0, index).trim(), line.slice(index + 1).trim()];
+  return index === -1 ? [unquote(line), ""] : [unquote(line.slice(0, index)), unquote(line.slice(index + 1))];
 }
 
 const ASKS = /[?？؟]["'”’)]*$/;
@@ -913,7 +904,7 @@ export function parseFaq(text, /** @type {ToolNote[]} */ notes = [], /** @type {
       last.a = `${last.a} ${more}`.trim();
     }
   }
-  return entries;
+  return entries.map((entry) => ({ ...entry, q: unquote(entry.q), a: unquote(entry.a) }));
 }
 
 /** @param {object} object @returns {Record<string, unknown>} */
@@ -1256,7 +1247,7 @@ export function robotsTxt(values) {
   /** @type {ToolNote[]} */
   const notes = [];
   const typedSitemaps = lines(values.sitemaps, SITEMAP_ADDRESSES, notes, "sitemaps", values)
-    .map((line) => line.replace(/^sitemap\s*:\s*/i, ""))
+    .map((line) => clean(line.replace(/^sitemap\s*:\s*/i, "")))
     .filter(Boolean);
   const sitemaps = typedSitemaps.flatMap((url) => {
     const fault = listFault(url);
@@ -1270,8 +1261,8 @@ export function robotsTxt(values) {
     for (const line of lines(values[box], PATH_LIST, notes, box, values)) {
       const directive = /^((?:dis)?allow)(\s*:|\s)/i.exec(line);
       const list = rules[/** @type {typeof box} */ (directive?.[1].toLowerCase() ?? box)];
-      const rest = line.slice(directive?.[0].length).replace(/\s#.*/, "").trim();
-      const parts = rest.split(/["']?[\s,;|]+["']?/);
+      const rest = unquote(line.slice(directive?.[0].length).replace(/\s#.*/, ""));
+      const parts = rest.split(/[\s,;|]+/).map(unquote);
       for (const typed of parts.every((part) => /^([/*]|https?:)/i.test(part)) ? parts : [rest]) {
         if (!BROKEN_SCHEME.test(typed) && /[\s,;|>]\*?\/|\s\||[\s,;|]https?:|[,;]\s|<|^[a-z-]+:\s/i.test(typed)) {
           notes.push(error(`“${typed}” was left out. Write one per line.`));
@@ -1307,9 +1298,9 @@ export function robotsTxt(values) {
     ...(values.aiSearch === "block" ? AI_SEARCH_BOTS : []),
     ...(values.aiTraining === "block" ? AI_TRAINING_BOTS : []),
     ...names.flatMap((line) => {
-      const rest = line.replace(/^user-agent\s*:|\s#.*/gi, "").trim();
-      const names = /[/(:<]/.test(rest) ? [rest] : rest.split(/["']?\s*[,;|]\s*["']?|(?<=bot)\s+(?=\S*bot)/i);
-      return names.filter((name) => {
+      const rest = unquote(line.replace(/^user-agent\s*:|\s#.*/gi, ""));
+      const names = /[/(:<]/.test(rest) ? [rest] : rest.split(/\s*[,;|]\s*|(?<=bot)\s+(?=\S*bot)/i);
+      return names.map(unquote).filter((name) => {
         if (!name) return false;
         const bad = /[/(:<*]/.test(name) || looksLikeAddress(name);
         if (bad) notes.push(error(`“${name}” is not a crawler name, so it was left out.`));
@@ -1501,7 +1492,10 @@ export function robotsTest(values) {
 /** @param {string} line */
 function llmsLink(line) {
   const markdown = /^\[([^\]]*)\]\(([^)]*)\)\s*(?:[:|–—-]\s*(.*))?$/.exec(line);
-  if (markdown) return { title: markdown[1] || markdown[2], url: markdown[2], note: markdown[3] || "" };
+  if (markdown) {
+    const [title, url, note = ""] = markdown.slice(1).map((part) => part && unquote(part));
+    return { title: title || url, url, note };
+  }
   if (isAbsoluteUrl(line) && !line.includes("|")) return { title: line, url: line, note: "" };
   const [title, rest] = splitPair(line);
   if (isAbsoluteUrl(title) && rest && !rest.includes("://")) return { title, url: title, note: rest };
@@ -1538,7 +1532,7 @@ export function llmsTxt(values) {
     /** @type {Record<string, any>} */ (values.columns)
   )) {
     if (line.startsWith("#")) {
-      const heading = line.replace(/^#+\s*/, "");
+      const heading = clean(line.replace(/^#+\s*/, ""));
       if (!heading) continue;
       closeSection();
       sectionStart = out.length;
@@ -2214,7 +2208,7 @@ export function utmLink(values) {
     ["utm_term", values.term],
     ["utm_content", values.content]
   ]).map(([key, value]) => {
-    const bare = unwrap(clean(value)).replace(/^(utm_)?(source|medium|campaign|term|content)\s*[:=]\s*/i, "");
+    const bare = clean(clean(value).replace(/^(utm_)?(source|medium|campaign|term|content)\s*[:=]\s*/i, ""));
     return [key, values.lowercase === false ? bare : bare.toLowerCase()];
   });
   notes.push(...columnNotes(values.source, values.medium, values.campaign, values.term, values.content));
@@ -2350,10 +2344,8 @@ export function keywordDensity(values) {
       if (targetWords.every((w, j) => list[i + j] === w)) hits += 1;
     }
     const density = total ? (hits * targetWords.length * 100) / total : 0;
-    const shown = clip(target);
-    summary = singleQuoted(
-      `“${shown}” appears ${plural(hits, "time")} (${density.toFixed(1)}% of ${plural(total, "word")}).`
-    );
+    const shown = clip(target.replace(/^["'“‘]+|["'”’]+$/g, ""));
+    summary = `“${shown}” appears ${plural(hits, "time")} (${density.toFixed(1)}% of ${plural(total, "word")}).`;
     if (!hits)
       notes.push(
         warn("The keyword never appears. Use it, or the words people really search, where it reads naturally.")
@@ -2400,7 +2392,7 @@ export function disavow(values) {
   const seen = new Set();
   for (const line of typedLines) {
     const asDomain = /^domain:/i.test(line);
-    const typed = asDomain ? line.slice(7).trim() : line;
+    const typed = asDomain ? clean(line.slice(7)) : line;
     const url = !asDomain && isAbsoluteUrl(typed);
     const fault = listFault(typed);
     let entry = "";

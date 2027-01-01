@@ -1,6 +1,7 @@
 import { exampleValues, isFieldVisible, toolBySlug } from "./catalog.js";
 import { SERP_LIMITS, estimateTextWidth } from "./generators.js";
 import { renderOutput } from "./render.js";
+import { unquote } from "./columns.js";
 import { loadChecks } from "./live-lazy.js";
 import { deadline } from "../deadline.js";
 import { publicUrlError } from "../public-check/url.js";
@@ -30,11 +31,7 @@ function readValues(form, tool) {
     const control = form.elements.namedItem(field.name);
     if (!control) continue;
     values[field.name] =
-      control.type === "checkbox"
-        ? control.checked
-        : field.type === "url"
-          ? control.value.replace(/^["'“‘](.*)["'”’]$/, "$1")
-          : control.value;
+      control.type === "checkbox" ? control.checked : field.type === "url" ? unquote(control.value) : control.value;
   }
   return values;
 }
