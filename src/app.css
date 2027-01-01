@@ -967,10 +967,20 @@
   --bulk-bar-bottom: 76px;
 }
 
+/* The foot of the screen a focused control can't scroll into: --foot-covered is what is pinned over it, and
+   --foot-field the extra a multi-line field needs, because the browser only scrolls its caret into view. */
+:root {
+  scroll-padding-bottom: calc(var(--foot-covered, 0px) + var(--foot-field, 0px));
+}
+
+:root:has(.app-shell textarea:focus) {
+  --foot-field: 96px;
+}
+
 /* The padding is for what the bar covers. The bar sticks inside it, so it comes off while focus is in the bar, or
    the browser scrolls the board to bring the bar clear of its own padding. */
 :root:has(.bulk-bar):not(:has(.bulk-bar :focus-within)) {
-  scroll-padding-bottom: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
+  --foot-covered: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
 }
 
 /* Wherever the phone tab bar shows, the bar floats a fixed gap above it, measured from the tab bar's own height. */
@@ -1167,7 +1177,7 @@
   /* Open on the phone, the bar's fields stack into a sheet taller than a sticky bar can rise above the top of the
      board, so it is fixed --bulk-bar-bottom up from the screen's foot instead: always whole, above the tab bar, and
      scrolling inside itself when it is taller than the room above it (the 72px keeps the phone's top bar clear). The
-     board keeps --bulk-bar-h of room at its end so its last rows can still scroll out from under the sheet. */
+     page keeps room for the sheet at its end, so what is last on it can still scroll out from under the sheet. */
   .bulk-bar[data-open] {
     bottom: var(--bulk-bar-bottom);
     inset-inline: 12px;
@@ -1177,8 +1187,8 @@
     position: fixed;
   }
 
-  :has(> .bulk-bar[data-open]) {
-    padding-bottom: calc(var(--bulk-bar-h, 0px) + 12px);
+  :root .app-main:has(.bulk-bar[data-open]) {
+    padding-bottom: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
   }
 
   /* Closed on the phone: one row of count, Actions and Clear; the fields open below when asked for. */
