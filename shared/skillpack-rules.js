@@ -1,5 +1,6 @@
 import { contentSignalGroups, rslLicenseOf } from "./robots-access.js";
 import { pathAndQuery as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -122,7 +123,7 @@ export function skillpackFindings({ pages = [], robots = null, performance = nul
     findings.push({
       type: "issue",
       severity: "notice",
-      title: `Lighthouse Agentic Browsing: ${agentic.passed}/${agentic.total} checks pass`,
+      title: `Lighthouse Agentic Browsing: ${agentic.passed}/${agentic.total} ${forCount(agentic.total, "check passes", "checks pass")}`,
       why: "Lighthouse's Agentic Browsing category tests how well a browser agent can read and act on the page: a clean accessibility tree, stable layout, llms.txt and WebMCP tools. It scores pass or fail per check, not a 0 to 100 number.",
       evidence: `Failed on the homepage: ${listed(failed.map((audit) => audit.title))}.`,
       fix: "Open the page in PageSpeed Insights or Lighthouse, expand Agentic Browsing and fix each failed check. Most are fixed by giving controls accessible names, reserving space for late content and publishing llms.txt.",
@@ -259,7 +260,7 @@ export function skillpackFindings({ pages = [], robots = null, performance = nul
       const fewSections = topSections >= 4 && sectionsOf(item) < topSections * 0.5;
       if (thinWords || fewSections)
         gaps.push(
-          `${pathOf(item.finalUrl || item.url)} has ${wordsOf(item)} words and ${sectionsOf(item)} sections vs ${top} and ${topSections} on ${pathOf(fullest.finalUrl || fullest.url)}`
+          `${pathOf(item.finalUrl || item.url)} has ${wordsOf(item)} ${forCount(wordsOf(item), "word", "words")} and ${sectionsOf(item)} ${forCount(sectionsOf(item), "section", "sections")} vs ${top} and ${topSections} on ${pathOf(fullest.finalUrl || fullest.url)}`
         );
     }
   }

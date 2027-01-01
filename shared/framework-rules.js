@@ -1,5 +1,6 @@
 import { pathAndQueryOrRoot as pathOf, hostname as hostOf } from "./url.js";
 import { verifiedIssue as finding } from "./finding.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").PageView} PageView */
@@ -102,7 +103,7 @@ export function frameworkFindings({ pages = [] } = {}) {
         "warning",
         "Pages use #/ URLs that Google can't index",
         "Google ignores everything after # in a URL, so every #/ or #! route counts as the homepage. Those views can't rank, be linked to from results or show in AI answers.",
-        `${hashRoutes.length} hash routes linked, such as ${listed(hashRoutes)}.`,
+        `${hashRoutes.length} hash ${forCount(hashRoutes.length, "route", "routes")} linked, such as ${listed(hashRoutes)}.`,
         "Switch the router to history mode (real paths like /pricing instead of /#/pricing), have the server return the app for those paths, and redirect the old #/ links in the app.",
         {
           effort: "1-3 hours",

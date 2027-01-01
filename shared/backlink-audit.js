@@ -2,6 +2,7 @@ import { isAssetUrl } from "./backlinks.js";
 import { fetchPublicUrl, isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
 import { cleanText, splitDelimitedLine } from "./text.js";
 import { absoluteUrl, bareHost, safeOrigin, stripHash, bareHost as comparableHost } from "./url.js";
+import { forCount } from "./for-count.js";
 
 const MAX_BACKLINK_ROWS = 100;
 const FETCH_TIMEOUT_MS = 7000;
@@ -502,7 +503,10 @@ export function sellsPostsSignals(links = [], sourceUrl = "") {
     const linkHost = bareHost(link.href);
     return linkHost && linkHost !== host;
   }).length;
-  if (external >= SELLS_POSTS_OUTBOUND) signals.push(`${external} outbound links to ${outbound} sites`);
+  if (external >= SELLS_POSTS_OUTBOUND)
+    signals.push(
+      `${external} outbound ${forCount(external, "link", "links")} to ${outbound} ${forCount(outbound, "site", "sites")}`
+    );
   return signals;
 }
 
@@ -626,7 +630,7 @@ function backlinkRepairOpportunities(rows = [], anchorRisks = [], spamUpdate = n
     items.push({
       severity: "critical",
       title: "Backlinks point at broken target URLs",
-      proof: `${brokenTargets.length} backlink target${brokenTargets.length === 1 ? "" : "s"} failed status checks. Example: ${brokenTargets[0].targetEvidence}`,
+      proof: `${brokenTargets.length} backlink target${brokenTargets.length === 1 ? "" : "s"} failed ${forCount(brokenTargets.length, "a status check", "status checks")}. Example: ${brokenTargets[0].targetEvidence}`,
       fix: "Bring the page back, 301-redirect it to the closest live page, or point your own campaign links at the live canonical URL.",
       acceptance: "On rerun, each target URL loads or redirects on purpose.",
       estimatedEffort: "15-45 min",
@@ -666,7 +670,7 @@ function backlinkRepairOpportunities(rows = [], anchorRisks = [], spamUpdate = n
     items.push({
       severity: "notice",
       title: `Anchor text over-optimization risk: "${risk.anchor}"`,
-      proof: `"${risk.anchor}" appears in ${Math.round(risk.share * 100)}% of imported anchor text (${risk.count} links).`,
+      proof: `"${risk.anchor}" appears in ${Math.round(risk.share * 100)}% of imported anchor text (${risk.count} ${forCount(risk.count, "link", "links")}).`,
       fix: "In future outreach, ask for links that use your brand name, your URL or natural wording. Don't add more paid or swapped links with exact-match anchor text.",
       acceptance: "New backlink imports show more brand, URL and natural link text.",
       estimatedEffort: "30-90 min",

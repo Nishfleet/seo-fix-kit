@@ -4,6 +4,8 @@
 /** @typedef {{ status?: number | null, body?: string }} SecurityProbe */
 /** @typedef {{ name: string, fixed: string | null, advisory: string, alsoBad?: RegExp }} LibraryRule */
 
+import { forCount } from "./for-count.js";
+
 const DAY_MS = 86_400_000;
 const CERT_WARN_DAYS = 21;
 const DOH = "https://cloudflare-dns.com/dns-query";
@@ -151,7 +153,7 @@ export function securityFindings({ home = null, probes = {}, emailDns = null, no
           daysLeft < 0 ? "critical" : "warning",
           daysLeft < 0 ? "SSL certificate has expired" : "SSL certificate expires soon",
           "When the certificate lapses, browsers show a full-page security warning and almost every visitor and crawler turns back.",
-          `The certificate${tls.issuer ? ` from ${tls.issuer}` : ""} is valid until ${new Date(tls.validTo * 1000).toISOString().slice(0, 10)} (${daysLeft < 0 ? `${-daysLeft} days ago` : `${daysLeft} days left`}).`,
+          `The certificate${tls.issuer ? ` from ${tls.issuer}` : ""} is valid until ${new Date(tls.validTo * 1000).toISOString().slice(0, 10)} (${daysLeft < 0 ? `${-daysLeft} ${forCount(-daysLeft, "day", "days")} ago` : `${daysLeft} ${forCount(daysLeft, "day", "days")} left`}).`,
           "Renew the certificate now, and turn on automatic renewal at your host or CDN (Let's Encrypt and Cloudflare renew on their own).",
           { acceptance: "The certificate is valid for more than 30 days.", effort: "5-15 min" }
         )

@@ -4,6 +4,8 @@
  * @typedef {{ sku?: unknown, summaries?: (ListingSummary | null)[] | null, attributes?: { brand?: { value?: unknown }[] | null } | null, issues?: (ListingIssue | null)[] | null }} ListingItem
  */
 
+import { forCount } from "./for-count.js";
+
 export const AMAZON_MARKETPLACES = {
   US: { id: "ATVPDKIKX0DER", region: "na", sellerCentral: "sellercentral.amazon.com", label: "United States" },
   CA: { id: "A2EUQ1WTGCTBG2", region: "na", sellerCentral: "sellercentral.amazon.ca", label: "Canada" },
@@ -47,7 +49,7 @@ export function amazonTitleProblems(title = "", brand = "") {
     problems.push({
       severity: "critical",
       title: "Title too long",
-      detail: `${text.length} characters. Amazon allows ${AMAZON_TITLE_MAX}, spaces included, and fewer in some categories.`
+      detail: `${text.length} ${forCount(text.length, "character", "characters")}. Amazon allows ${AMAZON_TITLE_MAX}, spaces included, and fewer in some categories.`
     });
   const brandText = String(brand || "");
   const banned = BANNED_CHARACTERS.filter((char) => text.includes(char) && !brandText.includes(char));

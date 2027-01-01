@@ -1,6 +1,7 @@
 import { isLocalBusinessType } from "./local-business-types.js";
 import { stripRawTextBlocks } from "./html.js";
 import { pathOnly as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 const PRICING_SEGMENT =
   /^(pricing|plans|prices|price|plans-and-pricing|plans-pricing|pricing-plans|tarifs|preise|precios|prezzi|prijzen)$/i;
@@ -506,7 +507,7 @@ export function buildBuyingPsychology({ pages = [], skipTitles = [] } = {}) {
         "notice",
         "Too many competing calls to action at the top",
         "Several equal buttons at the top split attention. One primary action, with at most one quieter secondary option, converts better because the next step is obvious.",
-        `${path} offers ${item.heroCtas.length} actions before the first section: ${item.heroCtas
+        `${path} offers ${item.heroCtas.length} ${forCount(item.heroCtas.length, "action", "actions")} before the first section: ${item.heroCtas
           .slice(0, 5)
           .map((label) => quote(label, 30))
           .join(", ")}.`,
@@ -591,7 +592,7 @@ export function buildBuyingPsychology({ pages = [], skipTitles = [] } = {}) {
         "notice",
         "No recommended plan among several",
         "With three or more plans, buyers freeze when nothing is highlighted. Marking the plan most customers choose gives them a safe default.",
-        `${path} lists ${item.distinctPrices} prices with no "Most popular" or "Recommended" marker.`,
+        `${path} lists ${item.distinctPrices} ${forCount(item.distinctPrices, "price", "prices")} with no "Most popular" or "Recommended" marker.`,
         'Highlight the plan most customers really pick with a label such as "Most popular" and a stronger button.',
         "One plan is visibly marked as recommended."
       );
@@ -641,7 +642,7 @@ export function buildBuyingPsychology({ pages = [], skipTitles = [] } = {}) {
         "notice",
         "Signup form asks for too many fields",
         "Every extra field cuts signups. Ask only what you need to start, and collect the rest later.",
-        `A form on ${path} asks for ${Math.max(...item.forms)} fields.`,
+        `A form on ${path} asks for ${Math.max(...item.forms)} ${forCount(Math.max(...item.forms), "field", "fields")}.`,
         `Cut the form to ${FORM_FIELDS} fields or fewer, usually name and email, and ask the rest after signup.`,
         `No signup form on the page asks for more than ${FORM_FIELDS} fields.`
       );

@@ -1,4 +1,5 @@
 import { pathAndQuery as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
@@ -194,7 +195,7 @@ export function carouselFindings({ pages = [] } = {}) {
     );
   if (missing.length)
     evidence.push(
-      `List pages with no ItemList: ${listed(missing.map(({ page, linked }) => `${pathOf(page.finalUrl || page.url)} (links to ${linked.length} ${verticals.join("/") || "detail"} pages)`))}.`
+      `List pages with no ItemList: ${listed(missing.map(({ page, linked }) => `${pathOf(page.finalUrl || page.url)} (links to ${linked.length} ${verticals.join("/") || "detail"} ${forCount(linked.length, "page", "pages")})`))}.`
     );
   return [
     {

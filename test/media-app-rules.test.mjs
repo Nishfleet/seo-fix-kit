@@ -84,7 +84,7 @@ test("podcast feeds without Podcasting 2.0 transcripts or chapters get a notice"
   assert.deepEqual(titles(findings), ["Podcast episodes have no transcripts or chapters in the feed"]);
   assert.match(
     findings[0].evidence,
-    /1 of 3 episodes have a transcript tag, 0 have chapters, and the feed doesn't declare/
+    /1 of 3 episodes has a transcript tag, 0 have chapters, and the feed doesn't declare/
   );
 });
 

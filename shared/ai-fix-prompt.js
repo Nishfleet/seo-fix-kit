@@ -1,6 +1,7 @@
 import { fixTopic, frameworkGuide, verifyCommand, whereToFix } from "./fix-guidance.js";
 import { issuePatternKey } from "./fix-patterns.js";
 import { reportFramework } from "./framework-detect.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {{ title?: string, pageUrl?: string | null, finalUrl?: string, pages?: string[], evidence?: unknown, proof?: unknown, why?: unknown, fix?: unknown, snippet?: string, acceptance?: unknown, patternFor?: string }} FixPromptItem */
@@ -205,7 +206,7 @@ export function reportFixPrompt(report = {}, { limit = 5 } = {}) {
     const pages = entries.map((entry) => entry.page).filter(Boolean);
     const sameCode = entries.every((entry) => entry.snippet === item.snippet);
     const patternFor = item.snippet && !sameCode ? entries[0].page || "the first page" : "";
-    return { ...item, title: `${key} (${plans.length} pages)`, pages, patternFor };
+    return { ...item, title: `${key} (${plans.length} ${forCount(plans.length, "page", "pages")})`, pages, patternFor };
   });
   if (!items.length) return "";
   const guide = frameworkGuide(siteFramework(report));

@@ -1,5 +1,6 @@
 import { anchorsIn, htmlText } from "./link-check.js";
 import { registrableDomain } from "./link-graph.js";
+import { forCount } from "./for-count.js";
 
 const CHROME = /<(script|style|noscript|nav|header|footer|aside|form|svg|template)\b[\s\S]*?<\/\1\s*>/gi;
 const DOWNLOAD = /\.(xlsx?|csv|pdf|docx?|pptx?|zip|json)(?:[?#]|$)/i;
@@ -55,11 +56,11 @@ const ASSETS = [
   ["tool", () => "a calculator or tool readers can use on the page"],
   ["download", (n) => (n === 1 ? "a template or file to download" : `${n} templates or files to download`)],
   ["tables", (n) => (n === 1 ? "a table of figures" : `${n} tables of figures`)],
-  ["figures", (n) => `${n} sentences with figures a writer can quote`],
+  ["figures", (n) => `${n} ${forCount(n, "sentence", "sentences")} with figures a writer can quote`],
   ["ranking", () => "a ranked list of 5 or more"],
-  ["images", (n) => `${n} images, charts or videos`],
+  ["images", (n) => `${n} ${forCount(n, "image, chart or video", "images, charts or videos")}`],
   ["definitions", (n) => (n === 1 ? "a plain definition" : `${n} plain definitions`)],
-  ["sources", (n) => `links to ${n} outside sources`],
+  ["sources", (n) => `links to ${n} outside ${forCount(n, "source", "sources")}`],
   ["updated", () => "a date showing when it was last updated"]
 ];
 

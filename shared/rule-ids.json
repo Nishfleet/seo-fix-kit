@@ -1614,7 +1614,8 @@
     {
       "id": "lighthouse-agentic-browsing-checks-pass",
       "title": "Lighthouse Agentic Browsing: …/… checks pass",
-      "since": 1
+      "since": 1,
+      "aliases": ["Lighthouse Agentic Browsing: …/… check passes"]
     },
     {
       "id": "limited-time-claims-with-no-date",
@@ -3094,7 +3095,8 @@
     {
       "id": "your-google-rating-is-from-reviews",
       "title": "Your Google rating is … from … reviews",
-      "since": 1
+      "since": 1,
+      "aliases": ["Your Google rating is … from … review"]
     },
     {
       "id": "your-homepage-has-no-clear-call-to-action",
@@ -3134,7 +3136,8 @@
     {
       "id": "your-profile-lists-service-areas",
       "title": "Your profile lists … service areas",
-      "since": 1
+      "since": 1,
+      "aliases": ["Your profile lists … service area"]
     },
     {
       "id": "your-service-area-listing-shows-a-street-address",
@@ -3164,7 +3167,8 @@
     {
       "id": "your-sites-authority-is-points-below-the-businesses-you-compete",
       "title": "Your site's authority is … points below the businesses you compete with",
-      "since": 1
+      "since": 1,
+      "aliases": ["Your site's authority is … point below the businesses you compete with"]
     },
     {
       "id": "your-sites-localbusiness-markup-shows-the-address-your-google-pr",

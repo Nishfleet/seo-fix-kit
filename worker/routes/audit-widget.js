@@ -26,6 +26,7 @@ import { body, email, number, parseJsonBody, text, z } from "../lib/validation.j
 import { auditUrl } from "./audits.js";
 import { friendlyCheckError, publicCheckQuotaChecks, validatePublicCheckUrl } from "./public-check.js";
 import { deliverAlertEmail } from "../lib/alert-delivery.js";
+import { forCount } from "../../shared/for-count.js";
 
 /** @typedef {Awaited<ReturnType<typeof auditUrl>> & { url?: string, score?: number, summary?: { critical?: number, warnings?: number, notices?: number }, repairPlan?: import("../../shared/audit/types").RepairPlanItem[] }} WidgetReport */
 

@@ -1,3 +1,5 @@
+import { forCount } from "./for-count.js";
+
 const MONEY_KEYWORDS = 20;
 const GAP_FLAG = 5;
 
@@ -71,9 +73,9 @@ export function authorityTargetFindings(target) {
     {
       type: "issue",
       severity: "notice",
-      title: `Your site's authority is ${target.gap} points below the businesses you compete with`,
+      title: `Your site's authority is ${target.gap} ${forCount(target.gap, "point", "points")} below the businesses you compete with`,
       why: "Links are still how Google judges whether a site deserves the top results. If the sites above you for your money keywords have more authority than you, content alone rarely closes the gap.",
-      evidence: `Your authority: ${target.own}. Median of the top 3 for your ${target.keywords} main keywords: ${target.target}${target.organicMedian !== null ? ` (organic results ${target.organicMedian}` : ""}${target.mapMedian !== null ? `${target.organicMedian !== null ? ", " : " ("}map pack ${target.mapMedian}` : ""}${target.organicMedian !== null || target.mapMedian !== null ? ")" : ""}.`,
+      evidence: `Your authority: ${target.own}. Median of the top 3 for your ${target.keywords} main ${forCount(target.keywords, "keyword", "keywords")}: ${target.target}${target.organicMedian !== null ? ` (organic results ${target.organicMedian}` : ""}${target.mapMedian !== null ? `${target.organicMedian !== null ? ", " : " ("}map pack ${target.mapMedian}` : ""}${target.organicMedian !== null || target.mapMedian !== null ? ")" : ""}.`,
       fix: "Aim for that number, not for the biggest site in your industry. Links from your own area move local rankings most: sponsor a local club, school or event, pitch local press, and join your chamber of commerce. Then win links from niche sites in your trade. The link opportunities list ranks prospects that way.",
       acceptance: `Your authority reaches ${target.target}, the median of the sites you compete with.`,
       source: "https://developers.google.com/search/docs/fundamentals/how-search-works",

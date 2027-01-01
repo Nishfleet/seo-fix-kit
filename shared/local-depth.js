@@ -3,6 +3,7 @@ import { profileActionChecks, profileActionFindings, profileActions } from "./pr
 import { performanceFindings } from "./gbp-performance.js";
 import { normalizeName, ownTopSpot, sameBusiness } from "./local-rank-grid.js";
 import { isLocalBusinessType } from "./local-business-types.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
@@ -54,7 +55,7 @@ const STREET_WORDS = {
 };
 const UNIT_WORDS = /\b(suite|ste|unit|apt|apartment|floor|fl|room|rm|building|bldg)\b.*$/;
 /** @param {number} count @param {string} word */
-const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
 /** @param {number} part @param {number} whole */
 const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
@@ -310,14 +311,14 @@ export function askMapsReadiness(listing, now = Date.now()) {
       label: "A full description",
       ok: description.length >= 250,
       detail: description
-        ? `${description.length} characters; Ask Maps quotes it, so say what you do, for whom and where in 250 to 750.`
+        ? `${description.length} ${forCount(description.length, "character", "characters")}; Ask Maps quotes it, so say what you do, for whom and where in 250 to 750.`
         : "No description."
     },
     {
       key: "categories",
       label: "Extra categories",
       ok: (listing.categories?.additionalCategories || []).length > 0,
-      detail: `${plural((listing.categories?.additionalCategories || []).length, "additional category")}.`
+      detail: `${plural((listing.categories?.additionalCategories || []).length, "additional category", "additional categories")}.`
     },
     {
       key: "services",
@@ -347,7 +348,7 @@ export function askMapsReadiness(listing, now = Date.now()) {
       detail:
         media === null
           ? "Not readable."
-          : `${plural(media.count, "photo")}${media.latest ? `, newest ${daysSince(media.latest)} days old` : ""}.`
+          : `${plural(media.count, "photo")}${media.latest ? `, newest ${daysSince(media.latest)} ${forCount(daysSince(media.latest), "day", "days")} old` : ""}.`
     },
     {
       key: "updates",
@@ -357,7 +358,7 @@ export function askMapsReadiness(listing, now = Date.now()) {
         posts === null
           ? "Not readable."
           : posts.latest
-            ? `Last Update ${daysSince(posts.latest)} days ago.`
+            ? `Last Update ${daysSince(posts.latest)} ${forCount(daysSince(posts.latest), "day", "days")} ago.`
             : "No Updates posted."
     },
     {
@@ -558,7 +559,7 @@ function depthFindings(depth, host) {
     findings.push({
       type: "issue",
       severity: sameCategory.length ? "warning" : "notice",
-      title: `${plural(sameAddress.length, "other business")} ${sameAddress.length === 1 ? "is" : "are"} listed at your address`,
+      title: `${plural(sameAddress.length, "other business", "other businesses")} ${sameAddress.length === 1 ? "is" : "are"} listed at your address`,
       why: "Google filters listings that share an address and category, so only one of them shows in the local pack. Old listings at your address can also pull your calls and reviews.",
       evidence: sameAddress.map((row) => `${row.name}${row.category ? ` (${row.category})` : ""}`).join(", "),
       fix: sameCategory.length
@@ -687,11 +688,11 @@ function velocityFindings(velocity) {
       severity: "warning",
       title: `${faster.length === 1 ? "A rival is" : `${faster.length} rivals are`} gaining Google reviews faster than you`,
       why: "How often new reviews arrive matters as much as the total: a steady flow keeps your rating current and signals an active business, and a rival who out-collects you will pass your count even if you lead today.",
-      evidence: `Over the last ${velocity.days} days you gained about ${mine} reviews a month. ${faster
+      evidence: `Over the last ${velocity.days} ${forCount(velocity.days, "day", "days")} you gained about ${mine} ${forCount(mine, "review", "reviews")} a month. ${faster
         .slice(0, 3)
         .map((rival) => `${rival.name}: about ${rival.perMonth} a month (${rival.count} in total)`)
         .join("; ")}.`,
-      fix: `Ask every customer for a review right after the job, with a direct review link in your receipt, follow-up email or text. Aim for at least ${Math.ceil(fastest.perMonth)} new reviews a month, reply to each one, and never offer anything in return.`,
+      fix: `Ask every customer for a review right after the job, with a direct review link in your receipt, follow-up email or text. Aim for at least ${Math.ceil(fastest.perMonth)} new ${forCount(Math.ceil(fastest.perMonth), "review", "reviews")} a month, reply to each one, and never offer anything in return.`,
       acceptance: `Your new reviews per month match or beat ${fastest.name}'s on the next checks.`,
       source: "https://support.google.com/business/answer/3474122",
       workType: "listing",
@@ -917,7 +918,7 @@ export function serviceAreaFindings({ listing = null, pages = [] } = {}) {
     findings.push({
       type: "issue",
       severity: "notice",
-      title: `Your profile lists ${places.length} service areas`,
+      title: `Your profile lists ${places.length} service ${forCount(places.length, "area", "areas")}`,
       why: "Google allows up to 20 service areas and says they should not reach more than about two hours' drive from your base.",
       evidence: `${name}: ${places.slice(0, 25).join(", ")}.`,
       fix: "Keep the 20 cities or postcodes you most want work from, and cover the rest on your site.",
@@ -967,7 +968,7 @@ export function serviceAreaFindings({ listing = null, pages = [] } = {}) {
     findings.push({
       type: "issue",
       severity: "notice",
-      title: `${missing.length} of your ${places.length} service areas aren't mentioned on your site`,
+      title: `${missing.length} of your ${places.length} service ${forCount(places.length, "area", "areas")} ${forCount(missing.length, "isn't", "aren't")} mentioned on your site`,
       why: "Google and AI answers match a service-area business to a town partly from the site. Areas you never mention rank worst in the local pack.",
       evidence: `Not found in the pages crawled: ${missing.slice(0, 10).join(", ")}.`,
       fix: "Say which towns you cover on your service pages, and add a page for each main area with real local detail: jobs done there, travel times and reviews from customers there.",

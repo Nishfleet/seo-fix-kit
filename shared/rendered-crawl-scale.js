@@ -3,6 +3,7 @@ import {
   CRAWLRAVEN_PUBLIC_CRAWL_PAGES,
   SELF_SERVE_MAX_CRAWL_PAGES
 } from "./crawl-depth.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {{ summary?: { urlsDiscovered?: number, truncated?: boolean }, sampleUrls?: { url?: string }[] }} CrawlInventory */
 /** @typedef {{ summary?: { pagesScanned?: number, maxPages?: number } | null, pages?: unknown[], crawlDepth?: { pages?: number } }} ScaleReport */
@@ -47,7 +48,7 @@ export function renderedCrawlTargetSummary(value) {
   const pages = normalizeRenderedCrawlTarget(value);
   const tier = RENDERED_CRAWL_TARGETS.find((item) => item.pages === pages) || {
     id: pages ? "custom-scale" : "none",
-    label: pages ? `${pages.toLocaleString("en-US")} staged pages` : "No staged target",
+    label: pages ? `${pages.toLocaleString("en-US")} staged ${forCount(pages, "page", "pages")}` : "No staged target",
     pages,
     description: pages ? "Custom batch plan size." : "Only the pages you selected will load."
   };
@@ -168,8 +169,8 @@ export function renderedCrawlScaleSummaryCopy(plan = {}) {
   /** @type {Partial<ReadyScaleSummary>} */
   const summary = plan.summary || {};
   return [
-    `This audit loaded ${summary.renderedPages || 0} pages and planned batches for ${formatCount(summary.plannedUrlCount || summary.requestedTargetPages || 0)} URLs.`,
-    `At ${formatCount(summary.batchSize || RENDERED_CRAWL_BATCH_PAGES)} pages per batch, that is ${formatCount(summary.plannedBatches || 0)} batches to run before the full crawl is done.`
+    `This audit loaded ${summary.renderedPages || 0} ${forCount(summary.renderedPages, "page", "pages")} and planned batches for ${formatCount(summary.plannedUrlCount || summary.requestedTargetPages || 0)} ${forCount(summary.plannedUrlCount || summary.requestedTargetPages, "URL", "URLs")}.`,
+    `At ${formatCount(summary.batchSize || RENDERED_CRAWL_BATCH_PAGES)} ${forCount(summary.batchSize || RENDERED_CRAWL_BATCH_PAGES, "page", "pages")} per batch, that is ${formatCount(summary.plannedBatches || 0)} ${forCount(summary.plannedBatches, "batch", "batches")} to run before the full crawl is done.`
   ].join(" ");
 }
 
@@ -227,7 +228,7 @@ function scaleRepairOpportunities({
     addRepair({
       severity: "warning",
       title: "Requested crawl scale needs staged rendered batches",
-      proof: `This run rendered ${renderedPages} pages from a selected limit of ${selectedMaxPages}, while the staged target is ${requestedTarget} pages.`,
+      proof: `This run rendered ${renderedPages} ${forCount(renderedPages, "page", "pages")} from a selected limit of ${selectedMaxPages}, while the staged target is ${requestedTarget} ${forCount(requestedTarget, "page", "pages")}.`,
       fix: "Run the crawl in batches that can resume, and merge the batch reports only once every batch has results for each page.",
       acceptance: "Every planned batch has finished with results before you report the full crawl as done."
     });
@@ -245,7 +246,7 @@ function scaleRepairOpportunities({
     addRepair({
       severity: "notice",
       title: "Sitemap inventory is smaller than the rendered crawl target",
-      proof: `The staged target is ${requestedTarget} pages, but sitemap inventory found ${inventoryUrls} URLs.`,
+      proof: `The staged target is ${requestedTarget} ${forCount(requestedTarget, "page", "pages")}, but sitemap inventory found ${inventoryUrls} ${forCount(inventoryUrls, "URL", "URLs")}.`,
       fix: "Check the sitemap lists every canonical URL, or lower the crawl target to match it.",
       acceptance: "The sitemap URL count matches the crawl target."
     });

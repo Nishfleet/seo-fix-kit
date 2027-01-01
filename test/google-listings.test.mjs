@@ -347,7 +347,7 @@ test("service-area businesses: hidden address, area count, markup and area pages
     [
       "Your service-area listing shows a street address",
       "Your site's markup doesn't list the areas you serve",
-      "1 of your 2 service areas aren't mentioned on your site"
+      "1 of your 2 service areas isn't mentioned on your site"
     ]
   );
   assert.deepEqual(
@@ -413,7 +413,7 @@ test("multi-location: every listing is checked against its page, and hidden stor
   assert.deepEqual(
     audit.findings.map((item) => item.title),
     [
-      "1 of your 5 Google listings link to your homepage",
+      "1 of your 5 Google listings links to your homepage",
       "1 Google listing links to a broken page",
       "1 location page doesn't match its Google listing",
       "1 location needs review attention"

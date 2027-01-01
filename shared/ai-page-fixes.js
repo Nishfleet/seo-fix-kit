@@ -1,5 +1,6 @@
 import { goldenQueryHints } from "./golden-pages.js";
 import { pageKey } from "./search-data.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {{ level?: string, text?: string }} PageHeadingInput */
 /** @typedef {{ src?: string, hasAlt?: boolean, ariaHidden?: boolean, role?: string, decorative?: boolean }} PageImageInput */
@@ -291,7 +292,7 @@ export const ALT_SCHEMA = Object.freeze({
 /** @param {BrandVoice} voice @param {AltImage[]} [images] */
 export function altPrompt(voice, images = []) {
   return [
-    `Write alt text for the ${images.length} images attached, in order. They appear on ${voice.brand || voice.host}.`,
+    `Write alt text for the ${forCount(images.length, "image", "images")} attached, in order. ${forCount(images.length, "It appears", "They appear")} on ${voice.brand || voice.host}.`,
     `Each alt says what the image shows that matters on its page, in at most ${AI_FIX_LIMITS.altMaxChars} characters. No "image of" or "picture of", no keyword lists, no file names.`,
     "If an image is purely decorative (a divider, background texture, spacer), set decorative to true and alt to an empty string.",
     "Use the language of the page title. Return each src exactly as given.",

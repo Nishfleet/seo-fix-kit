@@ -1,5 +1,6 @@
 import { stripRawTextBlocks } from "./html.js";
 import { pathAndQuery as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -300,7 +301,7 @@ export function seoSpamFindings({ pages = [], inventoryUrls = [], probes = {} } 
         `${listed(
           hiddenOther.map(
             ({ page, spam }) =>
-              `${pathOf(page.url)}: ${spam.hiddenLinkCount} hidden links, e.g. ${spam.hiddenLinks
+              `${pathOf(page.url)}: ${spam.hiddenLinkCount} hidden ${forCount(spam.hiddenLinkCount, "link", "links")}, e.g. ${spam.hiddenLinks
                 .slice(0, 2)
                 .map((link) => hostOf(link.href))
                 .join(", ")}`

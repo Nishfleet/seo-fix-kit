@@ -1,4 +1,5 @@
 import { pathAndQuery as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 
@@ -23,7 +24,7 @@ export function backgroundImageFindings({ pages = [] } = {}) {
       severity: "notice",
       title: "Key images load only as CSS backgrounds",
       why: "Google Images doesn't index pictures set with CSS background-image, and they can't carry alt text. Large hero or product images shown that way never appear in image search and can't be picked as the page's preview image.",
-      evidence: `${shown.join("; ")}${hits.length > LIST ? `; and ${hits.length - LIST} more pages` : ""}.`,
+      evidence: `${shown.join("; ")}${hits.length > LIST ? `; and ${hits.length - LIST} more ${forCount(hits.length - LIST, "page", "pages")}` : ""}.`,
       fix: "Show each important image with an <img> or <picture> element that has descriptive alt text, and use object-fit: cover to keep the same look. Keep CSS backgrounds for decoration only.",
       acceptance:
         "The same images are <img> elements with alt text, and the page's large above-the-fold visuals no longer come from background-image.",

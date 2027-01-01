@@ -1,3 +1,5 @@
+import { forCount } from "./for-count.js";
+
 export const ETSY_LISTING_LIMIT = 100;
 export const ETSY_TAG_SLOTS = 13;
 const TITLE_SOFT_MAX = 70;
@@ -33,7 +35,7 @@ export function auditEtsyListing(listing = {}, { properties = null } = {}) {
     add(
       "warning",
       "Title is long",
-      `${title.length} characters, ${titleWords.length} words. Etsy recommends short, clear titles that say what the item is first; put extra keywords in tags and attributes.`
+      `${title.length} ${forCount(title.length, "character", "characters")}, ${titleWords.length} ${forCount(titleWords.length, "word", "words")}. Etsy recommends short, clear titles that say what the item is first; put extra keywords in tags and attributes.`
     );
   else if (title.length < 20) add("notice", "Title is very short", "Say what the item is plus one key detail.");
   if (title && tags.length) {
@@ -96,7 +98,7 @@ export function auditEtsyListing(listing = {}, { properties = null } = {}) {
   else if (photos < 10)
     add(
       "notice",
-      `${photos} photos`,
+      `${photos} ${forCount(photos, "photo", "photos")}`,
       "Add more photos: Etsy lets you show up to 20, and more angles help shoppers decide."
     );
   if (!videos) add("notice", "No video", "A 5 to 15 second listing video plays in search results and on the listing.");

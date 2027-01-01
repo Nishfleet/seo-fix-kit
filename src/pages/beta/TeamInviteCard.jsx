@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { apiFetch } from "../../api.js";
+import { queryKeys } from "../../lib/queries.js";
 import { fetchWorkspaces, switchWorkspace } from "../../lib/requests.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
@@ -16,7 +17,9 @@ const answer = ({ owner, accept }) =>
     fallbackError: "That didn’t save. Try again."
   });
 
-export default function TeamInviteCard() {
+/** @param {{ invited?: { owner: string, role: string }[] }} props from the account summary, so the card arrives
+ *   with the page */
+export default function TeamInviteCard({ invited = [] }) {
   const queryClient = useQueryClient();
   const button = useNewLook() ? "app-button-secondary" : "app-button";
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: fetchWorkspaces });
@@ -27,10 +30,13 @@ export default function TeamInviteCard() {
       if (choice.accept) await switchWorkspace(choice.owner).catch(() => {});
       return choice;
     },
-    onSuccess: (choice) =>
-      choice.accept ? window.location.assign("/beta") : queryClient.invalidateQueries({ queryKey: ["workspaces"] })
+    onSuccess: (choice) => {
+      if (choice.accept) return window.location.assign("/beta");
+      queryClient.invalidateQueries({ queryKey: queryKeys.account });
+      return queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+    }
   });
-  const invites = workspaces.data?.invites || [];
+  const invites = workspaces.data?.invites || invited;
   if (!invites.length) return null;
   return invites.map((invite) => (
     <section

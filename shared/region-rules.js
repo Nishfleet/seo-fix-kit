@@ -1,4 +1,5 @@
 import { pathAndQuery as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {ReturnType<typeof regionFacts>} RegionFacts */
@@ -132,7 +133,7 @@ export function regionFindings({ pages = [], now = new Date() } = {}) {
       severity: "notice",
       title: "The footer copyright year is out of date",
       why: "An old copyright year makes the site look unmaintained to visitors and to reviewers judging trust. It costs nothing to fix and is one of the first things people notice.",
-      evidence: `${old.length} page${old.length === 1 ? "" : "s"} show © ${years.join(", ")} instead of ${year}: ${listed(old.map(({ page }) => pathOf(page.finalUrl || page.url)))}.`,
+      evidence: `${old.length} page${old.length === 1 ? "" : "s"} ${forCount(old.length, "shows", "show")} © ${years.join(", ")} instead of ${year}: ${listed(old.map(({ page }) => pathOf(page.finalUrl || page.url)))}.`,
       fix: `Update the year in your footer to ${year}, or have your template print the current year so it never goes stale again.`,
       acceptance: `Every page's footer shows ${year}.`,
       confidence: "verified",

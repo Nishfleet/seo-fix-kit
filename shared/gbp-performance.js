@@ -5,6 +5,8 @@
 /** @typedef {ReturnType<typeof performanceRanges>} PerformanceRanges */
 /** @typedef {NonNullable<ReturnType<typeof summarizePerformance>>} PerformanceSummary */
 
+import { forCount } from "./for-count.js";
+
 /** @type {Readonly<Record<string, string>>} */
 export const PERFORMANCE_METRICS = Object.freeze({
   BUSINESS_IMPRESSIONS_DESKTOP_MAPS: "views",
@@ -194,7 +196,7 @@ export function performanceFindings(performance, name = "Your listing") {
       severity: "warning",
       title: `Calls, clicks and directions from your Google profile fell ${Math.abs(Number(pct(current.actions, previous.actions)))}%`,
       why: "These are the customers your Business Profile sends you. A fall this size usually follows a ranking drop in Maps, a profile edit, a suspension warning, or a competitor taking your spot.",
-      evidence: `${name}, last ${performance.days} days to ${performance.through}: ${current.actions} actions against ${previous.actions} in the ${performance.days} days before. ${drops
+      evidence: `${name}, last ${performance.days} ${forCount(performance.days, "day", "days")} to ${performance.through}: ${current.actions} ${forCount(current.actions, "action", "actions")} against ${previous.actions} in the ${performance.days} ${forCount(performance.days, "day", "days")} before. ${drops
         .map((field) => `${label[field]} ${previous[field]} → ${current[field]}`)
         .join(", ")}. Profile views ${previous.views} → ${current.views}.`,
       fix: "Check the profile for edits Google or anyone else made, compare your Maps grid with the last run, and look at which search terms dropped. Post an update, answer new reviews and refresh photos to show the profile is active.",

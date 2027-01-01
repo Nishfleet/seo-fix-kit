@@ -20,6 +20,7 @@ import { searchPerformanceBriefLines } from "../search-data.js";
 import { searchOpportunityBriefLines } from "../search-opportunities.js";
 import { clipAtWord, markdownLineBreaks, plural } from "../text.js";
 import { isBrokenResource, performanceOpportunityEvidence } from "./page-helpers.js";
+import { forCount } from "../for-count.js";
 
 /** @typedef {import("./types").AuditPage} AuditPage */
 /** @typedef {import("./types").AuditFinding} AuditFinding */
@@ -107,7 +108,7 @@ export function buildRepairBrief(report) {
     const same = problems === 1 ? "the same problem" : `the same ${problems} problems once each`;
     lines.push(
       repairPlan.length > BRIEF_MAX_FIXES
-        ? `The top ${BRIEF_MAX_FIXES} of ${repairPlan.length} fixes${across}, most important first. The other ${repairPlan.length - BRIEF_MAX_FIXES} are in fixes.csv in the fix kit and on the report's To fix list.`
+        ? `The top ${BRIEF_MAX_FIXES} of ${repairPlan.length} ${forCount(repairPlan.length, "fix", "fixes")}${across}, most important first. The other ${repairPlan.length - BRIEF_MAX_FIXES} ${forCount(repairPlan.length - BRIEF_MAX_FIXES, "is", "are")} in fixes.csv in the fix kit and on the report's To fix list.`
         : `${repairPlan.length === 1 ? "1 fix" : `${repairPlan.length} fixes${across}, most important first`}. FIXES.md in the fix kit lists ${same}.`,
       ""
     );

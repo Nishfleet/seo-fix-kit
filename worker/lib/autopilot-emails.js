@@ -9,6 +9,7 @@ import {
   emailText
 } from "../../shared/email-layout.js";
 import { same } from "./email-language.js";
+import { forCount } from "../../shared/for-count.js";
 
 /** @typedef {import("./email-language.js").Translator} Translator */
 /** @typedef {{ key?: unknown, pageUrl: string }} ChangedField A field Autopilot changed on a page */
@@ -42,7 +43,13 @@ export function buildAutopilotEmail(
   const subject = paused
     ? t(`Autopilot is paused on ${site}`)
     : rolledBack || leftChanged
-      ? t(`Autopilot kept ${kept} of ${applied} fixes on ${site}`)
+      ? t(
+          forCount(
+            applied,
+            `Autopilot kept ${kept} of 1 fix on ${site}`,
+            `Autopilot kept ${kept} of ${applied} fixes on ${site}`
+          )
+        )
       : kept === 1
         ? t(`Autopilot fixed 1 thing on ${site}`)
         : t(`Autopilot fixed ${kept} things on ${site}`);
@@ -113,7 +120,11 @@ function unfinishedEmail({ site, applied, leftChanged, detail, reportUrl }, { un
   const summary =
     leftChanged === 1
       ? t(
-          `Autopilot started ${applied} changes, then your CMS stopped it. 1 page still has the new values. Open the report and use Undo what was applied, or keep them.`
+          forCount(
+            applied,
+            `Autopilot started 1 change, then your CMS stopped it. 1 page still has the new value. Open the report and use Undo what was applied, or keep it.`,
+            `Autopilot started ${applied} changes, then your CMS stopped it. 1 page still has the new values. Open the report and use Undo what was applied, or keep them.`
+          )
         )
       : t(
           `Autopilot started ${applied} changes, then your CMS stopped it. ${leftChanged} pages still have the new values. Open the report and use Undo what was applied, or keep them.`

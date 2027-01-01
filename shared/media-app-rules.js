@@ -1,5 +1,6 @@
 import { pathAndQuery as pathOf } from "./url.js";
 import { verifiedIssue as finding } from "./finding.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").EmailDns} EmailDns */
@@ -118,7 +119,7 @@ export function mediaAppFindings({ probes = {}, emailDns = null } = {}) {
         "notice",
         "Podcast episodes have no transcripts or chapters in the feed",
         "Apple Podcasts, Spotify and other apps read the Podcasting 2.0 podcast:transcript and podcast:chapters tags. Transcript text is what makes episodes searchable in those apps, and chapters help listeners jump around.",
-        `${podcast.url ? `${pathOf(podcast.url)}: ` : ""}${podcast.transcripts} of ${podcast.episodes} episodes have a transcript tag, ${podcast.chapters} have chapters${podcast.namespace ? "" : ", and the feed doesn't declare the podcast namespace"}.`,
+        `${podcast.url ? `${pathOf(podcast.url)}: ` : ""}${podcast.transcripts} of ${podcast.episodes} ${forCount(podcast.episodes, "episode", "episodes")} ${forCount(podcast.transcripts, "has", "have")} a transcript tag, ${podcast.chapters} ${forCount(podcast.chapters, "has", "have")} chapters${podcast.namespace ? "" : ", and the feed doesn't declare the podcast namespace"}.`,
         'Declare xmlns:podcast="https://podcastindex.org/namespace/1.0" on the rss element and add <podcast:transcript url="…" type="text/vtt"/> and <podcast:chapters url="…" type="application/json+chapters"/> to each episode. Most hosts generate both.',
         { source: "https://podcasting2.org/docs/podcast-namespace/tags/transcript", effort: "30-90 min" }
       )

@@ -6,11 +6,13 @@ import { queryKeys } from "../../lib/queries.js";
 import { fetchAccountSecurity, fetchWorkspaces, switchWorkspace } from "../../lib/requests.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 
-export default function PasskeyRequiredCard({ children = null }) {
+/** @param {{ children?: import("react").ReactNode, asked?: { owner: string, passkeyHeld?: boolean,
+ *   hasPasskey: boolean } | null }} props asked comes from the account summary, so the card arrives with the page */
+export default function PasskeyRequiredCard({ children = null, asked = null }) {
   const queryClient = useQueryClient();
   const button = useNewLook() ? "app-button-secondary" : "app-button";
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: fetchWorkspaces });
-  const gate = workspaces.data?.workspaces?.find((item) => item.needsPasskey);
+  const gate = workspaces.data ? workspaces.data.workspaces?.find((item) => item.needsPasskey) : asked;
   const security = useQuery({
     queryKey: queryKeys.accountSecurity,
     queryFn: fetchAccountSecurity,
@@ -27,7 +29,7 @@ export default function PasskeyRequiredCard({ children = null }) {
     },
     onSuccess: () => window.location.assign("/beta")
   });
-  if (!workspaces.isSuccess) return null;
+  if (!workspaces.isSuccess && !gate) return null;
   if (!gate) return children;
   if (gate.passkeyHeld)
     return (
@@ -41,7 +43,7 @@ export default function PasskeyRequiredCard({ children = null }) {
       </section>
     );
   const supported = passkeysSupported();
-  const hasPasskey = Boolean(security.data?.passkeys?.length);
+  const hasPasskey = security.data ? Boolean(security.data.passkeys?.length) : Boolean(asked?.hasPasskey);
   const busy = add.isPending || signIn.isPending;
   const failure = add.error || signIn.error;
   return (
@@ -57,7 +59,7 @@ export default function PasskeyRequiredCard({ children = null }) {
                 : "The workspace owner asks every teammate to sign in with a passkey. Add one with Face ID, Touch ID, Windows Hello or your phone, then sign in with it. It takes a few seconds."}
           </p>
         </div>
-        {supported && security.isSuccess && (
+        {supported && (security.isSuccess || asked) && (
           <div className="app-card-actions">
             {hasPasskey ? (
               <BusyButton className={button} disabled={busy} onClick={() => signIn.mutate()} type="button">

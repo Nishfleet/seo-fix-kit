@@ -41,20 +41,24 @@ export default function ActivityCard({ ghost = false }) {
       ) : events.length ? (
         <>
           <div className="app-table" role="table" aria-label="Account activity">
-            <div className="app-table-row app-table-headrow app-table-row-hooks" role="row">
+            <div className="app-table-row app-table-headrow app-table-row-hooks app-table-row-stack" role="row">
               <span role="columnheader">What</span>
-              <span role="columnheader">Item</span>
-              <span role="columnheader">When</span>
+              <span role="columnheader" className="app-table-fact">
+                Item
+              </span>
+              <span role="columnheader" className="app-table-fact">
+                When
+              </span>
             </div>
             {events.map((event) => (
-              <div className="app-table-row app-table-row-hooks" role="row" key={event.id}>
+              <div className="app-table-row app-table-row-hooks app-table-row-stack" role="row" key={event.id}>
                 <span role="cell" className="app-table-primary">
                   {event.label}
                 </span>
-                <span role="cell" className="app-table-muted">
+                <span role="cell" className="app-table-muted app-table-fact">
                   {event.target || "–"}
                 </span>
-                <span role="cell" className="app-table-muted">
+                <span role="cell" className="app-table-muted app-table-fact">
                   {formatDate(event.at)}
                 </span>
               </div>
