@@ -122,10 +122,9 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
   await row.getByRole("button", { name: "Client said yes" }).click();
   await expect(row).toContainText("Client said yes");
   await expect(page.getByText("1 proposal passed its next-step date with no answer.")).toHaveCount(0);
-  const reloaded = page.waitForResponse((response) => response.url().endsWith("/api/agency/proposals"));
   await page.goto("/beta?look=new");
-  expect((await (await reloaded).json()).followUps).toBe(0);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect((await (await page.request.get("/api/account/summary")).json()).proposalFollowUps.count).toBe(0);
+  await expect(page.locator(".nl-home-focal")).toBeVisible();
   await expect(page.getByRole("region", { name: "Proposals to follow up" })).toHaveCount(0);
 
   await page.goto(`/beta/reports/${id}?look=new`);

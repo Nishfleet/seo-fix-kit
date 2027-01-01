@@ -152,7 +152,7 @@
 
   :root[data-look="new"] .rl-table .rl-date {
     padding-inline-start: 16px;
-    width: 100px;
+    width: calc(16px + var(--date-room));
   }
 
   /* The time goes under the day, as on phones, so the date column gives the site its room. */
@@ -336,12 +336,12 @@
   }
 
   :root[data-look="new"] .rl-table thead .nl-num {
-    width: 72px;
+    width: 64px;
   }
 
   :root[data-look="new"] .rl-table .rl-date {
-    padding-inline-start: 12px;
-    width: 76px;
+    padding-inline-start: 8px;
+    width: calc(8px + var(--date-room));
   }
 
   /* Phones stack the time under the day, so same-day rows still read in order (round 9, gap 9). */
