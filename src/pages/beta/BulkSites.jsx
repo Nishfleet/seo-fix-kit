@@ -7,6 +7,7 @@ import { Badge } from "../../components/AppStates.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { postSiteClaimBulk } from "../../lib/requests.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const RESULT_LABELS = {
   added: ["Added", "good"],
@@ -20,7 +21,14 @@ function summaryText(summary = {}, limit = {}) {
   const parts = [`${summary.added || 0} added`];
   if (summary.existing) parts.push(`${summary.existing} already added`);
   if (summary.invalid) parts.push(`${summary.invalid} not valid`);
-  if (summary.overLimit) parts.push(`${summary.overLimit} over your plan’s limit of ${limit.sites} sites`);
+  if (summary.overLimit)
+    parts.push(
+      forCount(
+        limit.sites,
+        `${summary.overLimit} over your plan’s limit of 1 site`,
+        `${summary.overLimit} over your plan’s limit of ${limit.sites} sites`
+      )
+    );
   const next = summary.added ? " Verify each new site with the steps under Your sites." : "";
   return `${parts.join(", ")}.${next}`;
 }

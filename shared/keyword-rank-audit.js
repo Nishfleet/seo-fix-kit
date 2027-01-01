@@ -2,6 +2,7 @@ import { isPrivateHost, normalizeHttpUrl } from "./url-safety.js";
 import { cleanText, positiveNumber, splitDelimitedLine } from "./text.js";
 import { bareHost, withoutHash } from "./url.js";
 import { normalizeKeyword, volumeIndex, volumeLabel } from "./keyword-volume.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./keyword-volume.js").KeywordVolumes} KeywordVolumes */
@@ -242,8 +243,8 @@ export function keywordRankAuditSummaryCopy(audit = {}) {
   /** @type {Partial<NonNullable<typeof audit.summary>>} */
   const summary = audit.summary || {};
   return [
-    `Imported ${summary.imported || 0} keyword rows across ${summary.queries || 0} queries.`,
-    `${summary.pageTwoOpportunities || 0} page-two opportunities, ${summary.lowCtrOpportunities || 0} low-CTR opportunities, and ${summary.cannibalizationGroups || 0} cannibalization groups were found.`
+    `Imported ${summary.imported || 0} keyword ${forCount(summary.imported, "row", "rows")} across ${summary.queries || 0} ${forCount(summary.queries, "query", "queries")}.`,
+    `${summary.pageTwoOpportunities || 0} page-two ${forCount(summary.pageTwoOpportunities, "opportunity", "opportunities")}, ${summary.lowCtrOpportunities || 0} low-CTR ${forCount(summary.lowCtrOpportunities, "opportunity", "opportunities")}, and ${summary.cannibalizationGroups || 0} cannibalization ${forCount(summary.cannibalizationGroups, "group", "groups")} were found.`
   ].join(" ");
 }
 
@@ -457,7 +458,7 @@ function keywordRepairOpportunities(checks, superseded = new Set(), { crawlCompl
     addRepair({
       severity: "warning",
       title: "High-impression keywords have low CTR",
-      proof: `${checks.lowCtrRows.length} imported keyword rows rank in the top 10 with CTR below ${formatPercent(LOW_CTR_THRESHOLD)}, led by "${row.query}" on ${row.pageLabel} at ${formatPercent(row.ctr)} CTR.`,
+      proof: `${checks.lowCtrRows.length} imported keyword ${forCount(checks.lowCtrRows.length, "row ranks", "rows rank")} in the top 10 with CTR below ${formatPercent(LOW_CTR_THRESHOLD)}, led by "${row.query}" on ${row.pageLabel} at ${formatPercent(row.ctr)} CTR.`,
       fix: "Rewrite the title and meta description around what people searched for, then make the H1 and first paragraph match.",
       acceptance: "Fresh Search Console data shows these top-10 queries getting at least your site's usual click rate."
     });
@@ -468,7 +469,7 @@ function keywordRepairOpportunities(checks, superseded = new Set(), { crawlCompl
     addRepair({
       severity: "notice",
       title: "Page-two keywords are close to traffic",
-      proof: `${checks.pageTwoRows.length} keyword rows sit in positions 11-20, led by "${row.query}" at position ${formatPosition(row.position)} with ${formatCount(row.impressions)} impressions.${volumeProof(row)}`,
+      proof: `${checks.pageTwoRows.length} keyword ${forCount(checks.pageTwoRows.length, "row sits", "rows sit")} in positions 11-20, led by "${row.query}" at position ${formatPosition(row.position)} with ${formatCount(row.impressions)} ${forCount(row.impressions, "impression", "impressions")}.${volumeProof(row)}`,
       fix: "Improve the matching page: cover the subtopics it misses, add internal links to it from related hub pages, and use the search phrase in the title and H1.",
       acceptance: "Fresh keyword data shows these queries in the top 10 or getting clearly more clicks."
     });
@@ -479,7 +480,7 @@ function keywordRepairOpportunities(checks, superseded = new Set(), { crawlCompl
     addRepair({
       severity: "notice",
       title: "High-impression keywords get zero clicks",
-      proof: `${checks.zeroClickRows.length} imported keyword rows have impressions but no clicks, led by "${row.query}" with ${formatCount(row.impressions)} impressions at position ${formatPosition(row.position)}.`,
+      proof: `${checks.zeroClickRows.length} imported keyword ${forCount(checks.zeroClickRows.length, "row has", "rows have")} impressions but no clicks, led by "${row.query}" with ${formatCount(row.impressions)} ${forCount(row.impressions, "impression", "impressions")} at position ${formatPosition(row.position)}.`,
       fix: "Check that the page matches what the searcher wants, that its title and snippet make them want to click, and that it answers them near the top.",
       acceptance: "Fresh keyword data shows clicks, or you decide to drop this query."
     });
@@ -490,7 +491,7 @@ function keywordRepairOpportunities(checks, superseded = new Set(), { crawlCompl
     addRepair({
       severity: "warning",
       title: "Imported keywords show ranking or click declines",
-      proof: `${checks.decliningRows.length} keyword rows declined versus the previous period, led by "${row.query}" from ${formatCount(row.previousClicks)} to ${formatCount(row.clicks)} clicks.`,
+      proof: `${checks.decliningRows.length} keyword ${forCount(checks.decliningRows.length, "row", "rows")} declined versus the previous period, led by "${row.query}" from ${formatCount(row.previousClicks)} to ${formatCount(row.clicks)} ${forCount(row.clicks, "click", "clicks")}.`,
       fix: "Update the affected pages: check what now ranks for the query, put back internal links you removed, and refresh outdated claims or examples.",
       acceptance: "Fresh keyword data shows clicks or average position coming back for these queries."
     });
@@ -501,7 +502,7 @@ function keywordRepairOpportunities(checks, superseded = new Set(), { crawlCompl
     addRepair({
       severity: "warning",
       title: "Multiple landing pages compete for the same query",
-      proof: `${checks.cannibalizationGroups.length} query groups map to multiple landing pages, led by "${group.keyword}" across ${group.pages.length} pages.`,
+      proof: `${checks.cannibalizationGroups.length} query ${forCount(checks.cannibalizationGroups.length, "group maps", "groups map")} to multiple landing pages, led by "${group.keyword}" across ${group.pages.length} ${forCount(group.pages.length, "page", "pages")}.`,
       fix: "Pick one main page per search topic. Merge overlapping pages or make them clearly different, and link the others to the main page.",
       acceptance:
         "Fresh keyword data shows one main page for the query, or the pages now target clearly different searches."
@@ -513,7 +514,7 @@ function keywordRepairOpportunities(checks, superseded = new Set(), { crawlCompl
     addRepair({
       severity: "notice",
       title: "Ranking pages do not clearly reflect query intent",
-      proof: `${checks.landingMismatchRows.length} matched landing pages do not cover the imported query in the rendered title/H1/description, led by "${row.query}" on ${row.pageLabel}.`,
+      proof: `${checks.landingMismatchRows.length} matched landing ${forCount(checks.landingMismatchRows.length, "page does", "pages do")} not cover the imported query in the rendered title/H1/description, led by "${row.query}" on ${row.pageLabel}.`,
       fix: "Update the title, H1, first paragraph and sections so the page clearly answers the search it already ranks for.",
       acceptance: "Rerun the audit. The title, H1 or description now covers the search phrase."
     });
@@ -548,7 +549,7 @@ function keywordRepairOpportunities(checks, superseded = new Set(), { crawlCompl
     addRepair({
       severity: "warning",
       title: "Pages that get search traffic have no internal links",
-      proof: `${orphanRows.length} page${orphanRows.length === 1 ? "" : "s"} with Search Console impressions ${orphanRows.length === 1 ? "was" : "were"} not reached by a full crawl of your links, including ${row.pageUrl} (${row.impressions} impressions for "${row.query}").`,
+      proof: `${orphanRows.length} page${orphanRows.length === 1 ? "" : "s"} with Search Console impressions ${orphanRows.length === 1 ? "was" : "were"} not reached by a full crawl of your links, including ${row.pageUrl} (${row.impressions} ${forCount(row.impressions, "impression", "impressions")} for "${row.query}").`,
       fix: "Link to each page from two or three related pages with anchor text that says what it is about. If a page is out of date, redirect it to its closest current page.",
       acceptance: "Each listed page is linked from another page and shows up in the next audit's crawl.",
       workType: "content"
@@ -558,7 +559,7 @@ function keywordRepairOpportunities(checks, superseded = new Set(), { crawlCompl
     addRepair({
       severity: "notice",
       title: "Keyword landing pages were not crawled in this proof run",
-      proof: `${checks.missingLandingPageRows.length} imported keyword landing pages were not present in the rendered crawl, including ${row.pageUrl}.`,
+      proof: `${checks.missingLandingPageRows.length} imported keyword landing ${forCount(checks.missingLandingPageRows.length, "page was", "pages were")} not present in the rendered crawl, including ${row.pageUrl}.`,
       fix: "Raise the page limit, audit the ranking page directly, or check the URL still loads and is linked from your site.",
       acceptance: "The ranking page is included in an audit, so it can be checked against the keyword data.",
       workType: "technical"

@@ -3,6 +3,7 @@ import { fetchReviewThemes, runReviewThemes } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { formatDay } from "../../lib/format.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const pctText = (value) => (value === null || value === undefined ? "—" : `${value}%`);
 
@@ -41,7 +42,7 @@ export default function ReviewThemes({ reportId }) {
       <h4>What reviewers say</h4>
       <p className="quiet-note">
         {themes
-          ? `Your last ${themes.you?.reviews || 0} Google reviews${rivals.length ? ` next to ${rivals.map((row) => row.name).join(", ")}` : ""}, read ${formatDay(themes.checkedAt)}.`
+          ? `Your last ${themes.you?.reviews || 0} Google ${forCount(themes.you?.reviews, "review", "reviews")}${rivals.length ? ` next to ${rivals.map((row) => row.name).join(", ")}` : ""}, read ${formatDay(themes.checkedAt)}.`
           : "Sort your recent Google reviews into themes, such as staff, wait time and price, next to the top rivals from your Maps rank checks."}
       </p>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}

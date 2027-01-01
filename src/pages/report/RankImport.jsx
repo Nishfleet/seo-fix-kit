@@ -4,6 +4,7 @@ import { decodeCsvBytes } from "../../../shared/competitor-playbook.js";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { forCount } from "../../../shared/for-count.js";
 
 export default function RankImport({ reportId }) {
   const [state, setState] = useState({ status: "idle", error: "", result: null });
@@ -49,10 +50,16 @@ export default function RankImport({ reportId }) {
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {result && (
         <StatusMessage tone="success">
-          Imported {formatCount(result.saved)} positions for {formatCount(result.keywords)} keywords, {result.from} to{" "}
+          Imported {formatCount(result.saved)} {forCount(result.saved, "position", "positions")} for{" "}
+          {formatCount(result.keywords)} {forCount(result.keywords, "keyword", "keywords")}, {result.from} to{" "}
           {result.to}.{result.alreadyThere > 0 && <> {formatCount(result.alreadyThere)} were already there.</>}
-          {result.skipped > 0 && <> {formatCount(result.skipped)} rows had no readable date or position.</>} They show
-          on the charts after the next check.
+          {result.skipped > 0 && (
+            <>
+              {" "}
+              {formatCount(result.skipped)} {forCount(result.skipped, "row", "rows")} had no readable date or position.
+            </>
+          )}{" "}
+          They show on the charts after the next check.
         </StatusMessage>
       )}
     </div>

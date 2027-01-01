@@ -1,5 +1,6 @@
 import { csvCell } from "./table-csv.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {{ id?: string, name?: string, channel?: string, bidding?: string, budget?: number, budgetId?: string, sharedBudget?: boolean, cost?: number, conversions?: number, value?: number, budgetLost?: number, rankLost?: number }} AdsCampaign */
 /** @typedef {{ term?: string, status?: string, campaign?: string, campaignId?: string, adGroup?: string, cost?: number, clicks?: number, impressions?: number, conversions?: number, value?: number }} AdsSearchTerm */
@@ -311,7 +312,7 @@ export function changeLabel(change, currency = "USD") {
   const amount = (value) => `${money(value).toFixed(2)} ${currency}`;
   const names = (change.campaigns || []).map((campaign) => campaign.name).join(", ");
   if (change.type === "pause_keyword")
-    return `Pause keyword ${change.matchType === "EXACT" ? `[${change.keyword}]` : `"${change.keyword}"`} in ${change.adGroup?.name || names}: ${amount(change.cost)} and ${change.clicks} clicks with no conversions.`;
+    return `Pause keyword ${change.matchType === "EXACT" ? `[${change.keyword}]` : `"${change.keyword}"`} in ${change.adGroup?.name || names}: ${amount(change.cost)} and ${change.clicks} ${forCount(change.clicks, "click", "clicks")} with no conversions.`;
   if (change.type === "raise_budget")
     return `Raise ${names}'s daily budget from ${amount(change.from)} to ${amount(change.to)}: it converts at ${amount(change.cpa)} and loses ${Math.round(change.budgetLost * 100)}% of impressions to budget. Paid for by the wasted spend the negatives stop.`;
   return `Add negative ${change.matchType === "EXACT" ? `[${change.keyword}]` : `"${change.keyword}"`} to ${names}${change.cost > 0 ? ` (${amount(change.cost)} spent, no conversions)` : ""}.`;
@@ -420,8 +421,8 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], 
       problem(
         "wasted",
         wastedCost >= totals.cost * 0.1 ? "critical" : "warning",
-        `${wasted.length} search terms cost ${fmt(wastedCost)} with no conversions (${totals.cost ? Math.round((wastedCost / totals.cost) * 100) : 0}% of spend). Biggest: "${wasted[0].term}" at ${fmt(wasted[0].cost)}.`,
-        `Add the ${negatives.length} negative keywords below (phrase match for words that keep wasting money, exact match for single searches).`,
+        `${wasted.length} search ${forCount(wasted.length, "term", "terms")} cost ${fmt(wastedCost)} with no conversions (${totals.cost ? Math.round((wastedCost / totals.cost) * 100) : 0}% of spend). Biggest: "${wasted[0].term}" at ${fmt(wasted[0].cost)}.`,
+        `Add the ${negatives.length} negative ${forCount(negatives.length, "keyword", "keywords")} below (phrase match for words that keep wasting money, exact match for single searches).`,
         { cost: wastedCost, items: wasted.slice(0, TOP).map((row) => row.term) }
       )
     );
@@ -432,7 +433,7 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], 
       problem(
         "overlap",
         "notice",
-        `${overlap.length} non-brand searches you rank top 3 for organically cost ${fmt(cost)} in ads, led by "${overlap[0].term}" (organic position ${overlap[0].organicPosition}, ${fmt(overlap[0].cost)}).`,
+        `${overlap.length} non-brand ${forCount(overlap.length, "search", "searches")} you rank top 3 for organically cost ${fmt(cost)} in ads, led by "${overlap[0].term}" (organic position ${overlap[0].organicPosition}, ${fmt(overlap[0].cost)}).`,
         "Pause or lower bids on these for two weeks and compare total clicks and conversions; keep the ad only where it adds sales.",
         { cost, items: overlap.slice(0, TOP).map((row) => row.term) }
       )
@@ -462,7 +463,7 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], 
       problem(
         "lowQuality",
         "warning",
-        `${lowQuality.length} keywords with a Quality Score of 4 or less cost ${fmt(cost)}. Most often below average: ${weakest[0][0]} (${weakest[0][1]} keywords). Lowest: "${lowQuality[0].text}" scores ${lowQuality[0].qualityScore}.`,
+        `${lowQuality.length} ${forCount(lowQuality.length, "keyword", "keywords")} with a Quality Score of 4 or less cost ${fmt(cost)}. Most often below average: ${weakest[0][0]} (${weakest[0][1]} ${forCount(weakest[0][1], "keyword", "keywords")}). Lowest: "${lowQuality[0].text}" scores ${lowQuality[0].qualityScore}.`,
         weakest[0][0] === "landing page experience"
           ? "Send these keywords to a page that answers the search, loads fast on mobile and has one clear call to action; the site checks above list what to fix."
           : "Split these keywords into tighter ad groups and write ads that repeat the search in the headline.",
@@ -502,7 +503,7 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], 
       problem(
         "broadManual",
         "warning",
-        `${broadManual.length} broad match keywords run on manual bidding and cost ${fmt(cost)}, led by "${broadManual[0].text}".`,
+        `${broadManual.length} broad match ${forCount(broadManual.length, "keyword runs", "keywords run")} on manual bidding and cost ${fmt(cost)}, led by "${broadManual[0].text}".`,
         "Use phrase or exact match with manual bids, or move broad match to Maximize conversions or Target CPA once conversion tracking works.",
         { cost, items: broadManual.slice(0, TOP).map((row) => row.text) }
       )
@@ -516,7 +517,7 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], 
       problem(
         "weakAds",
         "notice",
-        `${weakAds.length} of ${responsive.length} responsive search ads are rated poor or average, in ${listed([...new Set(weakAds.map((ad) => `"${ad.adGroup}"`))])}.`,
+        `${weakAds.length} of ${responsive.length} responsive search ${forCount(responsive.length, "ad", "ads")} ${forCount(weakAds.length, "is", "are")} rated poor or average, in ${listed([...new Set(weakAds.map((ad) => `"${ad.adGroup}"`))])}.`,
         "Fill all 15 headlines and 4 descriptions with distinct messages that include your keywords; the ad draft below is a start.",
         { items: weakAds.map((ad) => ad.adGroup) }
       )
@@ -527,7 +528,7 @@ export function auditGoogleAdsAccount(data = {}, { host = "", keywordRows = [], 
       problem(
         "disapproved",
         disapproved.some((ad) => ad.approval === "DISAPPROVED") ? "critical" : "warning",
-        `${disapproved.length} ads are disapproved or limited, in ${listed([...new Set(disapproved.map((ad) => `"${ad.adGroup}"`))])}.`,
+        `${disapproved.length} ${forCount(disapproved.length, "ad is", "ads are")} disapproved or limited, in ${listed([...new Set(disapproved.map((ad) => `"${ad.adGroup}"`))])}.`,
         "Open Policy manager in Google Ads, fix each policy reason (often the landing page: broken, blocked to AdsBot or missing a privacy policy), and appeal.",
         { items: disapproved.map((ad) => ad.adGroup) }
       )

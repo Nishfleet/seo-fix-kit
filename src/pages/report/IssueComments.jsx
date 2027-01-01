@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { commentParts, MAX_COMMENT_LENGTH } from "../../../shared/comments.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { formatDate } from "../../lib/format.js";
@@ -59,13 +60,13 @@ export default function IssueComments({ reportId, issueId }) {
     if (!mention) return;
     const caret = field.current?.selectionStart ?? draft.length;
     const next = `${draft.slice(0, mention.start)}@${person.email} ${draft.slice(caret)}`;
-    setDraft(next);
-    setMention(null);
-    const position = mention.start + person.email.length + 2;
-    requestAnimationFrame(() => {
-      field.current?.focus();
-      field.current?.setSelectionRange(position, position);
+    flushSync(() => {
+      setDraft(next);
+      setMention(null);
     });
+    const position = mention.start + person.email.length + 2;
+    field.current?.focus();
+    field.current?.setSelectionRange(position, position);
   }
 
   function onKeyDown(event) {

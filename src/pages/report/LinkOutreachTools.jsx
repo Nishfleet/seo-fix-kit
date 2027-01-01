@@ -7,6 +7,7 @@ import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const LINK_STATUS = {
   live: "Live",
@@ -190,7 +191,15 @@ export function CheckPromisedLinks({ reportId, onDone }) {
     try {
       const payload = await runLinkOutreach(reportId, "check-links");
       const live = payload.checks.filter((row) => row.status === "live").length;
-      setState({ busy: false, error: "", result: `${live} of ${payload.checks.length} promised links are live.` });
+      setState({
+        busy: false,
+        error: "",
+        result: forCount(
+          payload.checks.length,
+          `${live} of 1 promised link is live.`,
+          `${live} of ${payload.checks.length} promised links are live.`
+        )
+      });
       onDone?.();
     } catch (error) {
       setState({ busy: false, error: error.message, result: "" });
@@ -275,7 +284,8 @@ export function MentionsAndRequests({ reportId }) {
       {mentions.error && <StatusMessage tone="error">{mentions.error}</StatusMessage>}
       {mentions.data && !mentions.data.mentions.length && (
         <StatusMessage>
-          No unlinked mentions of “{mentions.data.brand}” in {mentions.data.searched || 0} recent stories
+          No unlinked mentions of “{mentions.data.brand}” in {mentions.data.searched || 0} recent{" "}
+          {forCount(mentions.data.searched, "story", "stories")}
           {mentions.data.linked ? <>; {mentions.data.linked} already link to you</> : ""}.
         </StatusMessage>
       )}

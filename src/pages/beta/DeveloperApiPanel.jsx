@@ -23,6 +23,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { SettingsHint } from "../billing/SettingsHint.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const IntegrationsTab = lazy(() => import("./IntegrationsTab.jsx"));
 const WebhookEventsEditor = lazy(() => import("./WebhookEvents.jsx"));
@@ -115,7 +116,7 @@ function KeyCapCell({ busy, onSave, token }) {
             {used} of {units(token.monthlyLimit)}
           </>
         ) : (
-          <>{`${used} units`}</>
+          <>{forCount(used, "1 unit", `${used} units`)}</>
         )}
       </span>
       <BusyButton

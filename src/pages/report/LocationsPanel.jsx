@@ -1,5 +1,6 @@
 import { Metric } from "../../components/Metric.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const PAGE_LABEL = { ok: "Works", broken: "Broken", "not crawled": "Not checked" };
 
@@ -13,7 +14,11 @@ function matchLabel(row) {
 function reviewLabel(row) {
   if (row.reviews === null) return "–";
   const rating = row.rating ? `${row.rating}★ · ` : "";
-  return `${rating}${row.reviews} reviews${row.unanswered ? `, ${row.unanswered} unanswered` : ""}`;
+  return forCount(
+    row.reviews,
+    `${rating}1 review${row.unanswered ? `, ${row.unanswered} unanswered` : ""}`,
+    `${rating}${row.reviews} reviews${row.unanswered ? `, ${row.unanswered} unanswered` : ""}`
+  );
 }
 
 export default function LocationsPanel({ audit }) {
@@ -21,7 +26,9 @@ export default function LocationsPanel({ audit }) {
     <section className="content-policy-panel" aria-labelledby="locations-title">
       <div className="section-heading">
         <p className="beta-eyebrow">Locations</p>
-        <h2 id="locations-title">Your {audit.total} Google listings, one by one</h2>
+        <h2 id="locations-title">
+          Your {audit.total} Google {forCount(audit.total, "listing", "listings")}, one by one
+        </h2>
         <p>
           Each listing should link to its own working page that shows the same address and phone, with its reviews
           answered.
@@ -104,7 +111,7 @@ export default function LocationsPanel({ audit }) {
       </div>
       {audit.shown < audit.total && (
         <p className="quiet-note">
-          Showing the first {audit.shown} of {audit.total} listings.
+          Showing the first {audit.shown} of {audit.total} {forCount(audit.total, "listing", "listings")}.
         </p>
       )}
     </section>

@@ -5,6 +5,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 export default function ReviewWatch({ reportId }) {
   const [state, setState] = useState({ status: "loading", watch: null, replies: [], error: "" });
@@ -88,7 +89,8 @@ export default function ReviewWatch({ reportId }) {
             <article key={row.reviewId} className="keyword-rank-row">
               <div>
                 <span>
-                  {row.stars} stars · {row.reviewer || "A customer"} · {row.postedAt.slice(0, 10)}
+                  {row.stars} {forCount(row.stars, "star", "stars")} · {row.reviewer || "A customer"} ·{" "}
+                  {row.postedAt.slice(0, 10)}
                 </span>
                 <small>{row.reply}</small>
               </div>

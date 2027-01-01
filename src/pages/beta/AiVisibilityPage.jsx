@@ -65,6 +65,7 @@ import { toast } from "../../lib/toast.js";
 import { BETA_EMAIL_KEY } from "../../lib/constants.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { heldAt, rememberedHeights, useRememberedHeight } from "../../lib/remembered-height.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -505,7 +506,7 @@ const firstSiteTitle = (
   </>
 );
 const firstSiteAbout = (limit) =>
-  `We write the questions from your latest audit, and your plan tracks up to ${limit} sites.`;
+  `We write the questions from your latest audit, and your plan tracks up to ${limit} ${forCount(limit, "site", "sites")}.`;
 const CHECKS_WAITING = "Checks are not switched on yet. The first one runs as soon as they are.";
 
 /** @param {{ limit: number, ready: boolean }} props */
@@ -1108,7 +1109,11 @@ function NewOverview({ site, summary, onOpen }) {
                   <TrendLine
                     bad={change !== null && change < 0}
                     height={28}
-                    label={`Named in answers over the last ${trend.length} checks`}
+                    label={forCount(
+                      trend.length,
+                      "Named in answers over the last 1 check",
+                      `Named in answers over the last ${trend.length} checks`
+                    )}
                     values={trend.map((point) => point.mentionRate)}
                     width={96}
                   />
@@ -1433,7 +1438,7 @@ function ViewBody({ view, site, sites, data, engines, onAdded, onDone, onOpen, f
   if (view === "add")
     return (
       <>
-        <p className="app-card-subtle">{`Up to ${data.plan.siteLimit} sites on your plan.`}</p>
+        <p className="app-card-subtle">{`Up to ${data.plan.siteLimit} ${forCount(data.plan.siteLimit, "site", "sites")} on your plan.`}</p>
         <AddSiteForm full={sites.length >= data.plan.siteLimit} onAdded={onAdded} />
       </>
     );
@@ -1690,7 +1695,7 @@ function LocalAreas({ areas, directories }) {
 const MOVE_LABELS = { mentionRate: "Named", citationRate: "Cited", share: "Share of voice" };
 
 const moveText = (label, move) =>
-  `${label} ${move.change > 0 ? "+" : ""}${move.change} pts (${
+  `${label} ${move.change > 0 ? "+" : ""}${move.change} ${forCount(Math.abs(move.change), "pt", "pts")} (${
     move.withinNoise ? "within normal variation" : "beyond normal variation"
   }${move.before && move.now ? `: likely ${rangeText(move.before)}, now ${rangeText(move.now)}` : ""})`;
 
@@ -1848,8 +1853,8 @@ function ProductMentions({ products }) {
       <h3>Your products in AI answers</h3>
       <p className="quiet-note">
         {products.wrongPrices
-          ? `${products.named} of ${products.tracked} products from your last audit were named, ${products.wrongPrices} with a different price than your page.`
-          : `${products.named} of ${products.tracked} products from your last audit were named.`}
+          ? `${products.named} of ${products.tracked} ${forCount(products.tracked, "product", "products")} from your last audit ${forCount(products.named, "was", "were")} named, ${products.wrongPrices} with a different price than your page.`
+          : `${products.named} of ${products.tracked} ${forCount(products.tracked, "product", "products")} from your last audit ${forCount(products.named, "was", "were")} named.`}
       </p>
       {products.rows.length > 0 && (
         <table className="app-table">

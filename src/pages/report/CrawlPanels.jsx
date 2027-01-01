@@ -1,6 +1,7 @@
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, safeHostnameLabel } from "../../lib/format.js";
 import { TableExport } from "../../components/TableExport.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 export function CrawlInventoryPanel({ inventory }) {
   const summary = inventory.summary || {};
@@ -76,7 +77,8 @@ export function RenderedCrawlScalePanel({ plan }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Large-site crawl plan</p>
         <h2>
-          {formatCount(summary.plannedUrlCount || summary.requestedTargetPages || 0)} URLs queued for browser checks
+          {formatCount(summary.plannedUrlCount || summary.requestedTargetPages || 0)}{" "}
+          {forCount(summary.plannedUrlCount || summary.requestedTargetPages, "URL", "URLs")} queued for browser checks
         </h2>
         <p>How a full-site check is split into batches. This is a plan. Not every page here has been checked yet.</p>
       </div>
@@ -118,7 +120,9 @@ export function RenderedCrawlScalePanel({ plan }) {
               {batch.sampleUrls?.length ? (
                 batch.sampleUrls.slice(0, 3).join(", ")
               ) : (
-                <>{formatCount(batch.plannedUrlCount)} URLs planned.</>
+                <>
+                  {formatCount(batch.plannedUrlCount)} {forCount(batch.plannedUrlCount, "URL", "URLs")} planned.
+                </>
               )}
             </p>
           </article>
@@ -175,7 +179,7 @@ export function CrawlIntelligencePanel({ audit }) {
             "Duplicate title",
             group.value,
             group.pages.map((page) => page.url || page.label).join(" "),
-            `${group.pages.length} pages`
+            forCount(group.pages.length, "1 page", `${group.pages.length} pages`)
           ]),
           ...(checks.duplicateContentPairs || []).map((pair) => [
             "Duplicate content",
@@ -187,7 +191,7 @@ export function CrawlIntelligencePanel({ audit }) {
             "Cannibalization",
             group.keyword,
             group.pages.map((page) => page.url || page.label).join(" "),
-            `${group.pages.length} pages`
+            forCount(group.pages.length, "1 page", `${group.pages.length} pages`)
           ]),
           ...(checks.parameterizedLinks || []).map((link) => ["URL parameter", link.href, link.pageLabel, link.text])
         ]}
@@ -208,7 +212,9 @@ export function CrawlIntelligencePanel({ audit }) {
             <div>
               <span>Duplicate title</span>
               <strong>{group.value}</strong>
-              <small>{group.pages.length} pages</small>
+              <small>
+                {group.pages.length} {forCount(group.pages.length, "page", "pages")}
+              </small>
             </div>
             <p>{group.pages.map((page) => page.label).join(", ")}</p>
           </article>
@@ -230,7 +236,9 @@ export function CrawlIntelligencePanel({ audit }) {
             <div>
               <span>Cannibalization</span>
               <strong>{group.keyword}</strong>
-              <small>{group.pages.length} pages</small>
+              <small>
+                {group.pages.length} {forCount(group.pages.length, "page", "pages")}
+              </small>
             </div>
             <p>{group.pages.map((page) => page.label).join(", ")}</p>
           </article>

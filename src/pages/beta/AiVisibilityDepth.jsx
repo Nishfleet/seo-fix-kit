@@ -19,6 +19,7 @@ import { listStanding } from "../../../shared/ai-visibility-depth.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
 import { focusIfLost } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const engineName = (key) => CITATION_SOURCE_LABELS[key] || PROVIDER_LABELS[key] || key;
 const engineList = (keys = []) => keys.map(engineName).join(", ");
@@ -845,8 +846,8 @@ function ConsensusResults({ id }) {
     <section className="aiv-depth aiv-depth-block aiv-consensus">
       <h3>Do other sites back up what you say?</h3>
       <p>
-        AI answers repeat what many sites agree on. {data.counts.onlyYou} of {data.counts.claims} claims appear only on
-        your site.
+        AI answers repeat what many sites agree on. {data.counts.onlyYou} of {data.counts.claims}{" "}
+        {forCount(data.counts.claims, "claim appears", "claims appear")} only on your site.
         {data.checkedAt ? <> Checked against AI answers from {formatDate(data.checkedAt)}.</> : " No AI check yet."}
       </p>
       <ul>

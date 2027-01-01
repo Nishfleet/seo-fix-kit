@@ -7,6 +7,7 @@ import { AddNoteForm, NoteMarkers, NotesList, UpcomingUpdates } from "../../comp
 import { TableExport } from "../../components/TableExport.jsx";
 import { useChartWidth } from "../../lib/use-chart-width.js";
 import "../beta/ai-visibility-trend.css";
+import { forCount } from "../../../shared/for-count.js";
 
 const HEIGHT = 200;
 const PAD = { top: 12, right: 12, bottom: 24, left: 36 };
@@ -181,7 +182,8 @@ export default function RankTrendChart({ points, site }) {
             style={{ left: `${((x(hover) / WIDTH) * 100).toFixed(2)}%` }}
           >
             <small>
-              {shortDate(days[hover])} · {points[hover].checked} keywords
+              {shortDate(days[hover])} · {points[hover].checked}{" "}
+              {forCount(points[hover].checked, "keyword", "keywords")}
             </small>
             {metric.series.map((row, index) => (
               <span key={row.key} style={{ "--swatch": `var(--series-${index + 1})` }}>

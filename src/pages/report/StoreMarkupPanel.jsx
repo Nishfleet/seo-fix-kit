@@ -1,5 +1,6 @@
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const HINTS = {
   schema: "Add Product markup to every product page.",
@@ -18,16 +19,22 @@ function FreeListings({ listings }) {
     <>
       <h3>Free Shopping listings</h3>
       <p>
-        {formatCount(listings.clicks)} clicks from {formatCount(listings.impressions)} impressions ({listings.ctr}%)
-        over the last {listings.days} days, across {listings.products} products.
+        {formatCount(listings.clicks)} {forCount(listings.clicks, "click", "clicks")} from{" "}
+        {formatCount(listings.impressions)} {forCount(listings.impressions, "impression", "impressions")} (
+        {listings.ctr}%) over the last {listings.days} {forCount(listings.days, "day", "days")}, across{" "}
+        {listings.products} {forCount(listings.products, "product", "products")}.
       </p>
       <div className="keyword-rank-grid">
         {listings.top.map((row) => (
           <KeywordRankRow
             key={row.offerId}
-            label={`${formatCount(row.clicks)} clicks`}
+            label={forCount(row.clicks, "1 click", `${formatCount(row.clicks)} clicks`)}
             title={row.title}
-            detail={`${formatCount(row.impressions)} impressions · ${row.ctr}% click rate`}
+            detail={forCount(
+              row.impressions,
+              `1 impression · ${row.ctr}% click rate`,
+              `${formatCount(row.impressions)} impressions · ${row.ctr}% click rate`
+            )}
             proof={row.link ? row.label : ""}
             tone="is-live"
           />
@@ -37,7 +44,7 @@ function FreeListings({ listings }) {
             key={row.offerId}
             label="0 clicks"
             title={row.title}
-            detail={`${formatCount(row.impressions)} impressions`}
+            detail={forCount(row.impressions, "1 impression", `${formatCount(row.impressions)} impressions`)}
             proof="Seen but never clicked. Check the title, main image and price."
             tone="is-lost"
           />
@@ -66,9 +73,14 @@ export default function StoreMarkupPanel({ audit }) {
           {audit.score}/100 · {audit.grade}
         </h2>
         <p>
-          How well Google Shopping, ChatGPT and Perplexity can read the {audit.products} products on your pages.
+          How well Google Shopping, ChatGPT and Perplexity can read the {audit.products}{" "}
+          {forCount(audit.products, "product", "products")} on your pages.
           {audit.feedProducts > 0 && (
-            <> Your Fix Pack includes ready ChatGPT and Perplexity product feeds for {audit.feedProducts} products.</>
+            <>
+              {" "}
+              Your Fix Pack includes ready ChatGPT and Perplexity product feeds for {audit.feedProducts}{" "}
+              {forCount(audit.feedProducts, "product", "products")}.
+            </>
           )}
           {!audit.merchantChecked && " Connect Merchant Center to check your feed against each page."}
         </p>

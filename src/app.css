@@ -7654,7 +7654,8 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
     margin-inline-start: 0;
   }
 
-  .report-layout .severity-filter {
+  /* A segmented control that does not fit scrolls on its one line. */
+  .severity-filter {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
@@ -8256,6 +8257,21 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
   justify-content: space-between;
   margin: 0;
   padding: 10px 18px;
+}
+
+.command-menu-foot button {
+  flex: none;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+/* A touch screen has no keys to press, so no key cap or key hint is drawn there. The shortcut list keeps its keys:
+   it is only opened to read them. */
+@media (pointer: coarse) {
+  :root kbd:not(.command-sheet kbd),
+  :root .key-hint {
+    display: none !important;
+  }
 }
 
 .command-menu-head {

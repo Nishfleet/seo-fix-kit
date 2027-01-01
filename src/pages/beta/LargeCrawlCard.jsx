@@ -8,6 +8,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { fetchLargeCrawl, fetchLargeCrawls, startLargeCrawl } from "../../lib/requests.js";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const RUNNING = new Set(["queued", "running", "retrying"]);
 const number = (value) => Number(value || 0).toLocaleString("en-US");
@@ -64,10 +65,12 @@ export function LargeCrawlCard({ sites = [] }) {
       {list.isError && <LoadError error={list.error} onRetry={() => list.refetch()} />}
       {allowance?.included && (
         <p className="app-card-text">
-          {allowance.planLabel ? <>{allowance.planLabel}: </> : ""}up to {number(allowance.pagesPerCrawl)} pages a crawl
+          {allowance.planLabel ? <>{allowance.planLabel}: </> : ""}up to {number(allowance.pagesPerCrawl)}{" "}
+          {forCount(allowance.pagesPerCrawl, "page", "pages")} a crawl
           {left !== null ? (
             <>
-              , {left} of {allowance.crawlsPerMonth} crawls left this month.
+              , {left} of {allowance.crawlsPerMonth} {forCount(allowance.crawlsPerMonth, "crawl", "crawls")} left this
+              month.
             </>
           ) : (
             "."
@@ -117,7 +120,8 @@ export function LargeCrawlCard({ sites = [] }) {
           {RUNNING.has(crawl.status) && (
             <>
               <span className="app-progress-label">
-                {number(counts.renderedUrlCount)} of {number(counts.frontierUrlCount)} pages found so far
+                {number(counts.renderedUrlCount)} of {number(counts.frontierUrlCount)}{" "}
+                {forCount(counts.frontierUrlCount, "page", "pages")} found so far
               </span>
               <div className="app-progress" aria-hidden="true">
                 <span style={{ width: `${progress}%` }} />
@@ -142,7 +146,9 @@ export function LargeCrawlCard({ sites = [] }) {
                     <div>
                       <div className="site-row-title">
                         <h3>{issue.title}</h3>
-                        <Badge tone={tone[issue.severity]}>{number(issue.count)} pages</Badge>
+                        <Badge tone={tone[issue.severity]}>
+                          {number(issue.count)} {forCount(issue.count, "page", "pages")}
+                        </Badge>
                       </div>
                       <p>{issue.fix}</p>
                     </div>

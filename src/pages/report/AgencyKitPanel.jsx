@@ -19,6 +19,7 @@ import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 import { focusRevealed } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const enc = encodeURIComponent;
 
@@ -680,7 +681,7 @@ export function PeerCard({ reportId, nl = false }) {
               {peer.issuesPercentile === null ? "" : <> {`Fewer issues than ${peer.issuesPercentile}% of them.`}</>}
             </p>
             <p className="agency-source">
-              {`Source: anonymised SEO Fix Kit audits, last ${peer.windowDays} days, as of ${nl ? comparisonDay(peer.day) : peer.day}`}
+              {`Source: anonymised SEO Fix Kit audits, last ${peer.windowDays} ${forCount(peer.windowDays, "day", "days")}, as of ${nl ? comparisonDay(peer.day) : peer.day}`}
             </p>
           </>
         ) : (

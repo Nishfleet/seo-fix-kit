@@ -1,5 +1,6 @@
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
+import { forCount } from "../../../shared/for-count.js";
 
 export function BotPurposeFunnel({ purposes }) {
   if (!purposes?.aiPages) return null;
@@ -14,9 +15,10 @@ export function BotPurposeFunnel({ purposes }) {
         <Metric label="Pages only used for training" value={formatCount(purposes.trainingOnlyCount)} />
       </div>
       <p className="quiet-note">
-        {formatCount(purposes.indexedForAnswers)} of {formatCount(purposes.aiPages)} pages AI crawlers read are in an AI
-        search index, and {formatCount(purposes.fetchedForPeople)} were fetched live to answer someone. Pages read only
-        for training can’t be cited until an AI search crawler fetches them.
+        {formatCount(purposes.indexedForAnswers)} of {formatCount(purposes.aiPages)}{" "}
+        {forCount(purposes.aiPages, "page", "pages")} AI crawlers read {forCount(purposes.aiPages, "is", "are")} in an
+        AI search index, and {formatCount(purposes.fetchedForPeople)} were fetched live to answer someone. Pages read
+        only for training can’t be cited until an AI search crawler fetches them.
       </p>
       {purposes.trainingOnly.length > 0 && (
         <details>
@@ -46,7 +48,8 @@ export function SilentCrawlers({ silent }) {
       <ul>
         {silent.map((row) => (
           <li key={row.crawler}>
-            {row.crawler}: about {formatCount(row.dailyBefore)} visits a day before, none since {row.lastDay}.
+            {row.crawler}: about {formatCount(row.dailyBefore)} {forCount(row.dailyBefore, "visit", "visits")} a day
+            before, none since {row.lastDay}.
           </li>
         ))}
       </ul>

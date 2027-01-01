@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "../../lib/queries.js";
 import { loadGoldenPages } from "../../lib/requests.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const percent = (value) => `${Math.round((Number(value) || 0) * 1000) / 10}%`;
 const number = (value) => new Intl.NumberFormat().format(Math.round(Number(value) || 0));
@@ -23,14 +24,21 @@ function Measurement({ item }) {
   if (item.status === "not-applied") return <span>Baseline saved. Apply the new title to start measuring.</span>;
   if (item.status === "waiting")
     return (
-      <span>Applied. The first reading comes a week after Google picks it up ({item.days || 0} days so far).</span>
+      <span>
+        Applied. The first reading comes a week after Google picks it up ({item.days || 0}{" "}
+        {forCount(item.days, "day", "days")} so far).
+      </span>
     );
-  const label = item.status === "done" ? "After 28 days" : `After ${item.days} days`;
+  const label =
+    item.status === "done" ? "After 28 days" : forCount(item.days, "After 1 day", `After ${item.days} days`);
   return (
     <span>
       {label}: {percent(item.after.ctr)} click rate, was {percent(item.before.ctr)} (
-      {signed(item.change.ctrPoints * 100, (value) => `${Math.round(value * 10) / 10} points`)},{" "}
-      {signed(item.change.clicksPer28Days, number)} clicks per 28 days)
+      {signed(item.change.ctrPoints * 100, (value) =>
+        forCount(Math.round(value * 10) / 10, "1 point", `${Math.round(value * 10) / 10} points`)
+      )}
+      , {signed(item.change.clicksPer28Days, number)}{" "}
+      {forCount(Math.abs(item.change.clicksPer28Days), "click", "clicks")} per 28 days)
     </span>
   );
 }
@@ -60,9 +68,11 @@ export default function GoldenPages({ reportId, busy, onWrite }) {
           <p className="cms-note">
             {golden.pages.length ? (
               <>
-                {golden.pages.length} page{golden.pages.length === 1 ? "" : "s"} get about {number(missed)} fewer clicks
-                than your own site gets at the same positions. Each one is indexed and has a clean canonical. We write
-                the new title and description from the searches it already appears for.
+                {golden.pages.length} page{golden.pages.length === 1 ? "" : "s"}{" "}
+                {golden.pages.length === 1 ? "gets" : "get"} about {number(missed)} fewer{" "}
+                {forCount(missed, "click", "clicks")} than your own site gets at the same positions. Each one is indexed
+                and has a clean canonical. We write the new title and description from the searches it already appears
+                for.
               </>
             ) : (
               "Every page in Google’s top 10 gets the clicks your site usually gets at that position."
@@ -88,11 +98,13 @@ export default function GoldenPages({ reportId, busy, onWrite }) {
               <li key={page.url}>
                 <div className="golden-pages-row">
                   <strong>{pathOf(page.url)}</strong>
-                  <span className="golden-pages-gap">{number(page.missedClicks)} clicks short</span>
+                  <span className="golden-pages-gap">
+                    {number(page.missedClicks)} {forCount(page.missedClicks, "click", "clicks")} short
+                  </span>
                 </div>
                 <p className="golden-pages-meta">
                   Position {page.position} · {percent(page.ctr)} click rate against {percent(page.expectedCtr)} for your
-                  site · {number(page.impressions)} impressions
+                  site · {number(page.impressions)} {forCount(page.impressions, "impression", "impressions")}
                 </p>
                 <p className="golden-pages-meta">Top searches: {page.queries.map((query) => query.query).join(", ")}</p>
                 {!page.crawled && (

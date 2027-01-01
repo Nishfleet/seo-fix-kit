@@ -4,6 +4,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const where = (draft) => (draft?.client === "docs" ? " in Google Docs" : "");
 
@@ -79,7 +80,7 @@ export function DraftVersions({ url, who, onRestore, disabled = false }) {
             <li key={version.at}>
               <span>
                 {when(version.updatedAt)} · {who(version.by)}
-                {where(version)} · {formatCount(version.words)} words
+                {where(version)} · {formatCount(version.words)} {forCount(version.words, "word", "words")}
               </span>
               <BusyButton
                 className="text-button"

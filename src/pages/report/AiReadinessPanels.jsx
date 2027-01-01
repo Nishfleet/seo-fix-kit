@@ -2,6 +2,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import { growthTypeLabel, geoCheckLabel } from "../../lib/labels.js";
 import { TableExport } from "../../components/TableExport.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 export function AiAnswerReadinessPanel({ audit }) {
   const summary = audit.summary || {};
@@ -81,8 +82,9 @@ export function AiAnswerReadinessPanel({ audit }) {
           </small>
           {highestPriority.trafficRanked ? (
             <small>
-              {formatCount(highestPriority.trafficClicks)} clicks / {formatCount(highestPriority.trafficImpressions)}{" "}
-              impressions on affected pages
+              {formatCount(highestPriority.trafficClicks)} {forCount(highestPriority.trafficClicks, "click", "clicks")}{" "}
+              / {formatCount(highestPriority.trafficImpressions)}{" "}
+              {forCount(highestPriority.trafficImpressions, "impression", "impressions")} on affected pages
             </small>
           ) : null}
         </article>
@@ -105,7 +107,11 @@ export function AiAnswerReadinessPanel({ audit }) {
             state="lost"
             label="Readable text"
             title={page.label || page.url}
-            detail={<>{page.wordCount || 0} words on the page</>}
+            detail={
+              <>
+                {page.wordCount || 0} {forCount(page.wordCount, "word", "words")} on the page
+              </>
+            }
             proof="Add more visible text, such as examples, FAQs, comparisons and next steps."
           />
         ))}
@@ -159,7 +165,7 @@ export function AiAnswerReadinessPanel({ audit }) {
             }
             detail={
               <>
-                {row.passed} of {row.total} steps pass
+                {row.passed} of {row.total} {forCount(row.total, "step passes", "steps pass")}
               </>
             }
             proof={
@@ -209,10 +215,10 @@ function AgentToolRow({ quality }) {
       title={
         weak.length ? (
           <>
-            {weak.length} of {quality.total} tools are hard for agents to use
+            {weak.length} of {quality.total} {forCount(quality.total, "tool is", "tools are")} hard for agents to use
           </>
         ) : (
-          <>All {quality.total} tools are clear to agents</>
+          <>{forCount(quality.total, "The only tool is", `All ${quality.total} tools are`)} clear to agents</>
         )
       }
       detail={

@@ -1,3 +1,4 @@
+import { forCount } from "../../../shared/for-count.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatPercent, formatPosition } from "../../lib/format.js";
 
@@ -60,7 +61,8 @@ export default function BingOrganicPanel({ bing, engineSwitch = null }) {
         <p>
           {bing.range ? (
             <>
-              Last {bing.windowDays} days ({bing.range.startDate} to {bing.range.endDate}), from {bing.siteUrl}.
+              Last {bing.windowDays} {forCount(bing.windowDays, "day", "days")} ({bing.range.startDate} to{" "}
+              {bing.range.endDate}), from {bing.siteUrl}.
             </>
           ) : (
             <>From {bing.siteUrl}.</>
@@ -82,7 +84,8 @@ export default function BingOrganicPanel({ bing, engineSwitch = null }) {
       </div>
       {history?.days > (bing.windowDays || 0) && (
         <p className="quiet-note">
-          {formatCount(history.clicks)} clicks and {formatCount(history.impressions)} impressions since{" "}
+          {formatCount(history.clicks)} {forCount(history.clicks, "click", "clicks")} and{" "}
+          {formatCount(history.impressions)} {forCount(history.impressions, "impression", "impressions")} since{" "}
           {history.firstDay}. We save each day, so this keeps growing past what Bing keeps.
         </p>
       )}
