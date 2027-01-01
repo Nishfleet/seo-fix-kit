@@ -891,15 +891,12 @@
 
 @media (max-width: 960px) {
   :root[data-look="new"] .agency-nl-clients .agency-nl-client {
-    width: 38%;
+    width: 36%;
   }
 
-  :root[data-look="new"] .agency-nl-clients .agency-nl-score {
-    width: 56px;
-  }
-
-  :root[data-look="new"] .agency-nl-clients .agency-nl-change {
-    width: 64px;
+  :root[data-look="new"] .agency-nl-clients .agency-nl-date {
+    padding-inline-start: 4px;
+    width: calc(4px + var(--date-room) + 12px);
   }
 }
 

@@ -171,11 +171,15 @@
 /* Narrower still, beside the sidebar: the figures close up as on a phone, so an ordinary hostname stays whole. */
 @container reports-list (max-width: 559px) {
   :root[data-look="new"] .rl-table thead .nl-num {
-    width: 56px;
+    width: 52px;
   }
 
-  :root[data-look="new"] .rl-table thead .rl-change {
-    width: 70px;
+  :root[data-look="new"] .rl-table thead th.nl-num:nth-child(2) {
+    width: 62px;
+  }
+
+  :root[data-look="new"] .rl-table thead .nl-num.rl-change {
+    width: 74px;
   }
 
   :root[data-look="new"] .rl-table :is(th, td).nl-num {
