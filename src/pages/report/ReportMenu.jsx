@@ -214,7 +214,14 @@ export function ReportMenu({
 
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-    <details className={className} onBlur={closeOnLeave} onKeyDown={closeOnEscape} onToggle={onToggle} ref={ref}>
+    <details
+      className={className}
+      data-menu=""
+      onBlur={closeOnLeave}
+      onKeyDown={closeOnEscape}
+      onToggle={onToggle}
+      ref={ref}
+    >
       {summary || (
         <summary aria-label={label} className="app-button-secondary report-menu-button">
           <Icon name="more" />

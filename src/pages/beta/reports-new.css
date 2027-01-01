@@ -499,3 +499,8 @@
   cursor: default;
   opacity: 1;
 }
+
+/* The rows of the page just left stay, dimmed, until the asked page's rows arrive, so the list keeps its height. */
+:root[data-look="new"] :is(.rl-scroll, .nl-table-wrap)[aria-busy]:not([role="status"]) tbody {
+  opacity: 0.5;
+}

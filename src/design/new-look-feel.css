@@ -9,6 +9,20 @@
   overscroll-behavior: contain;
 }
 
+/* A menu, sheet or dialog opened during the tour is what the reader is using, so the tour steps aside until it closes.
+   A phone's bottom sheets sit under the tour's layer and would otherwise be greyed and covered by its card. */
+:root[data-look="new"]:has(
+    dialog[open],
+    details[data-menu][open],
+    [role="menu"],
+    .app-more,
+    .nl-help-menu,
+    .nl-account-menu
+  )
+  .coach-layer {
+  visibility: hidden;
+}
+
 :root[data-look="new"] .coach-spot {
   border-radius: 8px;
   box-shadow:

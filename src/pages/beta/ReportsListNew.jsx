@@ -6,7 +6,7 @@ import { PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
-import { useFetchWhileShort, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
+import { useFetchWhileShort, useHeldFirst, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { EmptyState, NoMatches } from "../../components/look/Look.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
 import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
@@ -98,7 +98,7 @@ function ReportDate({ value }) {
   );
 }
 
-function ReportTable({ reports, jobs, navigate, sort, onSort }) {
+function ReportTable({ reports, jobs, navigate, sort, onSort, waiting }) {
   const scope = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [why, setWhy] = useState(/** @type {string[]} */ ([]));
   const toggleWhy = (id) => setWhy((open) => (open.includes(id) ? open.filter((item) => item !== id) : [...open, id]));
@@ -172,7 +172,12 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
   });
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div className="rl-scroll" onKeyDown={(event) => moveFocus(event, scope)} ref={scope}>
+    <div
+      aria-busy={waiting || undefined}
+      className="rl-scroll"
+      onKeyDown={(event) => moveFocus(event, scope)}
+      ref={scope}
+    >
       <table aria-label="Reports" className="nl-table rl-table">
         <thead>
           <tr>
@@ -372,7 +377,12 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
     });
   const listed = words ? shown.length : total;
   const first = Math.min(page, Math.max(0, Math.ceil(listed / PAGE_SIZE) - 1)) * PAGE_SIZE;
-  const pageRows = shown.slice(first, first + PAGE_SIZE);
+  const short = first + PAGE_SIZE > reports.length;
+  const waiting = reportPages.isPending || (!words && short && Boolean(reportPages.hasNextPage));
+  const drawnFirst = useHeldFirst(first, waiting);
+  const rowsFrom = drawnFirst ?? first;
+  const pageRows = shown.slice(rowsFrom, rowsFrom + PAGE_SIZE);
+  const fetching = waiting && !reportPages.isError;
   const shownJobs = (tab === "running" ? running : jobs).filter(
     (job) =>
       !words ||
@@ -382,7 +392,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   );
   const empty = loaded && !reports.length && !jobs.length;
   const needAll = Boolean(words) || sort.key !== "date" || sort.dir !== "desc";
-  useFetchWhileShort(reportPages, needAll || first + PAGE_SIZE > reports.length);
+  useFetchWhileShort(reportPages, needAll || short);
   const tabs = [
     { id: "all", label: "All", count: total },
     ...(running.length ? [{ id: "running", label: "Running", count: running.length }] : []),
@@ -469,7 +479,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                     retryLabel="Reload reports"
                   />
                 )}
-                {!loaded ? (
+                {!loaded || (fetching && drawnFirst === null) ? (
                   <LoadingTable />
                 ) : words && !shown.length && !shownJobs.length ? (
                   <NoMatches
@@ -489,11 +499,12 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                   />
                 ) : (
                   <ReportTable
-                    jobs={first === 0 ? shownJobs : []}
+                    jobs={rowsFrom === 0 ? shownJobs : []}
                     navigate={navigate}
                     onSort={onSort}
                     reports={current === "running" ? [] : pageRows}
                     sort={sort}
+                    waiting={fetching}
                   />
                 )}
                 {loaded && current === "all" && (
@@ -502,17 +513,17 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                     {Boolean(reports.length) && (
                       <span className="rl-pages">
                         <span aria-live="polite" className="rl-range">
-                          {!pageRows.length
-                            ? reportPages.isFetchingNextPage
-                              ? "Loading…"
-                              : `0 of ${count(total)} ${total === 1 ? "report" : "reports"}`
-                            : words && listed <= PAGE_SIZE
-                              ? `${count(shown.length)} of ${count(total)} ${total === 1 ? "report" : "reports"}`
-                              : `${count(first + 1)} – ${count(first + pageRows.length)} of ${count(listed)} ${words ? "matching reports" : "reports"}`}
+                          {fetching
+                            ? "Loading…"
+                            : !pageRows.length
+                              ? `0 of ${count(total)} ${total === 1 ? "report" : "reports"}`
+                              : words && listed <= PAGE_SIZE
+                                ? `${count(shown.length)} of ${count(total)} ${total === 1 ? "report" : "reports"}`
+                                : `${count(rowsFrom + 1)} – ${count(rowsFrom + pageRows.length)} of ${count(listed)} ${words ? "matching reports" : "reports"}`}
                         </span>
                         {listed > PAGE_SIZE && (
                           <PagerButtons
-                            canNext={first + PAGE_SIZE < listed && !reportPages.isFetchingNextPage}
+                            canNext={first + PAGE_SIZE < listed && !fetching}
                             canPrevious={first > 0}
                             className="rl-pager"
                             onNext={() => setPage(first / PAGE_SIZE + 1)}
