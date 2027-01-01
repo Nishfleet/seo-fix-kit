@@ -3,6 +3,7 @@ export const BLOG_POSTS = [
     slug: "business-profile-december-2026-changes",
     date: "2026-12-20",
     title: "Three Google Business Profile changes from December to check today",
+    searchTitle: "Google Business Profile: 3 December changes",
     description:
       "You can now switch off third-party booking partners, add a Messenger chat, and get your own logo beside the Order online link. What each needs from you.",
     sections: [

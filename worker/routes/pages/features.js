@@ -50,7 +50,7 @@ export const FEATURE_PAGES = [
   {
     slug: "ai-answer-tracking",
     name: "AI answer tracking",
-    title: "AI answer tracking: see what AI answers say about you",
+    title: "AI answer tracking: what AI answers say about you",
     description:
       "Every week SEO Fix Kit asks AI answer engines your buyers' questions and records whether each answer names you, cites you or names a competitor instead.",
     heading: "See what AI answers say about you.",
