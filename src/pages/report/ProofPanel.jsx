@@ -12,6 +12,7 @@ import { proofQuery } from "./report-view-queries.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const GOAL_LABELS = {
   clicks: "Google clicks a month",
@@ -54,7 +55,8 @@ function ForecastSection({ forecast }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Forecast</p>
         <h2 id="proof-title">
-          +{formatCount(forecast.totals.gainAtTop3)} clicks a month if these searches reach the top 3
+          +{formatCount(forecast.totals.gainAtTop3)} {forCount(forecast.totals.gainAtTop3, "click", "clicks")} a month
+          if these searches reach the top 3
         </h2>
         <p>
           {forecast.note}{" "}
@@ -347,8 +349,9 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
                     </>
                   ) : (
                     <>
-                      {formatCount(row.before.clicks)} → {formatCount(row.after.clicks)} clicks (
-                      {signed(row.clicksChange)}) over {row.daysAfter} days
+                      {formatCount(row.before.clicks)} → {formatCount(row.after.clicks)}{" "}
+                      {forCount(row.after.clicks, "click", "clicks")} ({signed(row.clicksChange)}) over {row.daysAfter}{" "}
+                      {forCount(row.daysAfter, "day", "days")}
                     </>
                   )
                 }
@@ -391,11 +394,11 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
       {data && (
         <>
           <h3>Goals</h3>
-          <div className="keyword-rank-grid">
+          <div className="keyword-rank-grid proof-goals">
             {data.goals.map((goal) => (
               <KeywordRankRow
                 key={goal.metric}
-                label={goal.current === null ? "–" : <>{goal.percent}%</>}
+                label={goal.current === null ? null : <>{goal.percent}%</>}
                 title={GOAL_LABELS[goal.metric]}
                 detail={
                   goal.current === null ? (
@@ -426,7 +429,7 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
               key={test.id}
               label={
                 <>
-                  {test.testPages} test · {test.controlPages} control pages
+                  {test.testPages} test · {test.controlPages} control {forCount(test.controlPages, "page", "pages")}
                 </>
               }
               title={test.name}

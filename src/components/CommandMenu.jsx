@@ -125,7 +125,7 @@ function jumpItems(account, tabs, clients, look = false) {
     });
   }
   items.push({ id: "shortcuts", label: "Keyboard shortcuts", hint: "Help", mode: "help", keywords: "keys hotkeys" });
-  items.push({ id: "docs", label: "Help center", hint: "Help", href: "/docs", keywords: "docs support" });
+  items.push({ id: "docs", label: "Help centre", hint: "Help", href: "/docs", keywords: "docs support center" });
   return items;
 }
 
@@ -383,7 +383,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
               <p className="command-menu-empty">{`Nothing matches “${query}”.`}</p>
             ))}
           <p className="command-menu-foot">
-            <span>
+            <span className="key-hint">
               <kbd>↑</kbd>
               <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open
             </span>

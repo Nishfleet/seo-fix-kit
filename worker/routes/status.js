@@ -20,6 +20,9 @@ const RECENT_AUDIT_MS = 7 * 86_400_000;
 const DAY_MS = 86_400_000;
 const STATUS_DEADLINE_MS = 2500;
 
+/** @param {string[]} names */
+const andList = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join(""));
+
 /** @template T
  * @param {Promise<T>} promise each live read gets this long, so a slow database makes the page say so instead of
  * never loading.
@@ -250,8 +253,8 @@ export async function integrationStatus(env = /** @type {Env} */ ({}), now = Dat
         ok: failingEngines.length === 0,
         detail: `${
           failingEngines.length
-            ? `${failingEngines.join(", ")} answered none of our checks in the last 24 hours. Results for ${failingEngines.length === 1 ? "it" : "them"} are delayed.`
-            : `Weekly checks of ${engines.map((engine) => engineName(engine.key)).join(", ")}.`
+            ? `${andList(failingEngines)} answered none of our checks in the last 24 hours. Results for ${failingEngines.length === 1 ? "it" : "them"} are delayed.`
+            : `Weekly checks of ${andList(engines.map((engine) => engineName(engine.key)))}.`
         }${geminiKey ? ` The Gemini API key is failing (${geminiKey})${scrapedEngine(env, "gemini") ? ", so Gemini answers come from the answer scraper" : ""}.` : ""}`
       },
       metaAdsOn(env) && {

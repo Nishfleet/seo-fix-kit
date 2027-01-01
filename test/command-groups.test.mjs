@@ -15,7 +15,7 @@ const ITEMS = [
   { id: "report-r1", label: "fernway.example", hint: "Report · score 71" },
   { id: "report-r2", label: "kettlerow.example", hint: "Report · score 54" },
   { id: "site-s1", label: "fernway.example", hint: "Site" },
-  { id: "docs", label: "Help center", hint: "Help" }
+  { id: "docs", label: "Help centre", hint: "Help" }
 ];
 
 test("search opens with starting points grouped, recent first", () => {

@@ -12,6 +12,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { PlanBriefButton } from "./PlanBriefButton.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const PLACEMENT = { top: "top of the page", middle: "among the first results", bottom: "lower down" };
 
@@ -346,8 +347,9 @@ export default function SerpInsightsPanel({ reportId }) {
         <p className="beta-eyebrow">Google results · {serp.market}</p>
         <h2 id="serp-insights-title">What Google shows for your keywords</h2>
         <p>
-          Read from the {formatCount(serp.keywords)} results pages your rank checks already saved, over{" "}
-          {formatCount(serp.checks)} check days. No extra data cost.
+          Read from the {formatCount(serp.keywords)} results {forCount(serp.keywords, "page", "pages")} your rank checks
+          already saved, over {formatCount(serp.checks)} check {forCount(serp.checks, "day", "days")}. No extra data
+          cost.
         </p>
       </div>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
@@ -554,8 +556,9 @@ export default function SerpInsightsPanel({ reportId }) {
             ]}
           />
           <p className="quiet-note">
-            They agree on {formatCount(serp.positionCheck.agree)} of {formatCount(serp.positionCheck.checked)} keywords.
-            Search Console averages every searcher, place and device; our check is one desktop search in {serp.market}.
+            They agree on {formatCount(serp.positionCheck.agree)} of {formatCount(serp.positionCheck.checked)}{" "}
+            {forCount(serp.positionCheck.checked, "keyword", "keywords")}. Search Console averages every searcher, place
+            and device; our check is one desktop search in {serp.market}.
           </p>
           <div className="keyword-rank-grid">
             {serp.positionCheck.rows.slice(0, 10).map((row) => (
@@ -569,7 +572,9 @@ export default function SerpInsightsPanel({ reportId }) {
                     {row.searchConsoleUrl ? (
                       <>Search Console's top page: {row.searchConsoleUrl}</>
                     ) : (
-                      <>{formatCount(row.impressions)} impressions</>
+                      <>
+                        {formatCount(row.impressions)} {forCount(row.impressions, "impression", "impressions")}
+                      </>
                     )}
                   </small>
                 </div>
@@ -670,7 +675,8 @@ export default function SerpInsightsPanel({ reportId }) {
               <article key={row.name} className="keyword-rank-row">
                 <div>
                   <span>
-                    {formatCount(row.keywords.length)} keywords · best {rank(row.bestPosition)}
+                    {formatCount(row.keywords.length)} {forCount(row.keywords.length, "keyword", "keywords")} · best{" "}
+                    {rank(row.bestPosition)}
                   </span>
                   <strong>{row.name}</strong>
                   <small>{row.keywords.join(", ")}</small>
@@ -686,7 +692,7 @@ export default function SerpInsightsPanel({ reportId }) {
       {turbulenceToday && (
         <p className="quiet-note">
           Google turbulence in {serp.market}: {turbulenceToday.score}/10 on {turbulenceToday.day} across{" "}
-          {formatCount(turbulenceToday.keywords)} tracked keywords
+          {formatCount(turbulenceToday.keywords)} tracked {forCount(turbulenceToday.keywords, "keyword", "keywords")}
           {serp.turbulence.site ? <>; your keywords moved {serp.turbulence.site.score}/10 at their last check</> : ""}.
           High days usually mean a Google update, not something you changed.
         </p>

@@ -11,6 +11,7 @@ import { formatDay } from "../../lib/format.js";
 import { useNewLook } from "../../lib/new-look.js";
 import "./brief-new.css";
 import { languageDirection } from "../../../shared/report-language.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const SAVE_DELAY_MS = 1500;
 
@@ -180,7 +181,7 @@ export default function SharedBrief({ pathname }) {
               {editable
                 ? "Write the page here. The score updates as you type against the pages that rank for this search term, and your draft saves for the person who shared it."
                 : "The brief and the current draft, scored against the pages that rank for this search term."}{" "}
-              {`Compared with ${data.brief.benchmark.competitors.length} pages, read ${
+              {`Compared with ${data.brief.benchmark.competitors.length} ${forCount(data.brief.benchmark.competitors.length, "page", "pages")}, read ${
                 newLook ? shortDate(data.brief.checkedAt) : formatDay(data.brief.checkedAt)
               }.`}
             </p>

@@ -17,6 +17,7 @@ import { BRIEF_PLANNED_EVENT } from "./PlanBriefButton.jsx";
 import { DraftConflict, DraftVersions } from "./DraftVersions.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const draftKey = (briefId) => `seofixkit:draft:${briefId}`;
 
@@ -110,7 +111,11 @@ function AiVisibilityCard({ reportId, keyword }) {
           {data.page && (
             <p>
               {data.page.citations
-                ? `This page was cited ${formatCount(data.page.citations)} times in those answers.`
+                ? forCount(
+                    data.page.citations,
+                    "This page was cited 1 time in those answers.",
+                    `This page was cited ${formatCount(data.page.citations)} times in those answers.`
+                  )
                 : "This page isn’t cited in those answers yet."}
             </p>
           )}
@@ -569,7 +574,8 @@ export default function ContentEditor({ reportId, serpAvailable }) {
                 <textarea onChange={field("body")} rows={22} spellCheck value={draft.body} />
               </label>
               <small aria-live="polite">
-                Compared with {brief.benchmark.competitors.length} pages
+                Compared with {brief.benchmark.competitors.length}{" "}
+                {forCount(brief.benchmark.competitors.length, "page", "pages")}
                 {brief.source === "google-top-results" ? " from Google’s top results" : ""}, read{" "}
                 {formatDay(brief.checkedAt)}.{saveNote ? ` ${saveNote}` : ""}
               </small>

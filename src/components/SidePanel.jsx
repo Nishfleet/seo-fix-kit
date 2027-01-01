@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { BusyButton } from "./BusyButton.jsx";
 import { Icon } from "./Icon.jsx";
+import { HostName } from "./look/HostName.jsx";
 import { useRestoreFocus } from "../lib/use-restore-focus.js";
 import { afterOverlayLeaves, holdHistoryEntry } from "../lib/overlay-history.js";
 import { holdToasts } from "../lib/toast.js";
@@ -262,7 +263,7 @@ export function SidePanel({
         <div className="side-panel-titles">
           {eyebrow && <p className="side-panel-eyebrow">{eyebrow}</p>}
           <h2 id={titleId} ref={titleRef} tabIndex={-1}>
-            {title}
+            {typeof title === "string" ? <HostName host={title} /> : title}
           </h2>
         </div>
         {step && (

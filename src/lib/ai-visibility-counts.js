@@ -1,3 +1,4 @@
+import { forCount } from "../../shared/for-count.js";
 /** @param {any} cell */
 export function cellCounts(cell) {
   if (!cell || cell.error) return null;
@@ -64,7 +65,11 @@ export function silentEngines(summary) {
  * @returns {string} why the last check asked fewer questions than planned, or "" when it asked them all */
 export function trimmedRunText(trimmed, dayText) {
   if (!trimmed || trimmed.reason !== "allowance" || !(trimmed.planned > trimmed.asked)) return "";
-  const ran = `${trimmed.asked} of ${trimmed.planned} questions ran this time`;
+  const ran = forCount(
+    trimmed.planned,
+    `${trimmed.asked} of 1 question ran this time`,
+    `${trimmed.asked} of ${trimmed.planned} questions ran this time`
+  );
   if (trimmed.limit === "month")
     return `${ran}, because this month's data allowance is nearly used. The rest run when it resets on ${dayText(trimmed.resumesAt)}.`;
   return `${ran}, because today's paid data limit for your account is nearly used. The rest run after it resets at midnight UTC.`;

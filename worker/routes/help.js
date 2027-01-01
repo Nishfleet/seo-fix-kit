@@ -305,7 +305,7 @@ const sectionJumps = (articles) => {
 };
 
 const INDEX_PAGES = [
-  { title: "Help center", path: "/docs", words: "docs help articles support" },
+  { title: "Help centre", path: "/docs", words: "docs help articles support" },
   { title: "API reference", path: "/docs/api", words: "api rest endpoints openapi developer" },
   { title: "SEO issue library", path: "/issues", words: "issues problems checks explained fix" },
   { title: "SEO glossary", path: "/glossary", words: "glossary terms definitions" },
@@ -384,17 +384,17 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
   const html = publicProductPageHtml({
     origin,
     path: "/docs",
-    title: "Help center and API docs",
+    title: "Help centre and API docs",
     description:
-      "Search the SEO Fix Kit help center: run an audit, verify a site, ship fixes by pull request or CMS, connect Google and GitHub, billing, the API and MCP.",
-    eyebrow: "Help center",
+      "Search the SEO Fix Kit help centre: run an audit, verify a site, ship fixes by pull request or CMS, connect Google and GitHub, billing, the API and MCP.",
+    eyebrow: "Help centre",
     heading: "How can we help?",
     lead: `${listed.length} short articles, from your first audit to proven fixes. Every article is also plain Markdown for AI assistants.`,
     extraStyle: HELP_STYLE,
     ...(newLook ? { mainClass: "nl-reading", closing: "light" } : {}),
     body: `
-      <form class="help-search" role="search" action="${origin}/docs" method="get" toolname="search_help_center" tooldescription="Search the SEO Fix Kit help center articles. Use it when someone asks how to do something in SEO Fix Kit, such as verifying a site or getting a refund. Returns matching help articles. Example: verify">
-        <label for="help-q">Search the help center</label>
+      <form class="help-search" role="search" action="${origin}/docs" method="get" toolname="search_help_center" tooldescription="Search the SEO Fix Kit help centre articles. Use it when someone asks how to do something in SEO Fix Kit, such as verifying a site or getting a refund. Returns matching help articles. Example: verify">
+        <label for="help-q">Search the help centre</label>
         <input id="help-q" name="q" type="search" value="${escapeHtml(q)}" placeholder="Search help" autocomplete="off" toolparamdescription="Words to search for, like verify, refund or webhook" />
         ${
           newLook
@@ -415,7 +415,7 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
       {
         "@context": "https://schema.org",
         "@type": "CollectionPage",
-        name: "SEO Fix Kit help center",
+        name: "SEO Fix Kit help centre",
         url: `${origin}/docs`,
         hasPart: listed.map((article) => ({
           "@type": "TechArticle",
@@ -504,8 +504,8 @@ const helpSideNav = (origin, current, installs) => {
     return `
           <details${open ? " open" : ""}><summary>${escapeHtml(category.title)}</summary><ul>${links}</ul></details>`;
   }).join("");
-  return `<nav class="side-nav side-help" aria-label="Help center">
-          <a class="side-title side-home" href="${origin}/docs">Help center</a>${groups}
+  return `<nav class="side-nav side-help" aria-label="Help centre">
+          <a class="side-title side-home" href="${origin}/docs">Help centre</a>${groups}
         </nav>`;
 };
 
@@ -525,7 +525,7 @@ const helpJumpNav = (origin, current, installs) => {
       )
       .join("")}</ul></li>`;
   }).join("");
-  return `<details class="help-jump"><summary>All help articles${category ? `<span>In ${escapeHtml(category.title)}</span>` : ""}</summary><nav aria-label="Help center"><ul><li><a href="${origin}/docs">Help center home</a></li>${groups}</ul></nav></details>`;
+  return `<details class="help-jump"><summary>All help articles${category ? `<span>In ${escapeHtml(category.title)}</span>` : ""}</summary><nav aria-label="Help centre"><ul><li><a href="${origin}/docs">Help centre home</a></li>${groups}</ul></nav></details>`;
 };
 
 /** @param {string} body */
@@ -563,7 +563,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Help center", item: `${origin}/docs` },
+        { "@type": "ListItem", position: 1, name: "Help centre", item: `${origin}/docs` },
         { "@type": "ListItem", position: 2, name: article.title, item: url }
       ]
     }
@@ -579,7 +579,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
       embedUrl: `https://www.youtube-nocookie.com/embed/${article.video.youtubeId}`
     });
   }
-  const crumbLinks = `<a href="${origin}/docs">Help center</a> › <a href="${origin}/docs#${article.category}">${escapeHtml(category?.title || "")}</a>`;
+  const crumbLinks = `<a href="${origin}/docs">Help centre</a> › <a href="${origin}/docs#${article.category}">${escapeHtml(category?.title || "")}</a>`;
   /** @param {boolean} withCrumb */
   const articleBody = (withCrumb) => `
       <article class="band help-article">${
@@ -610,7 +610,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
     path: `/docs/${article.slug}`,
     title: article.seoTitle || article.title,
     description: article.summary,
-    eyebrow: category ? category.title : "Help center",
+    eyebrow: category ? category.title : "Help centre",
     heading: article.title,
     lead: article.summary,
     extraStyle: ARTICLE_STYLE,
@@ -641,6 +641,6 @@ export function helpMarkdown(origin, slug, installs = {}) {
  * @param {Partial<Env>} [env] */
 export const llmsFullText = (origin, env = {}) =>
   `${llmsText(origin, env)}
-# Help center (full text)
+# Help centre (full text)
 
 ${HELP_ARTICLES.map((article) => helpArticleMarkdown(article, origin, helpInstallLinks(env))).join("\n---\n\n")}`;

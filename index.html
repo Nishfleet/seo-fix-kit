@@ -36,6 +36,12 @@
       try {
         var look = new URLSearchParams(location.search).get("look");
         var boot = document.documentElement;
+        if (look === "old") {
+          document.cookie = "sfk_look=; Max-Age=0; Path=/; SameSite=Lax";
+          try {
+            localStorage.removeItem("seofixkit-look");
+          } catch (error) {}
+        }
         var lookCookie = look !== "old" && /(?:^|;\s*)sfk_look=new(?:;|$)/.test(document.cookie);
         if (lookCookie) {
           try {

@@ -12,6 +12,7 @@ import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 function pagePath(url) {
   try {
@@ -209,9 +210,9 @@ export default function RankDepthPanel({ reportId }) {
         <p>
           {data.plan.daily > 0 ? (
             <>
-              Your {formatCount(dailyCount)} busiest keywords can be checked in Google every day{onDevices}, and the
-              rest every week. Past the top 10, positions come free from Search Console. With daily checks on, a keyword
-              that moves there gets an extra Google check that day.
+              Your {formatCount(dailyCount)} busiest {forCount(dailyCount, "keyword", "keywords")} can be checked in
+              Google every day{onDevices}, and the rest every week. Past the top 10, positions come free from Search
+              Console. With daily checks on, a keyword that moves there gets an extra Google check that day.
             </>
           ) : (
             "Tracked keywords are checked in Google after each audit. Past the top 10, positions come free from Search Console."
@@ -237,7 +238,8 @@ export default function RankDepthPanel({ reportId }) {
             onChange={toggle}
             type="checkbox"
           />
-          Check my {formatCount(Math.min(dailyCount, data.rows.length))} busiest keywords every day{onDevices}
+          Check my {formatCount(Math.min(dailyCount, data.rows.length))} busiest{" "}
+          {forCount(Math.min(dailyCount, data.rows.length), "keyword", "keywords")} every day{onDevices}
         </label>
       )}
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}

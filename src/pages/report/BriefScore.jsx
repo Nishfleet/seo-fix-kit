@@ -1,11 +1,17 @@
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import { INCLUSIVE_CATEGORIES } from "../../../shared/inclusive-language.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const GRADE_LABELS = { strong: "On par or ahead", close: "Close", behind: "Behind" };
 const TERM_LABELS = { missing: "Missing", thin: "Thin", covered: "Covered" };
 const factSource = (fact) =>
-  [fact.overview && "AI Overview", fact.competitors > 0 && `${fact.competitors} pages`].filter(Boolean).join(" · ");
+  [
+    fact.overview && "AI Overview",
+    fact.competitors > 0 && forCount(fact.competitors, "1 page", `${fact.competitors} pages`)
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 function FactCoverage({ coverage, overview }) {
   const missing = coverage.facts.filter((fact) => !fact.covered);
@@ -13,7 +19,7 @@ function FactCoverage({ coverage, overview }) {
     <>
       <h4>Fact coverage</h4>
       <p className="field-note">
-        You cover {coverage.covered} of {coverage.total} key facts{" "}
+        You cover {coverage.covered} of {coverage.total} key {forCount(coverage.total, "fact", "facts")}{" "}
         {overview ? "from the AI Overview and the top pages" : "the top pages share"}.
       </p>
       <progress aria-label="Fact coverage" max={100} value={coverage.score} />
@@ -127,7 +133,10 @@ export function LiveScore({ score, benchmark, onExclude = null }) {
           <ul>
             {score.headingGaps.slice(0, 6).map((gap) => (
               <li key={gap.heading}>
-                {gap.heading} <small>{gap.competitors ? `${gap.competitors} pages` : "From the brief"}</small>
+                {gap.heading}{" "}
+                <small>
+                  {gap.competitors ? forCount(gap.competitors, "1 page", `${gap.competitors} pages`) : "From the brief"}
+                </small>
               </li>
             ))}
           </ul>
@@ -160,7 +169,7 @@ export function BriefPlan({ plan, open = false, overrides = null }) {
           <>
             <dt>Length</dt>
             <dd>
-              About {formatCount(plan.targetWords)} words
+              About {formatCount(plan.targetWords)} {forCount(plan.targetWords, "word", "words")}
               {overrides?.targetWords ? ", the target set for this brief" : ", the typical ranking page"}
             </dd>
           </>
@@ -195,7 +204,12 @@ export function BriefPlan({ plan, open = false, overrides = null }) {
             {plan.outline.map((section) => (
               <li key={section.h2}>
                 {section.h2}
-                {section.competitors > 0 && <small> {section.competitors} pages</small>}
+                {section.competitors > 0 && (
+                  <small>
+                    {" "}
+                    {section.competitors} {forCount(section.competitors, "page", "pages")}
+                  </small>
+                )}
                 {section.yours && <small> From the brief</small>}
                 {section.h3?.length > 0 && (
                   <ul>

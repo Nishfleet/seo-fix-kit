@@ -32,7 +32,7 @@ for (const name of ["Client summary", "Proposal", "Branding", "Score badge"]) {
   });
 }
 
-test("in the new look every intent in the filter stays in view on the narrowest phones", async ({
+test("in the new look a segmented control that does not fit keeps to one line on the narrowest phones", async ({
   page,
   request
 }, testInfo) => {
@@ -41,13 +41,18 @@ test("in the new look every intent in the filter stays in view on the narrowest 
   const view = await openView(page, "Scores and trend");
   const filter = view.locator('.severity-filter[aria-label="Intent"]');
   await expect(filter).toBeVisible();
-  const overflow = await filter.evaluate((node) => {
-    const edge = node.getBoundingClientRect().right;
-    return Math.max(
-      ...[...node.querySelectorAll("button")].map((button) => button.getBoundingClientRect().right - edge)
-    );
-  });
-  expect(overflow).toBeLessThanOrEqual(0);
+  const rows = await filter.evaluate(
+    (node) =>
+      new Set([...node.querySelectorAll("button")].map((button) => Math.round(button.getBoundingClientRect().top))).size
+  );
+  expect(rows).toBe(1);
+  const last = filter.getByRole("button").last();
+  await last.click();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  const past = await last.evaluate(
+    (button) => button.getBoundingClientRect().right - button.parentElement.getBoundingClientRect().right
+  );
+  expect(past).toBeLessThanOrEqual(1);
 });
 
 test("in the new look an empty record of fix verdicts draws the product like the other empty states", async ({

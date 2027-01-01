@@ -12,15 +12,16 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { reportsPageQuery } from "./report-view-queries.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const CONFIDENCE = { high: "Sure", medium: "Likely", low: "Check", none: "No match" };
 const SOURCE_LABELS = {
-  crawl: "crawled pages",
-  search: "Search Console pages",
-  links: "pages with backlinks",
-  sitemap: "sitemap entries",
-  archive: "Wayback Machine captures",
-  list: "pasted addresses"
+  crawl: ["crawled page", "crawled pages"],
+  search: ["Search Console page", "Search Console pages"],
+  links: ["page with backlinks", "pages with backlinks"],
+  sitemap: ["sitemap entry", "sitemap entries"],
+  archive: ["Wayback Machine capture", "Wayback Machine captures"],
+  list: ["pasted address", "pasted addresses"]
 };
 const EXPORTS = [
   ["csv", "Spreadsheet (CSV)", "redirect-map.csv", "text/csv"],
@@ -84,7 +85,11 @@ function ShopifyPush({ reportId, store, redirects }) {
       status: payload.failedCount ? "error" : "done",
       message: payload.failedCount
         ? `${formatCount(payload.created)} added to Shopify. ${formatCount(payload.failedCount)} failed: ${payload.failed[0]?.error || ""}`
-        : `${formatCount(payload.created)} redirects added to ${store.label}.`
+        : forCount(
+            payload.created,
+            `1 redirect added to ${store.label}.`,
+            `${formatCount(payload.created)} redirects added to ${store.label}.`
+          )
     });
   }
   return (
@@ -243,7 +248,7 @@ function Result({ result }) {
   const { redirects, diff } = result;
   const sources = Object.entries(result.sources)
     .filter(([, count]) => count > 0)
-    .map(([key, count]) => `${formatCount(count)} ${SOURCE_LABELS[key]}`)
+    .map(([key, count]) => `${formatCount(count)} ${forCount(count, SOURCE_LABELS[key][0], SOURCE_LABELS[key][1])}`)
     .join(", ");
   return (
     <div aria-live="polite" className="migration-result">
@@ -280,13 +285,15 @@ function Result({ result }) {
 
       <h3>Before and after, page by page</h3>
       <p className="quiet-note">
-        {formatCount(diff.matched)} of {formatCount(diff.livePages)} indexable pages found on the new site
+        {formatCount(diff.matched)} of {formatCount(diff.livePages)} indexable{" "}
+        {forCount(diff.livePages, "page", "pages")} found on the new site
         {diff.moved ? <>, {formatCount(diff.moved)} of them at a new address through the redirect map.</> : "."}
       </p>
       {diff.stagingBlocked && (
         <p className="migration-blocked" role="status">
-          The new site blocks search engines on {formatCount(diff.blockedPages)} pages. That’s right for staging; remove
-          the noindex or robots block on launch day.
+          The new site blocks search engines on {formatCount(diff.blockedPages)}{" "}
+          {forCount(diff.blockedPages, "page", "pages")}. That’s right for staging; remove the noindex or robots block
+          on launch day.
         </p>
       )}
       <DiffList diff={diff} />

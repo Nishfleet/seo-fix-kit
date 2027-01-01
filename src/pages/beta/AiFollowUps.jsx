@@ -8,6 +8,7 @@ import { fetchAiFollowUps, trackAiFollowUp, updateAiVisibilitySite } from "../..
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 import { toast } from "../../lib/toast.js";
 
 const engineList = (keys) => keys.map((key) => PROVIDER_LABELS[key] || key).join(", ");
@@ -62,7 +63,15 @@ export function AiFollowUps({ id }) {
                   className="text-button"
                   disabled={track.isPending || data.room < 1}
                   onClick={() => track.mutate(row.text)}
-                  title={data.room < 1 ? `A site can track up to ${data.limit} questions` : undefined}
+                  title={
+                    data.room < 1
+                      ? forCount(
+                          data.limit,
+                          "A site can track up to 1 question",
+                          `A site can track up to ${data.limit} questions`
+                        )
+                      : undefined
+                  }
                   type="button"
                 >
                   Track this prompt
@@ -94,8 +103,16 @@ export function AiFollowUps({ id }) {
       {auto.error && <StatusMessage tone="error">{auto.error.message}</StatusMessage>}
       <p className="app-card-subtle">
         {data.room > 0
-          ? `Room for ${data.room} more of ${data.limit} questions.`
-          : `This site tracks ${data.limit} questions, the most it can. Remove one to add another.`}
+          ? forCount(
+              data.limit,
+              `Room for ${data.room} more of 1 question.`,
+              `Room for ${data.room} more of ${data.limit} questions.`
+            )
+          : forCount(
+              data.limit,
+              "This site tracks 1 question, the most it can. Remove one to add another.",
+              `This site tracks ${data.limit} questions, the most it can. Remove one to add another.`
+            )}
       </p>
     </section>
   );

@@ -1,5 +1,6 @@
 import { formatDate } from "./format.js";
 import { FIX_PACK_RERUN_SENTENCE } from "../../shared/offers.js";
+import { forCount } from "../../shared/for-count.js";
 
 export function growthTypeLabel(type = "") {
   const labels = {
@@ -152,7 +153,7 @@ export function auditJobDetail(job = {}) {
     const done = Number(job.pagesDone || 0);
     const total = Number(job.maxPages || 0);
     return done > 0 && total > 0
-      ? `Checked ${Math.min(done, total)} of up to ${total} pages${job.criticalSoFar || job.warningsSoFar ? `, ${Number(job.criticalSoFar || 0) + Number(job.warningsSoFar || 0)} issues so far` : ""}…`
+      ? `Checked ${Math.min(done, total)} of up to ${total} ${forCount(total, "page", "pages")}${job.criticalSoFar || job.warningsSoFar ? forCount(Number(job.criticalSoFar || 0) + Number(job.warningsSoFar || 0), ", 1 issue so far", `, ${Number(job.criticalSoFar || 0) + Number(job.warningsSoFar || 0)} issues so far`) : ""}…`
       : "Loading pages in a browser…";
   }
   if (job.status === "queued" && Number(job.busyRetries) > 0)

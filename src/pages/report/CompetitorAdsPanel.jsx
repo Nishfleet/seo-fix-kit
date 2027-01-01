@@ -7,6 +7,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const day = (value) => String(value || "").slice(0, 10) || "—";
 
@@ -100,10 +101,14 @@ function Transparency({ data }) {
   return (
     <>
       <p className="field-note">
-        {formatCount(summary.total)} ads, {formatCount(summary.active)} shown in the last 7 days and{" "}
-        {formatCount(summary.newLast30Days)} new in the last 30.
+        {formatCount(summary.total)} {forCount(summary.total, "ad", "ads")}, {formatCount(summary.active)} shown in the
+        last 7 days and {formatCount(summary.newLast30Days)} new in the last 30.
         {summary.longestRunning ? (
-          <> The longest has run {formatCount(summary.longestRunning.days)} days.</>
+          <>
+            {" "}
+            The longest has run {formatCount(summary.longestRunning.days)}{" "}
+            {forCount(summary.longestRunning.days, "day", "days")}.
+          </>
         ) : null}{" "}
         {data.cached ? "From a recent check, at no cost." : "One paid lookup."}
       </p>
@@ -276,8 +281,9 @@ export default function CompetitorAdsPanel({ reportId }) {
       <h3>Competitors’ ads</h3>
       <DataAllowanceMeter />
       <p>
-        Who runs Google ads on the {formatCount(data.keywordsChecked)} keywords you track, from your rank checks at no
-        extra cost. Pick one to see its ad copy over time
+        Who runs Google ads on the {formatCount(data.keywordsChecked)}{" "}
+        {forCount(data.keywordsChecked, "keyword", "keywords")} you track, from your rank checks at no extra cost. Pick
+        one to see its ad copy over time
         {data.transparencyAvailable ? " and its ads in Google’s ad library (one paid lookup)" : ""}.
       </p>
       {data.rivals.length > 0 ? (

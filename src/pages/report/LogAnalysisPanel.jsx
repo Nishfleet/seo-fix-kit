@@ -6,6 +6,7 @@ import { analyzeLogFile } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const dateOnly = (value) => (value ? value.slice(0, 10) : "unknown");
 
@@ -63,8 +64,8 @@ export function LogAnalysisPanel({ reportId }) {
             <Metric label="Fake Googlebot requests" value={formatCount(summary.spoofedGooglebotHits)} />
           </div>
           <p className="quiet-note">
-            {formatCount(summary.linesParsed)} of {formatCount(summary.linesRead)} lines read, {dateOnly(summary.from)}{" "}
-            to {dateOnly(summary.to)}
+            {formatCount(summary.linesParsed)} of {formatCount(summary.linesRead)}{" "}
+            {forCount(summary.linesRead, "line", "lines")} read, {dateOnly(summary.from)} to {dateOnly(summary.to)}
             {summary.truncated ? ". Only the first 500,000 lines were read." : "."}
           </p>
           <TableExport

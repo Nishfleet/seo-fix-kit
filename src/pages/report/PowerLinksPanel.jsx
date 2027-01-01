@@ -9,6 +9,7 @@ import { powerLinksQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 import { focusIfLost } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const SPOT_LABELS = {
   mention: "Links the words where the page already says them",
@@ -34,9 +35,12 @@ function Suggestion({ item, checked, sentence, onToggle, onSentence }) {
         </span>
       </label>
       <p className="power-link-meta">
-        &ldquo;{item.anchor}&rdquo; · position {item.position} · {formatCount(item.impressions)} impressions ·{" "}
-        {formatCount(item.sourceInlinks)} links in
-        {item.sourceBacklinks ? `, ${formatCount(item.sourceBacklinks)} backlinks` : ""}
+        &ldquo;{item.anchor}&rdquo; · position {item.position} · {formatCount(item.impressions)}{" "}
+        {forCount(item.impressions, "impression", "impressions")} · {formatCount(item.sourceInlinks)}{" "}
+        {forCount(item.sourceInlinks, "link", "links")} in
+        {item.sourceBacklinks
+          ? forCount(item.sourceBacklinks, ", 1 backlink", `, ${formatCount(item.sourceBacklinks)} backlinks`)
+          : ""}
       </p>
       <p className="power-link-spot-label">{SPOT_LABELS[item.spot.kind]}</p>
       {item.spot.text && <blockquote className="power-link-spot">{item.spot.text}</blockquote>}

@@ -6,6 +6,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { loadTrackers } from "../../lib/requests.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const FIELD_LABELS = {
   token: "API token",
@@ -333,7 +334,10 @@ export default function IntegrationsPanel({ reportId }) {
       {state.message && <StatusMessage tone={state.tone}>{state.message}</StatusMessage>}
       {pushes.data?.pushes?.length > 0 && (
         <details>
-          <summary>{pushes.data.pushes.length} problems already in a tracker</summary>
+          <summary>
+            {pushes.data.pushes.length} {forCount(pushes.data.pushes.length, "problem", "problems")} already in a
+            tracker
+          </summary>
           <ul>
             {pushes.data.pushes.map((item) => (
               <li key={`${item.provider}-${item.issueId}`}>

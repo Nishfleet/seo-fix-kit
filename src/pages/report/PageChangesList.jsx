@@ -1,4 +1,5 @@
 import { TableExport } from "../../components/TableExport.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 export default function PageChangesList({ changes }) {
   if (!changes || changes.status !== "ready") return null;
@@ -8,7 +9,8 @@ export default function PageChangesList({ changes }) {
   if (!critical.length && !other.length && !recovered.length)
     return (
       <p className="quiet-note">
-        No titles, canonicals, robots rules or status codes changed on the {changes.compared} pages checked both times.
+        No titles, canonicals, robots rules or status codes changed on the {changes.compared}{" "}
+        {forCount(changes.compared, "page", "pages")} checked both times.
       </p>
     );
   const row = (change) => (

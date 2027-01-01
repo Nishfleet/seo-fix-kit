@@ -16,6 +16,7 @@ import { formatDay } from "../../lib/format.js";
 import { newLookOn } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { serpInsightsQuery } from "./report-view-queries.js";
+import { forCount } from "../../../shared/for-count.js";
 
 export function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
@@ -107,7 +108,8 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
           Where {tracking.domain} ranks on Google <HelpLink article="rank-tracking" label="Rank tracking" />
         </h2>
         <p>
-          Top 10 for {summary.top10} of {summary.tracked} keywords, top 3 for {summary.top3}.
+          Top 10 for {summary.top10} of {summary.tracked} {forCount(summary.tracked, "keyword", "keywords")}, top 3 for{" "}
+          {summary.top3}.
           {summary.averageDifficulty !== null && <> Average difficulty {summary.averageDifficulty}/100.</>} Checked{" "}
           {newLookOn() ? shortDate(tracking.checkedAt) : formatDay(tracking.checkedAt)}; weekly with monitoring.
           {tracking.mobileSummary && (

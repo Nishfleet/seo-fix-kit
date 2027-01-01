@@ -1,3 +1,5 @@
+import { forCount } from "../../../shared/for-count.js";
+
 export function ScoreGain({ fix }) {
   const pages = fix.sameIssueCount > 1 ? ` on all ${fix.sameIssueCount} pages` : "";
   return (
@@ -5,7 +7,8 @@ export function ScoreGain({ fix }) {
       className="score-gain"
       title={`About +${fix.scoreGain} ${fix.scoreGain === 1 ? "point" : "points"} once fixed${pages}`}
     >
-      +{fix.scoreGain} pts{pages ? <> · {fix.sameIssueCount} pages</> : ""}
+      +{fix.scoreGain} {forCount(fix.scoreGain, "pt", "pts")}
+      {pages ? <> · {fix.sameIssueCount} pages</> : ""}
     </small>
   );
 }
@@ -14,7 +17,9 @@ export function SearchValue({ fix }) {
   const value = fix?.searchValue;
   if (!value || !(value.clicks || value.keyEvents)) return null;
   const parts = [
-    value.keyEvents ? `${value.keyEvents.toLocaleString("en-US")} conversions` : "",
+    value.keyEvents
+      ? `${value.keyEvents.toLocaleString("en-US")} ${forCount(value.keyEvents, "conversion", "conversions")}`
+      : "",
     value.clicks ? `${value.clicks.toLocaleString("en-US")} ${value.clicks === 1 ? "click" : "clicks"}` : ""
   ].filter(Boolean);
   const where =

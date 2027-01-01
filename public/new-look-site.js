@@ -301,6 +301,21 @@
     }
   };
 
+  const markStripEdges = () => {
+    const strips = document.querySelectorAll("main :is(.demo-tablist, .group-chips, .help-sections ul, .tool-index ol)");
+    for (const strip of strips) {
+      const mark = () => {
+        const room = strip.scrollWidth - strip.clientWidth;
+        const edges = [strip.scrollLeft > 1 && "start", strip.scrollLeft < room - 1 && "end"];
+        strip.dataset.more = room > 1 ? edges.filter(Boolean).join(" ") : "";
+      };
+      strip.addEventListener("scroll", mark, { passive: true });
+      const sizes = new ResizeObserver(mark);
+      for (const part of [strip, ...strip.children]) sizes.observe(part);
+      mark();
+    }
+  };
+
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     planPicker();
@@ -310,6 +325,7 @@
     roundFour();
     roundFive();
     roundSix();
+    markStripEdges();
   };
 
   const markOnScreen = () => {
