@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
-const STRIPS = '[role="tablist"], .nl-skel-tabstrip';
-const SELECTED = '[aria-selected="true"], [aria-current="page"]';
+const STRIPS = '[role="tablist"], .nl-skel-tabstrip, .severity-filter';
+const SELECTED = '[aria-selected="true"], [aria-current="page"], [aria-pressed="true"]';
 
 /** @param {{ scrollLeft: number, scrollWidth: number, clientWidth: number, rtl?: boolean }} box
  */
@@ -81,7 +81,7 @@ export function useTabStrips(enabled) {
     };
     const observer = new MutationObserver(schedule);
     observer.observe(root, {
-      attributeFilter: ["aria-selected", "aria-current"],
+      attributeFilter: ["aria-selected", "aria-current", "aria-pressed", "open"],
       attributes: true,
       childList: true,
       subtree: true

@@ -7,6 +7,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useUrlState } from "../../lib/use-url-state.js";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 import "./social-leads.css";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
@@ -415,7 +416,7 @@ export function SocialLeadsCard({ isFounder = false }) {
 }
 
 function LeadFinder({ isFounder }) {
-  const [mode, setMode] = useState("agency");
+  const [mode, setMode] = useViewFilter("whose", "agency", ["agency", "dogfood"]);
   return (
     <section className="app-card social-leads-card" aria-labelledby="social-leads-title">
       <div className="app-card-head">

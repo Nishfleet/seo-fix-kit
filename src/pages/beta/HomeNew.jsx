@@ -39,6 +39,7 @@ import { Link } from "../../lib/router.jsx";
 import { forCount } from "../../../shared/for-count.js";
 import PasskeyRequiredCard from "./PasskeyRequiredCard.jsx";
 import TeamInviteCard from "./TeamInviteCard.jsx";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 
 const RANGES = [
   { value: "4", label: "4 weeks" },
@@ -309,7 +310,11 @@ export function HomeNew({
   notice = null,
   auditRun
 }) {
-  const [range, setRange] = useState("12");
+  const [range, setRange] = useViewFilter(
+    "weeks",
+    "12",
+    RANGES.map((option) => option.value)
+  );
   const heading = useArrivalHeading();
   const loaded = Boolean(accountData);
   const hasReports = (accountData?.recentReports || []).length > 0;

@@ -665,13 +665,16 @@
   gap: 4px;
 }
 
-/* The line about silent engines is one line or two; a narrow card keeps room for two either way. */
+/* The line about silent engines is one line or two; a narrow card keeps room for two either way. The room comes out of
+   the space above the divider and one line sits in its middle, so no blank band opens under the words. */
 :root[data-look="new"] .aiv-nl-figure {
   container-type: inline-size;
 }
 
 @container (max-width: 600px) {
   :root[data-look="new"] .aiv-nl-figure > .nl-caption {
+    align-content: center;
+    margin-block-end: -16px;
     min-height: 2lh;
   }
 }

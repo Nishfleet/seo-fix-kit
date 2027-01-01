@@ -7,6 +7,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { keywordTrendsQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { forCount } from "../../../shared/for-count.js";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 
 const COLORS = [1, 2, 3, 4, 5].map((n) => `var(--series-${n})`);
 const WIDTH = 720;
@@ -249,8 +250,18 @@ function change(value) {
 }
 
 export default function KeywordTrendsPanel({ reportId }) {
-  const [query, setQuery] = useState({ keywords: [], years: 0 });
-  const [measure, setMeasure] = useState("interest");
+  const [picked, setPicked] = useViewFilter("demand-keywords", "");
+  const [years, setYears] = useViewFilter(
+    "demand-years",
+    "0",
+    TREND_RANGES.map((row) => String(row.years))
+  );
+  const [measure, setMeasure] = useViewFilter(
+    "demand-measure",
+    "interest",
+    MEASURES.map((row) => row.key)
+  );
+  const query = { keywords: picked ? picked.split("\n") : [], years: Number(years) };
   const loaded = useQuery({ ...keywordTrendsQuery(reportId, query), placeholderData: keepPreviousData });
   const [shown, setShown] = useState({ trends: null, slots: new Map() });
   if (loaded.data && loaded.data !== shown.trends)
@@ -265,7 +276,7 @@ export default function KeywordTrendsPanel({ reportId }) {
     const next = chosen.has(keyword)
       ? trends.keywords.filter((item) => item !== keyword)
       : [...trends.keywords, keyword].slice(0, TREND_MAX_KEYWORDS);
-    if (next.length) setQuery((current) => ({ ...current, keywords: next }));
+    if (next.length) setPicked(next.join("\n"));
   }
 
   const ranked = trends.series.some((row) => row.position.some((value) => value !== null));
@@ -301,7 +312,7 @@ export default function KeywordTrendsPanel({ reportId }) {
               aria-pressed={query.years === row.years}
               data-tone="all"
               key={row.years}
-              onClick={() => setQuery((current) => ({ ...current, years: row.years }))}
+              onClick={() => setYears(String(row.years))}
               type="button"
             >
               {row.label}

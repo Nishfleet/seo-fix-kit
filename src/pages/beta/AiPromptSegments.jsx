@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Badge } from "../../components/AppStates.jsx";
 import {
   BRANDING_LABELS,
@@ -9,6 +8,7 @@ import {
   tagPrompt
 } from "../../../shared/ai-prompt-tags.js";
 import { rangeText } from "../../../shared/rate-range.js";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 import "./ai-prompt-segments.css";
 import "./ai-visibility-feel.css";
 
@@ -44,8 +44,8 @@ function Toggle({ label, keys, labels, value, onChange }) {
 }
 
 export function SegmentedMetrics({ summary, brandShare }) {
-  const [branding, setBranding] = useState("all");
-  const [intent, setIntent] = useState("all");
+  const [branding, setBranding] = useViewFilter("branding", "all", BRANDINGS);
+  const [intent, setIntent] = useViewFilter("intent", "all", INTENTS);
   const segments = summary.segments;
   const cell = segments ? segmentRow(segments, branding, intent) : null;
   const whole = branding === "all" && intent === "all";

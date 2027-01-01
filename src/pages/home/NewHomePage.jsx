@@ -179,7 +179,7 @@ export function NewHomePage() {
         signUp={{ href: "/#get-started", label: "Start free" }}
       />
 
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <section className="home-hero" aria-labelledby="page-title">
           <div className="home-wrap home-hero-grid">
             <div className="home-hero-head">

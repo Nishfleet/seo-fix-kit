@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { TableExport } from "../../components/TableExport.jsx";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 
 const WIDTH = 560;
 const HEIGHT = 160;
@@ -37,8 +37,8 @@ function linePath(points, metric) {
 }
 
 export default function TagHistoryChart({ history }) {
-  const [tag, setTag] = useState(history[0]?.tag || "");
-  const [metricKey, setMetricKey] = useState("averagePosition");
+  const [tag, setTag] = useViewFilter("history-group", history[0]?.tag || "");
+  const [metricKey, setMetricKey] = useViewFilter("history-measure", "averagePosition");
   const row = history.find((item) => item.tag === tag) || history[0];
   const metric = METRICS.find((item) => item.key === metricKey) || METRICS[0];
   if (!row || row.points.length < 2) return null;
