@@ -256,7 +256,7 @@ export const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
     extraStyle: BLOG_CODE_STYLE,
     path: `/blog/${post.slug}`,
     headLinks: blogFeedLink(origin),
-    title: post.title,
+    title: ("searchTitle" in post && post.searchTitle) || post.title,
     description: post.description,
     eyebrow: "Blog",
     heading: post.title,

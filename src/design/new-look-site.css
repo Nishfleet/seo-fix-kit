@@ -4068,8 +4068,8 @@
 @media (max-width: 760px) {
   :root[data-look="new"] body[data-site-header] main .growth-terms li > a {
     display: inline-block;
-    margin-block: -10px -8px;
-    padding-block: 10px 8px;
+    margin-block: -12px 0;
+    padding-block: 12px 4px;
   }
 }
 
@@ -6319,8 +6319,8 @@
 
   :root[data-look="new"] body[data-site-header] main .growth-terms li > a {
     display: inline-block;
-    margin-block: -11px -9px;
-    padding-block: 11px 9px;
+    margin-block: -16px 0;
+    padding-block: 16px 4px;
   }
 
   :root[data-look="new"] body[data-site-header] main a.link-arrow {
