@@ -369,7 +369,7 @@ export const HELP_ARTICLES = [
           "**Shopify**: enter your-store.myshopify.com and click **Connect Shopify**.",
           "**Webflow**: click **Connect Webflow** and approve the site. You can choose to publish the site after applying. Structured data fixes go into the page's **Schema markup** (Page settings), next to any schema you already have there, so crawlers see them without running JavaScript; on a site whose plan doesn't include that field, we add the JSON-LD with a small site script instead. A site on Webflow EU hosting (Enterprise) signs in at eu.webflow.com: use **Connect a site on Webflow EU hosting** instead.",
           "**Webflow CMS items** (blog posts, case studies and other collection pages): we write the item's own SEO fields, such as **SEO Title**, **Meta Description** or **OG Image**, and image alt text, then publish just that item if you choose to publish. The preview names the CMS field each change goes to. Make sure your template binds its SEO settings to those fields. Already connected Webflow before 7 December 2026? Reconnect it once (Disconnect, then Connect Webflow) so we can reach your CMS items.",
-          "**Wix**: click **Wix** and add the SEO Fix Kit app to your site. Blog posts and store products (on both the older and the newer Wix Stores catalog) update directly; other Wix pages get step-by-step instructions with the exact text to paste.",
+          "**Wix**: click **Wix** and add the SEO Fix Kit app to your site. Blog posts and store products (on both the older and the newer Wix Stores catalogue) update directly; other Wix pages get step-by-step instructions with the exact text to paste.",
           "**HubSpot**: click **HubSpot** and approve SEO Fix Kit. We update the page title, meta description, canonical and head code of your site pages, landing pages and blog posts.",
           "**Ghost, Contentful, Sanity, BigCommerce, Magento, Strapi, Storyblok, Duda, Payload or DatoCMS**: fill in your CMS's form in the same panel (each form says where to find the details) and click **Connect**."
         ]
@@ -475,7 +475,7 @@ export const HELP_ARTICLES = [
       "Link each site to its Search Console property and GA4 property."
     ],
     body: [
-      "Every audit after that, including weekly checks, uses the last 28 days of queries and pages, plus organic landing pages with sessions, key events and revenue. Reports then add striking-distance pages, CTR leaks, cannibalization, pages that lost all impressions and unindexed pages.",
+      "Every audit after that, including weekly checks, uses the last 28 days of queries and pages, plus organic landing pages with sessions, key events and revenue. Reports then add striking-distance pages, CTR leaks, cannibalisation, pages that lost all impressions and unindexed pages.",
       {
         whenOff: "sitemapSubmit",
         text: "Submitting sitemaps to Google from SEO Fix Kit isn't switched on yet. Submit them in Search Console for now; Bing sitemap submits already work."

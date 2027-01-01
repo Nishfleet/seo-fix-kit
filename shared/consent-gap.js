@@ -10,6 +10,7 @@
 import { adTagsOf } from "./paid-ads.js";
 import { hostKey, pageKey } from "./search-data.js";
 import { pathOnly as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 export const CONSENT_GAP_LIMITS = {
   gapRatio: 0.6,
@@ -113,7 +114,7 @@ const NOT_MEASURABLE = [
 function gapFinding({ ratio, gscClicks, ga4Sessions, missing, crawl }) {
   const missingShare = missing.totalClicks ? missing.missingClicks / missing.totalClicks : 0;
   const evidence = [
-    `${formatCount(gscClicks)} Google clicks in Search Console, but only ${formatCount(ga4Sessions)} GA4 organic sessions from google (${percent(ratio)}).`
+    `${formatCount(gscClicks)} Google ${forCount(gscClicks, "click", "clicks")} in Search Console, but only ${formatCount(ga4Sessions)} GA4 organic sessions from google (${percent(ratio)}).`
   ];
   const crawlShare = crawl.checked ? crawl.withoutTag.length / crawl.checked : 0;
   const blockedUntilConsent = Boolean(crawl.consentTool && crawl.checked && !crawl.withTag);
@@ -124,12 +125,18 @@ function gapFinding({ ratio, gscClicks, ga4Sessions, missing, crawl }) {
     evidence.push(
       `${missing.pages.length} page${missing.pages.length === 1 ? "" : "s"} with Search Console clicks show no GA4 organic sessions at all: ${missing.pages
         .slice(0, 5)
-        .map((page) => `${pathOf(page.url)} (${formatCount(page.clicks)} clicks)`)
+        .map((page) =>
+          forCount(
+            page.clicks,
+            `${pathOf(page.url)} (1 click)`,
+            `${pathOf(page.url)} (${formatCount(page.clicks)} clicks)`
+          )
+        )
         .join(", ")}.`
     );
   if (crawl.checked && crawl.withoutTag.length && !blockedUntilConsent)
     evidence.push(
-      `The crawl found no Google tag on ${crawl.withoutTag.length} of ${crawl.checked} pages, like ${crawl.withoutTag
+      `The crawl found no Google tag on ${crawl.withoutTag.length} of ${crawl.checked} ${forCount(crawl.checked, "page", "pages")}, like ${crawl.withoutTag
         .slice(0, 3)
         .map(pathOf)
         .join(", ")}.`
@@ -241,7 +248,7 @@ export function buildConsentGap({ host = "", data = null, crawl = null } = {}) {
       title: "Too few daily users for GA4 to model visitors who refuse consent",
       cause: "modelling-threshold",
       evidence: [
-        `${modelling.daysOver} of the last ${modelling.days} days reached ${formatCount(CONSENT_GAP_LIMITS.modellingUsers)} users (busiest day ${formatCount(modelling.peakUsers)}). Google needs ${formatCount(CONSENT_GAP_LIMITS.modellingUsers)} users a day with analytics granted on at least ${CONSENT_GAP_LIMITS.modellingDays} of the last ${CONSENT_GAP_LIMITS.windowDays} days, and ${formatCount(CONSENT_GAP_LIMITS.modellingDeniedEvents)} denied events a day for 7 days.`
+        `${modelling.daysOver} of the last ${modelling.days} ${forCount(modelling.days, "day", "days")} reached ${formatCount(CONSENT_GAP_LIMITS.modellingUsers)} users (busiest day ${formatCount(modelling.peakUsers)}). Google needs ${formatCount(CONSENT_GAP_LIMITS.modellingUsers)} users a day with analytics granted on at least ${CONSENT_GAP_LIMITS.modellingDays} of the last ${CONSENT_GAP_LIMITS.windowDays} days, and ${formatCount(CONSENT_GAP_LIMITS.modellingDeniedEvents)} denied events a day for 7 days.`
       ],
       steps: [
         "Expect GA4 to under-count search visits until traffic grows; modelling can't fill the gap yet.",

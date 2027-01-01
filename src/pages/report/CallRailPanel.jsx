@@ -9,6 +9,7 @@ import { PanelLoadError } from "../../components/AppStates.jsx";
 import { callRailReportQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 async function call(path, init) {
   const { ok, payload } = await apiRequest(path, init);
@@ -195,7 +196,9 @@ export function CallRailProofPanel({ reportId }) {
             <>{data.totals.organic.toLocaleString("en-US")} calls from organic search</>
           )}
         </h2>
-        <p>Last {data.windowDays} days, by the page the caller landed on.</p>
+        <p>
+          Last {data.windowDays} {forCount(data.windowDays, "day", "days")}, by the page the caller landed on.
+        </p>
       </div>
       <div className="report-delta-metrics" aria-label="Calls from CallRail">
         <Metric label="All calls" value={data.totals.calls} />
@@ -220,7 +223,8 @@ export function CallRailProofPanel({ reportId }) {
                 <b>{fix.path}</b>{" "}
                 {fix.days ? (
                   <>
-                    {fix.before} in the {fix.days} days before, {fix.after} in the {fix.days} days since
+                    {fix.before} in the {fix.days} {forCount(fix.days, "day", "days")} before, {fix.after} in the{" "}
+                    {fix.days} {forCount(fix.days, "day", "days")} since
                   </>
                 ) : (
                   "Fixed today. Check back in a week."
@@ -244,7 +248,8 @@ export function CallRailProofPanel({ reportId }) {
           <ul>
             {data.pages.map((page) => (
               <li key={page.path}>
-                <b>{page.path}</b> {page.calls} calls, {page.firstTime} first-time, {page.qualified} qualified
+                <b>{page.path}</b> {page.calls} {forCount(page.calls, "call", "calls")}, {page.firstTime} first-time,{" "}
+                {page.qualified} qualified
               </li>
             ))}
           </ul>

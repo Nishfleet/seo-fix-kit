@@ -8,6 +8,7 @@ import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { competitorPlaybookQuery } from "./report-view-queries.js";
 import { busyControl } from "../../lib/busy-control.js";
+import { forCount } from "../../../shared/for-count.js";
 
 async function uploadTopPagesExport(reportId, file) {
   const text = decodeCsvBytes(new Uint8Array(await file.arrayBuffer()));
@@ -154,7 +155,8 @@ export default function CompetitorPlaybookPanel({ reportId, fromAudit }) {
           )}
           {playbook.upload && (
             <p className="quiet-note">
-              From your export of {playbook.upload.domain}: {formatCount(playbook.upload.rows)} pages
+              From your export of {playbook.upload.domain}: {formatCount(playbook.upload.rows)}{" "}
+              {forCount(playbook.upload.rows, "page", "pages")}
               {playbook.upload.assetRows > 0 && (
                 <>, {formatCount(playbook.upload.assetRows)} image, script and CDN URLs left out</>
               )}

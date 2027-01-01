@@ -4595,3 +4595,9 @@
   padding-inline-end: 36px;
   text-overflow: ellipsis;
 }
+
+/* The room a date cell's text needs: the longest form, a two-digit day of a wide month in an earlier year ("30 May
+   2026" at 14px). Every date column is this plus its own padding, so last year's dates are never cut. */
+:root[data-look="new"] {
+  --date-room: 92px;
+}

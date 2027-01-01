@@ -467,8 +467,11 @@ const weekOf = (date) => {
   return day.toISOString().slice(0, 10);
 };
 
-const shortDay = (date) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+export const weekLabel = (date, now = new Date()) => {
+  const day = new Date(`${date}T00:00:00Z`);
+  const year = day.getUTCFullYear() === now.getUTCFullYear() ? {} : { year: "numeric" };
+  return day.toLocaleDateString("en-GB", { day: "numeric", month: "long", ...year, timeZone: "UTC" });
+};
 
 export const changelogWeeks = (entries = CHANGELOG, limit = 6) => {
   const weeks = [];
@@ -488,7 +491,7 @@ const changelogArt = () => {
     label: `${total} changes shipped in the last ${plural(weeks.length, "week")}, one square per change`,
     head: `<span>${total} changes in ${plural(weeks.length, "week")}</span><span>One square per change</span>`,
     body: tallyList(
-      weeks.map((week) => ({ label: shortDay(week.start), count: week.count, latest: true })),
+      weeks.map((week) => ({ label: weekLabel(week.start), count: week.count, latest: true })),
       ["week", "changes"]
     )
   });

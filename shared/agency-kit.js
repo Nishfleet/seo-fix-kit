@@ -304,7 +304,10 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
   const booking = /^https:\/\//i.test(proposal.bookingUrl || "") ? proposal.bookingUrl : "";
   const billing = proposal.billing === "month" ? "billing_month" : "billing_once";
   /** @param {unknown} value */
-  const severity = (value) => (PROPOSAL_SEVERITIES.includes(value) ? t(`sev_${value}`) : value);
+  const severity = (value) =>
+    PROPOSAL_SEVERITIES.includes(value)
+      ? `<span class="cl-sev cl-sev-${value}">${escapeHtml(t(`sev_${value}`))}</span>`
+      : `<span class="cl-sev">${escapeHtml(value)}</span>`;
   const forLine = e("proposalFor", { client, agency: brand.agencyName });
   const namedInTitle =
     Boolean(client) &&
@@ -356,7 +359,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       <ol class="scope">${items
         .map(
           (item) =>
-            `<li><strong>${escapeHtml(issuePatternKey(item.title))}</strong><span>${escapeHtml(areaLabel(item.area, t))} · <span class="cl-sev">${escapeHtml(severity(item.severity))}</span>${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
+            `<li><strong>${escapeHtml(issuePatternKey(item.title))}</strong><span>${escapeHtml(areaLabel(item.area, t))} · ${severity(item.severity)}${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
         )
         .join("")}</ol>
     </section>

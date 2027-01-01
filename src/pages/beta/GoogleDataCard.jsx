@@ -18,6 +18,7 @@ import {
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const OUTCOMES = {
   connected: ["success", "Google is connected. Your next audit uses your Search Console and GA4 data."],
@@ -253,7 +254,7 @@ function GoogleSocialAccounts() {
             </div>
             <p>
               {account.performance
-                ? `${count.format(account.performance.clicks)} clicks · ${count.format(account.performance.impressions)} impressions`
+                ? `${count.format(account.performance.clicks)} ${forCount(account.performance.clicks, "click", "clicks")} · ${count.format(account.performance.impressions)} ${forCount(account.performance.impressions, "impression", "impressions")}`
                 : "Google has no search data for this account yet."}
             </p>
           </li>

@@ -6,6 +6,7 @@ import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { keywordTrendsQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const COLORS = [1, 2, 3, 4, 5].map((n) => `var(--series-${n})`);
 const WIDTH = 720;
@@ -64,7 +65,7 @@ const describe = (measure, row, index) => {
   const value = row[measure][index];
   if (value === null) return "no data";
   if (measure === "position") return `#${value}`;
-  return `${value} (${formatCount(row.volume[index])} searches)`;
+  return forCount(row.volume[index], `${value} (1 search)`, `${value} (${formatCount(row.volume[index])} searches)`);
 };
 
 function TrendChart({ trends, measure, slots }) {
@@ -341,8 +342,8 @@ export default function KeywordTrendsPanel({ reportId }) {
                 <strong>{row.keyword}</strong>
                 <span>
                   {change(row.yearOverYear)}
-                  {row.peakMonth ? <>. Busiest in {row.peakMonth}</> : ""}. {formatCount(row.monthsOfData)} months
-                  stored
+                  {row.peakMonth ? <>. Busiest in {row.peakMonth}</> : ""}. {formatCount(row.monthsOfData)}{" "}
+                  {forCount(row.monthsOfData, "month", "months")} stored
                   {row.source && TREND_SOURCE_LABELS[row.source] ? <>, from {TREND_SOURCE_LABELS[row.source]}</> : ""}.
                 </span>
               </li>

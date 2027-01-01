@@ -10,6 +10,7 @@ import { sitePagesPerSquare } from "../../lib/crawl-band.js";
 import { countBy, crawlMapSections, sectionRows } from "../../lib/crawl-map.js";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const PHONE_SECTIONS = 3;
 const TONE_RANK = { critical: 0, warning: 1, notice: 2, fixed: 3, clean: 4 };
@@ -74,11 +75,9 @@ function SectionBands({ pages, section, onSection, onAll, card = false, cardRef 
         })}
       </ul>
       {sections.length > PHONE_SECTIONS && onAll && (
-        <button
-          className="text-button rnl-link rnl-band-all"
-          onClick={onAll}
-          type="button"
-        >{`All ${sections.length} sections`}</button>
+        <button className="text-button rnl-link rnl-band-all" onClick={onAll} type="button">
+          {forCount(sections.length, "All 1 section", `All ${sections.length} sections`)}
+        </button>
       )}
     </div>
   );

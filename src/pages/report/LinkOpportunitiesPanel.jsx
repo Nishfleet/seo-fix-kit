@@ -163,7 +163,7 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
         <p>
           One list from everything we know about {links.site}: sites linking to your competitors, sites ranking for your
           keywords on Google, sites AI answers cite, and your server logs. Sites that already link to you, and sites
-          you&apos;ve contacted, are left out.
+          you’ve contacted, are left out.
         </p>
       </div>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}

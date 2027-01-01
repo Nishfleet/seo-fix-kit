@@ -865,6 +865,7 @@
 :root[data-look="new"] .agency-nl-table .agency-nl-date {
   padding-inline-start: 32px;
   white-space: nowrap;
+  width: calc(32px + var(--date-room) + 12px);
 }
 
 /* Below 1100px windows (where PR 1670's list tables stop fitting) the client list drops the Trend sparkline, its least
@@ -884,7 +885,7 @@
 
   :root[data-look="new"] .agency-nl-clients .agency-nl-date {
     padding-inline-start: 16px;
-    width: 112px;
+    width: calc(16px + var(--date-room) + 12px);
   }
 }
 
@@ -1082,11 +1083,6 @@
     width: auto;
   }
 
-  :root[data-look="new"] .agency-nl-table .agency-nl-date {
-    padding-inline-start: 16px;
-    width: 72px;
-  }
-
   :root[data-look="new"] .agency-nl-clients .agency-nl-change {
     padding-inline-start: 16px;
     width: 64px;
@@ -1233,7 +1229,12 @@
 }
 
 :root[data-look="new"] .agency-nl-proposals .agency-nl-client {
-  width: 38%;
+  width: 32%;
+}
+
+/* The Status column holds the Follow up pill, then "Sent" or "Opened" and its date, on one line. */
+:root[data-look="new"] .agency-nl-table.agency-nl-proposals .agency-nl-date {
+  width: calc(32px + var(--date-room) + 128px);
 }
 
 :root[data-look="new"] .agency-nl-cell-cut {
@@ -1365,7 +1366,13 @@
   display: none;
 }
 
-@media (max-width: 640px) {
+/* Below 1200px the proposals table no longer fits beside the sidebar, and its Status dates slid out of the scroll box:
+   it stacks each proposal's client, price and status under its title, as on phones. */
+@media (max-width: 1199px) {
+  :root[data-look="new"] .agency-nl-proposals {
+    min-width: 0;
+  }
+
   :root[data-look="new"] .agency-nl-proposals :is(th, td):nth-child(2),
   :root[data-look="new"] .agency-nl-proposals :is(th, td):nth-child(3),
   :root[data-look="new"] .agency-nl-proposals :is(th, td):nth-child(4) {
@@ -1640,6 +1647,11 @@
 :root[data-look="new"] .agency-nl-status {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+:root[data-look="new"] .agency-nl-day {
   white-space: nowrap;
 }
 

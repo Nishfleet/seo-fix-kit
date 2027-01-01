@@ -107,6 +107,23 @@
   }
 }
 
+/* Too narrow for the title to share its row with the stepper: the stepper and Close take the first row. */
+@media (max-width: 399px) {
+  :root[data-look="new"] .side-panel-head:has(.side-panel-nav) {
+    flex-wrap: wrap;
+  }
+
+  :root[data-look="new"] .side-panel-head:has(.side-panel-nav) .side-panel-nav {
+    flex: 1 1 0;
+    margin-inline-start: 0;
+  }
+
+  :root[data-look="new"] .side-panel-head:has(.side-panel-nav) .side-panel-titles {
+    flex-basis: 100%;
+    order: 1;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   :root[data-look="new"] .side-panel[open]::backdrop {
     animation: side-panel-scrim-in 180ms ease-out;

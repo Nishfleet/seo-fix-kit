@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { copyText } from "../lib/browser.js";
 import { newLookOn } from "../lib/new-look.js";
+import { forCount } from "../../shared/for-count.js";
 
 const SHORT_LINES = 8;
 
@@ -25,7 +26,7 @@ export function CodeBlock({ code, copy = true }) {
       <pre tabIndex={0}>{shown}</pre>
       {long && (
         <button className="code-block-more" onClick={() => setAll((value) => !value)} type="button">
-          {all ? "Show less" : `Show all ${lines.length} lines`}
+          {all ? "Show less" : forCount(lines.length, "Show all 1 line", `Show all ${lines.length} lines`)}
         </button>
       )}
     </div>

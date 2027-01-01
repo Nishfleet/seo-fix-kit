@@ -1,4 +1,5 @@
 import { filterJumpItems } from "./shortcuts.js";
+import { forCount } from "../../shared/for-count.js";
 
 const GROUPS = [
   ["report", "This report"],
@@ -94,7 +95,12 @@ function seeAll(items) {
   if (clients <= CAP) return [];
   return [
     {
-      item: { id: "client-all", label: `See all ${clients} clients`, hint: "Go to", path: "/beta/agency" },
+      item: {
+        id: "client-all",
+        label: forCount(clients, "See all 1 client", `See all ${clients} clients`),
+        hint: "Go to",
+        path: "/beta/agency"
+      },
       kind: "client"
     }
   ];

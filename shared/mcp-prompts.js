@@ -8,7 +8,7 @@ export const PROMPT_LIBRARY = [
       `Run an SEO Fix Kit audit of ${url}. Wait until it is complete, then list the critical problems and warnings in fix order, with the evidence for each, the fix, and which pages it affects.`,
     examples: [
       "Audit https://example.com/ and tell me the five problems that matter most.",
-      "Start a site audit of my store and summarize it once it finishes.",
+      "Start a site audit of my store and summarise it once it finishes.",
       "Check https://example.com/pricing in a real browser and list every problem with its fix.",
       "Audit my blog, then group the problems by template so I can fix each template once.",
       "Which pages on example.com are missing titles, descriptions or H1s?",

@@ -19,6 +19,7 @@ import {
 } from "../lib/offers.js";
 import { KEY_PAGE_CADENCE, keyPageWatchPlan } from "../../shared/key-page-watch.js";
 import { homeGlance } from "../lib/home-glance.js";
+import { proposalFollowUps } from "../lib/proposal-follow-ups.js";
 import { uptimeAlertsIncluded } from "../lib/uptime.js";
 import {
   auditJobResponse,
@@ -62,6 +63,8 @@ async function getAccountSummary(request, env) {
   if (!access.ok) return betaAccessResponse(access);
 
   const glance = homeGlance(env, access.ownerEmail);
+  const agencyAccess = agencyWorkspaceAccessForOwner(env, access.ownerEmail);
+  const followUps = agencyAccess.then((agency) => (agency.status === "active" ? proposalFollowUps(env, access) : null));
   /** @type {Promise<D1Result<ReportListRow>>} */
   const reportsQuery = env.WAITLIST_DB.prepare(
     `SELECT id, url, target_host, score, summary_json, created_at, expires_at, counts_due FROM audit_reports WHERE owner_email =
@@ -160,6 +163,7 @@ async function getAccountSummary(request, env) {
     offers,
     monitoring,
     agencyWorkspace,
+    proposalsDue,
     uptimeIncluded,
     entitlements,
     agencyExtras,
@@ -171,7 +175,8 @@ async function getAccountSummary(request, env) {
     Promise.all(reportRows.map((row) => hasFullReportAccess(env, access, row.id))),
     offerCatalogForOwner(env, access.ownerEmail),
     monitoringAccessForOwner(env, access.ownerEmail, schedules.length),
-    agencyWorkspaceAccessForOwner(env, access.ownerEmail),
+    agencyAccess,
+    followUps,
     uptimeAlertsIncluded(env, access.ownerEmail, access),
     offerEntitlementsForOwner(env, access.ownerEmail),
     hasAgencyExtras(env, access.ownerEmail, access),
@@ -240,6 +245,7 @@ async function getAccountSummary(request, env) {
     offers,
     monitoring,
     agencyWorkspace,
+    proposalFollowUps: proposalsDue,
     uptimeAlerts,
     keyPageWatch,
     agencyExtras,

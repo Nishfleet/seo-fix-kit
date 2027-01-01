@@ -16,6 +16,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { LISTING_STATES, blocksPublishing, isListingProblem } from "../../../shared/gbp-status.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const ReviewSources = lazy(() => import("./ReviewSources.jsx"));
 
@@ -92,7 +93,7 @@ function VoiceSection({ voice, compare }) {
               tone={row.topCompetitor && row.topCompetitor.share > row.share ? "is-lost" : "is-live"}
               label={
                 <>
-                  You {row.share}% of {row.points} points
+                  You {row.share}% of {row.points} {forCount(row.points, "point", "points")}
                 </>
               }
               title={row.keyword}
@@ -108,8 +109,8 @@ function VoiceSection({ voice, compare }) {
               proof={
                 before ? (
                   <>
-                    Share {delta(before.shareNow, before.shareBefore, " pts")}. Better at {before.better} points, worse
-                    at {before.worse}.
+                    Share {delta(before.shareNow, before.shareBefore, " pts")}. Better at {before.better}{" "}
+                    {forCount(before.better, "point", "points")}, worse at {before.worse}.
                   </>
                 ) : (
                   <>
@@ -154,8 +155,8 @@ function PerformanceSection({ performance }) {
     <>
       <h3>What your Google profile sent you</h3>
       <p className="quiet-note">
-        The last {performance.days} days to {performance.through}, against the {performance.days} days before, from
-        Google Business Profile.
+        The last {performance.days} {forCount(performance.days, "day", "days")} to {performance.through}, against the{" "}
+        {performance.days} {forCount(performance.days, "day", "days")} before, from Google Business Profile.
       </p>
       {rows.length > 0 && (
         <div className="search-performance-scroll">
@@ -163,7 +164,9 @@ function PerformanceSection({ performance }) {
             <thead>
               <tr>
                 <th scope="col">Action</th>
-                <th scope="col">Last {performance.days} days</th>
+                <th scope="col">
+                  Last {performance.days} {forCount(performance.days, "day", "days")}
+                </th>
                 <th scope="col">Before</th>
                 <th scope="col">Change</th>
               </tr>
@@ -353,14 +356,21 @@ function ReviewReplies({ reportId, standalone = false }) {
             onClick={() => draft(state.reviews)}
             type="button"
           >
-            {busy === "draft" ? "Drafting…" : <>Draft {state.reviews.length} replies</>}
+            {busy === "draft" ? (
+              "Drafting…"
+            ) : (
+              <>
+                Draft {state.reviews.length} {forCount(state.reviews.length, "reply", "replies")}
+              </>
+            )}
           </BusyButton>
           <div className="keyword-rank-grid">
             {state.reviews.map((review) => (
               <article key={review.id} className="keyword-rank-row">
                 <div>
                   <span>
-                    {STARS[review.starRating] || "?"} stars · {review.reviewer || "A customer"}
+                    {STARS[review.starRating] || "?"} {forCount(STARS[review.starRating], "star", "stars")} ·{" "}
+                    {review.reviewer || "A customer"}
                   </span>
                   <small>{review.comment || "No text, rating only."}</small>
                   {review.replyState === "rejected" && (

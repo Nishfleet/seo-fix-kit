@@ -7,6 +7,7 @@ import DataAge from "../../components/DataAge.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const base = (reportId) => `/api/reports/${encodeURIComponent(reportId)}`;
 const DEVICE_LABEL = { phone: "Phones", desktop: "Desktops" };
@@ -72,7 +73,10 @@ function DeviceTable({ summary }) {
           {devices.map(([device, data]) => (
             <tr key={device}>
               <th scope="row">
-                {DEVICE_LABEL[device]} <small>{formatCount(data.views)} visits</small>
+                {DEVICE_LABEL[device]}{" "}
+                <small>
+                  {formatCount(data.views)} {forCount(data.views, "visit", "visits")}
+                </small>
               </th>
               {SHOWN.map((metric) => {
                 const entry = data.metrics[metric];
@@ -133,7 +137,8 @@ function SlowPages({ pages }) {
             <li key={`${page.path}-${page.device}`}>
               <span translate="no">{page.path}</span>{" "}
               <small>
-                {DEVICE_LABEL[page.device]}, {formatCount(page.views)} visits: {parts.join(", ")}
+                {DEVICE_LABEL[page.device]}, {formatCount(page.views)} {forCount(page.views, "visit", "visits")}:{" "}
+                {parts.join(", ")}
                 {page.lcpElement && (
                   <>
                     {" · largest element "}
@@ -154,7 +159,8 @@ function AiVisits({ visits }) {
   return (
     <details open>
       <summary>
-        {formatCount(visits.total)} visits from AI answers in {visits.windowDays} days:{" "}
+        {formatCount(visits.total)} {forCount(visits.total, "visit", "visits")} from AI answers in {visits.windowDays}{" "}
+        {forCount(visits.windowDays, "day", "days")}:{" "}
         {visits.engines.map((row) => `${row.engine} ${formatCount(row.views)}`).join(", ")}
       </summary>
       <TableExport
@@ -181,7 +187,8 @@ function ClarityAiNote({ clarity }) {
   if (!clarity?.sessions) return null;
   return (
     <p className="quiet-note">
-      Microsoft Clarity also counted {formatCount(clarity.sessions)} sessions from AI answers in the same days:{" "}
+      Microsoft Clarity also counted {formatCount(clarity.sessions)} {forCount(clarity.sessions, "session", "sessions")}{" "}
+      from AI answers in the same days:{" "}
       {clarity.engines.map((row) => `${row.engine} ${formatCount(row.sessions)}`).join(", ")}. That is Clarity’s own
       count, shown apart so no visit is counted twice.
     </p>
@@ -218,7 +225,7 @@ function MissingPages({ pages }) {
           <li key={page.path} className="is-lost">
             <span translate="no">{page.path}</span>{" "}
             <small>
-              {formatCount(page.views)} visits:{" "}
+              {formatCount(page.views)} {forCount(page.views, "visit", "visits")}:{" "}
               {page.sources
                 .map(
                   (source) =>
@@ -267,7 +274,8 @@ export default function RealVisitorPanel({ reportId }) {
         <div aria-live="polite">
           <DataAge sources={[{ label: "Latest visit", at: summary.lastDay }]} />
           <p className="quiet-note">
-            75th percentile of {formatCount(summary.views)} visits in the last {summary.windowDays} days.
+            75th percentile of {formatCount(summary.views)} {forCount(summary.views, "visit", "visits")} in the last{" "}
+            {summary.windowDays} {forCount(summary.windowDays, "day", "days")}.
             {summary.devices.phone && (summary.devices.phone.passes ? " Phones pass" : " Phones fail")}
             {summary.devices.phone && " Core Web Vitals."}
           </p>

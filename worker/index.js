@@ -192,7 +192,8 @@ app.use("*", async (c, next) => {
   c.set("look", preview.look);
   await next();
   if (preview.look !== "new" && !preview.cookie) return;
-  if (c.req.method !== "GET" || !c.res || !(c.res.headers.get("content-type") || "").startsWith("text/html")) return;
+  if (!["GET", "POST"].includes(c.req.method) || !c.res) return;
+  if (!(c.res.headers.get("content-type") || "").startsWith("text/html")) return;
   if (STREAMED_PAGES.has(c.res)) {
     if (!preview.cookie) return;
     const headers = new Headers(c.res.headers);
@@ -220,7 +221,7 @@ app.use("*", async (c, next) => {
   const headers = new Headers(c.res.headers);
   headers.delete("content-length");
   if (!preview.switchedOn || preview.cookie) {
-    headers.set("cache-control", "private, no-cache");
+    if (!/no-store/.test(headers.get("cache-control") || "")) headers.set("cache-control", "private, no-cache");
     headers.append("vary", "Cookie");
   }
   if (preview.cookie)

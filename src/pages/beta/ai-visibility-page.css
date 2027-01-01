@@ -1576,9 +1576,3 @@
 :root[data-look="new"] .aiv-ask-room::before {
   content: attr(data-words);
 }
-
-@media (max-width: 359px) {
-  .severity-filter[aria-label="Intent"] {
-    flex-wrap: wrap;
-  }
-}

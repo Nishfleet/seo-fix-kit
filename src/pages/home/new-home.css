@@ -1452,6 +1452,29 @@
   margin: 8px 0 0;
 }
 
+/* The error follows the field in the row: under the field when the row stacks, on its own line below otherwise. */
+
+.nh .landing-form-row {
+  flex-wrap: wrap;
+}
+
+.nh .landing-form-row .field-error {
+  flex-basis: 100%;
+  margin: 0;
+  order: 1;
+}
+
+@media (max-width: 720px) {
+  .nh .landing-form-row {
+    flex-wrap: nowrap;
+  }
+
+  .nh .landing-form-row .field-error {
+    flex-basis: auto;
+    order: 0;
+  }
+}
+
 .nh .landing-form input[aria-invalid="true"],
 .nh .landing-form input[aria-invalid="true"]:focus {
   border-color: var(--bad);

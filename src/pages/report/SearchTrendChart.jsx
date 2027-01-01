@@ -5,6 +5,7 @@ import { GOOGLE_UPDATES } from "../../../shared/google-updates.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { AddNoteForm, NoteMarkers, NotesList, UpcomingUpdates } from "../../components/ChartNotes.jsx";
 import { formatCount } from "../../lib/format.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const notesPath = (host) => `/api/sites/${encodeURIComponent(host)}/notes`;
 
@@ -61,11 +62,14 @@ export default function SearchTrendChart({ months, site }) {
       <div className="trend-chart-plot">
         <ol aria-label="Clicks by month" className="search-months">
           {months.map((row, index) => (
-            <li key={row.month} title={`${row.month}: ${formatCount(row.clicks)} clicks`}>
+            <li
+              key={row.month}
+              title={forCount(row.clicks, `${row.month}: 1 click`, `${row.month}: ${formatCount(row.clicks)} clicks`)}
+            >
               <i style={{ height: `${Math.max(1, (row.clicks / top) * 100)}%` }} />
               <span aria-hidden="true">{monthLabel(row.month, index, months.length)}</span>
               <small className="visually-hidden">
-                {row.month}: {formatCount(row.clicks)} clicks
+                {row.month}: {formatCount(row.clicks)} {forCount(row.clicks, "click", "clicks")}
               </small>
             </li>
           ))}

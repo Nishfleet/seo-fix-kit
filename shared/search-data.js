@@ -1,3 +1,5 @@
+import { forCount } from "./for-count.js";
+
 export const SEARCH_DATA_WINDOW_DAYS = 28;
 export const SEARCH_CONSOLE_LAG_DAYS = 3;
 export const SEARCH_DATA_KEYWORD_LIMIT = 250;
@@ -359,20 +361,24 @@ export function searchPerformanceBriefLines(performance) {
   const label = analytics?.label || "GA4";
   const traffic =
     analytics && analytics.keyEvents === false
-      ? `${totals.sessions} visits from search engines (traffic from ${label})`
-      : `${totals.sessions} organic sessions, ${totals.keyEvents} key events`;
+      ? forCount(
+          totals.sessions,
+          `1 visit from search engines (traffic from ${label})`,
+          `${totals.sessions} visits from search engines (traffic from ${label})`
+        )
+      : `${totals.sessions} organic ${forCount(totals.sessions, "session", "sessions")}, ${totals.keyEvents} key ${forCount(totals.keyEvents, "event", "events")}`;
   const lines = [
     `## Search Console and ${label}`,
     "",
-    `Last ${performance.windowDays} days${performance.range ? ` (${performance.range.startDate} to ${performance.range.endDate})` : ""}: ${totals.clicks} clicks, ${totals.impressions} impressions, ${traffic}.`,
+    `Last ${performance.windowDays} ${forCount(performance.windowDays, "day", "days")}${performance.range ? ` (${performance.range.startDate} to ${performance.range.endDate})` : ""}: ${totals.clicks} ${forCount(totals.clicks, "click", "clicks")}, ${totals.impressions} ${forCount(totals.impressions, "impression", "impressions")}, ${traffic}.`,
     "The repair plan is ordered by severity, then by the conversions and clicks on the pages each fix touches.",
     ""
   ];
   for (const page of performance.pages.slice(0, 5)) {
     lines.push(
       analytics?.keyEvents === false
-        ? `- ${page.url}: ${page.clicks} clicks, ${page.sessions} visits from search`
-        : `- ${page.url}: ${page.clicks} clicks, ${page.keyEvents} key events`
+        ? `- ${page.url}: ${page.clicks} ${forCount(page.clicks, "click", "clicks")}, ${page.sessions} ${forCount(page.sessions, "visit", "visits")} from search`
+        : `- ${page.url}: ${page.clicks} ${forCount(page.clicks, "click", "clicks")}, ${page.keyEvents} key ${forCount(page.keyEvents, "event", "events")}`
     );
   }
   lines.push("");

@@ -9,6 +9,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const QUERY_KEY = ["analytics-sources"];
 const FIELD_LABELS = {
@@ -156,8 +157,9 @@ function SourceRow({ host, source, providers, onChanged }) {
       )}
       {saved && (
         <StatusMessage tone="success">
-          Connected. {formatCount(saved.lastWeek?.sessions || 0)} visits came from search engines last week. Your next
-          audit uses them.
+          Connected. {formatCount(saved.lastWeek?.sessions || 0)}{" "}
+          {forCount(saved.lastWeek?.sessions, "visit", "visits")} came from search engines last week. Your next audit
+          uses them.
         </StatusMessage>
       )}
       <StatusMessage tone="error">{remove.error?.message}</StatusMessage>

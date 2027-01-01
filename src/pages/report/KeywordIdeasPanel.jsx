@@ -1,6 +1,7 @@
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 export default function KeywordIdeasPanel({ ideas }) {
   return (
@@ -28,7 +29,11 @@ export default function KeywordIdeasPanel({ ideas }) {
             key={idea.keyword}
             label={<>{idea.competition} competition</>}
             title={idea.keyword}
-            detail={<>~{formatCount(idea.monthly)} Google searches a month</>}
+            detail={
+              <>
+                ~{formatCount(idea.monthly)} Google {forCount(idea.monthly, "search", "searches")} a month
+              </>
+            }
             proof={idea.topOfPageBid ? <>Advertisers bid up to ${idea.topOfPageBid} a click.</> : ""}
             tone={idea.competition === "low" ? "is-live" : "is-lost"}
           />

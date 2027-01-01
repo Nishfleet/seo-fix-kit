@@ -1,5 +1,6 @@
 import { slug } from "./text.js";
 import { pageKey } from "./search-data.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").RepairPlanItem} RepairPlanItem */
 /** @typedef {import("./search-data.js").SearchPerformance} SearchPerformance */
@@ -113,7 +114,7 @@ function addSearchValueBriefs(performance = {}, repairPlan = [], add) {
       title: "Fix the page that brings in your organic conversions first",
       pageUrl: converting.url,
       pageLabel: pathLabel(converting.url),
-      proof: `${pathLabel(converting.url)} brought ${formatCount(converting.keyEvents)} key events from ${formatCount(converting.sessions)} organic sessions in the last ${performance.windowDays} days and has ${problems.length} open ${problems.length === 1 ? "problem" : "problems"}, led by "${problems[0].title}".`,
+      proof: `${pathLabel(converting.url)} brought ${formatCount(converting.keyEvents)} key ${forCount(converting.keyEvents, "event", "events")} from ${formatCount(converting.sessions)} organic ${forCount(converting.sessions, "session", "sessions")} in the last ${performance.windowDays} ${forCount(performance.windowDays, "day", "days")} and has ${problems.length} open ${problems.length === 1 ? "problem" : "problems"}, led by "${problems[0].title}".`,
       suggestedAction: "Fix the open problems on this page before any other page, then rerun the audit.",
       draftBrief: {
         summary: `Clear every open problem on ${pathLabel(converting.url)}, the page that converts organic visitors.`,
@@ -135,7 +136,7 @@ function addSearchValueBriefs(performance = {}, repairPlan = [], add) {
       title: "Turn a high-traffic organic page into a converting one",
       pageUrl: leaky.url,
       pageLabel: pathLabel(leaky.url),
-      proof: `${pathLabel(leaky.url)} got ${formatCount(leaky.sessions)} organic sessions and ${formatCount(leaky.clicks)} Search Console clicks in the last ${performance.windowDays} days, but no key events.`,
+      proof: `${pathLabel(leaky.url)} got ${formatCount(leaky.sessions)} organic ${forCount(leaky.sessions, "session", "sessions")} and ${formatCount(leaky.clicks)} Search Console ${forCount(leaky.clicks, "click", "clicks")} in the last ${performance.windowDays} ${forCount(performance.windowDays, "day", "days")}, but no key events.`,
       suggestedAction:
         "Draft a clear next step on this page: one call to action that matches why people searched for it.",
       draftBrief: {
@@ -174,7 +175,7 @@ function addKeywordRefresh(audit = {}, add) {
       title: "Draft a page refresh for a proven low-CTR query",
       pageUrl: lowCtr.pageUrl || "",
       pageLabel: lowCtr.pageLabel || "",
-      proof: `"${lowCtr.query}" has ${formatCount(lowCtr.impressions)} impressions, position ${formatPosition(lowCtr.position)}, and ${formatPercent(lowCtr.ctr)} CTR on ${lowCtr.pageLabel || "the supplied landing page"}.`,
+      proof: `"${lowCtr.query}" has ${formatCount(lowCtr.impressions)} ${forCount(lowCtr.impressions, "impression", "impressions")}, position ${formatPosition(lowCtr.position)}, and ${formatPercent(lowCtr.ctr)} CTR on ${lowCtr.pageLabel || "the supplied landing page"}.`,
       suggestedAction:
         "Draft a sharper title and meta description, an opening that answers the search, and two supporting sections.",
       draftBrief: {
@@ -201,7 +202,7 @@ function addKeywordRefresh(audit = {}, add) {
       title: "Draft a free-tool or checklist idea from near-traffic queries",
       pageUrl: pageTwo.pageUrl || "",
       pageLabel: pageTwo.pageLabel || "",
-      proof: `"${pageTwo.query}" has ${formatCount(pageTwo.impressions)} impressions at position ${formatPosition(pageTwo.position)} with ${formatCount(pageTwo.clicks)} clicks.${pageTwo.searchVolume ? ` About ${formatCount(pageTwo.searchVolume)} Google searches a month (estimate, ${pageTwo.searchVolumeConfidence} confidence).` : ""}`,
+      proof: `"${pageTwo.query}" has ${formatCount(pageTwo.impressions)} ${forCount(pageTwo.impressions, "impression", "impressions")} at position ${formatPosition(pageTwo.position)} with ${formatCount(pageTwo.clicks)} ${forCount(pageTwo.clicks, "click", "clicks")}.${pageTwo.searchVolume ? ` About ${formatCount(pageTwo.searchVolume)} Google ${forCount(pageTwo.searchVolume, "search", "searches")} a month (estimate, ${pageTwo.searchVolumeConfidence} confidence).` : ""}`,
       suggestedAction: "Draft a simple checklist, calculator, template or comparison that answers the search directly.",
       draftBrief: {
         summary: `Create a small useful asset for "${pageTwo.query}" and link it from the matched page.`,
