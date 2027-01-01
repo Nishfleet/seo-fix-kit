@@ -252,7 +252,9 @@ const glossaryLink = (
 
 const codeInText = (/** @type {string} */ html) =>
   html.replace(/<main\b[\s\S]*<\/main>/, (main) =>
-    main.replace(/&lt;(?:(?!&gt;|&lt;|<)[\s\S])+&gt;/g, '<code class="glossary-code">$&</code>')
+    main
+      .replace(/&lt;(?:(?!&gt;|&lt;|<)[\s\S])+&gt;/g, '<code class="glossary-code">$&</code>')
+      .replace(/(?<=>[^<>]*)\?[a-z_]+=\w+/g, '<code class="glossary-code glossary-query">$&</code>')
   );
 
 export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) {

@@ -273,7 +273,7 @@ const NamedSection = ({ title, action, room, children }) => (
   </div>
 );
 
-const SHARES_NOTE = "Each brand's share of all brand mentions in these answers.";
+const SHARES_NOTE = "Each brand’s share of all brand mentions in these answers.";
 const NO_BRAND_TITLE = "No brand named yet";
 const NO_BRAND_TEXT = "When an answer names you or a competitor, each brand’s share of the mentions shows here.";
 const SEE_NEXT = "See what to do";
