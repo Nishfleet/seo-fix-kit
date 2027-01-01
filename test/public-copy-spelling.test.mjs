@@ -37,11 +37,14 @@ const BRITISH_PAGES = {
   "/glossary/url-parameters": /Canonicalise parameter/i,
   "/tools/schema": /Publisher or organiser/,
   "/integrations/google-search-console": /cannibalisation/,
-  "/ai-prompts": /summarise it once/
+  "/ai-prompts": /summarise it once/,
+  "/issues": /unlabelled fields/,
+  "/changelog": /searchable help centre/,
+  "/docs/cms-fixes": /Wix Stores catalogue/
 };
 
 const US_SPELLINGS =
-  /help center|white-label(ed|ing)|\boptimization|\bsummarize|\bauthorized|\bfulfillment|\bcanonicalize|\borganizer|\borganizations\b|Keyword cannibalization/i;
+  /help center|white-label(ed|ing)|\boptimization|\bsummarize|\bauthorized|\bfulfillment|\bcanonicalize|\borganizer|\borganizations\b|Keyword cannibalization|\bunlabeled|Stores catalog\b/i;
 
 for (const [path, british] of Object.entries(BRITISH_PAGES)) {
   test(`${path} is written in British English`, async () => {

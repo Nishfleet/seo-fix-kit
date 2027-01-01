@@ -374,7 +374,7 @@ export const ISSUE_LIBRARY = [
     area: "content",
     name: "Accessibility barriers",
     summary: "The accessibility problems that block people and search engines on a page, and how to fix each one.",
-    why: "Missing alt text, unlabeled fields and poor contrast shut out people using screen readers or keyboards, and many of the same signals help search engines understand the page.",
+    why: "Missing alt text, unlabelled fields and poor contrast shut out people using screen readers or keyboards, and many of the same signals help search engines understand the page.",
     fix: [
       "Give every meaningful image short alt text.",
       "Label every form field and keep IDs unique.",

@@ -8816,3 +8816,57 @@
 :root[data-look="new"] body[data-site-header] main [data-more~="end"] {
   --strip-fade-end: 32px;
 }
+
+/* A list item split into paragraphs keeps the list item's colour, so every bullet in a document reads the same. */
+:root[data-look="new"] body[data-site-header] main.legal-page li > p {
+  color: inherit;
+}
+
+:root[data-look="new"] body[data-site-header] main.legal-page li > ul + p {
+  margin-top: 16px;
+}
+
+/* Sample report tabs on phones: two and a half tabs fit the screen, so the third is always cut through its label and
+   the row reads as "more this way". */
+@media (max-width: 600px) {
+  :root[data-look="new"] body[data-site-header] main .demo-tabs a {
+    flex: 0 0 calc((100vw - 44px) / 2.5);
+    min-width: 0;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+/* Feature pages on a wide screen: each section's heading sits in a left column and its text in the right one, so the
+   sections use the width the screenshot above them does. */
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band {
+    column-gap: 48px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band > h2 {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band > :not(h2) {
+    grid-column: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band > ul > li:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band :is(li, p) {
+    max-width: 70ch;
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band > p:first-of-type {
+    margin-top: 0;
+  }
+}

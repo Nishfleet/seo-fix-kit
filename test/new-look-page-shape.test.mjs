@@ -9,6 +9,7 @@ import {
   SITE_COLOURS,
   audienceMap,
   changelogWeeks,
+  weekLabel,
   contrastRatio,
   heroArtFor,
   issueChecks,
@@ -236,6 +237,14 @@ test("the changelog picture counts every listed change, one square per change", 
     weeks.reduce((sum, week) => sum + week.count, 0)
   );
   assert.match(art, new RegExp(`${squares} changes in`));
+});
+
+test("the changelog picture names the year of a week from an earlier year, and only then", () => {
+  const now = new Date("2027-01-01T12:00:00Z");
+  assert.equal(weekLabel("2026-12-21", now), "21 December 2026");
+  assert.equal(weekLabel("2027-01-04", now), "4 January");
+  const art = heroArtFor("/changelog");
+  for (const week of changelogWeeks()) assert.ok(art.includes(weekLabel(week.start)), week.start);
 });
 
 test("every family picture is one labelled image with nothing inside it to focus or announce", () => {
