@@ -16,6 +16,9 @@ export const clip = (text) => text.replace(/^(.{29})..+(.{30})$/u, "$1…$2");
 export const listed = (names) =>
   names.length > 4 ? `${listed(names.slice(0, 3))} and ${names.length - 3} more` : names.map(clip).join(", ");
 
+/** @param {number} count @param {string} word */
+export const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
 /** @param {string} line */
 export const csvCells = (line) => {
   const cells = [...line.matchAll(CSV_CELL)].map((match) => unquote(match[1]));

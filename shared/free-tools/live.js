@@ -277,7 +277,9 @@ export function aiCrawlerCheck(_values, _measure, data) {
   const search = blocked.filter((row) => /search|asks|Bing|Google Search/.test(row.label));
   if (search.length)
     notes.push(
-      error(`robots.txt blocks ${search.map((row) => row.agent).join(", ")}, so they cannot find or cite this page.`)
+      error(
+        `robots.txt blocks ${search.map((row) => row.agent).join(", ")}, so ${search.length > 1 ? "they" : "it"} cannot find or cite this page.`
+      )
     );
   const training = blocked.filter((row) => !search.includes(row));
   if (training.length)

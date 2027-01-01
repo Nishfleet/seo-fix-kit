@@ -135,7 +135,7 @@ for (const tool of TOOLS) {
     assert.equal(table.heading, true);
     assert.deepEqual(table.picks, tool.picks);
     assert.equal(result.code, tool.run({ [tool.field]: tool.plain }).code);
-    assert.match(texts(result), /columns of your paste were left out|^/);
+    assert.match(texts(result), /Left out of your paste|^/);
   });
 
   test(`the person's column choice for ${tool.name} is used, and a missing one writes nothing`, () => {
@@ -221,7 +221,7 @@ test("rows that cannot be used are counted and named, never dropped in silence",
   const result = sitemapXml({ urls: `URL,Name\n${A}/one,a\n,b\n${A}/two,c,extra` });
   assert.match(texts(result), /1 row with an empty cell in a column you need left out, such as "b"/);
   assert.match(texts(result), /1 row with more cells than the first row left out/);
-  assert.match(texts(result), /left out: Name\./);
+  assert.match(texts(result), /Left out of your paste: Name\./);
 });
 
 test("a crawl export keeps only pages that answer 200 and can be indexed", () => {
@@ -229,7 +229,7 @@ test("a crawl export keeps only pages that answer 200 and can be indexed", () =>
     urls: `Address,Status Code,Indexability\n${A}/ok,200,Indexable\n${A}/gone,404,Non-Indexable\n${A}/moved,301,Non-Indexable\n${A}/hidden,200,Non-Indexable`
   });
   assert.deepEqual(result.code.match(/<loc>.*<\/loc>/g), [`<loc>${A}/ok</loc>`]);
-  assert.match(texts(result), /3 rows left out, because their Status Code isn't 200 or they are Non-Indexable/);
+  assert.match(texts(result), /3 rows left out for a Status Code other than 200 or being Non-Indexable/);
 });
 
 test("every numbered hreflang pair of a crawler export is written, and several pages are refused", () => {

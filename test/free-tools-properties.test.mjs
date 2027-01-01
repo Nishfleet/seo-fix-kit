@@ -99,7 +99,7 @@ test("the SERP preview measures any text, counting full-width characters as wide
   fc.assert(
     fc.property(fc.record({ title: text, description: text, url: address }), (values) => {
       const [title] = serpPreview(values).preview.measurements;
-      assert.match(title.value, /^\d+ characters · ~\d+px/);
+      assert.match(title.value, /^\d+ characters? · ~\d+px/);
     }),
     RUNS
   );

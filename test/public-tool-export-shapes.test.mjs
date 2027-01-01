@@ -232,7 +232,7 @@ for (const list of LISTS)
           where
         );
         assert.ok(
-          result.notes.some((note) => /were left out/.test(note.text)),
+          result.notes.some((note) => /^Left out of your paste:/.test(note.text)),
           where
         );
       }

@@ -11,11 +11,7 @@ const texts = (result) => result.notes.map((note) => note.text);
 test("a wide export names three columns and counts the rest wherever columns are listed", () => {
   const result = sitemapXml({ urls: [HEADER.join("\t"), row("https://a.example/p")].join("\n") });
   assert.equal(result.tables[0].first, "Address, Content Type, Status Code and 29 more");
-  assert.ok(
-    texts(result).includes(
-      "Some columns of your paste were left out: Content Type, Status Code, Measure 0 and 28 more."
-    )
-  );
+  assert.ok(texts(result).includes("Left out of your paste: Content Type, Status Code, Measure 0 and 28 more."));
 });
 
 test("four columns or fewer are all named", () => {

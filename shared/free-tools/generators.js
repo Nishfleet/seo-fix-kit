@@ -1,5 +1,5 @@
 import { robotsRuleMatches } from "../robots-match.js";
-import { clip, csvCells, isColumnName, listed, readTable, unquote } from "./columns.js";
+import { clip, csvCells, isColumnName, listed, plural, readTable, unquote } from "./columns.js";
 import { words } from "../words.js";
 
 export { words };
@@ -200,7 +200,7 @@ const SITEMAP_LIST = {
         (/^(http )?status code$/i.test(name) && /^(?!200$)\d{3}$/.test(cells[i] ?? "")) ||
         (/^indexability$/i.test(name) && /^non-indexable$/i.test(cells[i] ?? ""))
     ),
-  skipped: "their Status Code isn't 200 or they are Non-Indexable"
+  skipped: "for a Status Code other than 200 or being Non-Indexable"
 };
 const PROFILE_LIST = addressList("Profile link");
 const SITEMAP_ADDRESSES = addressList("Sitemap address");
@@ -366,14 +366,11 @@ function hreflangPairs(header, body) {
 /** @param {string[]} header @param {string[][]} body @param {number[]} used @param {ToolNote[]} notes */
 function noteUnused(header, body, used, notes, level = info) {
   const unused = header.flatMap((name, i) => (!used.includes(i) && body.some((cells) => cells[i]) ? [name] : []));
-  if (unused.length) notes.push(level(`Some columns of your paste were left out: ${listed(unused)}.`));
+  if (unused.length) notes.push(level(`Left out of your paste: ${listed(unused)}.`));
 }
 
 /** @param {ToolNote[]} notes */
 const isPending = (notes) => notes.some((note) => note.field === "columns");
-
-/** @param {number} count */
-const rowsWord = (count) => `${count} row${count === 1 ? "" : "s"}`;
 
 /** @param {NonNullable<ReturnType<typeof readTable>>} read @param {string} field @param {Spec} spec @param {ToolNote[]} notes */
 function tableLines({ table, header, body, raw }, field, spec, notes) {
@@ -415,12 +412,12 @@ function tableLines({ table, header, body, raw }, field, spec, notes) {
   for (const [list, why] of /** @type {const} */ ([
     ["wide", "with more cells than the first row"],
     ["empty", "with an empty cell in a column you need"],
-    ["skipped", `left out, because ${spec.skipped}`]
+    ["skipped", `left out ${spec.skipped}`]
   ]))
     if (left[list].length)
       notes.push(
         (list === "skipped" || out.length ? warn : error)(
-          `${rowsWord(left[list].length)} ${why}${list === "skipped" ? "" : " left out"}, such as "${clip(left[list][0])}".`
+          `${plural(left[list].length, "row")} ${why}${list === "skipped" ? "" : " left out"}, such as "${clip(left[list][0])}".`
         )
       );
   return out;
@@ -583,8 +580,11 @@ function lengthNotes(label, value, { min, max }) {
   const length = charCount(clean(value));
   if (!length) return [error(`Add a ${label}.`)];
   if (length > max)
-    return [warn(`The ${label} is ${length} characters. Over ${max} usually gets cut off in search results.`)];
-  if (length < min) return [warn(`The ${label} is ${length} characters. Under ${min} wastes space you could use.`)];
+    return [
+      warn(`The ${label} is ${plural(length, "character")}. Over ${max} usually gets cut off in search results.`)
+    ];
+  if (length < min)
+    return [warn(`The ${label} is ${plural(length, "character")}. Under ${min} wastes space you could use.`)];
   return [];
 }
 
@@ -748,10 +748,13 @@ export function serpPreview(values, measure = estimateTextWidth) {
       description,
       url: absoluteOnly(url),
       measurements: [
-        { label: "Title", value: `${charCount(title)} characters · ~${titleWidth}px of ${SERP_LIMITS.titlePx}px` },
+        {
+          label: "Title",
+          value: `${plural(charCount(title), "character")} · ~${titleWidth}px of ${SERP_LIMITS.titlePx}px`
+        },
         {
           label: "Description",
-          value: `${charCount(description)} characters · ~${descriptionWidth}px of ${SERP_LIMITS.descriptionPxDesktop}px`
+          value: `${plural(charCount(description), "character")} · ~${descriptionWidth}px of ${SERP_LIMITS.descriptionPxDesktop}px`
         }
       ]
     }
@@ -1570,10 +1573,7 @@ export function llmsTxt(values) {
     sectionLinks += 1;
   }
   closeSection();
-  if (left)
-    notes.push(
-      warn(`Left out ${left} line${left === 1 ? "" : "s"} with errors, so the file holds only working links.`)
-    );
+  if (left) notes.push(warn(`Left out ${plural(left, "line")} with errors, so the file holds only working links.`));
   if (!name) notes.push(error("Add the site name. It becomes the file's only H1."));
   if (!summary) notes.push(warn("Add a one-line summary. Tools read it first."));
   if (!linkCount && !isPending(notes)) notes.push(warn("Add the pages that matter most, one per line."));
@@ -1701,8 +1701,7 @@ export function hreflang(values) {
     )
   );
   const left = entries.length - kept.length;
-  if (left)
-    notes.push(warn(`${left} language version${left === 1 ? "" : "s"} left out, so the code holds only valid tags.`));
+  if (left) notes.push(warn(`${plural(left, "language version")} left out, so the code holds only valid tags.`));
   if (entries.length && !entries.some(({ code }) => code === "x-default"))
     notes.push(info("Add an x-default URL for visitors whose language you don't serve."));
   if (!entries.length) {
@@ -2011,10 +2010,7 @@ export function redirects(values) {
     .sort((a, b) => Number(!a.query) - Number(!b.query) || b.params.length - a.params.length);
   const left = rejected + looping.size + leadsToLoop.size;
   if (!rules.length && !isPending(notes)) notes.push(info("Add one redirect per line: /old-page /new-page"));
-  if (left)
-    notes.push(
-      warn(`Left out ${left} line${left === 1 ? "" : "s"} with errors, so the file holds only working rules.`)
-    );
+  if (left) notes.push(warn(`Left out ${plural(left, "line")} with errors, so the file holds only working rules.`));
   if (platform === "netlify") {
     if (valid.some((rule) => rule.query))
       notes.push(
@@ -2156,17 +2152,12 @@ export function sitemapXml(values) {
   const skipped = urls.filter((url) => !loc(url));
   const locs = urls.map(loc).filter(Boolean);
   const unique = [...new Set(locs)];
-  if (unique.length < locs.length)
-    notes.push(
-      warn(`Removed ${locs.length - unique.length} duplicate URL${locs.length - unique.length === 1 ? "" : "s"}.`)
-    );
+  if (unique.length < locs.length) notes.push(warn(`Removed ${plural(locs.length - unique.length, "duplicate URL")}.`));
   for (const url of skipped.slice(0, 5))
     notes.push(fault(url) ? error(fault(url)) : badAddress(`"${url}"`, url, undefined, ", so it was left out"));
   notes.push(...addressNotes(urls.filter(loc), false));
   if (skipped.length)
-    notes.push(
-      warn(`${skipped.length} line${skipped.length === 1 ? "" : "s"} skipped. Only full http(s) URLs go in the file.`)
-    );
+    notes.push(warn(`${plural(skipped.length, "line")} skipped. Only full http(s) URLs go in the file.`));
   const unsafe = urls.filter((url) => loc(url) && UNSAFE_IN_LOC.test(url));
   const encoded = unsafe.length;
   if (encoded)
@@ -2355,7 +2346,7 @@ export function keywordDensity(values) {
     }
     const density = total ? (hits * targetWords.length * 100) / total : 0;
     const shown = clip(target);
-    summary = `"${shown}" appears ${hits} time${hits === 1 ? "" : "s"} (${density.toFixed(1)}% of ${total} words).`;
+    summary = `"${shown}" appears ${plural(hits, "time")} (${density.toFixed(1)}% of ${plural(total, "word")}).`;
     if (!hits)
       notes.push(
         warn("The keyword never appears. Use it, or the words people really search, where it reads naturally.")
@@ -2363,7 +2354,7 @@ export function keywordDensity(values) {
     else if (total < DENSITY_MIN_WORDS)
       notes.push(
         info(
-          `The text has ${total} word${total === 1 ? "" : "s"}. Density is only judged from ${DENSITY_MIN_WORDS} words up, because a short sample gives misleading percentages.`
+          `The text has ${plural(total, "word")}. Density is only judged from ${DENSITY_MIN_WORDS} words up, because a short sample gives misleading percentages.`
         )
       );
     else if (density > 3)
