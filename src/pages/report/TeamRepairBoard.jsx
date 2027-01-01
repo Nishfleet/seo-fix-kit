@@ -59,6 +59,7 @@ import {
 import { rememberBoardShape, rememberedBoardShape, useRepairBoard } from "./repair-board-data.js";
 import { TableExport } from "../../components/TableExport.jsx";
 import { preloadableLazy } from "../../lib/preloadable-lazy.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { InviteTeammateForm, SeatTags, SitesPicker } from "../../components/TeammateInvite.jsx";
 import { focusIfLost, focusRevealed, handOnFocus } from "../../lib/focus-revealed.js";
@@ -204,6 +205,7 @@ export function TeamRepairBoard({ report }) {
     /** @type {{ id: string, role: string, all: boolean, hosts: string[] } | null} */ (null)
   );
   const [savingIssueId, setSavingIssueId] = useState("");
+  const [savingMember, setSavingMember] = useState(false);
   const [actingIssueId, setActingIssueId] = useState("");
   const [actionStatus, actionMessage, showResult] = useActionResult(newLook);
   const [selected, setSelected] = useState(() => new Set());
@@ -389,12 +391,15 @@ export function TeamRepairBoard({ report }) {
     event.preventDefault();
     if (!editing) return;
     showResult("loading", "Saving teammate…");
+    setSavingMember(true);
     try {
       await updateTeamMember(editing.id, { role: editing.role, hosts: hostsPayload(editing) });
       setEditing(null);
       await reloadBoard("Teammate updated.");
     } catch (error) {
       showResult("error", error.message || "The teammate wasn’t updated. Try again.");
+    } finally {
+      setSavingMember(false);
     }
   }
 
@@ -617,12 +622,14 @@ export function TeamRepairBoard({ report }) {
                 ref={focusRevealed}
                 onChange={(event) => setEditing((current) => current && { ...current, role: event.target.value })}
                 value={editing.role}
+                {...busyControl(savingMember)}
               >
                 <option value="editor">Editor</option>
                 <option value="viewer">Viewer</option>
                 <option value="admin">Admin</option>
               </select>
               <SitesPicker
+                busy={savingMember}
                 id={`team-sites-${member.id}`}
                 onChange={(next) => setEditing((current) => current && { ...current, ...next })}
                 sites={sites}

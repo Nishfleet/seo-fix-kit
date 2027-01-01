@@ -13,6 +13,7 @@ import { formatCount } from "../../lib/format.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
 import { scoreClass } from "../../lib/score-tone.js";
 import { useNewLook } from "../../lib/new-look.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { focusRevealed, handOnFocus } from "../../lib/focus-revealed.js";
 import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
@@ -79,6 +80,7 @@ function SegmentEditor({ initial, onSave, onCancel, busy, error }) {
     const refused = await onSave(filled.map(({ name, pattern }) => ({ name, pattern })));
     if (refused) checks.setError(fieldId(refused.field, filled[refused.row].at), refused.message);
   };
+  const held = busyControl(busy);
   return (
     <form {...checks.formProps} ref={handOnFocus} className="segment-editor" onSubmit={checks.guard(submit)}>
       <p className="quiet-note">
@@ -96,6 +98,7 @@ function SegmentEditor({ initial, onSave, onCancel, busy, error }) {
                 placeholder="Blog"
                 ref={index === 0 ? focusRevealed : undefined}
                 value={row.name}
+                {...held}
               />
             </label>
             {checks.errorFor(fieldId("name", index))}
@@ -110,13 +113,15 @@ function SegmentEditor({ initial, onSave, onCancel, busy, error }) {
                 placeholder="/blog/"
                 translate="no"
                 value={row.pattern}
+                {...held}
               />
             </label>
             {checks.errorFor(fieldId("pattern", index))}
           </div>
-          <button
+          <BusyButton
             aria-label={`Remove ${row.name || "this segment"}`}
             className="app-button-secondary"
+            disabled={busy}
             onClick={() => {
               checks.clear();
               setRows(rows.filter((_, position) => position !== index));
@@ -124,18 +129,19 @@ function SegmentEditor({ initial, onSave, onCancel, busy, error }) {
             type="button"
           >
             Remove
-          </button>
+          </BusyButton>
         </div>
       ))}
       <div className="segment-editor-actions">
         {rows.length < SEGMENT_LIMIT && (
-          <button
+          <BusyButton
             className="app-button-secondary"
+            disabled={busy}
             onClick={() => setRows([...rows, { name: "", pattern: "" }])}
             type="button"
           >
             Add segment
-          </button>
+          </BusyButton>
         )}
         <BusyButton className="app-button" disabled={busy} type="submit">
           {busy ? "Saving…" : "Save segments"}

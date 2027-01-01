@@ -10,6 +10,7 @@ import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { toast } from "../../lib/toast.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { InviteTeammateForm, SeatTags } from "../../components/TeammateInvite.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
@@ -65,6 +66,7 @@ function AddTeammate({ sites, onDone }) {
         sites={sites}
       />
     );
+  const held = busyControl(add.isPending);
   return (
     <form
       {...checks.formProps}
@@ -85,6 +87,7 @@ function AddTeammate({ sites, onDone }) {
         required
         type="email"
         value={draft.email}
+        {...held}
       />
       {checks.errorFor("settings-team-email")}
       <label htmlFor="settings-team-name">Name (optional)</label>
@@ -92,12 +95,14 @@ function AddTeammate({ sites, onDone }) {
         id="settings-team-name"
         onChange={(event) => setDraft({ ...draft, name: event.target.value })}
         value={draft.name}
+        {...held}
       />
       <label htmlFor="settings-team-role">Role</label>
       <select
         id="settings-team-role"
         onChange={(event) => setDraft({ ...draft, role: event.target.value })}
         value={draft.role}
+        {...held}
       >
         {Object.entries(ROLES).map(([key, label]) => (
           <option key={key} value={key}>

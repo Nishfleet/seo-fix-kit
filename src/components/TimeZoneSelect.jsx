@@ -5,7 +5,7 @@ import { timeZoneGroups } from "../lib/regional.js";
 export function TimeZoneSelect({ id, value, onChange, defaultLabel = "", busy = false }) {
   const groups = useMemo(() => timeZoneGroups([value]), [value]);
   return (
-    <select {...busyControl(busy)} id={id} onChange={(event) => onChange(event.target.value)} value={value}>
+    <select id={id} onChange={(event) => onChange(event.target.value)} value={value} {...busyControl(busy)}>
       {defaultLabel && <option value="">{defaultLabel}</option>}
       <option value="UTC">UTC</option>
       {groups.map((group) => (

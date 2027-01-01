@@ -7,6 +7,7 @@ import { SENDER_DOMAINS_ENABLED } from "../../../../shared/feature-switches.js";
 import { get, send, KEYS } from "./helpers.js";
 import { IntakeLink } from "./Intake.jsx";
 import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
+import { busyControl } from "../../../lib/busy-control.js";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 
 export function SettingsTab() {
@@ -38,6 +39,7 @@ export function SettingsTab() {
     value: values[name] || "",
     onChange: (event) => setForm({ ...values, [name]: event.target.value })
   });
+  const held = busyControl(save.isPending);
   const dnsError = !current.verified && (verify.data?.error || current.lastError);
   return (
     <>
@@ -74,7 +76,13 @@ export function SettingsTab() {
           <div className="agency-fields">
             <div>
               <label htmlFor="sender-name">Sender name</label>
-              <input id="sender-name" maxLength={80} placeholder={current.agencyName} {...field("senderName")} />
+              <input
+                id="sender-name"
+                maxLength={80}
+                placeholder={current.agencyName}
+                {...field("senderName")}
+                {...held}
+              />
             </div>
             <div>
               <label htmlFor="sender-reply">Replies go to</label>
@@ -83,6 +91,7 @@ export function SettingsTab() {
                 placeholder="you@youragency.com"
                 type="email"
                 {...field("replyTo")}
+                {...held}
               />
               {checks.errorFor("sender-reply")}
             </div>
@@ -94,6 +103,7 @@ export function SettingsTab() {
                   placeholder="reports@youragency.com"
                   type="email"
                   {...field("senderAddress")}
+                  {...held}
                 />
                 {checks.errorFor("sender-address")}
               </div>

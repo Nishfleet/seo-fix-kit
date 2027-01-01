@@ -7,6 +7,7 @@ import { formatCount, hostKey } from "../../lib/format.js";
 import { fetchAnalyticsSources } from "../../lib/requests.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
@@ -57,6 +58,7 @@ function SourceForm({ host, providers, onSaved, onCancel, formRef, fieldRef }) {
     onSuccess: (payload) => onSaved(payload)
   });
   const optional = (field) => Boolean(providers[provider]?.optional?.includes(field));
+  const held = busyControl(save.isPending);
   return (
     <form
       {...checks.formProps}
@@ -75,6 +77,7 @@ function SourceForm({ host, providers, onSaved, onCancel, formRef, fieldRef }) {
           setConfig({});
         }}
         value={provider}
+        {...held}
       >
         {Object.entries(providers).map(([id, spec]) => (
           <option key={id} value={id}>
@@ -95,6 +98,7 @@ function SourceForm({ host, providers, onSaved, onCancel, formRef, fieldRef }) {
               spellCheck={false}
               type={SECRET.test(field) ? "password" : "text"}
               value={config[field] || ""}
+              {...held}
             />
           </label>
           {checks.errorFor(`source-${host}-${field}`)}

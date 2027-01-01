@@ -1,3 +1,4 @@
+import { busyControl } from "../../lib/busy-control.js";
 import { Badge } from "../../components/AppStates.jsx";
 import {
   BRANDING_LABELS,
@@ -109,7 +110,7 @@ export function PromptTags({ tag }) {
   );
 }
 
-export function QuestionTypes({ id, texts, brand, choices, onChange }) {
+export function QuestionTypes({ id, texts, brand, choices, onChange, busy = false }) {
   if (!texts.length) return null;
   const set = (text, field, value) => {
     const next = { ...(choices[keyOf(text)] || {}) };
@@ -117,6 +118,7 @@ export function QuestionTypes({ id, texts, brand, choices, onChange }) {
     else next[field] = field === "branded" ? value === "yes" : value;
     onChange({ ...choices, [keyOf(text)]: next });
   };
+  const held = busyControl(busy);
   return (
     <details className="aiv-question-types">
       <summary>Question types (branded or not, and intent)</summary>
@@ -137,6 +139,7 @@ export function QuestionTypes({ id, texts, brand, choices, onChange }) {
                 id={`aiv-branded-${id}-${index}`}
                 onChange={(event) => set(text, "branded", event.target.value)}
                 value={choice.branded === undefined ? "auto" : choice.branded ? "yes" : "no"}
+                {...held}
               >
                 <option value="auto">Auto: {auto.branded ? "branded" : "non-branded"}</option>
                 <option value="yes">Branded</option>
@@ -149,6 +152,7 @@ export function QuestionTypes({ id, texts, brand, choices, onChange }) {
                 id={`aiv-intent-${id}-${index}`}
                 onChange={(event) => set(text, "intent", event.target.value)}
                 value={choice.intent || "auto"}
+                {...held}
               >
                 <option value="auto">Auto: {INTENT_LABELS[auto.intent].toLowerCase()}</option>
                 {PROMPT_INTENTS.map((key) => (

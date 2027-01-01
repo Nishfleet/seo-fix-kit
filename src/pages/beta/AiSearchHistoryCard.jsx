@@ -62,7 +62,6 @@ function SourceBlock({ host, source, history }) {
       <input
         accept={source.accept}
         className="visually-hidden"
-        {...busyControl(upload.isPending)}
         id={id}
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -70,6 +69,7 @@ function SourceBlock({ host, source, history }) {
           event.target.value = "";
         }}
         type="file"
+        {...busyControl(upload.isPending)}
       />
       <label className="app-button-secondary" htmlFor={id}>
         {upload.isPending ? "Reading…" : latest ? "Import a newer export" : "Import an export"}

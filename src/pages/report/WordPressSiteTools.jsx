@@ -56,9 +56,9 @@ function DashboardAndAnalytics({ data, busy, onSave }) {
       <label className="cms-row-check">
         <input
           checked={data.dashboard}
-          {...busyControl(busy)}
           onChange={(event) => onSave({ dashboard: event.target.checked })}
           type="checkbox"
+          {...busyControl(busy)}
         />
         <span>Show Google search clicks, top searches and top pages on the WordPress dashboard</span>
       </label>
@@ -123,11 +123,11 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
       }),
     onSuccess: () => {
       setMessage({ tone: "good", text: "Redirect saved. It works straight away." });
-      refresh();
+      return refresh();
     },
     onError: (caught) => {
       setMessage({ tone: "error", text: caught.message });
-      refresh();
+      return refresh();
     }
   });
   const schema = useMutation({
@@ -135,11 +135,11 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
       wordpressSiteAction(reportId, "schema", { connectionId, jsonLd, expected: data?.siteSchema }),
     onSuccess: () => {
       setMessage({ tone: "good", text: "Site schema saved. Every page now carries it." });
-      refresh();
+      return refresh();
     },
     onError: (caught) => {
       setMessage({ tone: "error", text: caught.message });
-      refresh();
+      return refresh();
     }
   });
   const settings = useMutation({
@@ -159,7 +159,7 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
               ? `Google Analytics tag ${result.ga4Id} is on every page.`
               : "Google Analytics tag removed.";
       setMessage({ tone: "good", text });
-      refresh();
+      return refresh();
     },
     onError: (caught) => setMessage({ tone: "error", text: caught.message })
   });
@@ -211,9 +211,9 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
         <label className="cms-row-check">
           <input
             checked={data.autoRedirects}
-            {...busyControl(settings.isPending)}
             onChange={(event) => settings.mutate({ autoRedirects: event.target.checked })}
             type="checkbox"
+            {...busyControl(settings.isPending)}
           />
           <span>Redirect the old address when you change a published page’s address in WordPress</span>
         </label>

@@ -96,6 +96,7 @@ function KeyCapCell({ busy, onSave, token }) {
           step="1"
           type="number"
           value={value}
+          {...busyControl(busy)}
         />
         <BusyButton className="app-button-secondary" disabled={busy} type="submit">
           Save
@@ -363,7 +364,6 @@ export function DeveloperApiPanel({
                 <label htmlFor="api-key-name">Name (optional)</label>
                 <input
                   autoComplete="off"
-                  {...busyControl(busy || loading)}
                   id="api-key-name"
                   maxLength={80}
                   onChange={(event) => setKeyName(event.target.value)}
@@ -371,13 +371,14 @@ export function DeveloperApiPanel({
                   ref={keyNameField}
                   type="text"
                   value={keyName}
+                  {...busyControl(busy || loading)}
                 />
                 <label htmlFor="api-key-access">Access</label>
                 <select
-                  {...busyControl(busy || loading)}
                   id="api-key-access"
                   onChange={(event) => setKeyAccess(event.target.value)}
                   value={keyAccess}
+                  {...busyControl(busy || loading)}
                 >
                   <option value="read_write">Read and write</option>
                   <option value="read_only">Read only (can never apply fixes or change anything)</option>
@@ -386,10 +387,10 @@ export function DeveloperApiPanel({
                   <label className="checkbox-row" htmlFor="api-key-cms-write">
                     <input
                       checked={keyCmsWrite}
-                      {...busyControl(busy || loading)}
                       id="api-key-cms-write"
                       onChange={(event) => setKeyCmsWrite(event.target.checked)}
                       type="checkbox"
+                      {...busyControl(busy || loading)}
                     />{" "}
                     Can change connected sites (cms:write): apply and undo fixes and redirects in your CMS. Leave it off
                     for keys you paste into WordPress, Google Docs or anywhere shared.
@@ -397,10 +398,10 @@ export function DeveloperApiPanel({
                 )}
                 <label htmlFor="api-key-expiry">Expires</label>
                 <select
-                  {...busyControl(busy || loading)}
                   id="api-key-expiry"
                   onChange={(event) => setKeyExpiry(event.target.value)}
                   value={keyExpiry}
+                  {...busyControl(busy || loading)}
                 >
                   <option value="30">In 30 days</option>
                   <option value="90">In 90 days</option>

@@ -1,3 +1,4 @@
+import { busyControl } from "../../lib/busy-control.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useFocusResult } from "../../lib/use-focus-result.js";
@@ -317,6 +318,7 @@ function GoogleSiteRow({ host, link, onSaved }) {
             onChange={(event) => setChoice({ ...current, gscSiteUrl: event.target.value })}
             ref={firstChoice}
             value={current.gscSiteUrl}
+            {...busyControl(save.isPending)}
           >
             <option value="">None</option>
             {properties.data.sites.map((site) => (
@@ -330,6 +332,7 @@ function GoogleSiteRow({ host, link, onSaved }) {
             id={`ga4-${host}`}
             onChange={(event) => setChoice({ ...current, ga4PropertyId: event.target.value })}
             value={current.ga4PropertyId}
+            {...busyControl(save.isPending)}
           >
             <option value="">None</option>
             {properties.data.properties.map((property) => (

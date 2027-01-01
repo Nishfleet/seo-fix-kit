@@ -5,6 +5,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { shortDate } from "../../lib/look-date.js";
 import { newLookOn } from "../../lib/new-look.js";
 import "./plan-lifecycle.css";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 import { focusRevealed } from "../../lib/focus-revealed.js";
@@ -188,6 +189,7 @@ function CancelPanel({ data, onClose, onDone }) {
       )
   });
   const until = plan.renewsAt ? <> until {formatDate(plan.renewsAt)}</> : " until the end of the period you paid for";
+  const held = busyControl(cancel.isPending);
   return (
     <form
       aria-labelledby="plan-cancel-title"
@@ -220,6 +222,7 @@ function CancelPanel({ data, onClose, onDone }) {
               onChange={() => setReason(item.value)}
               type="radio"
               value={item.value}
+              {...held}
             />
             {item.label}
           </label>
@@ -255,6 +258,7 @@ function CancelPanel({ data, onClose, onDone }) {
         onChange={(event) => setComment(event.target.value)}
         rows={3}
         value={comment}
+        {...held}
       />
       <div className="plan-cancel-actions">
         <BusyButton className="danger-button" disabled={cancel.isPending} type="submit">

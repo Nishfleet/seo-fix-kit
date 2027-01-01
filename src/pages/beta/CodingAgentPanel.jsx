@@ -183,10 +183,10 @@ export function CodingAgentPanel({ site, summary }) {
       <div className="site-row-actions">
         <label htmlFor={`aiv-coding-mode-${site.id}`}>Track coding agents</label>
         <select
-          {...busyControl(save.isPending)}
           id={`aiv-coding-mode-${site.id}`}
           onChange={(event) => save.mutate({ mode: event.target.value })}
           value={mode}
+          {...busyControl(save.isPending)}
         >
           {Object.entries(MODE_LABELS).map(([key, label]) => (
             <option key={key} value={key}>
@@ -219,6 +219,7 @@ export function CodingAgentPanel({ site, summary }) {
             onChange={(event) => setPrompts(event.target.value)}
             rows={5}
             value={prompts}
+            {...busyControl(save.isPending)}
           />
           <BusyButton className="app-button-secondary" disabled={save.isPending} type="submit">
             Save tasks

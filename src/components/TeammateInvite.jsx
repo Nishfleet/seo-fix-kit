@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import StatusMessage from "../StatusMessage.jsx";
+import { busyControl } from "../lib/busy-control.js";
 import { hostsPayload } from "../lib/repair-board.js";
 import { createTeamMember } from "../lib/requests.js";
 import { toast } from "../lib/toast.js";
@@ -25,7 +26,7 @@ export const SeatTags = ({ member }) => (
   </>
 );
 
-export function SitesPicker({ id, sites, value, onChange }) {
+export function SitesPicker({ id, sites, value, onChange, busy = false }) {
   const pickedAll = value.all || !sites.length;
   function toggle(host) {
     const hosts = value.hosts.includes(host) ? value.hosts.filter((item) => item !== host) : [...value.hosts, host];
@@ -35,19 +36,20 @@ export function SitesPicker({ id, sites, value, onChange }) {
     <fieldset className="team-sites" aria-describedby={`${id}-hint`}>
       <legend>Sites</legend>
       <div className="team-sites-toggle" role="radiogroup" aria-label="Site access">
-        <button
+        <BusyButton
           aria-checked={pickedAll}
           className={pickedAll ? "active" : ""}
+          disabled={busy}
           onClick={() => onChange({ all: true, hosts: [] })}
           role="radio"
           type="button"
         >
           All sites
-        </button>
+        </BusyButton>
         <BusyButton
           aria-checked={!pickedAll}
           className={pickedAll ? "" : "active"}
-          disabled={!sites.length}
+          disabled={busy || !sites.length}
           onClick={() => onChange({ all: false, hosts: value.hosts })}
           role="radio"
           type="button"
@@ -59,7 +61,12 @@ export function SitesPicker({ id, sites, value, onChange }) {
         <div className="team-sites-list">
           {sites.map((host) => (
             <label className="team-site-option" key={host}>
-              <input checked={value.hosts.includes(host)} onChange={() => toggle(host)} type="checkbox" />
+              <input
+                checked={value.hosts.includes(host)}
+                onChange={() => toggle(host)}
+                type="checkbox"
+                {...busyControl(busy)}
+              />
               <span>{host}</span>
             </label>
           ))}
@@ -101,6 +108,7 @@ export function InviteTeammateForm({ className, idPrefix, sites, onSent, onClose
       if (isFieldError(error)) checks.setError(`${idPrefix}-email`, error.message);
     }
   });
+  const held = busyControl(send.isPending);
   return (
     <form
       {...checks.formProps}
@@ -122,17 +130,28 @@ export function InviteTeammateForm({ className, idPrefix, sites, onSent, onClose
         required
         type="email"
         value={draft.email}
+        {...held}
       />
       {checks.errorFor(`${idPrefix}-email`)}
       <label htmlFor={`${idPrefix}-name`}>Name (optional)</label>
-      <input id={`${idPrefix}-name`} onChange={(event) => change({ name: event.target.value })} value={draft.name} />
+      <input
+        id={`${idPrefix}-name`}
+        onChange={(event) => change({ name: event.target.value })}
+        value={draft.name}
+        {...held}
+      />
       <label htmlFor={`${idPrefix}-role`}>Role</label>
-      <select id={`${idPrefix}-role`} onChange={(event) => change({ role: event.target.value })} value={draft.role}>
+      <select
+        id={`${idPrefix}-role`}
+        onChange={(event) => change({ role: event.target.value })}
+        value={draft.role}
+        {...held}
+      >
         <option value="editor">Editor</option>
         <option value="viewer">Viewer</option>
         <option value="admin">Admin</option>
       </select>
-      <SitesPicker id={`${idPrefix}-sites`} onChange={change} sites={sites} value={draft} />
+      <SitesPicker busy={send.isPending} id={`${idPrefix}-sites`} onChange={change} sites={sites} value={draft} />
       <div className="team-member-edit-actions">
         <button className="text-button" onClick={onClose} type="button">
           Cancel

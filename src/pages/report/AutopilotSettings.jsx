@@ -185,9 +185,9 @@ export default function AutopilotSettings({ reportId, connectionId }) {
       <label className="cms-row-check">
         <input
           checked={current.askFirst}
-          {...busyControl(save.isPending || data.canDecide === false)}
           onChange={() => save.mutate({ askFirst: !current.askFirst })}
           type="checkbox"
+          {...busyControl(save.isPending || data.canDecide === false)}
         />{" "}
         Ask me before changing the site
       </label>

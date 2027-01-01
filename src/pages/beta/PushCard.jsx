@@ -145,13 +145,13 @@ export default function PushCard() {
             <label key={kind.key}>
               <input
                 checked={mine.kinds.includes(kind.key)}
-                {...busyControl(saveKinds.isPending)}
                 onChange={(event) =>
                   saveKinds.mutate(
                     event.target.checked ? [...mine.kinds, kind.key] : mine.kinds.filter((item) => item !== kind.key)
                   )
                 }
                 type="checkbox"
+                {...busyControl(saveKinds.isPending)}
               />
               {kind.label}
             </label>
