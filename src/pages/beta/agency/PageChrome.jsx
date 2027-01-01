@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { Icon } from "../../../components/Icon.jsx";
 import EmptyArt from "../../../components/look/EmptyArt.jsx";
 import { CopyButton } from "../../../components/CopyButton.jsx";
@@ -6,6 +5,7 @@ import { SENDER_DOMAINS_ENABLED } from "../../../../shared/feature-switches.js";
 import { enc, failedEmailKinds, plural } from "./helpers.js";
 import { IntakeLink } from "./Intake.jsx";
 import { Link } from "../../../lib/router.jsx";
+import { ReportMenu } from "../../report/ReportMenu.jsx";
 
 export const LockedCard = () => (
   <section className="app-card agency-locked" aria-labelledby="agency-locked">
@@ -27,42 +27,34 @@ export const LockedCard = () => (
 );
 
 export function PageMenu({ data, archivedCount, onArchived, onSettings }) {
-  const ref = useRef(/** @type {HTMLDetailsElement | null} */ (null));
-  const close = () => ref.current?.removeAttribute("open");
   return (
-    <details className="agency-menu" ref={ref}>
-      <summary aria-label="More client options" className="app-button-secondary">
-        <Icon name="more" size={16} />
-      </summary>
-      <div className="agency-menu-list">
-        <CopyButton className="agency-menu-item" label="Copy client portal link" value={data.portalUrl} />
-        <IntakeLink url={data.intakeUrl} variant="menu" />
-        <hr />
+    <ReportMenu
+      className="agency-menu"
+      panelClassName="agency-menu-list"
+      summary={
+        <summary aria-label="More client options" className="app-button-secondary">
+          <Icon name="more" size={16} />
+        </summary>
+      }
+    >
+      <CopyButton className="agency-menu-item" label="Copy client portal link" value={data.portalUrl} />
+      <IntakeLink url={data.intakeUrl} variant="menu" />
+      <hr />
+      <button className="agency-menu-item" data-menu-close onClick={onSettings} type="button">
+        {SENDER_DOMAINS_ENABLED ? "Client emails and sending domain" : "Client emails and intake form"}
+      </button>
+      {archivedCount > 0 && (
         <button
           className="agency-menu-item"
-          onClick={() => {
-            close();
-            onSettings();
-          }}
+          data-menu-close
+          onClick={onArchived}
           type="button"
-        >
-          {SENDER_DOMAINS_ENABLED ? "Client emails and sending domain" : "Client emails and intake form"}
-        </button>
-        {archivedCount > 0 && (
-          <button
-            className="agency-menu-item"
-            onClick={() => {
-              close();
-              onArchived();
-            }}
-            type="button"
-          >{`Archived clients (${archivedCount})`}</button>
-        )}
-        <a className="agency-menu-item" href="/docs/client-reporting" rel="noopener" target="_blank">
-          How client reporting works
-        </a>
-      </div>
-    </details>
+        >{`Archived clients (${archivedCount})`}</button>
+      )}
+      <a className="agency-menu-item" href="/docs/client-reporting" rel="noopener" target="_blank">
+        How client reporting works
+      </a>
+    </ReportMenu>
   );
 }
 

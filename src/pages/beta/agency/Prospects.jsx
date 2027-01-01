@@ -334,14 +334,7 @@ export function ProspectsNew({ ghost = false }) {
               first
             </span>
             <span className="agency-nl-toolbar-actions">
-              {rows.length > 1 && (
-                <details className="agency-nl-more agency-nl-export">
-                  <summary className="app-button-secondary">Export</summary>
-                  <div className="agency-nl-menu">
-                    <TableExport filename="prospects" label="prospects" rows={prospectRows(rows)} />
-                  </div>
-                </details>
-              )}
+              {rows.length > 1 && <TableExport filename="prospects" label="prospects" rows={prospectRows(rows)} />}
               {checkButton}
             </span>
           </div>

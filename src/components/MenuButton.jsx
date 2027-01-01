@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./Icon.jsx";
 import { firstPickable, focusOpenedMenu, focusTrigger } from "../lib/menu-focus.js";
+import { placeMenu } from "../lib/place-menu.js";
 
 /** @typedef {{ key: string, label: string, onSelect: () => void, disabled?: boolean, describedBy?: string,
  *   confirm?: string, hint?: string, danger?: boolean, separated?: boolean }} MenuItem */
@@ -27,6 +28,8 @@ export function MenuButton({ label, items, className = "" }) {
         { key: "cancel", label: "Cancel", onSelect: () => {} }
       ]
     : items;
+
+  useLayoutEffect(() => (open ? placeMenu(menuRef.current, triggerRef.current) : undefined), [open, asking]);
 
   useEffect(() => {
     if (open) focusOpenedMenu(menuRef.current, itemRefs.current[active]);

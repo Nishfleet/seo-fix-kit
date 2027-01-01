@@ -1,11 +1,22 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { firstPickable, focusOpenedMenu, pickableItem, returnToTrigger } from "../../lib/menu-focus.js";
+import { placeMenu } from "../../lib/place-menu.js";
 
 const ITEMS = "a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]):not([type='hidden'])";
 const TYPED = /^(text|search|email|url|tel|number|password|date)$/;
 const EDGE = 8;
 const FIRST = "a[href], button";
+
+/** @param {HTMLElement} panel @param {HTMLElement} summary @returns {() => void} */
+function holdInPlace(panel, summary) {
+  if (document.documentElement.dataset.look === "new") return placeMenu(panel, summary);
+  const sizes = new ResizeObserver(() => fitPanel(panel, summary));
+  fitPanel(panel, summary);
+  sizes.observe(panel);
+  sizes.observe(document.documentElement);
+  return () => sizes.disconnect();
+}
 
 /** @param {HTMLElement} panel @param {HTMLElement} summary */
 function fitPanel(panel, summary) {
@@ -53,6 +64,7 @@ export function ReportMenu({
 }) {
   const ref = useRef(null);
   const panelRef = useRef(null);
+  const syncRef = useRef(() => {});
 
   useEffect(() => {
     function close(event) {
@@ -94,22 +106,21 @@ export function ReportMenu({
     const menu = ref.current;
     const panel = panelRef.current;
     if (!menu || !panel) return;
-    const fit = () => {
+    let release = null;
+    const sync = () => {
       const head = menu.querySelector("summary");
-      if (menu.open && head) fitPanel(panel, head);
+      if (menu.open && head) release ||= holdInPlace(panel, head);
+      else {
+        release?.();
+        release = null;
+      }
     };
-    const sizes = new ResizeObserver(fit);
-    const opened = new MutationObserver(() => {
-      sizes.disconnect();
-      if (!menu.open) return;
-      fit();
-      sizes.observe(panel);
-      sizes.observe(document.documentElement);
-    });
+    syncRef.current = sync;
+    const opened = new MutationObserver(sync);
     opened.observe(menu, { attributes: true, attributeFilter: ["open"] });
     return () => {
       opened.disconnect();
-      sizes.disconnect();
+      release?.();
     };
   }, []);
 
@@ -141,6 +152,7 @@ export function ReportMenu({
       if (!menu.open) {
         if (!onSummary || event.key !== "ArrowDown") return;
         menu.open = true;
+        syncRef.current();
       }
       const items = [...panel.querySelectorAll(ITEMS)].filter((item) => item.getClientRects().length > 0);
       if (!items.length) return;

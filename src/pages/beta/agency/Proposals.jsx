@@ -15,6 +15,7 @@ import { Link } from "../../../lib/router.jsx";
 import { enc, get, send, KEYS, plural } from "./helpers.js";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 import { handOnFocus } from "../../../lib/focus-revealed.js";
+import { ReportMenu } from "../../report/ReportMenu.jsx";
 
 function nextStepLine(row) {
   if (row.answer === "yes") return "Client said yes";
@@ -276,21 +277,24 @@ export function ProposalsNew({ ghost = false }) {
               <td className="agency-nl-actions">
                 <span className="agency-nl-rowactions">
                   <CopyButton className="text-button" label="Copy link" value={row.url} />
-                  <details className="agency-nl-more">
-                    <summary aria-label={`More for ${row.title}`}>
-                      <Icon name="more" size={16} />
-                    </summary>
-                    <div className="agency-nl-menu">
-                      <AnswerButtons answer={answer} row={row} />
-                      <ConfirmButton
-                        className=""
-                        confirmLabel="Withdraw proposal"
-                        disabled={revoke.isPending}
-                        label="Withdraw"
-                        onConfirm={() => revoke.mutate(row.id)}
-                      />
-                    </div>
-                  </details>
+                  <ReportMenu
+                    className="agency-nl-more"
+                    panelClassName="agency-nl-menu"
+                    summary={
+                      <summary aria-label={`More for ${row.title}`}>
+                        <Icon name="more" size={16} />
+                      </summary>
+                    }
+                  >
+                    <AnswerButtons answer={answer} row={row} />
+                    <ConfirmButton
+                      className="agency-nl-withdraw"
+                      confirmLabel="Withdraw proposal"
+                      disabled={revoke.isPending}
+                      label="Withdraw"
+                      onConfirm={() => revoke.mutate(row.id)}
+                    />
+                  </ReportMenu>
                 </span>
               </td>
             </tr>

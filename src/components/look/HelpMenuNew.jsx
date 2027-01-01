@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../Icon.jsx";
 import { OPEN_SHORTCUTS_EVENT } from "../../lib/shortcuts.js";
+import { placeMenu } from "../../lib/place-menu.js";
 import { POPULAR, helpKind, loadHelpIndex, matchHelpDocs } from "../../lib/help-search.js";
 
 const ITEMS = "input, a[href], button:not([disabled])";
@@ -39,6 +40,7 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
       live.current = false;
     };
   }, [load]);
+  useLayoutEffect(() => placeMenu(panel.current, trigger.current), [trigger]);
   useEffect(() => {
     field.current?.focus();
     const onPointer = (event) => {
