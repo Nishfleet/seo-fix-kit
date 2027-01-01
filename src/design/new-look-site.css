@@ -5236,6 +5236,13 @@
   }
 }
 
+/* Legal and security pages: where the side contents list is hidden, the same closed menu sits under the headline. */
+@media (min-width: 901px) {
+  :root[data-look="new"] body[data-site-header] main .help-jump.toc-jump {
+    display: none;
+  }
+}
+
 /* Help center: on a phone each group shows its heading and a count, and opens on a tap. Wider screens show every
    group's articles whether the fold is open or not, and hide the toggle. */
 :root[data-look="new"] body[data-site-header] main .help-group > summary {
@@ -6062,7 +6069,8 @@
   font-size: 15px;
   line-height: 1.55;
   margin: 0 0 20px;
-  padding: 14px max(18px, 100% - 80ch - 18px) 14px 18px;
+  max-width: calc(80ch + 38px);
+  padding: 14px 18px;
 }
 
 :root[data-look="new"] body[data-site-header] main .list-disclosure strong {
@@ -7209,12 +7217,22 @@
     display: none;
   }
 
+  /* With those rows gone the verdict line ends its box, so the box has the same space above and below it. */
+  :root[data-look="new"] body[data-site-header] main .art-result :is(.tool-preview.verdict, .verdict-headline) {
+    margin-bottom: 0;
+  }
+
   :root[data-look="new"] main .art-tally .art-more {
     display: grid;
   }
 
   :root[data-look="new"] main .art-tally li {
     grid-template-columns: 6.5em minmax(0, 1fr) 2em;
+  }
+
+  /* A week's whole date, year and all, stays on one line. */
+  :root[data-look="new"] main .art-tally.art-weeks li:not(.art-more) {
+    grid-template-columns: 9.25em minmax(0, 1fr) 2em;
   }
 
   :root[data-look="new"] main .art-groups li {
@@ -7314,10 +7332,10 @@
   }
 
   :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-art {
-    align-self: center;
+    align-self: start;
     grid-column: 2;
     grid-row: 3;
-    margin-block: 40px;
+    margin-block: 56px 40px;
   }
 }
 
@@ -8640,6 +8658,11 @@
   :root[data-look="new"] body[data-site-header] .plan > .btn {
     padding-inline: 8px;
   }
+}
+
+/* A feature's lists and their dividers run the same width. */
+:root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band > .check-list > li {
+  max-width: none;
 }
 
 /* Between phone and desktop widths a feature's phone capture stays at its own size, on the desktop picture's well. */

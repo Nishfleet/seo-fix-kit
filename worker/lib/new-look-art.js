@@ -44,12 +44,12 @@ const tallyRow = (label, count, latest = false) =>
 
 const PHONE_TALLY_ROWS = 3;
 
-const tallyList = (rows, [row, items]) => {
+const tallyList = (rows, [row, items], kind = "") => {
   const rest = rows.slice(PHONE_TALLY_ROWS);
   const more = rest.length
     ? `<li class="art-more"><span>${esc(`+ ${rest.length} more ${rest.length === 1 ? row : `${row}s`} of ${items}`)}</span><span></span><b>${rest.reduce((sum, one) => sum + one.count, 0)}</b></li>`
     : "";
-  return `<ul class="art-tally">${rows.map((row, index) => tallyRow(row.label, row.count, row.latest && !index)).join("")}${more}</ul>`;
+  return `<ul class="art-tally${kind}">${rows.map((row, index) => tallyRow(row.label, row.count, row.latest && !index)).join("")}${more}</ul>`;
 };
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -492,7 +492,8 @@ const changelogArt = () => {
     head: `<span>${total} changes in ${plural(weeks.length, "week")}</span><span>One square per change</span>`,
     body: tallyList(
       weeks.map((week) => ({ label: weekLabel(week.start), count: week.count, latest: true })),
-      ["week", "changes"]
+      ["week", "changes"],
+      " art-weeks"
     )
   });
 };

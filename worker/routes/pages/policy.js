@@ -417,7 +417,7 @@ const policyPreviewMain = ({ title, body, eyebrow = "Legal", top = "", legal = t
     </main>`;
   const contents = legalContents(rest);
   return `<main class="hero-light legal-page nl-prose" id="main"><div class="legal-body">
-      ${head}
+      ${head}${contents.jump}
       ${contents.body}
     </div>${contents.toc}</main>`;
 };

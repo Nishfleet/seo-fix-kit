@@ -104,7 +104,7 @@ test.describe("public pages keep one layout across widths", () => {
     }
   });
 
-  test("the agency list's disclosure spans the cards below it", async ({ page }) => {
+  test("the agency list's disclosure starts on the edge of the cards below it", async ({ page }) => {
     for (const width of [1024, 1440]) {
       await open(page, "/best-seo-tools-for-agencies", width);
       await expect
@@ -112,7 +112,7 @@ test.describe("public pages keep one layout across widths", () => {
           async () => {
             const [note] = await boxes(page.locator("#disclosure"));
             const [cards] = await boxes(page.locator("main .tool-summary"));
-            return Math.max(Math.abs(note.left - cards.left), Math.abs(note.right - cards.right));
+            return Math.max(Math.abs(note.left - cards.left), note.right - cards.right);
           },
           { message: `at ${width}` }
         )
