@@ -41,8 +41,15 @@ for (const { view, address, code, loading } of VIEWS)
     });
     await page.goto(address);
     await expect(page.getByRole("main").getByRole("status", { name: loading, exact: true })).toBeVisible();
+    const frame = () =>
+      page
+        .locator("#app-main .app-page")
+        .first()
+        .evaluate((node) => [node.getBoundingClientRect().left, node.getBoundingClientRect().right]);
+    const waiting = await frame();
     release();
     await expect(page.getByRole("status", { name: loading, exact: true })).toHaveCount(0);
+    await expect.poll(frame, { message: "the loading shape fills the page’s own frame" }).toEqual(waiting);
   });
 
 test("Reports and Sites open from Home without waiting for their code", async ({

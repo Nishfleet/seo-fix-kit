@@ -478,7 +478,7 @@ export function LoadingAuditState({ message, page = false, shape }) {
     return <PageSkeleton body={shape.shape} label={label} {...shape} />;
   if (page && newLook)
     return (
-      <div className="app-page" aria-busy="true">
+      <div className="app-page nl-page" aria-busy="true">
         <SkeletonRows label={label} rows={4} />
       </div>
     );
