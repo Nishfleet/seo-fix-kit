@@ -18,6 +18,7 @@ import "./AiFixesPanel.css";
 import { sentences } from "../../lib/sentences.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { forCount } from "../../../shared/for-count.js";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 
 const Golden = lazyWithPreload(() => import("./GoldenPages.jsx"));
 const GoldenPages = Golden.Component;
@@ -169,7 +170,11 @@ function SchemaFromUrl({ pages, busy, onStart }) {
 
 export default function AiFixesPanel({ reportId }) {
   const queryClient = useQueryClient();
-  const [kind, setKind] = useState("title");
+  const [kind, setKind] = useViewFilter(
+    "fix-kind",
+    "title",
+    KINDS.map((item) => item.key)
+  );
   const [message, setMessage] = useState(null);
   const aiFixes = aiFixesQuery(reportId);
   const key = aiFixes.queryKey;
