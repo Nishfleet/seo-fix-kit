@@ -6,6 +6,7 @@ const CF_BEACON_TOKEN = "4692ceed980d464dbccab65e016a6b7e";
 export function extraScripts(hostname, hasBeacon, pathname = "") {
   /** @type {{ src: string, data: Record<string, string> }[]} */
   const scripts = [
+    { src: "/scroll-boxes.js", data: {} },
     { src: "/chat.js", data: {} },
     { src: "/rum.js", data: { key: OWN_SITE_RUM.key } }
   ].filter(({ src }) => src !== "/chat.js" || !pathname.startsWith("/beta/brief/"));

@@ -20,6 +20,7 @@ import { focusIfLost } from "../../../lib/focus-revealed.js";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 import { forCount } from "../../../../shared/for-count.js";
 import { settleText } from "../../../lib/settle-field.js";
+import { searchTerm } from "../../../../shared/quoted-value.js";
 
 function LeadFinder({ onUse, quiet = false }) {
   const [category, setCategory] = useState(LEAD_CATEGORIES[0].key);
@@ -303,7 +304,7 @@ export function ProspectsNew({ ghost = false }) {
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [page, setPage] = useUrlPage();
-  const words = query.trim().toLowerCase();
+  const words = searchTerm(query).toLowerCase();
   const found = rows.filter(
     (row) =>
       !words ||

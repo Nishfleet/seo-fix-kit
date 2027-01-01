@@ -10,7 +10,8 @@
     else addEventListener("load", idle, { once: true });
   };
   afterLoad(() => {
-    const scripts = chat ? [["/chat.js", {}]] : [];
+    const scripts = [["/scroll-boxes.js", {}]];
+    if (chat) scripts.push(["/chat.js", {}]);
     if (rumKey) scripts.push(["/rum.js", { key: rumKey }]);
     if (rumKey && location.hostname === "seofixkit.com" && !document.querySelector("script[data-cf-beacon]")) {
       scripts.push([CF_BEACON, { cfBeacon: JSON.stringify({ token: CF_BEACON_TOKEN, spa: false }) }]);
