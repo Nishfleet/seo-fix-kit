@@ -1847,16 +1847,16 @@ function ReportTabs({
   }, [shownView]);
 
   /** @param {string} key a tab @param {boolean} shortcut whether a keyboard shortcut asked for it
-   * @param {boolean} [fromView] a view was just left: if the tab is off screen where the report was left, the menu that
-   *   opens views takes focus, so the page stays put */
+   * @param {boolean} [fromView] a view was just left: the page stays where the report was left, and where the tab is off
+   *   screen there the menu that opens views takes focus if it is on screen */
   function focusTab(key, shortcut, fromView = false) {
     const tab = listRef.current?.querySelector(`#report-tab-${key}`);
     const menu = /** @type {HTMLElement | null} */ (document.querySelector(".report-header .report-menu-button"));
-    if (fromView && !shortcut && menu && tab && !whollyOnScreen(tab) && whollyOnScreen(menu))
-      return menu.focus({ preventScroll: true });
+    const back = fromView && !shortcut;
+    if (back && menu && tab && !whollyOnScreen(tab) && whollyOnScreen(menu)) return menu.focus({ preventScroll: true });
     if (shortcut) focusArrival(tab, true);
     else tab?.focus({ preventScroll: true });
-    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!back) tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   useLayoutEffect(() => {
@@ -1867,7 +1867,7 @@ function ReportTabs({
     window.scrollTo(0, isView(shownView) && location.type !== "POP" ? 0 : kept);
     if (isView(shownView) || (focusNext.current !== shownView && location.type !== "POP")) return;
     focusNext.current = "";
-    const shortcut = byShortcut.current;
+    const shortcut = location.type !== "POP" && byShortcut.current;
     onceNoModal(() => focusTab(shownView, shortcut, isView(left)));
   });
 
@@ -1954,11 +1954,19 @@ function ReportTabs({
   useEffect(() => {
     selectRef.current = (key, arrive) => {
       if (!keys.includes(key)) return;
-      const jump = arrive || (() => reveal(listRef.current, "start"));
+      const jump =
+        arrive ||
+        (() => {
+          const tab = /** @type {HTMLElement | null | undefined} */ (
+            listRef.current?.querySelector(`#report-tab-${key}`)
+          );
+          tab?.focus({ preventScroll: true });
+          reveal(listRef.current, "start");
+        });
       const later = !isView(key) && key !== shownView;
       if (later) revealNext.current = jump;
       select(key);
-      if (!later) jump();
+      if (!later && !isView(key)) jump();
     };
   });
 
