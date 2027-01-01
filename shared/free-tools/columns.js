@@ -8,16 +8,26 @@ const LINK_LIST = /^(anchor( text)?|alt( text)?|link (type|position|path|origin)
 
 const WRAPPED_IN_QUOTES =
   /^(?:"((?:[^"]|"")*)["”]|“([^“”]*)["”]|['‘]((?:[^'‘’]|(?<=\p{L})['’](?=\p{L}))*)['’]|`([^`]*)`)$/u;
-const WRAPPED_ADDRESS = /^[([<]((?:\/|\*[./]|https?:|\S*@|[a-z\d.-]+\.[a-z]{2})\S*)[)\]>]$/;
+const ADDRESS = /^(?:\/|\*[./]|https?:|\S*@|[a-z\d.-]+\.[a-z]{2})\S*$/;
+
+const BRACKETED = /^(\(([^()]|\([^()]*\))*\)|\[[^[\]]*\]|<[^<>]*>)$/;
+
+/** @param {string} text */
+export const unbracket = (text) => text.replace(BRACKETED, (all) => all.slice(1, -1));
 
 /** @param {string} cell */
-export const unquote = (cell) =>
-  cell
+export const unquote = (cell) => {
+  const text = cell
     .trim()
     .replace(WRAPPED_IN_QUOTES, (_, straight, curly, single, tick) =>
       (straight?.replace(/""/g, '"') ?? curly ?? single ?? tick).trim()
-    )
-    .replace(WRAPPED_ADDRESS, (all, inner) => ("()[]<>".includes(all.replace(inner, "")) ? inner : all));
+    );
+  const inner = unbracket(text);
+  return ADDRESS.test(inner) ? inner : text;
+};
+
+/** @param {string} cell */
+export const readCell = (cell) => unquote(unbracket(unquote(cell)));
 
 /** @param {string} text */
 export const clip = (text) => text.replace(/^(.{29})..+(.{30})$/u, "$1…$2");
@@ -31,7 +41,7 @@ export const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"
 
 /** @param {string} line */
 export const csvCells = (line) => {
-  const cells = [...line.matchAll(CSV_CELL)].map((match) => unquote(match[1]));
+  const cells = [...line.matchAll(CSV_CELL)].map((match) => readCell(match[1]));
   if (cells.length > 1 && !line.endsWith(",")) cells.pop();
   return cells;
 };
@@ -40,11 +50,11 @@ export const csvCells = (line) => {
 function split(lines, prose) {
   if (lines.length < 2) return null;
   const table = lines.every((line) => /^\s*\|.*\|\s*$/.test(line))
-    ? lines.map((line) => line.trim().slice(1, -1).split("|").map(unquote))
+    ? lines.map((line) => line.trim().slice(1, -1).split("|").map(readCell))
     : lines.every((line) => line.includes("\t"))
-      ? lines.map((line) => line.split("\t").map(unquote))
+      ? lines.map((line) => line.split("\t").map(readCell))
       : lines.every((line) => line.includes("|"))
-        ? lines.map((line) => line.split("|").map(unquote))
+        ? lines.map((line) => line.split("|").map(readCell))
         : prose && !/,(?! |$)/.test(lines[0])
           ? null
           : lines.map((line) => csvCells(line.trim()));

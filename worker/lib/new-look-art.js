@@ -369,7 +369,12 @@ const LIVE_EXAMPLES = {
 
 export const LIVE_TOOL_SLUGS = Object.keys(LIVE_EXAMPLES);
 
-const cropResult = (result) => {
+const NOTE_RANK = { fail: -1, error: 0, warn: 1, info: 2 };
+
+const firstNote = (notes) => [...notes].sort((one, two) => NOTE_RANK[one.level] - NOTE_RANK[two.level]).slice(0, 1);
+
+const cropResult = (full) => {
+  const result = { ...full, notes: firstNote(full.notes) };
   const preview = result.preview;
   if (preview?.kind === "verdict") return { ...result, preview: { ...preview, details: preview.details.slice(0, 2) } };
   if (preview?.kind === "stats") return { ...result, preview: { ...preview, rows: preview.rows.slice(0, 4) } };

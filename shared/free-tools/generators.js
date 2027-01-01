@@ -1,5 +1,5 @@
 import { robotsRuleMatches } from "../robots-match.js";
-import { clip, csvCells, isColumnName, listed, plural, readTable, unquote } from "./columns.js";
+import { clip, csvCells, isColumnName, listed, plural, readCell, readTable, unbracket, unquote } from "./columns.js";
 import { words } from "../words.js";
 
 export { words };
@@ -96,7 +96,7 @@ export function truncateToWidth(text, maxPx, font, measure = estimateTextWidth) 
 const clean = (value) => unquote(String(value ?? "").replace(UNSEEN, ""));
 
 /** @param {unknown} value */
-const bareCode = (value) => clean(value).replace(/^[([<]|[)\]>]$/g, "");
+const bareCode = (value) => readCell(clean(value));
 
 const BULLET = /^(?:(?:[-*+•◦▪‣·–—]|\[[ x]?\]|#+)\s+)+/i;
 const MARKER = /^(?:(?:[-*+•◦▪‣·–—]|\[[ x]?\]|\(?\d{1,3}[.)])\s+)+/i;
@@ -106,7 +106,7 @@ const QUOTED_ROW = /^"(?:[^"]|"")*"(\s*,\s*"(?:[^"]|"")*")*\s*,?$/;
 const unlink = (text, to) => text.replace(/!?\[([^\]]*)\]\(\s*<?([^()\s]*)>?\s*\)/g, to);
 
 /** @param {string} text */
-const unwrap = (text) => unquote(text.replace(/[\s,;]+$/, ""));
+const unwrap = (text) => readCell(text.replace(/[\s,;]+$/, ""));
 
 const WRAPPED = /^(\*\*\*|\*\*|___|__|_|`|\*(?=[\p{L}\p{N}]))((?:(?!\1(?![\p{L}\p{N}])).)+)\1(?=[,;]*$)/u;
 const NAME_THEN_URL = /^(?![*_`]*https?:)((?:"[^"]*"|[^,|"])+),(?=[*_`"]*https?:)/i;
@@ -130,7 +130,7 @@ const barredPair = (line) =>
     ? line
         .replace(NAME_THEN_URL, "$1 | ")
         .split(" | ")
-        .map((cell) => plain(unquote(cell)))
+        .map((cell) => plain(readCell(cell)))
         .join(" | ")
     : line;
 
@@ -140,7 +140,7 @@ const bare = (cell) => unwrap(unlink(plain(cell.trim()).replace(MARKER, ""), "$2
 /** @param {string} line */
 function tableCells(line) {
   const piped = /^\|(.*)\|$/.exec(line);
-  return piped ? piped[1].split("|") : QUOTED_ROW.test(line) ? csvCells(line) : line.split("\t").map(unquote);
+  return piped ? piped[1].split("|") : QUOTED_ROW.test(line) ? csvCells(line) : line.split("\t").map(readCell);
 }
 
 /** @param {string} line */
@@ -148,7 +148,7 @@ function barredLine(line) {
   const cells = tableCells(line);
   return (/^\|.*\|$/.test(line) || cells.length > 1 ? barred(cells) : line)
     .split("|")
-    .map((cell) => cell.replace(cell.trim(), () => plain(unquote(cell))))
+    .map((cell) => cell.replace(cell.trim(), () => plain(readCell(cell))))
     .join("|");
 }
 
@@ -432,7 +432,7 @@ export function rows(value, spec, notes = [], field = "", choices = {}) {
     .replace(UNSEEN, "")
     .replace(/[^\S\t\r\n]/g, " ")
     .split(/\r\n?|\n/)) {
-    const line = raw.replace(/^ +| +$/g, "").replace(/<(https?:\/\/[^<>\s]*)>/gi, "$1");
+    const line = unbracket(raw.replace(/^ +| +$/g, "")).replace(/<(https?:\/\/[^<>\s]*)>/gi, "$1");
     if (/^[|:\s-]*---[|:\s-]*$/.test(line)) {
       if (line.includes("|") && all.at(-1)?.includes("|")) ruled ||= /** @type {string} */ (all.at(-1));
     } else if (line.trim()) all.push(line);
@@ -860,7 +860,7 @@ export const SCHEMA_TYPES = [
 /** @param {string} line */
 function splitPair(line) {
   const index = line.indexOf("|");
-  return index === -1 ? [unquote(line), ""] : [unquote(line.slice(0, index)), unquote(line.slice(index + 1))];
+  return index === -1 ? [readCell(line), ""] : [readCell(line.slice(0, index)), readCell(line.slice(index + 1))];
 }
 
 const ASKS = /[?？؟]["'”’)]*$/;
@@ -907,7 +907,7 @@ export function parseFaq(text, /** @type {ToolNote[]} */ notes = [], /** @type {
       last.a = `${last.a} ${more}`.trim();
     }
   }
-  return entries.map((entry) => ({ ...entry, q: unquote(entry.q), a: unquote(entry.a) }));
+  return entries.map((entry) => ({ ...entry, q: readCell(entry.q), a: readCell(entry.a) }));
 }
 
 /** @param {object} object @returns {Record<string, unknown>} */
@@ -1264,8 +1264,8 @@ export function robotsTxt(values) {
     for (const line of lines(values[box], PATH_LIST, notes, box, values)) {
       const directive = /^((?:dis)?allow)(\s*:|\s)/i.exec(line);
       const list = rules[/** @type {typeof box} */ (directive?.[1].toLowerCase() ?? box)];
-      const rest = unquote(line.slice(directive?.[0].length).replace(/\s#.*/, ""));
-      const parts = rest.split(/[\s,;|]+/).map(unquote);
+      const rest = readCell(line.slice(directive?.[0].length).replace(/\s#.*/, ""));
+      const parts = rest.split(/[\s,;|]+/).map(readCell);
       for (const typed of parts.every((part) => /^([/*]|https?:)/i.test(part)) ? parts : [rest]) {
         if (!BROKEN_SCHEME.test(typed) && /[\s,;|>]\*?\/|\s\||[\s,;|]https?:|[,;]\s|<|^[a-z-]+:\s/i.test(typed)) {
           notes.push(error(`“${typed}” was left out. Write one per line.`));
@@ -1301,7 +1301,7 @@ export function robotsTxt(values) {
     ...(values.aiSearch === "block" ? AI_SEARCH_BOTS : []),
     ...(values.aiTraining === "block" ? AI_TRAINING_BOTS : []),
     ...names.flatMap((line) => {
-      const rest = unquote(line.replace(/^user-agent\s*:|\s#.*/gi, ""));
+      const rest = readCell(line.replace(/^user-agent\s*:|\s#.*/gi, ""));
       const names = /[/(:<]/.test(rest) ? [rest] : rest.split(/\s*[,;|]\s*|(?<=bot)\s+(?=\S*bot)/i);
       return names.map(bareCode).filter((name) => {
         if (!name) return false;
@@ -1496,7 +1496,7 @@ export function robotsTest(values) {
 function llmsLink(line) {
   const markdown = /^\[([^\]]*)\]\(([^)]*)\)\s*(?:[:|–—-]\s*(.*))?$/.exec(line);
   if (markdown) {
-    const [title, url, note = ""] = markdown.slice(1).map((part) => part && unquote(part));
+    const [title, url, note = ""] = markdown.slice(1).map((part) => part && readCell(part));
     return { title: title || url, url, note };
   }
   if (isAbsoluteUrl(line) && !line.includes("|")) return { title: line, url: line, note: "" };
@@ -1665,8 +1665,7 @@ export function hreflang(values) {
   /** @type {ToolNote[]} */
   const notes = [];
   const entries = lines(values.entries, LANGUAGE_LIST, notes, "entries", values, "$1 | $2").map((line) => {
-    const [typed, url] = splitPair(line);
-    const code = bareCode(typed);
+    const [code, url] = splitPair(line);
     return hreflangEntry(code, url, hreflangShape(line, code, url));
   });
   const xDefault = clean(values.xDefault);
@@ -1791,7 +1790,7 @@ export function parseRedirects(
     const rest = line.slice(apache?.[0].length).replace(/\s*([-=]+>|→|\|)\s*(?=["'“]?(\/|https?:|30[1278]\b))/g, " ");
     let parts = rest.split(/\s+/);
     if (parts.length === 1) parts = rest.split(",");
-    parts = parts.map((part) => plain(unquote(part.replace(/^[,;"'“”‘’]+|[,;"'“”‘’]+$/g, "")))).filter(Boolean);
+    parts = parts.map((part) => plain(readCell(part.replace(/^[,;"'“”‘’]+|[,;"'“”‘’]+$/g, "")))).filter(Boolean);
     if (/^30[1278]$/.test(parts[0])) parts.push(/** @type {string} */ (parts.shift()));
     if (apache)
       parts.splice(2, 0, (apache[2] || apache[1] || "temp").replace(/permanent/i, "301").replace(/temp/i, "302"));

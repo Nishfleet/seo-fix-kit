@@ -314,3 +314,110 @@ test("brackets that are part of a title, description or note are kept", () => {
   for (const typed of ["(https://example.com/a]", "[example.com>"])
     assert.equal(run("serp-preview", { title: typed }).preview.title, typed);
 });
+
+const LISTS = [
+  ["robots-txt", "disallow", " ", [["/cart"], ["/account"]], ["Path", "Note"]],
+  ["robots-txt", "allow", " ", [["/cart/help"]], ["Path", "Note"]],
+  ["robots-txt", "sitemaps", " ", [[A], [B]], ["URL", "Note"]],
+  ["robots-txt", "customBlocked", " ", [["BadBot"], ["OtherBot"]], ["User agent", "Note"]],
+  ["robots-txt-tester", "path", " ", [["/checkout"]]],
+  ["schema", "sameAs", " ", [[A], [B]], ["URL", "Note"]],
+  [
+    "schema",
+    "breadcrumbs",
+    " | ",
+    [
+      ["Home", A],
+      ["Shoes", B]
+    ],
+    ["Name", "URL"]
+  ],
+  ["schema", "faq", " | ", [["Do you fit shoes?", "Yes we do."]], ["Question", "Answer"]],
+  ["llms-txt", "links", " | ", [["Road", A, "Grippy models"]], ["Title", "URL", "Description"]],
+  [
+    "hreflang",
+    "entries",
+    " | ",
+    [
+      ["en-us", A],
+      ["de", B]
+    ],
+    ["Language", "URL"]
+  ],
+  [
+    "redirects",
+    "rules",
+    " ",
+    [
+      ["/old", "/new"],
+      ["/sale", "/offers"]
+    ],
+    ["Old URL", "New URL"]
+  ],
+  ["sitemap-generator", "urls", " ", [[A], [B]], ["URL", "Status code"]],
+  ["disavow", "entries", " ", [["spam.example"], ["domain:cheap.example"]], ["Domain", "Spam score"]]
+];
+
+const SCHEMA_OF = { sameAs: "Organization", breadcrumbs: "BreadcrumbList", faq: "FAQPage" };
+
+const LAYOUTS = {
+  typed: (separator, rows, wrap) => rows.map((cells) => wrap(cells, separator)),
+  piped: (separator, rows, wrap) => rows.map((cells) => wrap(cells, " | ")),
+  tabbed: (separator, rows, wrap) => rows.map((cells) => wrap(cells, "\t"))
+};
+
+const WRAPS = {
+  row: (open, close) => (cells, separator) => `${open}${cells.join(separator)}${close}`,
+  cell: (open, close) => (cells, separator) => cells.map((cell) => `${open}${cell}${close}`).join(separator)
+};
+
+const WRITTEN_TEXT = [
+  "meta-tags description",
+  "serp-preview description",
+  "open-graph description",
+  "schema description",
+  "robots-txt-tester robots",
+  "llms-txt summary",
+  "llms-txt details",
+  "word-counter text",
+  "keyword-density text"
+];
+
+const plainRow = (cells, separator) => cells.join(separator);
+
+test("every free tool list field has a bracketed row case", () => {
+  const missing = FREE_TOOLS.filter((tool) => !tool.live).flatMap((tool) =>
+    tool.fields
+      .filter((field) => field.type === "textarea")
+      .map((field) => [tool.slug, field.name])
+      .filter(([slug, name]) => !LISTS.some((list) => list[0] === slug && list[1] === name))
+      .map((field) => field.join(" "))
+      .filter((field) => !WRITTEN_TEXT.includes(field))
+  );
+  assert.deepEqual(missing, []);
+});
+
+for (const [slug, field, separator, rows, header] of LISTS)
+  test(`${slug} reads bracketed ${field} rows and cells the same as plain ones`, () => {
+    const schemaType = SCHEMA_OF[field];
+    const read = (lines) => run(slug, { ...(schemaType ? { schemaType } : {}), [field]: lines.join("\n") });
+    const layouts = { ...LAYOUTS };
+    if (header) {
+      const table = [header, ...rows.map((cells) => header.map((_, i) => cells[i] ?? (i === 1 ? "x" : "")))];
+      layouts.table = (_, __, wrap) => table.map((cells) => wrap(cells, ","));
+      layouts.markdown = (_, __, wrap, place, open, close) =>
+        table.map((cells) =>
+          place === "row" ? `${open}| ${cells.join(" | ")} |${close}` : `| ${wrap(cells, " | ")} |`
+        );
+    }
+    for (const [layout, build] of Object.entries(layouts)) {
+      const plain = read(build(separator, rows, plainRow, "cell"));
+      for (const [place, make] of Object.entries(WRAPS))
+        for (const [open, close] of BRACKETS)
+          assert.deepEqual(
+            read(build(separator, rows, make(open, close), place, open, close)),
+            plain,
+            `${layout} ${place} ${open}${close}`
+          );
+    }
+  });
