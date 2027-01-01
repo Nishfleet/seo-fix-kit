@@ -35,7 +35,7 @@ const PRIVACY_DATA_ITEMS = [
   ],
   [
     null,
-    `<li>Fix Pack records store checkout status, Dodo payment identifiers, payment amount and currency, fulfillment notes, final rerun report links, delivery notifications, and admin audit events. We never see or store your card details; Dodo Payments processes payment as merchant of record under its own privacy policy.</li>`
+    `<li>Fix Pack records store checkout status, Dodo payment identifiers, payment amount and currency, fulfilment notes, final rerun report links, delivery notifications, and admin audit events. We never see or store your card details; Dodo Payments processes payment as merchant of record under its own privacy policy.</li>`
   ],
   [
     null,
