@@ -1,3 +1,4 @@
+import { forCount } from "../../../shared/for-count.js";
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** @param {string} evidence what the check saw on the finding's own page
@@ -12,6 +13,6 @@ export function evidenceCopy(evidence = "", page = "", paths = []) {
   const own = named || page;
   return {
     note: rest ? (own ? `On ${own}: ${rest}` : rest) : "",
-    lead: `Seen on ${paths.length.toLocaleString("en-US")} pages:`
+    lead: forCount(paths.length, "Seen on 1 page:", `Seen on ${paths.length.toLocaleString("en-US")} pages:`)
   };
 }

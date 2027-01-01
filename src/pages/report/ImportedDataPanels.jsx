@@ -4,6 +4,7 @@ import { formatCount, formatPercent, formatPosition, safeHostnameLabel } from ".
 import { TableExport } from "../../components/TableExport.jsx";
 import { newLookOn } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
+import { forCount } from "../../../shared/for-count.js";
 
 /** @param {{ startDate: string, endDate: string }} range */
 const rangeLabel = (range) =>
@@ -24,7 +25,8 @@ export function CompetitorBenchmarkPanel({ benchmark }) {
         <h2>
           {summary.scoreGapToBest > 0 ? (
             <>
-              {summary.bestCompetitorHost} scores {summary.scoreGapToBest} points higher
+              {summary.bestCompetitorHost} scores {summary.scoreGapToBest}{" "}
+              {forCount(summary.scoreGapToBest, "point", "points")} higher
             </>
           ) : (
             "You match or beat every competitor checked"
@@ -76,7 +78,9 @@ export function CompetitorBenchmarkPanel({ benchmark }) {
                 {site.strengths?.length ? (
                   <>Avoids: {site.strengths.slice(0, 3).join(", ")}</>
                 ) : (
-                  <>{site.issueCount || 0} problems found</>
+                  <>
+                    {site.issueCount || 0} {forCount(site.issueCount, "problem", "problems")} found
+                  </>
                 )}
               </small>
             </div>
@@ -132,10 +136,12 @@ function BacklinkImportChange({ history }) {
         {history.newCount || history.lostCount ? (
           <>
             {history.newCount} new linking {history.newCount === 1 ? "site" : "sites"}, {history.lostCount} no longer in
-            your export ({history.previousDomains} to {history.domains} sites).
+            your export ({history.previousDomains} to {history.domains} {forCount(history.domains, "site", "sites")}).
           </>
         ) : (
-          <>The same {history.domains} linking sites as last time.</>
+          <>
+            The same {history.domains} linking {forCount(history.domains, "site", "sites")} as last time.
+          </>
         )}
       </p>
       {history.newCount > 0 && <p className="field-note">New: {names(history.newDomains, history.newCount)}.</p>}
@@ -211,8 +217,10 @@ export function BacklinkAuditPanel({ audit, history = null }) {
       )}
       {summary.assetLinksFiltered > 0 && (
         <p className="quiet-note">
-          {summary.assetLinksFiltered} links to images, scripts or CDN hosts were left out. They are files your pages
-          embed, not backlinks, and tools that count them inflate the total.
+          {summary.assetLinksFiltered} {forCount(summary.assetLinksFiltered, "link", "links")} to images, scripts or CDN
+          hosts {forCount(summary.assetLinksFiltered, "was left out. It is a file", "were left out. They are files")}{" "}
+          your pages embed, not backlinks, and tools that count {forCount(summary.assetLinksFiltered, "it", "them")}{" "}
+          inflate the total.
         </p>
       )}
 
@@ -420,7 +428,8 @@ export function KeywordRankAuditPanel({ audit, history = null }) {
             }
             proof={
               <>
-                {formatCount(row.impressions)} impressions and {formatCount(row.clicks)} clicks.
+                {formatCount(row.impressions)} {forCount(row.impressions, "impression", "impressions")} and{" "}
+                {formatCount(row.clicks)} {forCount(row.clicks, "click", "clicks")}.
               </>
             }
           />
@@ -437,8 +446,17 @@ export function KeywordRankAuditPanel({ audit, history = null }) {
             }
             proof={
               <>
-                {formatCount(row.impressions)} impressions on a query just off page 1.
-                {row.searchVolume ? <> About {formatCount(row.searchVolume)} Google searches a month.</> : ""}
+                {formatCount(row.impressions)} {forCount(row.impressions, "impression", "impressions")} on a query just
+                off page 1.
+                {row.searchVolume ? (
+                  <>
+                    {" "}
+                    About {formatCount(row.searchVolume)} Google {forCount(row.searchVolume, "search", "searches")} a
+                    month.
+                  </>
+                ) : (
+                  ""
+                )}
               </>
             }
           />
@@ -450,7 +468,7 @@ export function KeywordRankAuditPanel({ audit, history = null }) {
             title={row.query}
             detail={
               <>
-                {formatCount(row.previousClicks)} to {formatCount(row.clicks)} clicks
+                {formatCount(row.previousClicks)} to {formatCount(row.clicks)} {forCount(row.clicks, "click", "clicks")}
               </>
             }
             proof={
@@ -466,7 +484,11 @@ export function KeywordRankAuditPanel({ audit, history = null }) {
             key={`cannibal-${group.normalizedKeyword || group.keyword}`}
             label="Cannibalization"
             title={group.keyword}
-            detail={<>{group.pages.length} landing pages</>}
+            detail={
+              <>
+                {group.pages.length} landing {forCount(group.pages.length, "page", "pages")}
+              </>
+            }
             proof={group.pages.map((page) => page.pageLabel || page.pageUrl).join(", ")}
           />
         ))}
@@ -566,7 +588,9 @@ export function PlatformSeoAuditPanel({ audit }) {
             <div>
               <span>Product schema</span>
               <strong>{page.label || page.url}</strong>
-              <small>{page.wordCount || 0} words</small>
+              <small>
+                {page.wordCount || 0} {forCount(page.wordCount, "word", "words")}
+              </small>
             </div>
             <p>Looks like a product page but has no Product schema.</p>
           </article>
@@ -629,7 +653,8 @@ function MovedPages({ pages }) {
           <li key={row.page} className={row.tone}>
             <span translate="no">{safePath(row.page)}</span>{" "}
             <small>
-              {formatCount(row.clicks)} clicks (was {formatCount(row.previousClicks)})
+              {formatCount(row.clicks)} {forCount(row.clicks, "click", "clicks")} (was {formatCount(row.previousClicks)}
+              )
             </small>
           </li>
         ))}
@@ -677,9 +702,20 @@ function SearchRanges({ ranges, pulse, site }) {
         ) : (
           <>Through {ranges.endDay} (Pacific).</>
         )}
-        {range.current.partial ? <> Only {formatCount(range.current.days)} days of data so far.</> : ""}
+        {range.current.partial ? (
+          <>
+            {" "}
+            Only {formatCount(range.current.days)} {forCount(range.current.days, "day", "days")} of data so far.
+          </>
+        ) : (
+          ""
+        )}
         {previous?.partial ? (
-          <> The period before is only {formatCount(previous.days)} days, so the change compares clicks per day.</>
+          <>
+            {" "}
+            The period before is only {formatCount(previous.days)} {forCount(previous.days, "day", "days")}, so the
+            change compares clicks per day.
+          </>
         ) : (
           ""
         )}
@@ -754,7 +790,8 @@ function SearchPulse({ pulse }) {
               <li key={row.page} className={row.tone}>
                 <span translate="no">{safePath(row.page)}</span>{" "}
                 <small>
-                  {formatCount(row.clicks)} clicks (was {formatCount(row.previousClicks)})
+                  {formatCount(row.clicks)} {forCount(row.clicks, "click", "clicks")} (was{" "}
+                  {formatCount(row.previousClicks)})
                 </small>
               </li>
             ))}
@@ -842,7 +879,7 @@ function GoogleSearchPerformance({ performance, site, bing, onEngine }) {
         </p>
         <h2 id="search-performance-title">The fixes are ordered by the traffic and conversions behind them</h2>
         <p>
-          {`Last ${performance.windowDays} days${performance.range ? ` (${rangeLabel(performance.range)})` : ""}, from ${[gsc, analytics?.name].filter(Boolean).join(" and ")}. Within each severity, a fix on a page that converts comes before a fix on a page nobody visits.`}{" "}
+          {`Last ${performance.windowDays} ${forCount(performance.windowDays, "day", "days")}${performance.range ? ` (${rangeLabel(performance.range)})` : ""}, from ${[gsc, analytics?.name].filter(Boolean).join(" and ")}. Within each severity, a fix on a page that converts comes before a fix on a page nobody visits.`}{" "}
           <a href="/docs/search-console-numbers" target="_blank" rel="noopener">
             Why these can differ from Search Console or GA4
           </a>

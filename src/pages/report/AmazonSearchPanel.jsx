@@ -6,6 +6,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { amazonSearchQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const day = (value) => (value ? DAY.format(new Date(value)) : "");
@@ -161,8 +162,13 @@ export default function AmazonSearchPanel({ reportId }) {
           {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
           {data.summary.checked > 0 && (
             <p>
-              {data.summary.organicTop10} of {data.summary.checked} keywords in the organic top 10.{" "}
-              {data.summary.sponsoredOnly > 0 && <>{data.summary.sponsoredOnly} only through ads. </>}
+              {data.summary.organicTop10} of {data.summary.checked}{" "}
+              {forCount(data.summary.checked, "keyword", "keywords")} in the organic top 10.{" "}
+              {data.summary.sponsoredOnly > 0 && (
+                <>
+                  {data.summary.sponsoredOnly} only through {forCount(data.summary.sponsoredOnly, "ad", "ads")}.{" "}
+                </>
+              )}
               {data.summary.missing > 0 && <>{data.summary.missing} not in the top 100.</>}
             </p>
           )}

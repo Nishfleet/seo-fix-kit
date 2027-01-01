@@ -36,6 +36,7 @@ import {
 import { issuePatternKey } from "../../../shared/fix-patterns.js";
 import "./home-new.css";
 import { Link } from "../../lib/router.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const RANGES = [
   { value: "4", label: "4 weeks" },
@@ -207,7 +208,7 @@ function ExampleMap() {
           label: site.host,
           pages: site.pages,
           losing: site.critical,
-          name: `Example: ${site.host}, ${site.pages} pages, ${site.critical} with critical problems`,
+          name: `Example: ${site.host}, ${site.pages} ${forCount(site.pages, "page", "pages")}, ${site.critical} with critical problems`,
           cells: bandFromCounts(site, per),
           meta: (
             <span className="nl-home-rowmeta nl-home-rowmeta-two">

@@ -2,6 +2,7 @@ import DataAge from "../../components/DataAge.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 export default function AiOverviewsPanel({ tracking }) {
   const summary = tracking.aiOverviews || { shown: 0, checked: 0, cited: 0, rivals: [], topSources: [] };
@@ -17,8 +18,8 @@ export default function AiOverviewsPanel({ tracking }) {
         <p className="beta-eyebrow">Google AI Overviews · {tracking.market}</p>
         <h2 id="ai-overviews-title">Does Google's AI Overview cite {tracking.domain}?</h2>
         <p>
-          Google showed an AI Overview for {summary.shown} of {summary.checked} keywords and cited you in{" "}
-          {summary.cited}.
+          Google showed an AI Overview for {summary.shown} of {summary.checked}{" "}
+          {forCount(summary.checked, "keyword", "keywords")} and cited you in {summary.cited}.
           {summary.rivals.length > 0 && (
             <> Competitors cited: {summary.rivals.map((rival) => `${rival.domain} (${rival.count})`).join(", ")}.</>
           )}
@@ -34,7 +35,8 @@ export default function AiOverviewsPanel({ tracking }) {
       <DataAllowanceMeter />
       {aiMode?.checked > 0 && (
         <p>
-          In Google's AI Mode, {tracking.domain} is cited for {aiMode.cited} of {aiMode.shown} keywords checked
+          In Google's AI Mode, {tracking.domain} is cited for {aiMode.cited} of {aiMode.shown}{" "}
+          {forCount(aiMode.shown, "keyword", "keywords")} checked
           {aiMode.rivals.length > 0 && (
             <>; competitors cited: {aiMode.rivals.map((rival) => `${rival.domain} (${rival.count})`).join(", ")}</>
           )}

@@ -3,6 +3,7 @@ import { formatCount, formatPercent, formatPosition } from "../../lib/format.js"
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { PlanBriefButton } from "./PlanBriefButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 function safePath(url) {
   try {
@@ -17,7 +18,13 @@ function aiLabel(ai) {
   const cited = (ai.answerCitations || 0) + (ai.bingCitations || 0);
   return [
     cited ? `cited in ${formatCount(cited)} AI answer${cited === 1 ? "" : "s"}` : "",
-    ai.googleAiImpressions ? `${formatCount(ai.googleAiImpressions)} Google AI impressions` : ""
+    ai.googleAiImpressions
+      ? forCount(
+          ai.googleAiImpressions,
+          "1 Google AI impression",
+          `${formatCount(ai.googleAiImpressions)} Google AI impressions`
+        )
+      : ""
   ]
     .filter(Boolean)
     .join(", ");
@@ -69,7 +76,11 @@ function opportunityRows(report, index) {
         "",
         leak.position,
         leak.ctr,
-        `Expected CTR ${leak.expectedCtr}, about ${leak.missedClicks} clicks missed`
+        forCount(
+          leak.missedClicks,
+          `Expected CTR ${leak.expectedCtr}, about 1 click missed`,
+          `Expected CTR ${leak.expectedCtr}, about ${leak.missedClicks} clicks missed`
+        )
       )
     ),
     ...(report.strikingDistance || []).map((page) =>
@@ -105,7 +116,7 @@ function opportunityRows(report, index) {
         "",
         "",
         "",
-        `Was ${item.previousImpressions} impressions`
+        forCount(item.previousImpressions, "Was 1 impression", `Was ${item.previousImpressions} impressions`)
       )
     ),
     ...(report.fanOut || []).map((item) =>
@@ -187,7 +198,12 @@ export default function SearchOpportunitiesPanel({ opportunities: report, report
             key={`vanished-${page.url}`}
             label="Vanished"
             title={safePath(page.url)}
-            detail={<>{formatCount(page.previousImpressions)} impressions before, none now</>}
+            detail={
+              <>
+                {formatCount(page.previousImpressions)}{" "}
+                {forCount(page.previousImpressions, "impression", "impressions")} before, none now
+              </>
+            }
             proof="This page stopped showing in Google search in the last 28 days."
           />
         ))}
@@ -213,7 +229,8 @@ export default function SearchOpportunitiesPanel({ opportunities: report, report
             }
             proof={
               <>
-                About {formatCount(leak.missedClicks)} clicks missed from {formatCount(leak.impressions)} impressions.
+                About {formatCount(leak.missedClicks)} {forCount(leak.missedClicks, "click", "clicks")} missed from{" "}
+                {formatCount(leak.impressions)} {forCount(leak.impressions, "impression", "impressions")}.
               </>
             }
             action={plan(leak.query, "ctr-leak")}
@@ -224,7 +241,12 @@ export default function SearchOpportunitiesPanel({ opportunities: report, report
             key={`striking-${page.url}`}
             label="Striking distance"
             title={safePath(page.url)}
-            detail={<>{formatCount(page.impressions)} impressions at positions 5 to 20</>}
+            detail={
+              <>
+                {formatCount(page.impressions)} {forCount(page.impressions, "impression", "impressions")} at positions 5
+                to 20
+              </>
+            }
             proof={page.queries.map((query) => `“${query.query}” #${formatPosition(query.position)}`).join(", ")}
             tone="is-live"
             action={plan(page.queries[0]?.query, "striking-distance")}
@@ -237,7 +259,8 @@ export default function SearchOpportunitiesPanel({ opportunities: report, report
             title={group.query}
             detail={
               <>
-                {group.pages.length} pages at average position {formatPosition(group.position)}
+                {group.pages.length} {forCount(group.pages.length, "page", "pages")} at average position{" "}
+                {formatPosition(group.position)}
               </>
             }
             proof={[
@@ -260,7 +283,8 @@ export default function SearchOpportunitiesPanel({ opportunities: report, report
             title={item.query}
             detail={
               <>
-                {formatCount(item.previousImpressions)} to {formatCount(item.impressions)} impressions
+                {formatCount(item.previousImpressions)} to {formatCount(item.impressions)}{" "}
+                {forCount(item.impressions, "impression", "impressions")}
               </>
             }
             proof={<>Lands on {safePath(item.url)}.</>}
@@ -273,7 +297,11 @@ export default function SearchOpportunitiesPanel({ opportunities: report, report
             key={`fanout-${item.query}`}
             label="Long question"
             title={item.query}
-            detail={<>{formatCount(item.impressions)} impressions</>}
+            detail={
+              <>
+                {formatCount(item.impressions)} {forCount(item.impressions, "impression", "impressions")}
+              </>
+            }
             proof={<>Lands on {safePath(item.url)}.</>}
             tone="is-live"
             action={plan(item.query, "long-question")}
@@ -286,8 +314,8 @@ export default function SearchOpportunitiesPanel({ opportunities: report, report
             title={item.query}
             detail={
               <>
-                {formatCount(item.impressions)} impressions at position {formatPosition(item.position)},{" "}
-                {formatPercent(item.ctr)} clicked
+                {formatCount(item.impressions)} {forCount(item.impressions, "impression", "impressions")} at position{" "}
+                {formatPosition(item.position)}, {formatPercent(item.ctr)} clicked
               </>
             }
             proof={
@@ -311,7 +339,8 @@ export default function SearchOpportunitiesPanel({ opportunities: report, report
             title={item.heading}
             detail={
               <>
-                {formatCount(item.impressions)} impressions, {formatCount(item.clicks)} clicks
+                {formatCount(item.impressions)} {forCount(item.impressions, "impression", "impressions")},{" "}
+                {formatCount(item.clicks)} {forCount(item.clicks, "click", "clicks")}
               </>
             }
             proof={<>Add it as a heading on {safePath(item.url)} with a direct answer underneath.</>}

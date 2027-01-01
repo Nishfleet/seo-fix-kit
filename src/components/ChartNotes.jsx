@@ -6,6 +6,7 @@ import { useChartWidth } from "../lib/use-chart-width.js";
 import { useFieldErrors } from "../lib/use-field-errors.jsx";
 import "./chart-notes.css";
 import { BusyButton } from "./BusyButton.jsx";
+import { forCount } from "../../shared/for-count.js";
 
 const SHOWN = 6;
 const TARGET = 24;
@@ -122,7 +123,13 @@ export function NotesList({ notes, onDelete = null, deleting = "", title = "Note
       </ul>
       {newest.length > SHOWN && (
         <button className="chart-notes-more" onClick={() => setAll(!all)} type="button">
-          {all ? "Show fewer" : <>Show all {newest.length} notes</>}
+          {all ? (
+            "Show fewer"
+          ) : (
+            <>
+              Show all {newest.length} {forCount(newest.length, "note", "notes")}
+            </>
+          )}
         </button>
       )}
     </div>

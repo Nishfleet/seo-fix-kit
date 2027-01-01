@@ -10,6 +10,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { clearAiSearchPerformance, fetchAiSearchPerformance, importAiSearchPerformance } from "../../lib/requests.js";
 import { busyControl } from "../../lib/busy-control.js";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const SOURCES = [
   {
@@ -53,7 +54,7 @@ function SourceBlock({ host, source, history }) {
       <h3>{source.label}</h3>
       {history?.api ? (
         <p className="app-card-subtle">
-          {`Pulled from your connected Search Console every day: ${formatCount(history.api.days)} days, ${history.api.first} to ${history.api.last}. Imports only fill days the daily pull has not reached.`}
+          {`Pulled from your connected Search Console every day: ${formatCount(history.api.days)} ${forCount(history.api.days, "day", "days")}, ${history.api.first} to ${history.api.last}. Imports only fill days the daily pull has not reached.`}
         </p>
       ) : (
         <p className="app-card-subtle">{source.how}</p>
@@ -86,10 +87,12 @@ function SourceBlock({ host, source, history }) {
       {upload.error && <StatusMessage tone="error">{upload.error.message}</StatusMessage>}
       {clear.error && <StatusMessage tone="error">{clear.error.message}</StatusMessage>}
       {clear.isSuccess && (
-        <StatusMessage tone="success">{`Cleared ${formatCount(clear.data.cleared.days)} days. Import the right export to start again.`}</StatusMessage>
+        <StatusMessage tone="success">{`Cleared ${formatCount(clear.data.cleared.days)} ${forCount(clear.data.cleared.days, "day", "days")}. Import the right export to start again.`}</StatusMessage>
       )}
       {upload.isSuccess && (
-        <StatusMessage tone="success">{`Saved ${formatCount(upload.data.saved.days)} days.`}</StatusMessage>
+        <StatusMessage tone="success">
+          {forCount(upload.data.saved.days, "Saved 1 day.", `Saved ${formatCount(upload.data.saved.days)} days.`)}
+        </StatusMessage>
       )}
       {notes && <ImportNotes analysis={notes} />}
       {history?.days > 0 && (
@@ -115,9 +118,12 @@ function SourceBlock({ host, source, history }) {
                 />
               </div>
               <p className="app-card-subtle">
-                {`Compared with all Search Console traffic on the same ${formatCount(history.share.days)} days. `}
+                {`Compared with all Search Console traffic on the same ${formatCount(history.share.days)} ${forCount(history.share.days, "day", "days")}. `}
                 {history.share.partDaysLeftOut > 0 && (
-                  <>Leaves out {formatCount(history.share.partDaysLeftOut)} part-days from 24-hour exports. </>
+                  <>
+                    Leaves out {formatCount(history.share.partDaysLeftOut)}{" "}
+                    {forCount(history.share.partDaysLeftOut, "part-day", "part-days")} from 24-hour exports.{" "}
+                  </>
                 )}
                 {history.share.monthly
                   .slice(-6)
@@ -198,7 +204,8 @@ function ImportNotes({ analysis }) {
       ))}
       {analysis.kept > 0 && !analysis.partialDays && (
         <p className="app-card-subtle">
-          {formatCount(analysis.kept)} days already had exact numbers, so they were kept.
+          {formatCount(analysis.kept)} {forCount(analysis.kept, "day", "days")} already had exact numbers, so{" "}
+          {forCount(analysis.kept, "it was", "they were")} kept.
         </p>
       )}
     </>

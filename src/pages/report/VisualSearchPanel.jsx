@@ -1,6 +1,7 @@
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { Link } from "../../lib/router.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 function changeText(change) {
   if (change === null || change === undefined) return "";
@@ -26,7 +27,7 @@ export default function VisualSearchPanel({ audit }) {
   const lead =
     audit.reason === "store"
       ? "Shoppers point their camera at a product, or circle it on screen, and Google shows where to buy it."
-      : `Your pages carry about ${audit.imagesPerPage} images each. People who search with a photo or circle an image on screen can land on them.`;
+      : `Your pages carry about ${audit.imagesPerPage} ${forCount(audit.imagesPerPage, "image", "images")} each. People who search with a photo or circle an image on screen can land on them.`;
   return (
     <section className="keyword-rank-panel" aria-labelledby="visual-search-title">
       <div className="section-heading">
@@ -38,11 +39,16 @@ export default function VisualSearchPanel({ audit }) {
         audit.clicks || audit.impressions ? (
           <div className="keyword-rank-grid">
             <KeywordRankRow
-              label={<>{formatCount(audit.clicks)} clicks</>}
+              label={
+                <>
+                  {formatCount(audit.clicks)} {forCount(audit.clicks, "click", "clicks")}
+                </>
+              }
               title="From Lens and Circle to Search"
               detail={
                 <>
-                  {formatCount(audit.impressions)} impressions{changeText(audit.change)}
+                  {formatCount(audit.impressions)} {forCount(audit.impressions, "impression", "impressions")}
+                  {changeText(audit.change)}
                 </>
               }
               proof={(audit.pages || [])
@@ -55,12 +61,23 @@ export default function VisualSearchPanel({ audit }) {
             {(audit.pages || []).slice(0, 5).map((page) => (
               <KeywordRankRow
                 key={page.path}
-                label={<>{formatCount(page.clicks)} clicks</>}
+                label={
+                  <>
+                    {formatCount(page.clicks)} {forCount(page.clicks, "click", "clicks")}
+                  </>
+                }
                 title={page.path}
-                detail={<>{formatCount(page.impressions)} impressions</>}
+                detail={
+                  <>
+                    {formatCount(page.impressions)} {forCount(page.impressions, "impression", "impressions")}
+                  </>
+                }
                 proof={
                   page.previousClicks ? (
-                    <>{formatCount(page.previousClicks)} clicks the 28 days before</>
+                    <>
+                      {formatCount(page.previousClicks)} {forCount(page.previousClicks, "click", "clicks")} the 28 days
+                      before
+                    </>
                   ) : (
                     "New in visual search"
                   )

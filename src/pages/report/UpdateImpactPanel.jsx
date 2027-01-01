@@ -1,3 +1,4 @@
+import { forCount } from "../../../shared/for-count.js";
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 const formatDate = (day) => (day ? DAY.format(new Date(`${day}T00:00:00Z`)) : "");
 
@@ -6,7 +7,9 @@ const KIND = { core: "Core update", spam: "Spam update", helpful: "Helpful conte
 function change(metric) {
   if (metric.change === null || metric.change === undefined) return "";
   const sign = metric.change > 0 ? "+" : "";
-  return metric.changeUnit === "points" ? `${sign}${metric.change} pts` : `${sign}${metric.change}%`;
+  return metric.changeUnit === "points"
+    ? forCount(Math.abs(metric.change), `${sign}1 pt`, `${sign}${metric.change} pts`)
+    : `${sign}${metric.change}%`;
 }
 
 function status(card) {

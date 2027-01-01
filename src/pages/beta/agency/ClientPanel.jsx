@@ -19,6 +19,7 @@ import { AccessChecklist, IntakeLink, IntakeAnswers } from "./Intake.jsx";
 import { Link } from "../../../lib/router.jsx";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 import { busyControl } from "../../../lib/busy-control.js";
+import { forCount } from "../../../../shared/for-count.js";
 
 export function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevious = null, position = "" }) {
   const name = client.name || client.host;
@@ -127,7 +128,7 @@ function ClientDetails({ client, look, workspace }) {
             {client.awaitingApproval &&
               `The report from ${formatDay(client.awaitingApproval.since || client.lastAuditAt)} waits for your approval before it emails out. `}
             {typeof implementation?.rate === "number" &&
-              `${implementation.shipped} of ${implementation.recommended} recommended fixes shipped since ${formatDay(implementation.from)}.`}
+              `${implementation.shipped} of ${implementation.recommended} recommended ${forCount(implementation.recommended, "fix", "fixes")} shipped since ${formatDay(implementation.from)}.`}
           </p>
         )
       )}

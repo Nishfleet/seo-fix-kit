@@ -12,6 +12,7 @@ import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 import { focusRevealed } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const CompetitorAdsPanel = lazy(() => import("./CompetitorAdsPanel.jsx"));
 
@@ -32,8 +33,9 @@ function OpenaiAccountSection({ account, reportId }) {
     <>
       <h3>ChatGPT ads (OpenAI Ads){account.account?.name ? <>: {account.account.name}</> : ""}</h3>
       <p>
-        Last {account.days} days: {money(totals.spend)} spent, {formatCount(totals.impressions)} impressions,{" "}
-        {formatCount(totals.clicks)} clicks ({totals.ctr}% CTR)
+        Last {account.days} {forCount(account.days, "day", "days")}: {money(totals.spend)} spent,{" "}
+        {formatCount(totals.impressions)} {forCount(totals.impressions, "impression", "impressions")},{" "}
+        {formatCount(totals.clicks)} {forCount(totals.clicks, "click", "clicks")} ({totals.ctr}% CTR)
         {totals.clicks ? <>, {money(totals.cpc)} a click</> : ""}. Compare it with how often ChatGPT names you for free
         on <Link to="/beta/ai-visibility">AI visibility</Link>.
       </p>
@@ -78,7 +80,8 @@ function AdsAccountSection({ account, reportId, platform = "google" }) {
         {account.account?.name ? <>: {account.account.name}</> : ""}
       </h3>
       <p>
-        Last 30 days: {money(account.totals.cost)} spent, {formatCount(account.totals.conversions)} conversions
+        Last 30 days: {money(account.totals.cost)} spent, {formatCount(account.totals.conversions)}{" "}
+        {forCount(account.totals.conversions, "conversion", "conversions")}
         {account.totals.cpa ? <>, {money(account.totals.cpa)} each</> : ""}. {money(account.wasted.cost)} went to
         searches that never converted.
       </p>
@@ -419,7 +422,11 @@ export default function PaidAdsPanel({ ads, reportId }) {
                 key={row.query}
                 label={<>Position {row.position}</>}
                 title={row.query}
-                detail={<>{formatCount(row.clicks)} organic clicks in 28 days</>}
+                detail={
+                  <>
+                    {formatCount(row.clicks)} organic {forCount(row.clicks, "click", "clicks")} in 28 days
+                  </>
+                }
                 proof=""
                 tone="is-live"
               />
@@ -454,10 +461,13 @@ export default function PaidAdsPanel({ ads, reportId }) {
                 title={gap.keyword}
                 detail={
                   gap.monthly ? (
-                    <>~{formatCount(gap.monthly)} Google searches a month</>
+                    <>
+                      ~{formatCount(gap.monthly)} Google {forCount(gap.monthly, "search", "searches")} a month
+                    </>
                   ) : (
                     <>
-                      Position {gap.position}, {formatCount(gap.impressions)} impressions
+                      Position {gap.position}, {formatCount(gap.impressions)}{" "}
+                      {forCount(gap.impressions, "impression", "impressions")}
                     </>
                   )
                 }
@@ -473,8 +483,8 @@ export default function PaidAdsPanel({ ads, reportId }) {
         <>
           <h3>Negative keywords to add</h3>
           <p>
-            {ads.negatives.keywords.length} searches that rarely buy. Paste into a shared negative keyword list in
-            Google Ads or Microsoft Advertising.
+            {ads.negatives.keywords.length} {forCount(ads.negatives.keywords.length, "search", "searches")} that rarely
+            buy. Paste into a shared negative keyword list in Google Ads or Microsoft Advertising.
           </p>
           <pre className="paid-ads-copy">{ads.negatives.text}</pre>
           <CopyButton label="Copy negatives" value={ads.negatives.text} />

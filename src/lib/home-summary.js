@@ -1,3 +1,4 @@
+import { forCount } from "../../shared/for-count.js";
 const DAY = 86400000;
 
 /** @description How many checks a site needs before Home, Sites and a site's page draw its score line. */
@@ -126,7 +127,8 @@ export function scoreSeries(sites, { weeks, now = Date.now() }) {
 export function periodPhrase(series, weeks, formatDay) {
   if (series.length < 2) return "";
   const span = series[series.length - 1].at - series[0].at;
-  if (span >= weeks * 7 * DAY - DAY) return weeks === 52 ? "over the year" : `over ${weeks} weeks`;
+  if (span >= weeks * 7 * DAY - DAY)
+    return weeks === 52 ? "over the year" : forCount(weeks, "over 1 week", `over ${weeks} weeks`);
   return `since ${formatDay(series[0].at)}`;
 }
 

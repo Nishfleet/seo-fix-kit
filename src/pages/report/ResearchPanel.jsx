@@ -23,6 +23,7 @@ import { APP_MODES, ENGINE_LABELS } from "../../../shared/engine-keywords.js";
 import { trafficEstimateLines } from "../../../shared/traffic-estimate.js";
 import { researchQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
 const count = (value) => (value === null || value === undefined ? "—" : formatCount(value));
@@ -176,8 +177,12 @@ function KeywordTable({
       </div>
       <p className="field-note keyword-filter-count">
         {shown.length === rows.length
-          ? `${formatCount(rows.length)} keywords`
-          : `${formatCount(shown.length)} of ${formatCount(rows.length)} keywords match`}
+          ? forCount(rows.length, "1 keyword", `${formatCount(rows.length)} keywords`)
+          : forCount(
+              rows.length,
+              `${formatCount(shown.length)} of 1 keyword matches`,
+              `${formatCount(shown.length)} of ${formatCount(rows.length)} keywords match`
+            )}
         {shown.length > 0 && (
           <>
             {" · "}
@@ -635,8 +640,8 @@ function ContentTable({ rows }) {
   return (
     <>
       <p className="field-note">
-        {formatCount(outreach)} of {formatCount(rows.length)} pages are on sites that don’t link to you yet. Strongest
-        sites first.
+        {formatCount(outreach)} of {formatCount(rows.length)} {forCount(rows.length, "page", "pages")} are on sites that
+        don’t link to you yet. Strongest sites first.
       </p>
       <div className="search-performance-scroll">
         <table className="search-performance-table">
@@ -1062,7 +1067,10 @@ export default function ResearchPanel({ reportId }) {
         <div aria-live="polite">
           <h3>Keywords {gapResult.competitors.map((rival) => rival.domain).join(", ")} rank for where you’re behind</h3>
           {gapResult.brandedRemoved > 0 && (
-            <p className="field-note">{formatCount(gapResult.brandedRemoved)} brand searches left out.</p>
+            <p className="field-note">
+              {formatCount(gapResult.brandedRemoved)} brand {forCount(gapResult.brandedRemoved, "search", "searches")}{" "}
+              left out.
+            </p>
           )}
           <KeywordTable reportId={reportId} gap rivals rows={gapResult.keywords} tracking={tracking} />
         </div>

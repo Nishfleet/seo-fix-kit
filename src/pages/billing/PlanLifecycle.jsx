@@ -8,6 +8,7 @@ import "./plan-lifecycle.css";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 import { focusRevealed } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const formatDate = (value) =>
   !value
@@ -207,7 +208,7 @@ function CancelPanel({ data, onClose, onDone }) {
         ) : (
           <>You keep everything{until}, and you won’t be charged again.</>
         )}{" "}
-        After that, reports you made on the plan stay readable for {graceDays} days.
+        After that, reports you made on the plan stay readable for {graceDays} {forCount(graceDays, "day", "days")}.
       </p>
       <fieldset>
         <legend>What’s the main reason? (optional)</legend>

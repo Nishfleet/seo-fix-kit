@@ -5,6 +5,7 @@ import { storageRemove, storageSet } from "../storage.js";
 import { fixPackCheckoutBody } from "../fix-pack-checkout.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY } from "./constants.js";
 import { currentUiLanguage } from "./ui-language.js";
+import { forCount } from "../../shared/for-count.js";
 
 export { fetchPaywallVariants, fetchPublicPlans, postAccessRequest } from "./public-requests.js";
 
@@ -293,18 +294,29 @@ export function auditProgressMessage(job = {}) {
   if (job.status === "queued") {
     if (Number(job.busyRetries) > 0) return busyRetryMessage(job, done, total);
     return done > 0 && total > 0
-      ? `Checked ${Math.min(done, total)} of up to ${total} pages. Continuing where it left off…`
+      ? forCount(
+          total,
+          `Checked ${Math.min(done, total)} of up to 1 page. Continuing where it left off…`,
+          `Checked ${Math.min(done, total)} of up to ${total} pages. Continuing where it left off…`
+        )
       : "Audit queued. Waiting to start…";
   }
   if (done > 0 && total > 0) {
-    return `Checked ${Math.min(done, total)} of up to ${total} pages in a real browser${foundSoFar(job)}…`;
+    return `Checked ${Math.min(done, total)} of up to ${total} ${forCount(total, "page", "pages")} in a real browser${foundSoFar(job)}…`;
   }
   return "Loading your pages in a browser and following links on your site…";
 }
 
 export function busyRetryMessage(job = {}, done = Number(job.pagesDone || 0), total = Number(job.maxPages || 0)) {
   const attempt = Number(job.busyRetries || 0);
-  const kept = done > 0 && total > 0 ? ` ${Math.min(done, total)} of up to ${total} pages are already checked.` : "";
+  const kept =
+    done > 0 && total > 0
+      ? forCount(
+          total,
+          ` ${Math.min(done, total)} of up to 1 page is already checked.`,
+          ` ${Math.min(done, total)} of up to ${total} pages are already checked.`
+        )
+      : "";
   return `Our audit browsers are busy. Retrying every minute (attempt ${attempt}). After 10 minutes we check the raw HTML instead.${kept}`;
 }
 
