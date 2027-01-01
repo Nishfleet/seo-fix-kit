@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { mergeRepairQueueWithCollaboration } from "../../lib/repair-board.js";
 import { queryKeys } from "../../lib/queries.js";
 import { loadCmsFixes, loadReportCollaboration, loadRepairQueue, loadTeam } from "../../lib/requests.js";
@@ -31,6 +31,65 @@ export function useRepairBoard(reportId) {
     queryFn: () => fetchRepairBoard(reportId),
     enabled: Boolean(reportId)
   });
+}
+
+const NO_EDITS = /** @type {Record<string, Record<string, any>>} */ ({});
+
+/** @param {any[]} issues the saved rows @param {Record<string, Record<string, any>>} edits
+ * @returns {any[]} the rows with their unsaved edits drawn over them */
+export function withEdits(issues, edits) {
+  return issues.map((issue) => {
+    const edit = edits[issue.issueId];
+    if (!edit) return issue;
+    const rerun = edit.status && !["fixed", "regressed"].includes(edit.status) ? { rerunStatus: "not_run" } : {};
+    return { ...issue, ...rerun, ...edit };
+  });
+}
+
+/** @param {string} reportId
+ * @description The Repair board's unsaved row edits, cached apart from the saved rows so that no reload of the board
+ *   replaces them */
+export function useRepairBoardEdits(reportId) {
+  const queryClient = useQueryClient();
+  const queryKey = ["report", reportId, "repair-board-edits"];
+  const { data: edits } = useQuery({ queryKey, queryFn: skipToken, initialData: NO_EDITS, gcTime: Infinity });
+
+  /** @param {(issueId: string, field: string, value: unknown) => boolean} done */
+  const drop = (done) =>
+    queryClient.setQueryData(queryKey, (/** @type {typeof NO_EDITS} */ current = NO_EDITS) =>
+      Object.fromEntries(
+        Object.entries(current).map(([issueId, edit]) => [
+          issueId,
+          Object.fromEntries(Object.entries(edit).filter(([field, value]) => !done(issueId, field, value)))
+        ])
+      )
+    );
+
+  return {
+    edits,
+    /** @param {string} issueId @param {Record<string, unknown>} patch */
+    edit: (issueId, patch) =>
+      queryClient.setQueryData(queryKey, (/** @type {typeof NO_EDITS} */ current = NO_EDITS) => ({
+        ...current,
+        [issueId]: { ...current[issueId], ...patch }
+      })),
+    /** @param {any} sent the row as its Save sent it; anything changed since stays unsaved */
+    saved: (sent) => drop((issueId, field, value) => issueId === sent.issueId && value === sent[field]),
+    /** @param {() => Promise<unknown>} work a bulk or draft change, which wins over an unsaved edit of any field it
+     *   changes */
+    async overwriting(work) {
+      const rows = () =>
+        new Map(
+          /** @type {{ issues?: any[] } | undefined} */ (
+            queryClient.getQueryData(queryKeys.repairBoard(reportId))
+          )?.issues?.map((issue) => [issue.issueId, issue])
+        );
+      const before = rows();
+      await work();
+      const after = rows();
+      drop((issueId, field) => before.get(issueId)?.[field] !== after.get(issueId)?.[field]);
+    }
+  };
 }
 
 /** @param {import("@tanstack/react-query").QueryClient} queryClient
