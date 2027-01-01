@@ -21,7 +21,7 @@ test("focus follows the site AI visibility shows, and an added site is shown and
   await expect(page.getByText(/against 1 competitor\./)).toBeVisible();
 
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: "Track another site" }).click();
+  await page.getByRole("menuitem", { name: "Track another site" }).click();
   const add = page.getByRole("dialog", { name: "Track another site" });
   await add.getByLabel("Your site").fill("second-shown.example");
   await add.getByRole("button", { name: "Start tracking" }).press("Enter");
@@ -37,14 +37,15 @@ test("focus follows the site AI visibility shows, and an added site is shown and
   await page.goForward();
   await expect(second, "Forward focuses the site it shows").toBeFocused();
 
-  page.on("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: "Stop tracking this site" }).press("Enter");
+  await page.getByRole("menuitem", { name: "Stop tracking this site" }).press("Enter");
+  await page.getByRole("menuitem", { name: /^Stop tracking .+ and delete its history$/ }).press("Enter");
   await expect(sites).toBeHidden();
   await expect(heading, "removing a site focuses the view left").toBeFocused();
 
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: "Stop tracking this site" }).press("Enter");
+  await page.getByRole("menuitem", { name: "Stop tracking this site" }).press("Enter");
+  await page.getByRole("menuitem", { name: /^Stop tracking .+ and delete its history$/ }).press("Enter");
   await expect(page.getByLabel("Your site")).toBeVisible();
   await expect(heading, "removing the last site focuses the first-use page").toBeFocused();
 });

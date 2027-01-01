@@ -301,7 +301,7 @@
    desktop. */
 @media (max-width: 860px), (pointer: coarse) {
   :root[data-look="new"]
-    :is(.table-export-button, .page-table-columns label, .rnl-pill-option, .aiv-menu button, .command-nl-option) {
+    :is(.table-export-button, .page-table-columns label, .rnl-pill-option, .menu-button-item, .command-nl-option) {
     min-height: 40px !important;
   }
 }

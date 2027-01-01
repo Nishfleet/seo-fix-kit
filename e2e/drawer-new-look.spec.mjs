@@ -98,7 +98,7 @@ test("in the new look the problem drawer, the client panel and an AI drawer shar
     await expect(questions).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 45000 });
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: /^Insights/ }).click();
+  await page.getByRole("menuitem", { name: "Insights" }).click();
   const ai = page.getByRole("dialog", { name: "Insights" });
   await expect(ai).toBeVisible();
   const aiShape = await shape(ai);

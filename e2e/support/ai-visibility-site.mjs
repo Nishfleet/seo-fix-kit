@@ -46,7 +46,7 @@ export async function trackedSite(
  */
 export async function openView(page, name) {
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: /^Insights/ }).click();
+  await page.getByRole("menuitem", { name: "Insights" }).click();
   await page
     .getByRole("dialog", { name: "Insights" })
     .getByRole("button", { name: new RegExp(`^${name}`) })
