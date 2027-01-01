@@ -7788,6 +7788,8 @@
 
   :root[data-look="new"] body[data-site-header] main .csv-table tbody td {
     border: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
     padding: 2px 16px;
   }
 
@@ -8953,6 +8955,11 @@
   margin-top: 10px;
 }
 
+/* An error sits right under its own field, well clear of the next label. */
+:root[data-look="new"] body[data-site-header] main .stacked-form > .field-error {
+  margin: -6px 0 0;
+}
+
 /* HTML named in glossary text is set as code and may break anywhere on a narrow screen. */
 :root[data-look="new"] body[data-site-header] main .glossary-code {
   background: var(--surface-sunken);
@@ -8962,6 +8969,11 @@
   font-size: 0.875em;
   overflow-wrap: anywhere;
   padding: 0.1em 0.35em;
+}
+
+/* A query string stays on one line: a browser would otherwise break it straight after its question mark. */
+:root[data-look="new"] body[data-site-header] main .glossary-query {
+  white-space: nowrap;
 }
 
 /* Narrow phones: a CSV preview sorted into groups names each group once, as a heading over its rows, and says a value
