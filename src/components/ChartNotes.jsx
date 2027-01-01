@@ -7,6 +7,7 @@ import { useFieldErrors } from "../lib/use-field-errors.jsx";
 import "./chart-notes.css";
 import { BusyButton } from "./BusyButton.jsx";
 import { forCount } from "../../shared/for-count.js";
+import { settleText } from "../lib/settle-field.js";
 
 const SHOWN = 6;
 const TARGET = 24;
@@ -179,7 +180,7 @@ export function AddNoteForm({ onAdd, busy, error }) {
       className="chart-notes-form"
       onSubmit={checks.guard((event) => {
         event.preventDefault();
-        onAdd({ day, text }).then((ok) => ok && setText(""));
+        onAdd({ day, text }).then((ok) => ok && settleText(setText, text));
       })}
     >
       <label>

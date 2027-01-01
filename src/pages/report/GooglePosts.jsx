@@ -6,6 +6,7 @@ import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { settleForm } from "../../lib/settle-field.js";
 
 const ACTIONS = [
   ["", "No button"],
@@ -95,7 +96,7 @@ export default function GooglePosts({ reportId }) {
         note:
           payload.post.status === "scheduled" ? `Scheduled for ${when(payload.post.publishAt)}.` : "Posted on Google."
       }));
-      setForm(EMPTY);
+      settleForm(setForm, form, EMPTY);
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }));
     }

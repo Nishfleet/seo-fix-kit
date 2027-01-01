@@ -58,6 +58,7 @@ import {
 } from "../../lib/ai-visibility-counts.js";
 import "./ai-visibility-page.css";
 import Sentence from "../../components/Sentence.jsx";
+import { HostName } from "../../components/look/HostName.jsx";
 import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
 import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
@@ -69,6 +70,7 @@ import { BETA_EMAIL_KEY } from "../../lib/constants.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { heldAt, rememberedHeights, useRememberedHeight } from "../../lib/remembered-height.js";
 import { forCount } from "../../../shared/for-count.js";
+import { settleField } from "../../lib/settle-field.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -584,10 +586,11 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
   const [focus, setFocus] = useState("");
   const add = useMutation({
     mutationFn: addAiVisibilitySite,
-    onSuccess: async (result) => {
-      setUrl("");
-      setCompetitors("");
-      setFocus("");
+    onMutate: () => ({ url, competitors, focus }),
+    onSuccess: async (result, _variables, sent) => {
+      settleField(setUrl, sent.url, "");
+      settleField(setCompetitors, sent.competitors, "");
+      settleField(setFocus, sent.focus, "");
       await queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
       const { host, queued } = /** @type {{ site: { host: string, queued?: boolean } }} */ (result).site;
       toast(queued ? `${host} added. The first check is queued.` : `${host} added.`, { topic: SITE_TOPIC });
@@ -664,17 +667,27 @@ function trackingText(questions, rivals) {
     : `Tracking ${questions} ${forCount(questions, "question", "questions")} against ${rivals} competitors.`;
 }
 
-/** @param {any} site @param {boolean} ready @returns {{ title: string, text: string }} why a site has no results yet */
+/** @param {any} site @param {boolean} ready @returns {{ title: import("react").ReactNode, text: string }} why a site has no results yet */
 function waitingWords(site, ready) {
-  const { host } = site;
+  const name = [<HostName host={site.host} key="host" />];
   const tracking = trackingText(sitePrompts(site).prompts.length, site.competitors.length);
   const later = "Who gets named shows here after the first check.";
   if (site.running || site.dailyRunning)
-    return { title: `Checking ${host} now`, text: "Who gets named shows here when the check finishes." };
-  if (!ready) return { title: `Waiting for the first check of ${host}`, text: `${tracking} ${CHECKS_WAITING}` };
+    return {
+      title: <Sentence text="Checking {0} now" values={name} />,
+      text: "Who gets named shows here when the check finishes."
+    };
+  if (!ready)
+    return {
+      title: <Sentence text="Waiting for the first check of {0}" values={name} />,
+      text: `${tracking} ${CHECKS_WAITING}`
+    };
   if (site.status === "paused")
-    return { title: `Weekly checks are paused for ${host}`, text: `${tracking} Resume them to run the first check.` };
-  return { title: `Waiting for the first check of ${host}`, text: `${tracking} ${later}` };
+    return {
+      title: <Sentence text="Weekly checks are paused for {0}" values={name} />,
+      text: `${tracking} Resume them to run the first check.`
+    };
+  return { title: <Sentence text="Waiting for the first check of {0}" values={name} />, text: `${tracking} ${later}` };
 }
 
 /** @description A site with no results yet, in the new look: what it is waiting for, then the questions and engines the

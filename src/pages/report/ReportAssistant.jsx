@@ -5,6 +5,7 @@ import { tidySpokenQuestion } from "../../lib/spoken-question.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { focusIfLost } from "../../lib/focus-revealed.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { settleText } from "../../lib/settle-field.js";
 
 const STARTERS = ["What should I fix first?", "Why is my score not higher?", "Which pages need the most work?"];
 const MAX_QUESTION = 500;
@@ -75,7 +76,7 @@ export default function ReportAssistant({ reportId }) {
       }),
     onSuccess: (data, text) => {
       setTurns((old) => [...old, { question: text, answer: data.answer, findings: data.findings || [] }]);
-      setQuestion("");
+      settleText(setQuestion, text);
     },
     onError: (caught) => setError(caught.message)
   });

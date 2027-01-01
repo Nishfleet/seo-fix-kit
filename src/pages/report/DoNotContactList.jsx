@@ -5,6 +5,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { settleText } from "../../lib/settle-field.js";
 
 const REASON_TONES = { opted_out: "bad", refused: "warn", manual: "neutral", imported: "neutral" };
 const SHOWN = 50;
@@ -51,7 +52,7 @@ export function DoNotContactList({ site, refreshKey = 0, onChange }) {
     setState({ busy: true, message: "", tone: "" });
     try {
       const result = await addDoNotContact({ entries: text, site });
-      setText("");
+      settleText(setText, text);
       setState({ busy: false, message: addedText(result), tone: "success" });
       await load();
       onChange?.();

@@ -4659,3 +4659,8 @@
 :root[data-look="new"] {
   --date-room: 92px;
 }
+
+/* A hostname breaks at its dots; a short hyphenated label moves down whole. */
+:root[data-look="new"] .nl-host-part {
+  white-space: nowrap;
+}

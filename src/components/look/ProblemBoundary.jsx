@@ -1,4 +1,5 @@
 import { Component, Suspense } from "react";
+import { SkeletonRows } from "../AppStates.jsx";
 import { lazyRetry } from "../../lib/lazy-retry.js";
 
 const ProblemPage = lazyRetry(() =>
@@ -36,7 +37,7 @@ export class ProblemBoundary extends Component {
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<SkeletonRows rows={3} label="Loading" />}>
         <ProblemPage kind="error" onRetry={() => this.setState({ failed: false })} />
       </Suspense>
     );

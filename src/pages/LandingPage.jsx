@@ -11,6 +11,7 @@ import { fetchPublicPlans, postAccessRequest } from "../lib/public-requests.js";
 import { Link } from "../lib/router.jsx";
 import "./landing.css";
 import { FIX_PACK_RERUN_SENTENCE } from "../../shared/offers.js";
+import { settleField } from "../lib/settle-field.js";
 
 const PLATFORMS = ["Shopify", "WordPress", "Webflow", "Squarespace", "Wix", "Framer", "Next.js", "Ghost", "HubSpot"];
 
@@ -547,8 +548,8 @@ export function AccessForm({ Sent = null, errorByField = false, focusOnArrival =
       setStatus("success");
       setMessage(sent);
       setCodeEmail(address.trim());
-      setEmail("");
-      setCompany("");
+      settleField(setEmail, address, "");
+      settleField(setCompany, company, "");
       return sent;
     } catch (error) {
       const failed = error.message || "We couldn’t send the link. Check the address and try again.";

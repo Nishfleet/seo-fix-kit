@@ -1,6 +1,7 @@
 import { useRef } from "react";
+import { flushSync } from "react-dom";
 import { SearchShape, TabStrip } from "../../../components/AuditStates.jsx";
-import { Badge } from "../../../components/AppStates.jsx";
+import { Badge, EmptyState } from "../../../components/AppStates.jsx";
 import { ClickRow } from "../../../components/look/ClickRow.jsx";
 import EmptyArt from "../../../components/look/EmptyArt.jsx";
 import { Icon } from "../../../components/Icon.jsx";
@@ -35,6 +36,7 @@ export function ClientsTab({
   onSort
 }) {
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const archiveToggle = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const list = (props) =>
     look ? (
       <ClientTable {...props} openHost={openHost} />
@@ -68,6 +70,11 @@ export function ClientsTab({
     );
   }
   const first = look ? firstOnPage(page, active.length) : 0;
+  const toggleArchived = () => {
+    flushSync(() => setShowArchived(!showArchived));
+    archiveToggle.current?.focus();
+  };
+  const nothingActive = Boolean(look) && !activeTotal && !query.trim() && !showArchived;
   return (
     <>
       {look && activeTotal > 0 && (
@@ -103,6 +110,18 @@ export function ClientsTab({
           onSort,
           sort
         })
+      ) : nothingActive ? (
+        <EmptyState
+          action={
+            <button className="app-button" onClick={toggleArchived} type="button">
+              See archived clients
+            </button>
+          }
+          art="client"
+          size="page"
+          text={"Open one to restore it, and it comes back to this list."}
+          title="Every client is archived"
+        />
       ) : (
         !activeTotal && <p className="agency-note">Every client is archived.</p>
       )}
@@ -115,10 +134,10 @@ export function ClientsTab({
           total={active.length}
         />
       )}
-      {archived.length > 0 && (
+      {archived.length > 0 && !nothingActive && (
         <div className="agency-list-foot">
           <span>{active.length > 1 ? "Reports waiting and falling scores come first." : ""}</span>
-          <button className="text-button" onClick={() => setShowArchived(!showArchived)} type="button">
+          <button className="text-button" onClick={toggleArchived} ref={archiveToggle} type="button">
             {showArchived ? "Hide archived" : `${archived.length} archived. See them`}
           </button>
         </div>
