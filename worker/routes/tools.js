@@ -31,6 +31,7 @@ const TOOLS_STYLE = `
       .tool-panel-head h2 { font-size: 16px; margin: 0; }
       .tool-panel-head .actions { display: flex; gap: 8px; }
       .tool-output-panel { max-height: calc(100vh - var(--header-height) - 32px); overflow-y: auto; position: sticky; top: calc(var(--header-height) + 16px); }
+      .tool-output-panel[data-more~="bottom"]::after { background: linear-gradient(rgb(15 23 42 / 0), rgb(15 23 42 / 0.14)); bottom: -24px; content: ""; display: block; height: 28px; margin: -28px -24px 0; pointer-events: none; position: sticky; z-index: 1; }
       .tool-form { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .tool-field { display: grid; gap: 6px; min-width: 0; }
       .tool-field[hidden] { display: none; }

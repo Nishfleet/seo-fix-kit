@@ -45,7 +45,11 @@
     };
     input.addEventListener("input", () => {
       if (chips) pick("");
-      const query = folded(input.value.trim()).replace(/^["']([\s\S]*)["']$/, "$1").trim();
+      let query = folded(input.value.trim());
+      for (let last; last !== query; ) {
+        last = query;
+        query = query.replace(/^(?:\(([\s\S]*)\)|\[([\s\S]*)\]|["'`]([\s\S]*)["'`])$/, "$1$2$3").trim();
+      }
       let shown = 0;
       for (const item of items) {
         const hit = !query || folded(`${item.textContent} ${item.dataset.filterItem}`).includes(query);

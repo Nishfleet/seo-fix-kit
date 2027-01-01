@@ -261,6 +261,10 @@ function readColours(node) {
   return colours;
 }
 
+function showText(node, value) {
+  if (node && node.textContent !== value) node.textContent = value;
+}
+
 function drawSection(canvas, squares, colours, fixedCount) {
   const width = canvas.clientWidth;
   if (!width) return;
@@ -289,6 +293,7 @@ export function CrawlDemo() {
   const countRefs = useRef({});
   const colours = useRef(null);
   const progress = useRef(1);
+  const drawn = useRef([]);
   const [stage, setStage] = useState("done");
   const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(false);
@@ -299,14 +304,14 @@ export function CrawlDemo() {
     if (!colours.current) return;
     SQUARES.forEach((squares, index) => {
       const canvas = canvases.current[index];
-      if (!canvas) return;
-      drawSection(canvas, squares, colours.current, index === FIXED_SECTION ? Math.round(amount * squares.length) : 0);
+      const fixed = index === FIXED_SECTION ? Math.round(amount * squares.length) : 0;
+      if (!canvas || drawn.current[index] === fixed) return;
+      drawn.current[index] = fixed;
+      drawSection(canvas, squares, colours.current, fixed);
     });
-    if (scoreRef.current) scoreRef.current.textContent = String(lerp(SCORE_BEFORE, SCORE_AFTER, amount));
-    for (const item of LEGEND) {
-      const node = countRefs.current[item.key];
-      if (node) node.textContent = lerp(item.before, item.after, amount).toLocaleString("en-US");
-    }
+    showText(scoreRef.current, String(lerp(SCORE_BEFORE, SCORE_AFTER, amount)));
+    for (const item of LEGEND)
+      showText(countRefs.current[item.key], lerp(item.before, item.after, amount).toLocaleString("en-US"));
   };
 
   useIsoLayoutEffect(() => {
@@ -314,6 +319,7 @@ export function CrawlDemo() {
     colours.current = readColours(node);
     paint(1);
     const observer = new ResizeObserver(() => {
+      drawn.current = [];
       paint(progress.current);
     });
     observer.observe(node);
@@ -334,6 +340,7 @@ export function CrawlDemo() {
       return undefined;
     }
     let frame = 0;
+    let timer = 0;
     let visible = false;
     let started = 0;
     let lastStage = "";
@@ -351,13 +358,20 @@ export function CrawlDemo() {
         setStage(next);
       }
       paint(progressAt(time));
-      frame = requestAnimationFrame(tick);
+      const moving = (time >= LOOP.sweepStart && time < LOOP.sweepEnd) || time >= LOOP.rewind;
+      const change = [LOOP.ship, LOOP.sweepStart, LOOP.rerun, LOOP.rewind, LOOP.end].find((at) => at > time);
+      if (moving) frame = requestAnimationFrame(tick);
+      else timer = window.setTimeout(() => (frame = requestAnimationFrame(tick)), change - time);
+    };
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
     };
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting === visible) return;
         visible = entry.isIntersecting;
-        cancelAnimationFrame(frame);
+        stop();
         if (visible) {
           started = 0;
           frame = requestAnimationFrame(tick);
@@ -368,7 +382,7 @@ export function CrawlDemo() {
     observer.observe(root.current);
     return () => {
       observer.disconnect();
-      cancelAnimationFrame(frame);
+      stop();
     };
   }, [still, paused]);
 
