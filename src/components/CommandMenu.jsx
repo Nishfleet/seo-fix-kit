@@ -304,7 +304,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Jump to a client, site, report or page"
+            placeholder={look ? "Find a client, site or report" : "Jump to a client, site, report or page"}
             ref={inputRef}
             role="combobox"
             value={query}

@@ -1,10 +1,11 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatPercent, formatPosition, safeHostnameLabel } from "../../lib/format.js";
 import { TableExport } from "../../components/TableExport.jsx";
 import { newLookOn } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { forCount } from "../../../shared/for-count.js";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 
 /** @param {{ startDate: string, endDate: string }} range */
 const rangeLabel = (range) =>
@@ -666,7 +667,7 @@ function MovedPages({ pages }) {
 const SearchTrendChart = lazy(() => import("./SearchTrendChart.jsx"));
 
 function SearchRanges({ ranges, pulse, site }) {
-  const [key, setKey] = useState(ranges.ranges[0]?.key || "day");
+  const [key, setKey] = useViewFilter("period", ranges.ranges[0]?.key || "day");
   const range = ranges.ranges.find((row) => row.key === key) || ranges.ranges[0];
   if (!range?.current) return null;
   const [label, before] = RANGE_LABEL[range.key];
@@ -847,7 +848,7 @@ export function SearchEngineSwitch({ engine, onChange }) {
 }
 
 export function SearchPerformancePanel({ performance, site = "", bing = null }) {
-  const [engine, setEngine] = useState("google");
+  const [engine, setEngine] = useViewFilter("engine", "google", ["google", "bing"]);
   if (bing && engine === "bing") {
     return (
       <Suspense fallback={null}>

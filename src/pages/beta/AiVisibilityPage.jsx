@@ -119,7 +119,8 @@ const VIEWS = {
   add: "Track another site"
 };
 
-const SITE_PARAMS = ["view", "questions"];
+const DRAWER_FILTERS = ["branding", "intent", "trend"];
+const SITE_PARAMS = ["view", "questions", ...DRAWER_FILTERS];
 
 const shapeKey = () => `seofixkit_aiv_shape:${storageGet(BETA_EMAIL_KEY) || ""}`;
 
@@ -404,7 +405,10 @@ export function AiVisibilityPage() {
   const data = query.data;
   const hosts = data?.sites.map((row) => row.host) || [];
   const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
-  const [view, setView] = useUrlState("view", "", { values: Object.keys(VIEWS) });
+  const [view, setView] = useUrlState("view", "", {
+    resets: DRAWER_FILTERS,
+    values: Object.keys(VIEWS)
+  });
   const [askedSite, replaceSite] = useUrlState("site", "", { resets: SITE_PARAMS });
   const gone = Boolean(data) && !query.isFetching && Boolean(askedSite) && !hosts.includes(askedSite);
   useEffect(() => {
