@@ -1,3 +1,4 @@
+import { csvCells } from "../shared/free-tools/columns.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { words } from "../shared/words.js";
@@ -250,4 +251,8 @@ test("quotes inside a title, description or sentence are kept", () => {
 test("text pasted into the word counter is counted as typed", () => {
   const rows = run("word-counter", { text: '"Run."' }).preview.rows;
   assert.equal(rows.find((row) => row.label === "Characters").value, "6");
+});
+
+test("a comma separated row in curly quotes is read as cells, commas inside them kept", () => {
+  assert.deepEqual(csvCells("“en-us”, “https://example.com/a,b”"), ["en-us", "https://example.com/a,b"]);
 });

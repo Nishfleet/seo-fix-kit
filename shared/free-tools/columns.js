@@ -3,7 +3,7 @@
 /** @typedef {{ sig: string, heading: boolean, picks: number[] }} Choice */
 /** @typedef {Choice & { first: string, names: string[], samples: string[], roles: { label: string, optional: boolean }[] }} Table */
 
-const CSV_CELL = /( *"(?:[^"]|"")*" *|[^,]*)(?:,|$)/g;
+const CSV_CELL = /( *(?:"(?:[^"]|"")*"|“[^“”]*”) *|[^,]*)(?:,|$)/g;
 const LINK_LIST = /^(anchor( text)?|alt( text)?|link (type|position|path|origin)|follow|rel)$/i;
 
 const WRAPPED_IN_QUOTES =
