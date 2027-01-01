@@ -538,3 +538,10 @@ test("redirects: a bad line gets one message", () => {
   assert.ok(has(result, "error", /has extra text: "\/y"/));
   assert.ok(has(result, "warn", /^Left out 3 lines/));
 });
+
+test("hreflang names an unknown language code once", () => {
+  const notes = hreflang({ entries: "zz | https://example.com/\nen-ZZ | https://example.com/uk/" }).notes;
+  const texts = notes.map((note) => note.text);
+  assert.ok(texts.includes(`"zz" isn't an ISO 639-1 language code. Use codes like en or en-GB.`));
+  assert.ok(texts.includes(`"en-ZZ": "ZZ" isn't an ISO 3166-1 country code. Use codes like en or en-GB.`));
+});

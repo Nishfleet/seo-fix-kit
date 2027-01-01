@@ -1683,8 +1683,9 @@ export function hreflang(values) {
           `"${clip(typed)}" is not a valid language code. Use a language, optionally with a region, like en or en-GB.`
         )
       );
-    else if (problem) notes.push(error(`"${typed}": ${problem}. Use codes like en or en-GB.`));
-    if (/^[a-z]{2}-(UK)$/.test(code))
+    else if (problem)
+      notes.push(error(`"${typed}": ${problem}. Use codes like en or en-GB.`.replace(/^(\S+): \1/, "$1")));
+    if (/^[a-z]{2}-UK$/.test(code))
       notes.push(
         error(`"${typed}" should be ${code.replace("UK", "GB")}. The region code for the United Kingdom is GB.`)
       );

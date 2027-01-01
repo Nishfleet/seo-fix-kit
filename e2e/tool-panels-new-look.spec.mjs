@@ -169,3 +169,46 @@ test("the page check's failure panel takes focus without a focus ring", async ({
     expect(await box.evaluate((node) => getComputedStyle(node).outlineStyle), look).toBe("none");
   }
 });
+
+for (const { look, width, height } of [
+  { look: "new", width: 390, height: 844 },
+  { look: "new", width: 320, height: 640 },
+  { look: "classic", width: 390, height: 844 }
+]) {
+  test(`a refused address stays on screen with its reason at ${width}px in the ${look} look`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const reason = "Private and local addresses can't be checked. Enter a public website address.";
+    await page.route("**/api/tools/live", (route) => route.fulfill({ status: 400, json: { error: reason } }));
+    if (look === "new") await page.goto("/?look=new");
+    for (const slug of ["redirect-checker", "core-web-vitals"]) {
+      await page.goto(`/tools/${slug}`);
+      const field = page.getByLabel("Page URL");
+      await field.fill("https://nonexistent.invalid/");
+      await page.locator("[data-tool-run]").click();
+      const error = page.locator("#tool-url-error");
+      await expect(error).toHaveText(reason);
+      await expect(page.locator("[data-tool-output] .tool-status")).toBeVisible();
+      await expect(field).toBeFocused();
+      await expect(error).toBeInViewport({ ratio: 1 });
+      const covered = await field.evaluate((node) => {
+        const header = document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
+        return Math.max(0, header - node.getBoundingClientRect().top);
+      });
+      expect(covered, `${slug}: the header does not cover the field`).toBe(0);
+    }
+  });
+}
+
+for (const width of [320, 390]) {
+  test(`the llms.txt details box shows all of its text at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/?look=new");
+    await page.goto("/tools/llms-txt");
+    const field = page.getByRole("textbox", { name: "Details" });
+    const hidden = () => field.evaluate((node) => node.scrollHeight - node.clientHeight);
+    await expect.poll(hidden).toBeLessThanOrEqual(0);
+    await field.fill("We ship in the US only. Returns are free for 60 days. ".repeat(4).trim());
+    await expect.poll(hidden).toBeLessThanOrEqual(0);
+  });
+}

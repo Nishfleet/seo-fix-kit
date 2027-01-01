@@ -273,7 +273,7 @@ function wireTool(root, tool) {
     }
     if (limit.stopped()) liveData = { error: LIVE_CHECK_TOO_SLOW, server: 1 };
     liveFor = values.url;
-    showFieldError("url", liveData?.invalid ? liveData.error || "" : "");
+    showFieldError("url", liveData?.invalid ? liveData.error : "");
     const held = document.activeElement;
     const inResult = output.contains(held);
     if (held === document.body) button.focus();
@@ -282,7 +282,8 @@ function wireTool(root, tool) {
     if (loaded) update();
     else showUnreached();
     if (inResult && !held.isConnected) focusResult();
-    revealResult();
+    if (liveData?.invalid) form.querySelector("input")?.focus();
+    else revealResult();
     if (newLook) announceResult();
     return agentResult();
   }
