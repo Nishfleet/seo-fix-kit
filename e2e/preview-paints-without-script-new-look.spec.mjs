@@ -73,16 +73,16 @@ test.describe("the preview paints from its HTML", () => {
     await expect(page.locator("html")).toHaveClass(/nl-ready/);
   });
 
-  test("sections below the fold still fade in once the preview script has run", async ({ page }) => {
+  test("sections below the fold are drawn at full strength once the preview script has run", async ({ page }) => {
     await page.goto("/pricing?look=new");
     await expect(page.locator("html")).toHaveClass(/nl-ready/);
     const below = await page.evaluate(() =>
       [...document.querySelectorAll("main.hero-light > :is(section, .band, .grid, .panel)")]
         .filter((node) => node.getBoundingClientRect().top >= window.innerHeight)
-        .map((node) => getComputedStyle(node).animationName)
+        .map((node) => `${getComputedStyle(node).animationName} ${getComputedStyle(node).opacity}`)
     );
     expect(below.length).toBeGreaterThan(0);
-    expect(below.every((name) => name === "sfk-enter")).toBe(true);
+    expect(below.filter((style) => style !== "none 1")).toEqual([]);
   });
 
   for (const [path, width] of [
