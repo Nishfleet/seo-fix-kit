@@ -61,6 +61,7 @@ test("in the new look an unknown app address, a missing report and a refused one
 test("in the old look an unknown app address still opens Home @old-look", async ({ page, request }, testInfo) => {
   await signIn(page, request, testInfo);
   await page.goto("/beta?look=old");
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await page.goto("/beta/clients-old");
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 });
