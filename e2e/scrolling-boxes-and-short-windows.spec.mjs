@@ -139,3 +139,14 @@ test("a scrolling column drops its fade while it has keyboard focus and clears f
   await column.focus();
   await expect(column).toHaveCSS("mask-image", "none");
 });
+
+test("a sideways row with only a little left to show keeps the full fade width", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/integrations?look=new");
+  const strip = page.locator("main .group-chips");
+  await expect(strip).toHaveAttribute("data-more", "end");
+  await strip.evaluate((row) => {
+    row.scrollLeft = row.scrollWidth - row.clientWidth - 5;
+  });
+  await expect(strip).toHaveCSS("mask-image", /calc\(100% - 32px\)/);
+});
