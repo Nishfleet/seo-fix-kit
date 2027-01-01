@@ -47,6 +47,8 @@ const CLIENT_DARK_CSS = `
     ${D} .cl-head-actions :is(a, button) + button { box-shadow: none; color: var(--ink); }
     ${D} .brand-logo:has(img) { box-shadow: none; }
     ${D} .notice { background: var(--soft); }
+    ${D} .scope .cl-sev-critical { color: color-mix(in srgb, #c23a2f 45%, #fff); }
+    ${D} .scope .cl-sev-warning { color: color-mix(in srgb, #c27a12 55%, #fff); }
   }`;
 
 export const CLIENT_LOOK_CSS = `<style>
@@ -181,6 +183,12 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cl-table :is(th, td):last-child { padding-inline-end: 0; }
   ${N} .cl-trend { justify-items: start; }
   ${N} .cl-sev { text-transform: capitalize; }
+  ${N} .scope :is(.cl-sev-critical, .cl-sev-warning) { font-weight: 600; }
+  ${N} .scope .cl-sev-critical { color: color-mix(in srgb, #c23a2f 80%, #000); }
+  ${N} .scope .cl-sev-warning { color: color-mix(in srgb, #c27a12 65%, #000); }
+  ${N} .scope :is(.cl-sev-critical, .cl-sev-warning, .cl-sev-notice)::before { background: color-mix(in srgb, #627189 40%, #dfe5ec); border-radius: 999px; content: ""; display: inline-block; height: 8px; margin-inline-end: 5px; width: 8px; }
+  ${N} .scope .cl-sev-critical::before { background: #c23a2f; }
+  ${N} .scope .cl-sev-warning::before { background: #c27a12; }
   ${N} .cl-message .notice { background: none; border: 0; padding: 0; }
   ${N} .cl-message p.cl-again { font-size: 14px; margin-top: 16px; }
   ${N} .cl-hidden { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; width: 1px; }

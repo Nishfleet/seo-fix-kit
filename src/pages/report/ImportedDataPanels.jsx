@@ -511,11 +511,11 @@ export function KeywordRankRow({ label, title, detail, proof, tone = "is-lost", 
   return (
     <article className={`keyword-rank-row ${tone}`}>
       <div>
-        <span>{label}</span>
+        {label ? <span>{label}</span> : null}
         <strong>{title}</strong>
         <small>{detail}</small>
       </div>
-      <p>{proof}</p>
+      {proof ? <p>{proof}</p> : null}
       {action}
     </article>
   );

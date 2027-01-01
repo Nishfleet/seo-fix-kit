@@ -391,11 +391,11 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
       {data && (
         <>
           <h3>Goals</h3>
-          <div className="keyword-rank-grid">
+          <div className="keyword-rank-grid proof-goals">
             {data.goals.map((goal) => (
               <KeywordRankRow
                 key={goal.metric}
-                label={goal.current === null ? "–" : <>{goal.percent}%</>}
+                label={goal.current === null ? null : <>{goal.percent}%</>}
                 title={GOAL_LABELS[goal.metric]}
                 detail={
                   goal.current === null ? (
