@@ -4,6 +4,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { amazonSearchQuery } from "./report-view-queries.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { forCount } from "../../../shared/for-count.js";
@@ -144,6 +145,7 @@ export default function AmazonSearchPanel({ reportId }) {
       }
     });
 
+  const held = busyControl(state.busy === "save");
   return (
     <section className="keyword-rank-panel" aria-labelledby="amazon-search-title">
       <div className="section-heading">
@@ -201,11 +203,16 @@ export default function AmazonSearchPanel({ reportId }) {
                   onChange={(event) => setForm({ ...form, keywords: event.target.value })}
                   rows={5}
                   value={form.keywords}
+                  {...held}
                 />
               </label>
               <label>
                 Your brand names on Amazon
-                <input onChange={(event) => setForm({ ...form, brands: event.target.value })} value={form.brands} />
+                <input
+                  onChange={(event) => setForm({ ...form, brands: event.target.value })}
+                  value={form.brands}
+                  {...held}
+                />
               </label>
               <label>
                 Your ASINs, one per line (optional)
@@ -213,6 +220,7 @@ export default function AmazonSearchPanel({ reportId }) {
                   onChange={(event) => setForm({ ...form, asins: event.target.value })}
                   rows={3}
                   value={form.asins}
+                  {...held}
                 />
               </label>
               <label>
@@ -220,6 +228,7 @@ export default function AmazonSearchPanel({ reportId }) {
                 <select
                   onChange={(event) => setForm({ ...form, marketplace: event.target.value })}
                   value={form.marketplace}
+                  {...held}
                 >
                   {data.marketplaces.map((code) => (
                     <option key={code} value={code}>
@@ -233,6 +242,7 @@ export default function AmazonSearchPanel({ reportId }) {
                   checked={form.weekly}
                   onChange={(event) => setForm({ ...form, weekly: event.target.checked })}
                   type="checkbox"
+                  {...held}
                 />{" "}
                 Check every week
               </label>

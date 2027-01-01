@@ -6,6 +6,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { saveScheduleClients } from "../../lib/requests.js";
 import { sentences } from "../../lib/sentences.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { ClientRecipientsLine } from "./ClientRecipientsLine.jsx";
 
@@ -62,6 +63,7 @@ export function ClientReportRecipients({ schedule }) {
     }
   }
 
+  const held = busyControl(status === "loading");
   return (
     <div className="client-recipients">
       <ClientRecipientsLine onOpen={() => setOpen(true)} open={open} opener={opener} schedule={schedule} />
@@ -74,6 +76,7 @@ export function ClientReportRecipients({ schedule }) {
             placeholder="owner@client.com, marketing@client.com"
             ref={field}
             value={emails}
+            {...held}
           />
           <label htmlFor={`client-name-${schedule.id}`}>Client name (optional)</label>
           <input
@@ -81,12 +84,14 @@ export function ClientReportRecipients({ schedule }) {
             onChange={(event) => setClientName(event.target.value)}
             placeholder="Acme Widgets"
             value={clientName}
+            {...held}
           />
           <label htmlFor={`client-summary-${schedule.id}`}>Plain-language summary</label>
           <select
             id={`client-summary-${schedule.id}`}
             onChange={(event) => setSummaryMode(event.target.value)}
             value={summaryMode}
+            {...held}
           >
             {SUMMARY_MODES.map(([value, label]) => (
               <option key={value} value={value}>
@@ -101,6 +106,7 @@ export function ClientReportRecipients({ schedule }) {
                 id={`client-fallback-${schedule.id}`}
                 onChange={(event) => setFallback(event.target.value)}
                 value={fallback}
+                {...held}
               >
                 <option value="send">Send the report without the summary</option>
                 <option value="skip">Don’t send that report</option>

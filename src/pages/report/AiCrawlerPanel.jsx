@@ -221,10 +221,10 @@ function BingAiUpload({ reportId }) {
       <input
         accept=".csv,.tsv,.txt,text/csv"
         className="visually-hidden"
-        {...busyControl(state.status === "loading")}
         id="bing-ai-file"
         onChange={onFile}
         type="file"
+        {...busyControl(state.status === "loading")}
       />
       <label className="app-button-secondary" htmlFor="bing-ai-file">
         {state.status === "loading" ? "Reading…" : "Upload a Bing AI Performance export"}

@@ -7,6 +7,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { callRailReportQuery } from "./report-view-queries.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
@@ -85,6 +86,7 @@ function ConnectCallRail({ onSaved }) {
               }}
               required
               value={form.accountId}
+              {...busyControl(busy)}
             >
               <option value="">Pick an account</option>
               {choices.accounts.map((account) => (

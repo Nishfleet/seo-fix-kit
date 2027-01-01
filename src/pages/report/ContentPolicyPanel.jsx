@@ -93,12 +93,12 @@ export default function ContentPolicyPanel({ reportId, lastRun }) {
         <label>
           Rules
           <textarea
-            {...busyControl(loaded.isPending)}
             onChange={(event) => setTyped(event.target.value)}
             placeholder={EXAMPLE}
             rows={5}
             spellCheck={false}
             value={rules}
+            {...busyControl(loaded.isPending)}
           />
         </label>
         <p className="quiet-note">

@@ -234,9 +234,9 @@ export default function RankDepthPanel({ reportId }) {
         <label className="rank-depth-toggle">
           <input
             checked={data.daily.enabled}
-            {...busyControl(state.status === "saving")}
             onChange={toggle}
             type="checkbox"
+            {...busyControl(state.status === "saving")}
           />
           Check my {formatCount(Math.min(dailyCount, data.rows.length))} busiest{" "}
           {forCount(Math.min(dailyCount, data.rows.length), "keyword", "keywords")} every day{onDevices}

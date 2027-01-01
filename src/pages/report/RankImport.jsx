@@ -42,9 +42,9 @@ export default function RankImport({ reportId }) {
         {state.status === "loading" ? "Importing…" : "Upload a CSV export"}
         <input
           accept=".csv,.tsv,.txt,text/csv"
-          {...busyControl(state.status === "loading")}
           onChange={upload}
           type="file"
+          {...busyControl(state.status === "loading")}
         />
       </label>
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}

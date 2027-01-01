@@ -5,6 +5,7 @@ import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { ipAllowed, normalizeAllowlist } from "../../../shared/ip-allowlist.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchIpAllowlist, saveIpAllowlist } from "../../lib/requests.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 
 const lines = (text) =>
@@ -71,6 +72,7 @@ export default function IpAllowlistPanel() {
         rows={4}
         spellCheck={false}
         value={text}
+        {...busyControl(save.isPending)}
       />
       <p className="field-note" id="ip-allowlist-note">
         Leave empty to allow any network. The list covers you, every teammate and every API key in this workspace.
@@ -78,9 +80,9 @@ export default function IpAllowlistPanel() {
         {showAddMine && (
           <>
             {" "}
-            <button className="text-button" onClick={addMine} type="button">
+            <BusyButton className="text-button" disabled={save.isPending} onClick={addMine} type="button">
               Add my address
-            </button>
+            </BusyButton>
           </>
         )}
       </p>

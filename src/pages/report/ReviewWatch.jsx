@@ -61,7 +61,7 @@ export default function ReviewWatch({ reportId }) {
     <div className="content-score-form">
       <label>
         New review alerts
-        <select {...busyControl(busy === "mode")} onChange={(event) => change(event.target.value)} value={mode}>
+        <select onChange={(event) => change(event.target.value)} value={mode} {...busyControl(busy === "mode")}>
           {Object.entries(REVIEW_WATCH_MODES).map(([value, label]) => (
             <option key={value} value={value}>
               {label}

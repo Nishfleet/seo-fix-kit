@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, useRef } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { queryKeys } from "../../lib/queries.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import { useRemovalFocus } from "../../lib/use-removal-focus.js";
@@ -46,6 +47,7 @@ export function IgnoreIssueControl({ finding, reportId }) {
         Ignore this problem
       </button>
     );
+  const held = busyControl(busy);
   return (
     <form
       className="ignore-issue-form"
@@ -63,11 +65,17 @@ export function IgnoreIssueControl({ finding, reportId }) {
           placeholder="e.g. intentional"
           ref={field}
           value={note}
+          {...held}
         />
       </label>
       {finding.pageUrl && (
         <label className="ignore-issue-scope">
-          <input checked={everyPage} onChange={(event) => setEveryPage(event.target.checked)} type="checkbox" />
+          <input
+            checked={everyPage}
+            onChange={(event) => setEveryPage(event.target.checked)}
+            type="checkbox"
+            {...held}
+          />
           On every page, not only {finding.pageLabel || "this page"}
         </label>
       )}

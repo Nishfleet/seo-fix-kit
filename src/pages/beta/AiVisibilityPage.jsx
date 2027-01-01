@@ -67,6 +67,7 @@ import { focusInPlace } from "../../lib/focus-in-place.js";
 import { afterOverlayLeaves } from "../../lib/overlay-history.js";
 import { toast } from "../../lib/toast.js";
 import { BETA_EMAIL_KEY } from "../../lib/constants.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { heldAt, rememberedHeights, useRememberedHeight } from "../../lib/remembered-height.js";
 import { forCount } from "../../../shared/for-count.js";
@@ -2213,6 +2214,10 @@ function EditForm({
       onSaved();
     }
   });
+  const held = busyControl(save.isPending);
+  const addPrompt = (text) => {
+    if (!save.isPending) setPrompts((value) => `${value.trim()}\n${text}`.trim());
+  };
   return (
     <form
       className="aiv-form"
@@ -2227,6 +2232,7 @@ function EditForm({
         id={`aiv-brand-${site.id}`}
         onChange={(event) => setBrand(event.target.value)}
         value={brand}
+        {...held}
       />
       {nameRisk && (
         <p className="aiv-field-note" id={`aiv-brand-risk-${site.id}`}>
@@ -2234,13 +2240,19 @@ function EditForm({
         </p>
       )}
       <label htmlFor={`aiv-aliases-${site.id}`}>Other names for it (comma separated)</label>
-      <input id={`aiv-aliases-${site.id}`} onChange={(event) => setAliases(event.target.value)} value={aliases} />
+      <input
+        id={`aiv-aliases-${site.id}`}
+        onChange={(event) => setAliases(event.target.value)}
+        value={aliases}
+        {...held}
+      />
       <label htmlFor={`aiv-rivals-${site.id}`}>Competitors (one per line, up to 5)</label>
       <textarea
         id={`aiv-rivals-${site.id}`}
         onChange={(event) => setCompetitors(event.target.value)}
         rows={4}
         value={competitors}
+        {...held}
       />
       <label htmlFor={`aiv-prompts-${site.id}`}>Questions to ask (one per line, up to 25)</label>
       <textarea
@@ -2253,27 +2265,21 @@ function EditForm({
         onPointerDown={wake}
         rows={10}
         value={prompts}
+        {...held}
       />
       <QuestionMix
         brand={{ name: brand, aliases: lines(aliases.replaceAll(",", "\n")), host: site.host }}
         rivals={lines(competitors).map((value) => value.replace(/^(https?:\/\/)?(www\.)?/i, "").split(/[./]/)[0])}
         texts={[...new Map(lines(prompts).map((text) => [text.toLowerCase(), text])).values()].slice(0, 25)}
       />
-      <PromptIdeas
-        chosen={chosen}
-        id={site.id}
-        onAdd={(text) => setPrompts((value) => `${value.trim()}\n${text}`.trim())}
-      />
-      <NotesToQuestions
-        chosen={chosen}
-        id={site.id}
-        onAdd={(text) => setPrompts((value) => `${value.trim()}\n${text}`.trim())}
-      />
+      <PromptIdeas chosen={chosen} id={site.id} onAdd={addPrompt} />
+      <NotesToQuestions chosen={chosen} id={site.id} onAdd={addPrompt} />
       {chosen.size > 25 && (
         <StatusMessage tone="error">{`${chosen.size} questions: a site can track up to 25. Remove ${chosen.size - 25} to save.`}</StatusMessage>
       )}
       <QuestionTypes
         brand={{ name: brand, aliases: lines(aliases.replaceAll(",", "\n")), host: site.host }}
+        busy={save.isPending}
         choices={tagChoices}
         id={site.id}
         onChange={setTagChoices}
@@ -2286,6 +2292,7 @@ function EditForm({
         placeholder="small agency owner"
         rows={2}
         value={personas}
+        {...held}
       />
       <label htmlFor={`aiv-places-${site.id}`}>Ask from (one city or country per line, up to 3, optional)</label>
       <textarea
@@ -2294,6 +2301,7 @@ function EditForm({
         placeholder="Austin, Texas"
         rows={2}
         value={places}
+        {...held}
       />
       <label htmlFor={`aiv-facts-${site.id}`}>Facts answers should get right (optional)</label>
       <textarea
@@ -2302,6 +2310,7 @@ function EditForm({
         placeholder="Plans start at $49 a month. Founded in 2021. Works with Shopify and WordPress."
         rows={3}
         value={facts}
+        {...held}
       />
       <fieldset className="aiv-local-form">
         <legend>Local business (optional)</legend>
@@ -2316,6 +2325,7 @@ function EditForm({
           onChange={(event) => setCategory(event.target.value)}
           placeholder="emergency plumber"
           value={category}
+          {...held}
         />
         <label htmlFor={`aiv-business-${site.id}`}>Business name on your listings, if different</label>
         <input
@@ -2323,6 +2333,7 @@ function EditForm({
           maxLength={60}
           onChange={(event) => setBusiness(event.target.value)}
           value={business}
+          {...held}
         />
         <label htmlFor={`aiv-areas-${site.id}`}>Areas you serve (one per line, up to 9)</label>
         <textarea
@@ -2331,6 +2342,7 @@ function EditForm({
           placeholder={"Leeds,England,United Kingdom\nBradford,England,United Kingdom"}
           rows={3}
           value={areas}
+          {...held}
         />
       </fieldset>
       {engines.length > 1 && (
@@ -2338,7 +2350,12 @@ function EditForm({
           <legend>AI engines to ask</legend>
           {engines.map((engine) => (
             <label key={engine.key}>
-              <input checked={picked.has(engine.key)} onChange={() => togglePicked(engine.key)} type="checkbox" />
+              <input
+                checked={picked.has(engine.key)}
+                onChange={() => togglePicked(engine.key)}
+                type="checkbox"
+                {...held}
+              />
               {PROVIDER_LABELS[engine.key] || engine.key}
               {engine.unpaid && (
                 <span className="app-card-subtle">
@@ -2371,6 +2388,7 @@ function EditForm({
             id={`aiv-repeats-${site.id}`}
             onChange={(event) => setRepeats(Number(event.target.value))}
             value={repeats}
+            {...held}
           >
             {Array.from({ length: repeatLimit }, (_, index) => index + 1).map((count) => (
               <option key={count} value={count}>
@@ -2387,6 +2405,7 @@ function EditForm({
             id={`aiv-daily-${site.id}`}
             onChange={(event) => setDailyTop(Number(event.target.value))}
             value={dailyTop}
+            {...held}
           >
             <option value={0}>Off, weekly checks only</option>
             {Array.from({ length: dailyTopLimit }, (_, index) => index + 1).map((count) => (

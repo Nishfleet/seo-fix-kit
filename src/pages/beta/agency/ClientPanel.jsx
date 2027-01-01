@@ -245,10 +245,10 @@ function ClientDetails({ client, look, workspace }) {
               <div className="regional-field">
                 <label htmlFor={`client-language-${client.host}`}>Report and email language</label>
                 <select
-                  {...busyControl(update.isPending)}
                   id={`client-language-${client.host}`}
                   onChange={(event) => setRegionalField("language", event.target.value)}
                   value={regional.language}
+                  {...busyControl(update.isPending)}
                 >
                   <option value="">Workspace default ({UI_LANGUAGES[workspace?.language] || "English"})</option>
                   {Object.entries(UI_LANGUAGES).map(([code, name]) => (
