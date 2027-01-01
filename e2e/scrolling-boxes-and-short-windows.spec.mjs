@@ -89,7 +89,7 @@ test("every box that scrolls on the public pages is reachable and marked", async
   }
 });
 
-test("filters and help search ignore quotes around a term", async ({ page }) => {
+test("filters and help search ignore quotes, backticks and brackets around a term", async ({ page }) => {
   for (const path of ["/checks", "/glossary", "/tools", "/docs/api"]) {
     await page.goto(`${path}?look=new`);
     const box = page.locator("main .list-filter");
@@ -98,14 +98,17 @@ test("filters and help search ignore quotes around a term", async ({ page }) => 
     await box.locator("input").fill("canonical");
     await expect(status, path).toHaveText(/match/);
     const found = await status.textContent();
-    await box.locator("input").fill("“canonical”");
-    await expect(status, path).toHaveText(found);
+    for (const term of ["“canonical”", "`canonical`", "[canonical]", "(canonical)"]) {
+      await box.locator("input").fill("");
+      await box.locator("input").fill(term);
+      await expect(status, `${path} ${term}`).toHaveText(found);
+    }
   }
   await page.goto("/docs?look=new");
   const search = page.getByRole("searchbox", { name: "Search the help centre" });
   const count = page.locator("#help-count");
   await expect(async () => {
-    await search.fill('"canonical"');
+    await search.fill("[`canonical`]");
     await expect(count).toHaveText(/^\d+ articles?$/, { timeout: 1000 });
   }).toPass();
 });
@@ -149,4 +152,34 @@ test("a sideways row with only a little left to show keeps the full fade width",
     row.scrollLeft = row.scrollWidth - row.clientWidth - 5;
   });
   await expect(strip).toHaveCSS("mask-image", /calc\(100% - 32px\)/);
+});
+
+test("a painted panel that keeps its shadow also shows there is more", async ({ page }) => {
+  for (const [width, height, path] of [
+    [1440, 700, "/tools/meta-tags"],
+    [1024, 768, "/tools/serp-preview"]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${path}?look=new`);
+    const panel = page.locator(".tool-output-panel");
+    await expect(panel).toHaveAttribute("data-more", "bottom");
+    await expect(panel).toHaveCSS("box-shadow", /0px -12px 12px -12px inset, rgba/);
+    await expect(panel).toHaveCSS("mask-image", "none");
+    expect(await panel.evaluate((el) => getComputedStyle(el, "::after").position)).toBe("sticky");
+    await page.setViewportSize({ width, height: 5000 });
+    await expect(panel).not.toHaveCSS("box-shadow", /inset/);
+    await expect(panel).not.toHaveCSS("box-shadow", "none");
+  }
+});
+
+test("a header menu that scrolls adds no tab stop or group name", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 300 });
+  await page.goto("/pricing?look=new");
+  const trigger = page.locator("#site-nav [data-nav-group] > button").first();
+  const menu = page.locator(".site-nav-menu").first();
+  await expect(async () => {
+    if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.press("Enter");
+    await expect(menu).toHaveAttribute("data-more", /bottom/, { timeout: 500 });
+  }).toPass();
+  for (const name of ["tabindex", "role", "aria-label"]) await expect(menu).not.toHaveAttribute(name, /./);
 });

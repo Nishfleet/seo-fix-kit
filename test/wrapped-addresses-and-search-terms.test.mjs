@@ -12,9 +12,9 @@ import { queryWords } from "../worker/routes/help.js";
 import { checkHtml } from "../worker/routes/public-check.js";
 import { extraScripts } from "../src/lib/after-load.js";
 
-const QUOTED = ['"404"', "“404”", "'404'", "«404»"];
+const QUOTED = ['"404"', "“404”", "'404'", "«404»", "`404`", "[404]", "(404)", '(["404"])'];
 
-test("quotes wrapped around a search term are ignored by every search", () => {
+test("quotes, backticks and brackets wrapped around a search term are ignored by every search", () => {
   const help = matchHelpDocs("404", [{ title: "Fix a 404", words: "", path: "/docs/404" }]);
   const jumps = [{ label: "404 pages" }, { label: "Sites" }];
   const issues = [{ title: "A 404 page" }, { title: "No title" }];
@@ -31,6 +31,7 @@ test("quotes wrapped around a search term are ignored by every search", () => {
 
 test("a search for a tag or a word with an apostrophe keeps what was typed", () => {
   assert.equal(searchTerm("<title>"), "<title>");
+  assert.equal(searchTerm("`<title>`"), "<title>");
   assert.equal(searchTerm("site's"), "site's");
 });
 
