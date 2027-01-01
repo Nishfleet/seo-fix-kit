@@ -13,7 +13,7 @@ export function SettingsHint({ label, children }) {
     return (
       <details className="settings-hint">
         {summary}
-        <p className="settings-hint-text">{children}</p>
+        <p>{children}</p>
       </details>
     );
   return (
