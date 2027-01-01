@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { Icon } from "../Icon.jsx";
 import { focusOpenedMenu } from "../../lib/menu-focus.js";
+import { placeMenu } from "../../lib/place-menu.js";
 
 const FOCUSABLE = "a[href], button:not([disabled]), select:not([disabled])";
 
@@ -12,6 +13,7 @@ export function AccountMenu({ who, switcher, language, onSignOut }) {
   const button = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const panel = useRef(/** @type {HTMLDivElement | null} */ (null));
   const id = useId();
+  useLayoutEffect(() => (open ? placeMenu(panel.current, button.current) : undefined), [open]);
   useEffect(() => {
     if (!open) return undefined;
     focusOpenedMenu(panel.current, panel.current?.querySelector(FOCUSABLE));

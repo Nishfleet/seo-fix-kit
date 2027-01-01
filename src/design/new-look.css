@@ -521,6 +521,14 @@
   white-space: nowrap;
 }
 
+:where(:root[data-look="new"] [popover]) {
+  border: 0;
+  color: inherit;
+  margin: 0;
+  overflow: visible;
+  padding: 0;
+}
+
 :root[data-look="new"] .nl-account-menu {
   background: var(--surface-card);
   border-radius: 8px;

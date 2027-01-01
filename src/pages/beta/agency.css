@@ -1327,13 +1327,17 @@
   background: none;
   border: 0;
   border-radius: 6px;
-  color: var(--bad);
+  color: var(--ink);
   cursor: pointer;
   font: inherit;
   padding: 6px 12px;
   text-align: start;
   white-space: nowrap;
   width: 100%;
+}
+
+:root[data-look="new"] .agency-nl-menu :is(.agency-nl-menu > .agency-nl-withdraw, .danger-text) {
+  color: var(--bad);
 }
 
 @media (hover: hover) {
@@ -1429,39 +1433,6 @@
   align-items: center;
   display: inline-flex;
   gap: 6px;
-}
-
-:root[data-look="new"] .agency-nl-export summary.app-button-secondary {
-  display: inline-flex;
-  height: var(--control-h);
-  padding: 0 12px;
-  width: auto;
-}
-
-:root[data-look="new"] .agency-nl-export .table-export {
-  display: grid;
-  gap: 0;
-  min-width: 180px;
-}
-
-:root[data-look="new"] .agency-nl-export .table-export-button {
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  color: var(--ink);
-  font: inherit;
-  padding: 6px 12px;
-  text-align: start;
-}
-
-@media (hover: hover) {
-  :root[data-look="new"] .agency-nl-export .table-export-button:hover {
-    background: var(--surface-well);
-  }
-}
-
-:root[data-look="new"] .agency-nl-export .table-export-status:empty {
-  display: none;
 }
 
 :root[data-look="new"] .app-shell .agency-nl-row:is([aria-current="true"]) > * {
