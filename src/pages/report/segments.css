@@ -54,6 +54,16 @@
     flex-basis: 100%;
   }
 
+  /* Stacked, a segment needs a line of its own above it to show which fields its Remove belongs to. */
+  .segment-editor-row + .segment-editor-row {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+
+  .segment-editor {
+    gap: 16px;
+  }
+
   .segment-editor-row:has(.inline-field-error) > button {
     margin-top: 0;
   }

@@ -53,3 +53,26 @@ test("on a phone the segment editor's Pattern fields are as wide as its Name fie
   expect(widths.length).toBeGreaterThan(1);
   expect(new Set(widths).size, `one width, got ${widths.join(", ")}`).toBe(1);
 });
+
+test("on a phone each segment is set apart from the next, so Remove reads as its own row's", async ({
+  page,
+  request
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await busyReport(page, request, testInfo, "segment-apart");
+  await page.getByRole("tab", { name: /^Pages/ }).click();
+  await page.getByRole("button", { name: /Group pages into your own segments/ }).click();
+  const rows = page.locator(".segment-editor-row");
+  await expect(rows.nth(1)).toBeVisible();
+  const space = await page.locator(".segment-editor").evaluate((editor) => {
+    const [first, second] = editor.querySelectorAll(".segment-editor-row");
+    const fields = first.querySelectorAll("input");
+    const inside = first.querySelector("button").getBoundingClientRect().top - fields[1].getBoundingClientRect().bottom;
+    const between =
+      second.querySelector("label").getBoundingClientRect().top -
+      first.querySelector("button").getBoundingClientRect().bottom;
+    return { inside, between, rule: parseFloat(getComputedStyle(second).borderTopWidth) };
+  });
+  expect(space.between).toBeGreaterThanOrEqual(2 * space.inside);
+  expect(space.rule).toBeGreaterThan(0);
+});
