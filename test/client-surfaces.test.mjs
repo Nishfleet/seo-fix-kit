@@ -110,6 +110,7 @@ test("a long email is cut in the middle, keeps its @domain whole while the name 
   }
 });
 
+const AUDITED_AT = `${new Date().getUTCFullYear()}-01-01T09:00:00Z`;
 const POPUP_FILES = ["popup.html", "popup.css", "popup.js", "account.js", "checks.js", "collect.js", "chrome-ai.js"];
 
 async function openPopup(browser, { token, page: answer }) {
@@ -188,7 +189,7 @@ test("the popup has one main button, puts the signed-in account first and recove
             account: { email: "owner@acme.example" },
             audited: true,
             locked: false,
-            report: { id: "r1", url: "https://seofixkit.com/beta/reports/r1", auditedAt: "2026-12-20T09:00:00Z" },
+            report: { id: "r1", url: "https://seofixkit.com/beta/reports/r1", auditedAt: AUDITED_AT },
             findings: [{ id: "f1", title: "Missing meta description", severity: "critical", assignee: null }],
             problems: 1,
             assignee: null,
@@ -203,7 +204,7 @@ test("the popup has one main button, puts the signed-in account first and recove
     assert.match(await alert.textContent(), /Can't reach SEO Fix Kit/);
     assert.doesNotMatch(await page.locator("body").textContent(), /Failed to fetch/);
     await page.getByRole("button", { name: "Try again" }).click();
-    await page.getByText("1 open problem in your 20 Dec full audit").waitFor();
+    await page.getByText("1 open problem in your 1 Jan full audit").waitFor();
 
     const order = await page.evaluate(() =>
       [...document.querySelectorAll("#view > *")]
@@ -255,7 +256,7 @@ test("a long account email never widens the popup: the name keeps 12 letters, th
       token: "sfk_ext_token",
       page: answerWith({
         locked: false,
-        report: { id: "r1", url: "https://seofixkit.com/beta/reports/r1", auditedAt: "2026-12-20T09:00:00Z" },
+        report: { id: "r1", url: "https://seofixkit.com/beta/reports/r1", auditedAt: AUDITED_AT },
         findings: [
           {
             id: "f1",
@@ -319,7 +320,7 @@ test("a long account email never widens the popup: the name keeps 12 letters, th
       /^Live check: (this page looks good|\d+ things? to fix right now)$/
     );
     assert.match(await page.locator("#summary-detail").textContent(), /^This tab, just now/);
-    assert.equal(await page.locator(".account-stat").textContent(), "9 open problems in your 20 Dec full audit");
+    assert.equal(await page.locator(".account-stat").textContent(), "9 open problems in your 1 Jan full audit");
     assert.match(await page.locator(".account-note").textContent(), /more checks than the live check/);
     assert.equal(await page.locator(".account-more").textContent(), "3 more in the report");
     const body = await page.locator("#account").textContent();
@@ -339,13 +340,13 @@ test("the locked popup names its audit once and still fits a long email", async 
         locked: true,
         problems: 4,
         upgradeUrl: "https://seofixkit.com/pricing",
-        report: { id: "r1", url: "https://seofixkit.com/beta/reports/r1", auditedAt: "2026-12-20T09:00:00Z" }
+        report: { id: "r1", url: "https://seofixkit.com/beta/reports/r1", auditedAt: AUDITED_AT }
       })
     });
     await page.getByRole("button", { name: "Disconnect" }).waitFor();
     assert.deepEqual((await overflowing(page)).out, []);
     const text = await page.locator("#account").textContent();
-    assert.match(text, /4 problems in your 20 Dec audit/);
+    assert.match(text, /4 problems in your 1 Jan audit/);
     assert.equal(text.match(/audit/gi).length, 2, `"audit" in the heading and the count only: ${text}`);
   } finally {
     await browser.close();
