@@ -463,6 +463,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                 )}
                 {reportPages.isError && !reportPages.isRefetchError && (
                   <LoadError
+                    error={reportPages.error}
                     message="The full list didn’t load, so only your newest reports are showing."
                     onRetry={() => reportPages.refetch()}
                     retryLabel="Reload reports"

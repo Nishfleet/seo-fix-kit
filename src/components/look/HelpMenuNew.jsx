@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { Icon } from "../Icon.jsx";
 import { OPEN_SHORTCUTS_EVENT } from "../../lib/shortcuts.js";
 import { placeMenu } from "../../lib/place-menu.js";
+import { tabsPastEnd } from "../../lib/menu-focus.js";
 import { POPULAR, helpKind, loadHelpIndex, matchHelpDocs } from "../../lib/help-search.js";
 
 const ITEMS = "input, a[href], button:not([disabled])";
@@ -52,7 +53,7 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
       if (!panel.current?.contains(target) && !trigger.current?.contains(target)) onClose(false);
     };
     const onKey = (event) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" && !(sheet && tabsPastEnd(event, panel.current))) return;
       event.preventDefault();
       onClose(true);
     };

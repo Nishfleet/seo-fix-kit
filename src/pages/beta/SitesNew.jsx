@@ -662,7 +662,9 @@ export function SiteReportsNew({ reports }) {
   };
   if (reports.isPending) return <SiteTableLoading view="reports" />;
   if (reports.isError) {
-    return <LoadError message="This site’s reports didn’t load." onRetry={() => reports.refetch()} />;
+    return (
+      <LoadError error={reports.error} message="This site’s reports didn’t load." onRetry={() => reports.refetch()} />
+    );
   }
   const items = reportOrder(loaded, sort);
   if (!items.length) {

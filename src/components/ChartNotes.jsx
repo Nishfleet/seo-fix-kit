@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { groupNotes, NOTE_GLYPH, NOTE_KIND_LABEL } from "../../shared/chart-notes.js";
 import { upcomingGoogleUpdates } from "../../shared/google-updates.js";
 import { Link } from "../lib/router.jsx";
@@ -8,6 +8,7 @@ import "./chart-notes.css";
 import { BusyButton } from "./BusyButton.jsx";
 import { forCount } from "../../shared/for-count.js";
 import { settleText } from "../lib/settle-field.js";
+import { isNewLook } from "../lib/new-look.js";
 
 const SHOWN = 6;
 const TARGET = 24;
@@ -37,17 +38,77 @@ function NoteSource({ note }) {
   return null;
 }
 
-function Marker({ group, onToggle, open }) {
+/** @description In the new look a marker's note is dismissed like any menu: Escape, a press outside it or focus leaving.
+ * @param {boolean} open whether a press pinned the note @param {() => void} close unpins it */
+function useDismissedNote(open, close) {
+  const marker = useRef(/** @type {HTMLSpanElement | null} */ (null));
+  const [near, setNear] = useState(false);
+  const [hushed, setHushed] = useState(false);
+  useEffect(() => {
+    if (!(open || near) || hushed || !isNewLook()) return undefined;
+    const dismiss = (event) => {
+      if (event.type === "keydown") {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setHushed(true);
+        close();
+      } else if (!marker.current?.contains(event.target)) close();
+    };
+    const on = marker.current?.contains(document.activeElement) ? marker.current : document;
+    on.addEventListener("keydown", dismiss);
+    document.addEventListener("pointerdown", dismiss);
+    return () => {
+      on.removeEventListener("keydown", dismiss);
+      document.removeEventListener("pointerdown", dismiss);
+    };
+  }, [open, near, hushed, close]);
+  const arrive = () => {
+    setNear(true);
+    setHushed(false);
+  };
+  const leave = () => {
+    setNear(false);
+    setHushed(false);
+  };
+  const handlers = {
+    onFocus: arrive,
+    onPointerEnter: arrive,
+    onPointerLeave: () => {
+      if (!marker.current?.contains(document.activeElement)) leave();
+    },
+    onBlur: (event) => {
+      if (!isNewLook() || marker.current?.contains(event.relatedTarget)) return;
+      leave();
+      if (event.relatedTarget) close();
+    }
+  };
+  return { marker, hushed, wake: () => setHushed(false), handlers };
+}
+
+function Marker({ group, onToggle, onClose, open }) {
   const tipId = useId();
+  const { marker, hushed, wake, handlers } = useDismissedNote(open, onClose);
   const [first] = group.notes;
   const label = group.notes.map((note) => `${noteDate(note.day)}: ${note.text}`).join("; ");
   return (
     <span
-      className={`chart-note${open ? " is-open" : ""}${group.position > 0.6 ? " is-end" : ""}`}
+      {...handlers}
+      className={`chart-note${open ? " is-open" : ""}${hushed ? " is-hushed" : ""}${group.position > 0.6 ? " is-end" : ""}`}
       data-kind={group.notes.length > 1 ? "many" : first.kind}
+      ref={marker}
       style={{ left: `${(group.position * 100).toFixed(2)}%` }}
     >
-      <button aria-describedby={tipId} aria-expanded={open} aria-label={label} onClick={onToggle} type="button">
+      <button
+        aria-describedby={tipId}
+        aria-expanded={open}
+        aria-label={label}
+        onClick={() => {
+          wake();
+          onToggle();
+        }}
+        type="button"
+      >
         <span aria-hidden="true">{group.notes.length > 1 ? group.notes.length : NOTE_GLYPH[first.kind] || "N"}</span>
       </button>
       <span className="chart-note-tip" id={tipId} role="tooltip">
@@ -72,6 +133,7 @@ function Marker({ group, onToggle, open }) {
 export function NoteMarkers({ notes, positionOf, step = 0.015 }) {
   const [openAt, setOpenAt] = useState(-1);
   const { ref, width } = useChartWidth(0, 1);
+  const close = useCallback(() => setOpenAt(-1), []);
   if (!notes?.length) return null;
   const groups = groupNotes(notes, positionOf, width > 0 ? Math.max(step, targetSize() / width) : step);
   return (
@@ -80,6 +142,7 @@ export function NoteMarkers({ notes, positionOf, step = 0.015 }) {
         <Marker
           group={group}
           key={group.notes[0].id}
+          onClose={close}
           onToggle={() => setOpenAt(openAt === index ? -1 : index)}
           open={openAt === index}
         />

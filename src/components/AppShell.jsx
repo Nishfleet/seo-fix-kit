@@ -15,6 +15,7 @@ import { moveInTablist } from "../lib/tablist-keys.js";
 import { useTabStrips } from "../lib/use-tab-strips.js";
 import { useArrivalHeading } from "../lib/use-arrival-heading.js";
 import { keepFocusOffPage } from "../lib/keep-focus.js";
+import { tabsPastEnd } from "../lib/menu-focus.js";
 
 const TopBar = lazy(() => import("./look/TopBarNew.jsx").then((module) => ({ default: module.TopBar })));
 const HelpSheet = lazy(() => import("./look/HelpMenuNew.jsx").then((module) => ({ default: module.HelpMenu })));
@@ -71,7 +72,11 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
     const opener = moreButton.current;
     const first = sheet?.querySelector(".app-more-nav a[href], .app-more-nav button");
     if (first instanceof HTMLElement) first.focus();
-    const onKey = (event) => event.key === "Escape" && setMoreOpen(false);
+    const onKey = (event) => {
+      const past = newLook && tabsPastEnd(event, sheet);
+      if (past) event.preventDefault();
+      if (past || event.key === "Escape") setMoreOpen(false);
+    };
     const closeOnLeave = (event) => {
       const target = /** @type {Node} */ (event.target);
       if (newLook && !sheet?.contains(target) && !opener?.contains(target)) setMoreOpen(false);

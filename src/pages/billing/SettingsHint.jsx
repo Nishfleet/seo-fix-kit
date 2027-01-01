@@ -1,24 +1,24 @@
-import { useEffect, useRef } from "react";
 import { Icon } from "../../components/Icon.jsx";
-import { placeMenu } from "../../lib/place-menu.js";
+import { useNewLook } from "../../lib/new-look.js";
+import { ReportMenu } from "../report/ReportMenu.jsx";
 
 export function SettingsHint({ label, children }) {
-  const text = useRef(/** @type {HTMLParagraphElement | null} */ (null));
-  const release = useRef(() => {});
-  useEffect(() => () => release.current(), []);
+  const newLook = useNewLook();
+  const summary = (
+    <summary aria-label={label} title={label}>
+      <Icon name="help" size={18} />
+    </summary>
+  );
+  if (!newLook)
+    return (
+      <details className="settings-hint">
+        {summary}
+        <p>{children}</p>
+      </details>
+    );
   return (
-    <details
-      className="settings-hint"
-      onToggle={(event) => {
-        release.current();
-        const { open } = event.currentTarget;
-        release.current = open ? placeMenu(text.current, event.currentTarget.querySelector("summary")) : () => {};
-      }}
-    >
-      <summary aria-label={label} title={label}>
-        <Icon name="help" size={18} />
-      </summary>
-      <p ref={text}>{children}</p>
-    </details>
+    <ReportMenu arrows={false} className="settings-hint" panelClassName="settings-hint-text" summary={summary}>
+      {children}
+    </ReportMenu>
   );
 }

@@ -20,7 +20,7 @@ import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { AuditFormShape, LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
 import { SkeletonRows } from "../../components/AppStates.jsx";
 import { DeveloperShape } from "./DeveloperShape.jsx";
-import { loadErrorText } from "../../lib/load-error.js";
+import { loadErrorText, refusalText } from "../../lib/load-error.js";
 import { pageStartedAt, reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY, CHECK_URL_KEY, FUNNEL_KEY } from "../../lib/constants.js";
@@ -293,6 +293,7 @@ export function BetaApp() {
   const [localCitations, setLocalCitations] = useState("");
   const [auditStatus, setAuditStatus] = useState("idle");
   const [auditMessage, setAuditMessage] = useState("");
+  const [auditRefusal, setAuditRefusal] = useState("");
   const [auditJob, setAuditJob] = useState(null);
   const auditFormRef = useRef(/** @type {HTMLFormElement | null} */ (null));
   const newLook = useNewLook();
@@ -778,6 +779,8 @@ export function BetaApp() {
     const auditPoll = new AbortController();
     auditPollRef.current = auditPoll;
 
+    let started = false;
+
     try {
       const payload = await apiFetch("/api/audit", {
         method: "POST",
@@ -796,6 +799,7 @@ export function BetaApp() {
         requireOkFlag: false,
         fallbackError: "The audit didn’t finish. Try again."
       });
+      started = true;
       storageRemove(CHECK_URL_KEY);
       let nextPath = payload.reportPath;
       if (payload.mode === "queued" && (payload.jobId || payload.job?.id)) {
@@ -836,6 +840,7 @@ export function BetaApp() {
     } catch (error) {
       if (isAbortError(error) || auditPoll.signal.aborted) return;
       setAuditStatus("error");
+      setAuditRefusal(error.status === undefined ? "" : started ? "untracked" : "unstarted");
       setAuditMessage(error.message || "The audit didn’t finish. Check the URL and run it again.");
     }
   }
@@ -998,7 +1003,9 @@ export function BetaApp() {
                       ? "noAccess"
                       : reportQuery.error?.status === 404
                         ? "reportMissing"
-                        : "error"
+                        : refusalText(reportQuery.error)
+                          ? "refused"
+                          : "error"
                   }
                   onRetry={[403, 404].includes(reportQuery.error?.status) ? null : () => reportQuery.refetch()}
                 />
@@ -1259,6 +1266,7 @@ export function BetaApp() {
             <AuditRunNew
               job={auditJob}
               message={auditMessage}
+              refusal={auditRefusal}
               onEdit={() => {
                 const input = /** @type {HTMLInputElement | null} */ (document.getElementById("audit-url"));
                 input?.focus();

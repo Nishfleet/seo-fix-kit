@@ -22,7 +22,7 @@ import { fetchReport, fetchReportsPage } from "../../lib/requests.js";
 import { scoreClass } from "../../lib/score-tone.js";
 import { pagesOf } from "../../lib/crawl-map.js";
 import { sitePath } from "../../lib/site-paths.js";
-import { hostParts, useNewLook } from "../../lib/new-look.js";
+import { hostParts, isNewLook, useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
@@ -442,7 +442,11 @@ function useReport(path) {
 
 const latestReportError = (latest) =>
   latest.isError && !latest.data ? (
-    <LoadError message="The latest report didn’t load." onRetry={() => latest.refetch()} />
+    <LoadError
+      error={isNewLook() ? latest.error : undefined}
+      message="The latest report didn’t load."
+      onRetry={() => latest.refetch()}
+    />
   ) : null;
 
 function useSiteReports(host, enabled) {

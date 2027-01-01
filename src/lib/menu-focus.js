@@ -59,3 +59,14 @@ export function returnToTrigger(menu, trigger) {
   if (active && active !== document.body && !menu.contains(active)) return;
   focusTrigger(trigger);
 }
+
+/** @param {KeyboardEvent} event @param {Element | null} sheet a modal sheet drawn at the end of the page
+ * @returns {boolean} whether this Tab would leave the sheet from its last control, where there is nothing after it for
+ *   focus to move to, so no focus event says it has left */
+export function tabsPastEnd(event, sheet) {
+  if (event.key !== "Tab" || event.shiftKey || !sheet) return false;
+  const stops = [...sheet.querySelectorAll("a[href], button:not([disabled]), input, select")].filter(
+    (stop) => stop.getClientRects().length > 0
+  );
+  return document.activeElement === stops.at(-1);
+}

@@ -380,6 +380,11 @@
   }
 
   :root[data-look="new"] .rl-foot {
+    flex-wrap: wrap;
+  }
+
+  /* The Reports foot holds two lines of its own: what is kept, then the count with its pager. A list's pager is one row. */
+  :root[data-look="new"] .rl-foot:has(> .rl-pages) {
     align-items: flex-start;
     flex-direction: column;
     gap: 4px;

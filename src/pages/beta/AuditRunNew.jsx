@@ -95,20 +95,28 @@ function Progress({ job, message, host, titleRef = undefined }) {
   );
 }
 
-function Failed({ host, message, onRetry, onEdit, titleRef }) {
+function Failed({ host, message, refusal, onRetry, onEdit, titleRef }) {
+  const title =
+    refusal === "unstarted"
+      ? "This audit didn’t start"
+      : refusal
+        ? "We couldn’t check on this audit"
+        : `The audit of ${host} didn’t finish`;
   return (
     <div className="ar-failed" role="alert">
       <h3 className="ar-title" ref={titleRef} tabIndex={-1}>
         <span aria-hidden="true" className="ar-warn">
           !
         </span>
-        {`The audit of ${host} didn’t finish`}
+        {title}
       </h3>
       <p className="ar-reason">{message || "Something went wrong while checking the site."}</p>
-      <ul className="ar-tips">
-        <li>Open the address in a browser to check it loads.</li>
-        <li>If the site blocks automated browsers, allow SEO Fix Kit or try one page.</li>
-      </ul>
+      {!refusal && (
+        <ul className="ar-tips">
+          <li>Open the address in a browser to check it loads.</li>
+          <li>If the site blocks automated browsers, allow SEO Fix Kit or try one page.</li>
+        </ul>
+      )}
       <div className="ar-actions">
         <button className="app-button app-button-secondary" onClick={onRetry} type="button">
           Try again
@@ -151,17 +159,17 @@ function Finished({ job, host, titleRef }) {
   );
 }
 
-/** @param {{ status: string, job: any, message: string, target: string, onRetry: () => void, onEdit: () => void,
+/** @param {{ status: string, job: any, message: string, refusal: string, target: string, onRetry: () => void, onEdit: () => void,
  *   origin: { current: HTMLElement | null } }} props the form that started the audit is the origin: while focus was
  *   in it or was lost, each new state's heading takes focus */
-export default function AuditRunNew({ status, job, message, target, onRetry, onEdit, origin }) {
+export default function AuditRunNew({ status, job, message, refusal, target, onRetry, onEdit, origin }) {
   const host = job?.targetHost || typedHost(target) || "your site";
   const title = useFocusResult(status, origin);
   return (
     <div aria-live="polite" className="ar">
       {status === "loading" && <Progress host={host} job={job} message={message} titleRef={title} />}
       {status === "error" && (
-        <Failed host={host} message={message} onEdit={onEdit} onRetry={onRetry} titleRef={title} />
+        <Failed host={host} message={message} onEdit={onEdit} onRetry={onRetry} refusal={refusal} titleRef={title} />
       )}
       {status === "done" && (
         <div className="ar-swap">
