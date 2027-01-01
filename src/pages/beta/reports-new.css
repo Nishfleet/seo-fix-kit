@@ -168,6 +168,37 @@
   }
 }
 
+/* Narrower still, beside the sidebar: the figures close up, so an ordinary hostname stays whole. Phones set their own
+   widths below. */
+@container reports-list (max-width: 559px) {
+  @media (min-width: 641px) {
+    :root[data-look="new"] .rl-table thead .nl-num {
+      width: 52px;
+    }
+
+    :root[data-look="new"] .rl-table thead th.nl-num:nth-child(2) {
+      width: 62px;
+    }
+
+    :root[data-look="new"] .rl-table thead .nl-num.rl-change {
+      width: 74px;
+    }
+
+    :root[data-look="new"] .rl-table :is(th, td).nl-num {
+      padding-inline: 0 12px;
+    }
+
+    :root[data-look="new"] .rl-table :is(.rl-site-col, .rl-site) {
+      padding-inline-end: 4px;
+    }
+
+    :root[data-look="new"] .rl-table .rl-date {
+      padding-inline-start: 4px;
+      width: calc(4px + var(--date-room));
+    }
+  }
+}
+
 :root[data-look="new"] .rl-site {
   overflow: hidden;
   text-overflow: ellipsis;

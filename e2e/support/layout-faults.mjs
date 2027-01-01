@@ -3,8 +3,9 @@ import { expect } from "../fixtures.mjs";
 
 /**
  * @description Reads the screen the way a person would see it and names what is broken on it: words drawn over other words, words or
- * controls cut off, boxes that scroll sideways, words broken apart and button labels on two lines. With a modal dialog
- * open only the dialog is read.
+ * controls cut off, short names ellipsised in a table, drawings over words, table headings stacked in a list, boxes
+ * that scroll sideways, words broken apart and button labels on two lines. With a modal dialog open only the dialog is
+ * read.
  * @param {import("@playwright/test").Page} page
  * @returns {Promise<string[]>}
  */
@@ -140,6 +141,34 @@ export function layoutFaults(page) {
         Math.max(...rects.map((rect) => rect.top)) - Math.min(...rects.map((rect) => rect.bottom)) > -2
       )
         faults.add(`button label on two lines: ${name(control)}`);
+    }
+
+    for (const cell of scope.querySelectorAll('td, [role="cell"]'))
+      for (const element of [cell, ...cell.querySelectorAll("*")]) {
+        if (styleOf(element).textOverflow !== "ellipsis" || element.scrollWidth - element.clientWidth <= 1) continue;
+        if (hidden(element) || element.textContent.trim().length > 30) continue;
+        faults.add(`short name cut with an ellipsis: ${name(element)}`);
+      }
+
+    for (const drawing of scope.querySelectorAll('[aria-hidden="true"] > svg')) {
+      const box = drawing.getBoundingClientRect();
+      if (box.width < 60 || box.height < 60 || hidden(drawing)) continue;
+      for (const text of texts) {
+        if (drawing.contains(text.element) || text.layer !== layerOf(drawing)) continue;
+        const x = Math.min(text.right, box.right) - Math.max(text.left, box.left);
+        const y = Math.min(text.bottom, box.bottom) - Math.max(text.top, box.top);
+        if (x > 2 && y > 2) faults.add(`drawing over words: ${name(text.element)}`);
+      }
+    }
+
+    for (const row of scope.querySelectorAll('[role="row"]')) {
+      const heads = [...row.querySelectorAll('[role="columnheader"]')].filter(
+        (head) => head.textContent.trim() && !hidden(head)
+      );
+      if (heads.length < 3) continue;
+      const tops = heads.map((head) => head.getBoundingClientRect());
+      if (tops.every((box, index) => !index || box.top >= tops[index - 1].bottom - 1))
+        faults.add(`table headings stacked in a list: ${name(row)}`);
     }
 
     if (page.scrollWidth - page.clientWidth > 1)
