@@ -3856,9 +3856,16 @@
   max-width: 280px;
 }
 
+/* As the report's side column does: it is as tall as the first card beside it, and its last card takes the rest. */
 :root[data-look="new"] .nl-skel-side {
-  display: grid;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
+}
+
+:root[data-look="new"] .nl-skel-side > :last-child {
+  flex: 1;
 }
 
 :root[data-look="new"] .nl-skel-card.nl-skel-offer {
@@ -4131,6 +4138,13 @@
   :root[data-look="new"] .nl-skel-board-counts {
     column-gap: 8px;
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* The narrowest phones draw the counts in two rows of three. */
+@media (max-width: 360px) {
+  :root[data-look="new"] .nl-skel-board-counts:not([data-empty]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

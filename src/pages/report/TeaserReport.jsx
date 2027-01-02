@@ -19,6 +19,8 @@ import { useLocationSelector } from "../../lib/router-hooks.js";
 import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { forCount } from "../../../shared/for-count.js";
+import { useRememberedHeight } from "../../lib/remembered-height.js";
+import { reportHeightsKey } from "../../lib/report-shape.js";
 
 const SEVERITY_LABELS = { critical: "Critical", warning: "Warning", notice: "Notice" };
 const CHECKOUT_LEFT_OPEN = "You opened checkout earlier and didn’t finish it, so nothing was charged.";
@@ -432,6 +434,7 @@ function NewTeaser({
   checkoutParam,
   leftOpen
 }) {
+  const cardRef = useRememberedHeight(reportHeightsKey(report.id), "locked");
   const score = Number.isFinite(Number(report.score)) ? Number(report.score) : null;
   const gain = stakes.score ? stakes.score.to - stakes.score.from : 0;
   const target = score !== null && gain > 0 ? Math.min(100, score + gain) : null;
@@ -480,6 +483,7 @@ function NewTeaser({
             <Panel className="rnl-focal" label="Score and the locked fixes">
               <Card
                 className="rnl-hero"
+                ref={cardRef}
                 title={target ? `Score after the first ${plural(stakes.score.fixes, "fix", "fixes")}` : "Score"}
               >
                 <p

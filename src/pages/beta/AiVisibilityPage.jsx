@@ -140,7 +140,14 @@ const bar = (width, className = "") => (
 /** @param {{ line: Lede }} props */
 const SiteLede = ({ line }) => (
   <>
-    {line.host && `${line.host} · `}
+    {line.host && (
+      <>
+        <span className="aiv-lede-host" title={line.host}>
+          {line.host}
+        </span>
+        <span className="aiv-lede-sep">{" · "}</span>
+      </>
+    )}
     {line.count === 1
       ? `1 question asked to ${line.asked} ${line.every}`
       : `${line.count} questions asked to ${line.asked} ${line.every}`}
