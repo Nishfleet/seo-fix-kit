@@ -4956,6 +4956,58 @@
   min-height: 242px;
 }
 
+/* Beside the side column the map's squares wrap onto more lines as the card narrows, so each stand-in row draws a
+   full map's squares in the drawn row's own columns. Elsewhere a row is one bar. */
+:root[data-look="new"] .nl-skel-map-row * {
+  display: none;
+}
+
+@media (min-width: 1101px) {
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row {
+    animation: none;
+    background: none;
+    display: grid;
+    gap: 12px;
+    grid-template-columns: 96px minmax(0, 1fr) 84px;
+    height: auto;
+    min-height: 24px;
+    padding: 1px 6px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > * {
+    display: block;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > i {
+    background: var(--surface-strong);
+    border-radius: 4px;
+    height: 10px;
+    margin-top: 5px;
+    width: 64px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > i:last-child {
+    justify-self: end;
+    width: 56px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > span {
+    align-content: start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding-block: 4px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > span i {
+    background: var(--surface-strong);
+    border-radius: 1.5px;
+    display: block;
+    height: 8px;
+    width: 8px;
+  }
+}
+
 @media (min-width: 721px) and (max-width: 860px) {
   :root[data-look="new"] .nl-skel-hero .nl-skel-map-row {
     height: 40px;
