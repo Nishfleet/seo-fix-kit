@@ -141,7 +141,7 @@ const changelogDays = (week, items = listItems) =>
   week.entries
     .map(
       (entry) => `
-        <h3${entry.anchored === false ? "" : ` id="${entry.date}"`}><time datetime="${entry.date}">${longDate(entry.date)}</time></h3>
+        ${entry.anchored === false ? "" : `<h3 id="${entry.date}"><time datetime="${entry.date}">${longDate(entry.date)}</time></h3>`}
         <ul class="check-list">${items(entry.items)}</ul>`
     )
     .join("");

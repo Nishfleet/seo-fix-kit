@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures.mjs";
+import { swipeMovesPage, wheelMovesPage } from "./support/scroll-over.mjs";
 
 test.describe("help article sidebar in the new look", () => {
   test.use({ allowFailedRequests: true });
@@ -38,4 +39,26 @@ test.describe("help article sidebar in the new look", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
     await expect(nav).toHaveCount(0);
   });
+});
+
+test.describe("help article sidebar and the page around it", () => {
+  test.use({ hasTouch: true });
+
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768]
+  ]) {
+    test(`the page scrolls with the wheel and a swipe over the help sidebar, ${width}px wide`, async ({
+      page,
+      isMobile
+    }) => {
+      test.skip(isMobile, "the widths are set here");
+      await page.setViewportSize({ width, height });
+      await page.goto("/docs/first-audit?look=new");
+      await expect(page.locator("html")).toHaveClass(/nl-ready/);
+      await wheelMovesPage(page, "main .side-help");
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await swipeMovesPage(page, "main .side-help");
+    });
+  }
 });

@@ -814,7 +814,9 @@ if (scores.some(Boolean)) return scores;
         return;
       requestAnimationFrame(() => {
         if (!group.open) return;
-        const over = group.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
+        const frame = list.getBoundingClientRect();
+        const box = group.getBoundingClientRect();
+        const over = Math.min(box.bottom - Math.min(frame.bottom, innerHeight), box.top - frame.top);
         if (over > 0) list.scrollTop += over;
       });
     });
