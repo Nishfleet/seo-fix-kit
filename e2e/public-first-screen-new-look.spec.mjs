@@ -156,7 +156,7 @@ test("an issue picture with three checks lists all three on a phone, and an inte
   baseURL
 }) => {
   const { context, page } = await newLook(browser, baseURL, phone(390, 844));
-  await page.goto("/issues/core-web-vitals");
+  await page.goto("/issues/noindex");
   const rows = page.locator("main [data-hero-art] .art-row");
   await expect(rows).toHaveCount(3);
   expect(await rows.evaluateAll((nodes) => nodes.filter((node) => node.checkVisibility()).length)).toBe(3);

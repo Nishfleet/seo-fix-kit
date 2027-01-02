@@ -8891,14 +8891,15 @@
   margin-top: 16px;
 }
 
-/* Sample report tabs on phones: a tab is at least two fifths of the screen, so the third is cut through and the row
-   reads as "more this way", and wider than that where its label needs it, so no label wraps. */
+/* Sample report tabs on phones: two and a half tabs fit the screen, so the third is always cut through its label and
+   the row reads as "more this way". */
 @media (max-width: 600px) {
   :root[data-look="new"] body[data-site-header] main .demo-tabs a {
-    flex: 0 0 auto;
-    min-width: calc((100vw - 44px) / 2.5);
+    flex: 0 0 calc((100vw - 44px) / 2.5);
+    min-width: 0;
     justify-content: center;
     text-align: center;
+    padding-inline: 2px;
     white-space: nowrap;
   }
 }
