@@ -64,3 +64,35 @@ for (const width of [1180, 1440]) {
     expect(Math.abs((await bottom(drawn)) - (await bottom(page.locator(".rnl-hero"))))).toBeLessThanOrEqual(1);
   });
 }
+
+for (const width of [1101, 1140, 1180, 1280]) {
+  test(`an unpaid report's first-visit score card placeholder is nearly as tall as the drawn card at ${width}px`, async ({
+    page,
+    request,
+    isMobile
+  }, testInfo) => {
+    test.skip(isMobile, "a phone stacks the cards");
+    const email = await signIn(page, request, testInfo, `score-room-${width}`);
+    await page.setViewportSize({ width, height: 900 });
+    for (const host of ["orbitbikes.example", "orbit-bicycle-works-and-repairs.example"]) {
+      const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: `https://${host}/` });
+      let release = () => {};
+      const held = new Promise((resolve) => (release = () => resolve(undefined)));
+      await page.route(`**/api/reports/${id}`, async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.goto(`/beta/reports/${id}?look=new`);
+      const loading = page.locator(".nl-skel-hero");
+      await expect(loading).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const before = (await loading.boundingBox()).height;
+      release();
+      await expect(loading).toHaveCount(0);
+      await expect(page.locator(".rnl-bands .nl-map-key")).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const after = (await page.locator(".rnl-hero").boundingBox()).height;
+      expect(Math.abs(after - before), `${host}: score card ${before} then ${after}`).toBeLessThanOrEqual(20);
+    }
+  });
+}
