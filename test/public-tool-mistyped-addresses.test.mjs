@@ -7,7 +7,6 @@ import {
   llmsTxt,
   metaTags,
   openGraph,
-  redirects,
   robotsTest,
   robotsTxt,
   schemaMarkup,
@@ -15,6 +14,7 @@ import {
   sitemapXml,
   utmLink
 } from "../shared/free-tools/generators.js";
+import { redirects } from "../shared/free-tools/redirects.js";
 
 const texts = (result, level) => result.notes.filter((note) => note.level === level).map((note) => note.text);
 const page = "https://ridgeline.example/p";

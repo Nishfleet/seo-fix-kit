@@ -5,7 +5,6 @@ import {
   hreflang,
   llmsTxt,
   metaTags,
-  redirects,
   robotsTest,
   robotsTxt,
   schemaMarkup,
@@ -13,6 +12,7 @@ import {
   utmLink,
   wordCount
 } from "../shared/free-tools/generators.js";
+import { redirects } from "../shared/free-tools/redirects.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 
 const status = (result) => /tool-status[^>]*>([^<]*)</.exec(renderOutput(result))[1];

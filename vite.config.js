@@ -95,8 +95,9 @@ function plainToolImports() {
   };
 }
 
-// Only the live checkers need ./live.js, so the script fetches it on their
-// pages alone, through ./live-lazy.js.
+// Only the live checkers need ./live.js, and only the redirect generator needs
+// ./redirects.js, so the script fetches each on those pages alone, through
+// ./live-lazy.js.
 // The browser's free-tools script never reads a tool's page copy (the Worker
 // renders it), so the assets build leaves that copy out of the catalog. Typed
 // examples, labels and select choices are left out too: the Example button reads
@@ -160,7 +161,7 @@ function slimToolCatalog() {
       let out = code;
       for (const node of cuts.sort((a, b) => b.start - a.start))
         out = out.slice(0, node.start) + (node.text ?? '""') + out.slice(node.end);
-      out = out.replace('"./live.js"', '"./live-lazy.js"');
+      out = out.replace(/"\.\/(live|redirects)\.js"/g, '"./live-lazy.js"');
       return { code: out, map: null };
     }
   };

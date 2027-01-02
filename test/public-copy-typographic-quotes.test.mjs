@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "espree";
 import { app } from "../worker/index.js";
-import { hreflang, redirects } from "../shared/free-tools/generators.js";
+import { hreflang } from "../shared/free-tools/generators.js";
+import { redirects } from "../shared/free-tools/redirects.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 import { typographic } from "../shared/typographic.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -11,6 +12,7 @@ import { createTestD1 } from "./support/d1.mjs";
 const COPY_SOURCES = [
   "shared/free-tools/generators.js",
   "shared/free-tools/live.js",
+  "shared/free-tools/redirects.js",
   "shared/free-tools/render.js",
   "shared/free-tools/client.js",
   "shared/free-tools/columns.js",

@@ -37,7 +37,7 @@ test("Clear empties the form and Example brings the sample back", async ({ page 
   await page.goto("/tools/utm-builder");
   await page.getByRole("button", { name: "Clear" }).click();
   await expect(page.getByLabel("Page URL")).toHaveValue("");
-  await expect(page.locator("[data-tool-output]").getByText(/Add the full page address/)).toBeVisible();
+  await expect(page.locator("[data-tool-output]")).toContainText("Fill in the form to see your result.");
   await page.getByRole("button", { name: "Example" }).click();
   await expect(page.locator("[data-tool-output] [data-code]")).toContainText("utm_campaign=autumn-trail-sale");
 });

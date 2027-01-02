@@ -12,7 +12,6 @@ import {
   normalizeHreflang,
   openGraph,
   parseFaq,
-  redirects,
   robotsTest,
   robotsTxt,
   schemaMarkup,
@@ -23,6 +22,7 @@ import {
   utmLink,
   wordCount
 } from "../shared/free-tools/generators.js";
+import { redirects } from "../shared/free-tools/redirects.js";
 
 const texts = (result, level) => result.notes.filter((note) => !level || note.level === level).map((note) => note.text);
 const has = (result, level, pattern) => texts(result, level).some((text) => pattern.test(text));

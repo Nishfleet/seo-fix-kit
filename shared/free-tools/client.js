@@ -1,8 +1,8 @@
 import { exampleValues, isFieldVisible, toolBySlug } from "./catalog.js";
-import { SERP_LIMITS, estimateTextWidth } from "./generators.js";
+import { SERP_LIMITS, estimateTextWidth, info } from "./generators.js";
 import { renderOutput } from "./render.js";
 import { unquote } from "./columns.js";
-import { loadChecks } from "./live-lazy.js";
+import { loadChecks, loadRedirects } from "./live-lazy.js";
 import { deadline } from "../deadline.js";
 import { publicUrlError } from "../public-check/url.js";
 
@@ -53,10 +53,10 @@ async function copyText(text) {
   }
 }
 
-function flash(button, label) {
+function flash(button, label, live) {
   const original = button.dataset.label || button.textContent;
   button.dataset.label = original;
-  button.textContent = label;
+  button.textContent = live.textContent = label;
   clearTimeout(Number(button.dataset.timer));
   button.dataset.timer = String(setTimeout(() => (button.textContent = original), 1600));
 }
@@ -69,8 +69,8 @@ function wireTool(root, tool) {
   const measure = canvasMeasure();
   const newLook = document.documentElement.dataset.look === "new";
   let timer = 0;
-  let lastCode = "";
-  let lastFilename = "";
+  let lastCode = output.querySelector("[data-code]")?.textContent || "";
+  let lastFilename = output.querySelector("[data-download]")?.dataset.download || "";
   let lastHtml = "";
   let edited = false;
 
@@ -96,11 +96,12 @@ function wireTool(root, tool) {
     );
   };
 
-  let loaded = !tool.live;
+  const loader = tool.live ? loadChecks : tool.slug === "redirects" && loadRedirects;
+  let loaded = !loader;
   let loading = null;
   let helpers;
   const load = () => {
-    loading ||= loadChecks().then(
+    loading ||= loader().then(
       () => {
         loaded = true;
         update();
@@ -112,8 +113,12 @@ function wireTool(root, tool) {
     );
     return loading;
   };
+  if (loader)
+    load().catch(() => {
+      if (!tool.live)
+        output.innerHTML = `<p class="tool-status is-failed" role="alert">This tool could not load. Reload the page.</p>`;
+    });
   if (tool.live) {
-    load().catch(() => {});
     extras().then(
       (more) => (helpers = more),
       () => {}
@@ -128,7 +133,10 @@ function wireTool(root, tool) {
       const wrapper = form.querySelector(`[data-field="${field.name}"]`);
       if (wrapper) wrapper.hidden = !isFieldVisible(field, values);
     }
-    const result = tool.generate({ ...values, columns: choices }, measure, liveData);
+    let result = tool.generate({ ...values, columns: choices }, measure, liveData);
+    const idle = tool.fields.every(({ name }) => !values[name] || form.elements.namedItem(name).tagName === "SELECT");
+    if (idle && (result.unusable || !result.code) && result.notes.some((note) => note.level === "error"))
+      result = { empty: true, notes: [info("Fill in the form to see your result.")] };
     tables = result.tables || [];
     showColumns();
     for (const field of tool.fields)
@@ -148,15 +156,18 @@ function wireTool(root, tool) {
     const errors = result.notes.filter((note) => note.level === "error").length;
     const failedRun = result.notes.some((note) => note.level === "fail");
     if (edited)
-      live.textContent = result.unreached
-        ? "Couldn’t check that address."
-        : failedRun
-          ? "The check didn’t run."
-          : result.pending
-            ? "Choose your columns, above the result."
-            : errors
-              ? `Updated. ${errors} thing${errors === 1 ? "" : "s"} to fix.`
-              : "Updated.";
+      live.textContent =
+        tool.live && !liveData
+          ? ""
+          : result.unreached
+            ? "Couldn’t check that address."
+            : failedRun
+              ? "The check didn’t run."
+              : result.pending
+                ? "Choose your columns, above the result."
+                : errors
+                  ? `Updated. ${errors} thing${errors === 1 ? "" : "s"} to fix.`
+                  : "Updated.";
   }
 
   function showUnreached() {
@@ -216,6 +227,7 @@ function wireTool(root, tool) {
 
   async function submitTool() {
     if (!tool.live) {
+      if (!loaded) await load();
       update();
       return agentResult();
     }
@@ -224,6 +236,7 @@ function wireTool(root, tool) {
     const invalid = publicUrlError(address);
     if (invalid) {
       showFieldError("url", invalid);
+      live.textContent = "";
       form.querySelector("input")?.focus();
       return invalid;
     }
@@ -290,6 +303,7 @@ function wireTool(root, tool) {
     if (liveData?.invalid) form.querySelector("input")?.focus();
     else helpers?.revealResult(output, newLook);
     if (newLook) announceResult();
+    if (liveData?.invalid) live.textContent = "";
     return agentResult();
   }
 
@@ -318,7 +332,10 @@ function wireTool(root, tool) {
     }
     choices = {};
     fitAll();
+    clearTimeout(timer);
     update();
+    if (tool.live) showFieldError("url", "");
+    live.textContent = "Cleared.";
     form.querySelector("input, textarea")?.focus();
   });
   root.querySelector("[data-tool-example]")?.addEventListener("click", () => {
@@ -344,7 +361,7 @@ function wireTool(root, tool) {
     }
     const copy = event.target.closest("[data-copy]");
     if (copy) {
-      flash(copy, (await copyText(lastCode)) ? "Copied" : "Press Ctrl+C");
+      flash(copy, (await copyText(lastCode)) ? "Copied" : "Press Ctrl+C", live);
       return;
     }
     const download = event.target.closest("[data-download]");
@@ -352,9 +369,9 @@ function wireTool(root, tool) {
       extras().then(
         (loaded) => {
           loaded.saveFile(lastCode, lastFilename);
-          flash(download, "Downloaded");
+          flash(download, "Downloaded", live);
         },
-        () => flash(download, "Try again")
+        () => flash(download, "Try again", live)
       );
     }
   });

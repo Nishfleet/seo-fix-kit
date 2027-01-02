@@ -5,10 +5,10 @@ import {
   keywordDensity,
   llmsTxt,
   metaTags,
-  redirects,
   serpPreview,
   sitemapXml
 } from "../shared/free-tools/generators.js";
+import { redirects } from "../shared/free-tools/redirects.js";
 import { aiCrawlerCheck, redirectCheck } from "../shared/free-tools/live.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 

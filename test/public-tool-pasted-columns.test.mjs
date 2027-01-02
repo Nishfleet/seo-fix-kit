@@ -1,14 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  disavow,
-  hreflang,
-  llmsTxt,
-  redirects,
-  robotsTxt,
-  schemaMarkup,
-  sitemapXml
-} from "../shared/free-tools/generators.js";
+import { disavow, hreflang, llmsTxt, robotsTxt, schemaMarkup, sitemapXml } from "../shared/free-tools/generators.js";
+import { redirects } from "../shared/free-tools/redirects.js";
 
 const listBox = (name, generate, field, header, data, values = {}) => ({
   name,

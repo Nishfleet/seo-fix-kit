@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hreflang, keywordDensity, redirects, robotsTest } from "../shared/free-tools/generators.js";
+import { hreflang, keywordDensity, robotsTest } from "../shared/free-tools/generators.js";
+import { redirects } from "../shared/free-tools/redirects.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 
 const LONG = "x".repeat(200);

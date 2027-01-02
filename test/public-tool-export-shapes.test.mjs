@@ -1,14 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  disavow,
-  hreflang,
-  llmsTxt,
-  redirects,
-  robotsTxt,
-  schemaMarkup,
-  sitemapXml
-} from "../shared/free-tools/generators.js";
+import { disavow, hreflang, llmsTxt, robotsTxt, schemaMarkup, sitemapXml } from "../shared/free-tools/generators.js";
+import { redirects } from "../shared/free-tools/redirects.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 
 const PAGES = ["https://a.example/one", "https://a.example/two"];
