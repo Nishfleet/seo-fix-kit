@@ -23,6 +23,7 @@ import {
 import { filterVisible } from "../../lib/team-sites.js";
 import { cmsFixSession } from "./common.js";
 import { setQueueStatus, finishApplication } from "./apply.js";
+import { changesToUndo, undoBlockedByNewer, undoRecord } from "./undo-order.js";
 
 /** @typedef {import("./common.js").LoadedConnection} LoadedConnection */
 /** @typedef {import("./common.js").ReportAccess} ReportAccess */
@@ -132,11 +133,27 @@ export async function revertAllFixes(request, env, params) {
   if (owned.response) return owned.response;
   const adapter = adapterFor(owned.connection.provider, env);
   if (!adapter) return jsonNoStore({ error: "Unknown CMS." }, 400);
-  const totals = { applications: 0, restored: 0, changedSince: 0, failed: 0, publishHeld: "", stillLive: "" };
+  const totals = {
+    applications: 0,
+    restored: 0,
+    changedSince: 0,
+    failed: 0,
+    held: 0,
+    newerFirst: "",
+    publishHeld: "",
+    stillLive: ""
+  };
   for (const row of await appliedForConnection(env, owned.access.ownerEmail, owned.connection.id)) {
+    const changes = changesToUndo(row);
+    const held = await undoBlockedByNewer(env, row.id, changes);
+    if (held) {
+      totals.held += 1;
+      totals.newerFirst ||= held;
+      continue;
+    }
     let result;
     try {
-      result = await rollbackFixes(adapter, owned.connection, parseJson(row.changes_json, []), {
+      result = await rollbackFixes(adapter, owned.connection, changes, {
         publish: Boolean(row.published)
       });
     } catch (error) {
@@ -156,12 +173,7 @@ export async function revertAllFixes(request, env, params) {
     totals.stillLive ||= result.stillLive?.[0].reason || "";
     await finishApplication(env, row.id, result.ok ? "rolled_back" : "partially_rolled_back", {
       error: result.error || result.failed[0]?.error || result.stillLive?.[0].reason || "",
-      result: {
-        restored: result.restored.length,
-        changedSince: result.changedSince.length,
-        failed: result.failed.length,
-        ...(result.publishHeld && { publishHeld: result.publishHeld })
-      },
+      result: undoRecord(result),
       rolledBackAt: new Date().toISOString()
     });
     await setQueueStatus(
@@ -172,7 +184,7 @@ export async function revertAllFixes(request, env, params) {
     );
     if (result.rateLimited) return jsonNoStore({ ok: false, ...totals, rateLimited: true, error: result.error }, 429);
   }
-  return jsonNoStore({ ok: totals.failed === 0 && !totals.stillLive, ...totals });
+  return jsonNoStore({ ok: totals.failed === 0 && !totals.held && !totals.stillLive, ...totals });
 }
 
 /** @param {Request} request @param {Env} env @param {Record<string, string>} params */

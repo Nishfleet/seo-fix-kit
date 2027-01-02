@@ -11,6 +11,7 @@ import {
   linkTarget,
   liveFieldMatches,
   opKey,
+  parseLinkValue,
   readHeadFields,
   sameFieldValue,
   SITE_KEYS,
@@ -395,6 +396,21 @@ const restoreWait = (adapter) => Math.min(RESTORE_WAIT_MS, adapter.rateLimitWait
  * @returns {FieldValues} */
 const valuesOf = (changes, side) => Object.fromEntries(changes.map((change) => [change.key, change[side]]));
 
+/** @param {FieldValue} value */
+const linkWords = (value) => String(value).replace(/\s+/g, " ").trim().toLowerCase();
+
+/** @description Whether the field still holds what this change wrote. Any two link texts count as the same value, so
+ * a link is told apart by its words: the ones read back after writing, or those we asked for when the write never got
+ * that far.
+ * @param {FixChange} change
+ * @param {FieldValue} now */
+function holdsOurs(change, now) {
+  if (!sameFieldValue(change.key, now, change.after)) return false;
+  if (change.stored !== undefined) return now === change.stored;
+  if (!isLinkKey(change.key) || now === null || change.after === null) return true;
+  return linkWords(now) === linkWords(parseLinkValue(change.after).anchor);
+}
+
 /** @param {FixAdapter} adapter
  * @param {FixConnection} connection
  * @param {PageChanges[]} pages
@@ -413,7 +429,7 @@ async function restorePages(adapter, connection, pages, unfinished = null, refus
         const moved = changes.filter(
           (change) => !sameFieldValue(change.key, current[change.key] ?? null, change.before)
         );
-        changes = moved.filter((change) => sameFieldValue(change.key, current[change.key] ?? null, change.after));
+        changes = moved.filter((change) => holdsOurs(change, current[change.key] ?? null));
         if (changes.length < moved.length && !refusedForEdit)
           errors.push({
             pageUrl: page.changes[0].pageUrl,
@@ -533,11 +549,7 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
       for (const change of pageChanges) {
         const now = current[change.key] ?? null;
         if (sameFieldValue(change.key, now, change.before)) alreadyRestored.push(change);
-        else if (
-          sameFieldValue(change.key, now, change.after) &&
-          (change.stored === undefined || now === change.stored)
-        )
-          toRestore.push(change);
+        else if (holdsOurs(change, now)) toRestore.push(change);
         else changedSince.push({ ...change, current: now });
       }
       if (toRestore.length) {

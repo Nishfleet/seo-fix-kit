@@ -8,6 +8,7 @@ import {
   splitVerified
 } from "../../shared/autopilot.js";
 import { previewFixes, rollbackFixes, verifyLive } from "../../shared/fix-apply/engine.js";
+import { undoBlockedByNewer } from "./cms-fixes/undo-order.js";
 import { comparableHost } from "../../shared/fix-apply/ops.js";
 import { fixKind, kindReleasedFor } from "../../shared/fix-apply/controls.js";
 import { loadFixApplyControls } from "../lib/fix-apply-controls.js";
@@ -594,7 +595,11 @@ async function applyPicks(env, settings, { context, connection, adapter, picks, 
   let stillLive = [];
   let undoError = "";
   let publishHeld = "";
-  if (failed.length) {
+  const held = failed.length ? await undoBlockedByNewer(env, applicationId, failed) : "";
+  if (held) {
+    stillLive = failed;
+    undoError = held;
+  } else if (failed.length) {
     const undo = await rollbackFixes(adapter, connection, failed, { publish: Boolean(settings.publish) });
     const unfinished = new Set((undo.stillLive || []).map((change) => `${change.pageUrl} ${change.key}`));
     undone = [...undo.restored, ...undo.alreadyRestored].filter(

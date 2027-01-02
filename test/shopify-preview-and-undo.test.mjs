@@ -1,20 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fakeShopify as store, SHOP } from "./support/fake-shopify.mjs";
 import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
-import {
-  createShopifyAdapter,
-  robotsLiquid,
-  scriptSafeJson,
-  SHOPIFY_ROBOTS_FILE
-} from "../shared/fix-apply/shopify.js";
+import { robotsLiquid, scriptSafeJson, SHOPIFY_ROBOTS_FILE } from "../shared/fix-apply/shopify.js";
 
-const SHOP = "https://acme-widgets.example";
 const CONNECTION = {
   siteHost: "acme-widgets.example",
   meta: { shop: "acme.myshopify.com" },
   credentials: { accessToken: "t" }
 };
-const PRODUCT = "gid://shopify/Product/1";
 const SEO = { title: "global.title_tag", description: "global.description_tag", jsonLd: "seofixkit.json_ld" };
 
 let seed = 20261226;
@@ -32,101 +26,6 @@ const WORDS = [
   "😀"
 ];
 const phrase = (max = 12) => Array.from({ length: 1 + random(max) }, () => WORDS[random(WORDS.length)]).join(" ");
-
-function store() {
-  const state = { metafields: {}, translations: {}, redirects: [], files: {}, media: [], fail: null, seq: 0 };
-  const source = { meta_title: "Main title", meta_description: "Main description" };
-  const request = async (url, init) => {
-    const { query, variables: v } = JSON.parse(init.body);
-    const answer = (data) => Response.json({ data });
-    const broken = state.fail?.(query);
-    if (broken) return broken;
-    const ok = () => answer({ result: { userErrors: [] } });
-    if (/productByIdentifier/.test(query)) return answer({ item: { id: PRODUCT, title: "Widget" } });
-    if (/translatableResource/.test(query))
-      return answer({
-        translatableResource: {
-          translatableContent: Object.entries(source).map(([key, value]) => ({ key, value, digest: `d-${key}` })),
-          translations: Object.entries(state.translations).map(([key, value]) => ({ key, value }))
-        }
-      });
-    if (/translationsRegister/.test(query)) {
-      for (const item of v.translations) state.translations[item.key] = item.value;
-      return ok();
-    }
-    if (/translationsRemove/.test(query)) {
-      for (const key of v.keys) delete state.translations[key];
-      return ok();
-    }
-    if (/urlRedirects\(/.test(query)) {
-      const wanted = /^path:'(.*)'$/.exec(v.query)?.[1];
-      return answer({ urlRedirects: { nodes: state.redirects.filter((r) => !wanted || r.path === wanted) } });
-    }
-    if (/urlRedirectCreate/.test(query)) {
-      state.redirects.push({ id: `r${++state.seq}`, ...v.urlRedirect });
-      return ok();
-    }
-    if (/urlRedirectUpdate/.test(query)) {
-      Object.assign(
-        state.redirects.find((r) => r.id === v.id),
-        v.urlRedirect
-      );
-      return ok();
-    }
-    if (/urlRedirectDelete/.test(query)) {
-      state.redirects = state.redirects.filter((r) => r.id !== v.id);
-      return ok();
-    }
-    if (/themes\(/.test(query)) {
-      const content = state.files[SHOPIFY_ROBOTS_FILE];
-      const nodes = content === undefined ? [] : [{ filename: SHOPIFY_ROBOTS_FILE, body: { content } }];
-      return answer({ themes: { nodes: [{ id: "gid://shopify/OnlineStoreTheme/1", files: { nodes } }] } });
-    }
-    if (/themeFilesUpsert/.test(query)) {
-      state.files[v.files[0].filename] = v.files[0].body.value;
-      return ok();
-    }
-    if (/themeFilesDelete/.test(query)) {
-      delete state.files[v.files[0]];
-      return ok();
-    }
-    if (/HasMetafields/.test(query)) {
-      const node = {};
-      for (const [, alias, ns, key] of query.matchAll(/(f\d+): metafield\(namespace: "([^"]+)", key: "([^"]+)"\)/g))
-        node[alias] = state.metafields[`${ns}.${key}`] ?? null;
-      return answer({ node });
-    }
-    if (/metafieldsSet/.test(query)) {
-      const bad = v.metafields.find((m) => m.type === "single_line_text_field" && /\n/.test(m.value));
-      if (bad) return answer({ metafieldsSet: { userErrors: [{ message: "Value must be a single line." }] } });
-      for (const m of v.metafields) state.metafields[`${m.namespace}.${m.key}`] = { value: m.value, type: m.type };
-      return answer({ metafieldsSet: { userErrors: [] } });
-    }
-    if (/metafieldsDelete/.test(query)) {
-      for (const m of v.metafields) delete state.metafields[`${m.namespace}.${m.key}`];
-      return answer({ metafieldsDelete: { userErrors: [] } });
-    }
-    if (/media\(first/.test(query))
-      return answer({
-        node: { media: { nodes: state.media.map((m) => ({ id: m.id, alt: m.alt, image: { url: m.url } })) } }
-      });
-    if (/fileUpdate/.test(query)) {
-      for (const file of v.files) state.media.find((m) => m.id === file.id).alt = file.alt;
-      return answer({ fileUpdate: { userErrors: [] } });
-    }
-    throw new Error(`unexpected query ${query}`);
-  };
-  const adapter = createShopifyAdapter({ request, themeWrites: true, translationWrites: true });
-  const snapshot = () =>
-    structuredClone({
-      metafields: state.metafields,
-      translations: state.translations,
-      redirects: state.redirects.map(({ path, target }) => ({ path, target })),
-      files: state.files,
-      alts: state.media.map((m) => m.alt || "")
-    });
-  return { state, adapter, snapshot };
-}
 
 async function roundTrip({ adapter, snapshot }, ops) {
   const before = snapshot();

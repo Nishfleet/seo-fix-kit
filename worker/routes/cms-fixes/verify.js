@@ -6,6 +6,7 @@ import { parseJson } from "../../lib/text.js";
 import { createAuditJob, enqueueAuditJob, activeAuditJobForTarget } from "../audits.js";
 import { appOrigin, unlockedReportContext, connectionForReport, cmsError } from "./common.js";
 import { publicApplication, loadApplication, setQueueStatus, withRerun, finishApplication } from "./apply.js";
+import { changesToUndo, undoBlockedByNewer, undoRecord } from "./undo-order.js";
 
 /** @typedef {import("./common.js").FixContext} FixContext */
 
@@ -18,11 +19,14 @@ export async function rollbackCmsFix(request, env, params) {
   if (row.status === "rolled_back") return jsonNoStore({ ok: true, application: publicApplication(row) });
   const resolved = await connectionForReport(env, context, row.connection_id);
   if (resolved.response) return resolved.response;
+  const changes = changesToUndo(row);
+  const held = await undoBlockedByNewer(env, row.id, changes);
+  if (held) return jsonNoStore({ error: held, code: "CMS_UNDO_NEWER_FIRST" }, 409);
   if (new URL(request.url).searchParams.get("check") === "1") {
     try {
       return jsonNoStore({
         ok: true,
-        ...(await checkUndo(resolved.adapter, resolved.connection, parseJson(row.changes_json, []), {
+        ...(await checkUndo(resolved.adapter, resolved.connection, changes, {
           publish: Boolean(row.published)
         }))
       });
@@ -32,7 +36,7 @@ export async function rollbackCmsFix(request, env, params) {
   }
   let result;
   try {
-    result = await rollbackFixes(resolved.adapter, resolved.connection, parseJson(row.changes_json, []), {
+    result = await rollbackFixes(resolved.adapter, resolved.connection, changes, {
       publish: Boolean(row.published)
     });
   } catch (error) {
@@ -47,16 +51,7 @@ export async function rollbackCmsFix(request, env, params) {
         : result.changedSince.length
           ? `${result.changedSince.length} field(s) were edited in your CMS after we applied them, so we left those as they are.`
           : result.failed[0]?.error || "",
-    result: {
-      restored: result.restored.length,
-      alreadyRestored: result.alreadyRestored.length,
-      changedSince: result.changedSince.map(({ pageUrl, key, current }) => ({ pageUrl, key, current })),
-      failed: result.failed.map(({ pageUrl, key, error }) => ({ pageUrl, key, error })),
-      ...(result.stillLive && {
-        stillLive: result.stillLive.map(({ pageUrl, key, reason }) => ({ pageUrl, key, reason }))
-      }),
-      ...(result.publishHeld && { publishHeld: result.publishHeld })
-    },
+    result: undoRecord(result),
     rolledBackAt: new Date().toISOString()
   });
   const restoredIssues = [...result.restored, ...result.alreadyRestored].flatMap((change) => change.issueIds || []);

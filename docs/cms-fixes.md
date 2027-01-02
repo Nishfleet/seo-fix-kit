@@ -4,6 +4,15 @@ Paid reports can push fixes straight into WordPress, Shopify and Webflow (`share
 edge (Cloudflare Worker or a script tag) when there is no CMS access. Every apply previews first, keeps a snapshot,
 checks the live page afterwards, re-audits, and can be undone.
 
+## Undo order
+
+Each change keeps only its own before and after, so a change can't be undone while a newer one that is still in place
+set the same field on the same page. Single Undo (409 `CMS_UNDO_NEWER_FIRST`, also on the `?check=1` preflight),
+"Revert all" and Autopilot's own undo write nothing for it and say to undo the newer change first. Changes to other
+fields undo in any order. A newer change stops counting once it is undone, or once its undo left the field because the
+customer had edited it (`shared/fix-apply/undo-order.js`).
+"Try undo again" only touches what the earlier try didn't put back.
+
 ## Edits made while we write
 
 Where the platform can refuse a stale write, the adapter uses that, so an edit made between our read and our write is
