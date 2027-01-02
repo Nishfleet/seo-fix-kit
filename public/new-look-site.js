@@ -435,8 +435,10 @@
     const lead = empty.querySelector("strong");
     const hint = empty.querySelector("[data-filter-hint]");
     const label = (near) => {
-      lead.textContent = near ? "Closest matches." : "Nothing matches.";
-      hint.textContent = near ? "None has every word. Try another word" : "Try another word";
+      const title = near ? "Closest matches." : "Nothing matches.";
+      const advice = near ? "None has every word. Try another word" : "Try another word";
+      if (lead.textContent !== title) lead.textContent = title;
+      if (hint.textContent !== advice) hint.textContent = advice;
     };
     let near = false;
     box.classList.add("is-wired");
