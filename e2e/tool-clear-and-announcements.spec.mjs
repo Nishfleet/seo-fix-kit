@@ -118,6 +118,8 @@ test("the redirect generator copies the shown file while its code is still loadi
   }).toPass();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(shown);
   await page.locator("[data-tool-form] textarea").fill("/held-back /caught-up");
+  await expect(page.locator("[data-tool-output] .tool-status")).toHaveText("Loading…");
+  await expect(page.locator("[data-copy]")).toBeDisabled();
   release();
   await expect(page.locator("[data-code]")).toContainText("caught-up");
 });

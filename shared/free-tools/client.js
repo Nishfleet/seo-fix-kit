@@ -125,8 +125,16 @@ function wireTool(root, tool) {
     );
   }
 
+  function holdSample() {
+    const status = output.querySelector(".tool-status");
+    if (!edited || !status) return;
+    status.textContent = "Loading…";
+    status.className = "tool-status is-waiting";
+    for (const button of output.querySelectorAll("[data-copy], [data-download]")) button.disabled = true;
+  }
+
   function update() {
-    if (!loaded) return;
+    if (!loaded) return tool.live ? undefined : holdSample();
     const values = readValues(form, tool);
     if (tool.live && values.url !== liveFor) liveData = null;
     for (const field of tool.fields) {
