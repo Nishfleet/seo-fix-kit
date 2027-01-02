@@ -34,6 +34,7 @@ const TOOLS_STYLE = `
       .tool-output-panel { max-height: calc(100vh - var(--header-height) - 32px); overflow-y: auto; position: sticky; top: calc(var(--header-height) + 16px); }
       .tool-output-panel[data-more~="bottom"]::after { background: linear-gradient(rgb(15 23 42 / 0), rgb(15 23 42 / 0.14)); bottom: -24px; content: ""; display: block; height: 28px; margin: -28px -24px 0; pointer-events: none; position: sticky; z-index: 1; }
       .tool-form { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tool-panel > noscript > .no-script-note { margin: 0 0 16px; }
       .tool-field { display: grid; gap: 6px; min-width: 0; }
       .tool-field[hidden] { display: none; }
       .tool-field-wide { grid-column: 1 / -1; }
@@ -290,9 +291,9 @@ function toolPageHtml(/** @type {string} */ origin, /** @type {FreeTool} */ tool
               <button class="btn btn-ghost btn-sm" type="button" data-tool-example>Example</button>
               <button class="btn btn-ghost btn-sm" type="button" data-tool-clear>Clear</button>
             </div>
-          </div>
+          </div>${tool.live ? "" : `\n          <noscript><p class="tool-help no-script-note">This tool runs in your browser, so it needs JavaScript. Turn JavaScript on, then edit a field to update the result.</p></noscript>`}
           <form class="tool-form" data-tool-form novalidate ${webmcpFormAttributes(tool)}>
-        ${renderFields(shown, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide tool-run"><button class="btn btn-primary" type="submit" data-tool-run>Check</button> <button class="btn btn-secondary" type="button" data-tool-cancel hidden>Cancel</button><noscript><p class="tool-help no-script-note">The check runs on our servers, but this form needs JavaScript to start it and show the result. Turn JavaScript on, then press Check.</p></noscript></div>` : `\n            <noscript><p class="tool-field tool-field-wide tool-help no-script-note">This tool runs in your browser, so it needs JavaScript. Turn JavaScript on, then edit a field to update the result.</p></noscript>`}
+        ${renderFields(shown, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide tool-run"><button class="btn btn-primary" type="submit" data-tool-run>Check</button> <button class="btn btn-secondary" type="button" data-tool-cancel hidden>Cancel</button><noscript><p class="tool-help no-script-note">The check runs on our servers, but this form needs JavaScript to start it and show the result. Turn JavaScript on, then press Check.</p></noscript></div>` : ""}
           </form>
         </section>
         <section class="tool-panel tool-output-panel" aria-labelledby="tool-output-title">

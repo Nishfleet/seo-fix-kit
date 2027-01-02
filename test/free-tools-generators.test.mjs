@@ -130,7 +130,8 @@ test("schema: an organization becomes JSON-LD with its profiles, and a missing n
 
 test("schema: a product needs a plain-number price, and a FAQ page turns each question into a Question", () => {
   const product = schemaMarkup({ schemaType: "Product", name: "Shoe", price: "$49", currency: "eur" });
-  assert.ok(has(product, "error", /plain number, like 49\.00/));
+  assert.ok(has(product, "warn", /plain number, like 49\.00/));
+  assert.ok(has(schemaMarkup({ schemaType: "Product", name: "Shoe", price: "free" }), "error", /plain number/));
   assert.match(product.code, /"priceCurrency": "EUR"/);
   assert.ok(has(schemaMarkup({ schemaType: "Product", name: "Shoe" }), "error", /need a price/));
   const faq = schemaMarkup({ schemaType: "FAQPage", faq: "Do you ship?\nYes.\nCan I return?" });
@@ -159,7 +160,7 @@ test("robots.txt: allow and disallow rules, AI bot blocks and the sitemap are wr
   assert.ok(has(result, "warn", /“cart” was written as “\/cart”/));
   const closed = robotsTxt({ access: "block", aiSearch: "block", disallow: "/assets/app.js" });
   assert.match(closed.code, /^User-agent: \*\nDisallow: \/\n/);
-  assert.ok(has(closed, "error", /blocks every search engine/));
+  assert.ok(has(closed, "warn", /blocks every search engine/));
   assert.ok(has(closed, "warn", /keep your pages out of ChatGPT/));
   assert.ok(has(robotsTxt({}), "info", /Add your sitemap URL/));
   assert.match(robotsTxt({}).code, /^User-agent: \*\nDisallow:\n$/);
@@ -326,7 +327,7 @@ test("sitemap: unsafe characters in an address are percent-encoded and XML-escap
   assert.match(html, /data-copy disabled>Copy</);
   assert.match(html, /data-download="sitemap\.xml" disabled>Download</);
   assert.doesNotMatch(html, /Waiting for input/);
-  assert.doesNotMatch(renderOutput(result), /disabled>Download</);
+  assert.match(renderOutput(result), /disabled>Download</);
 });
 
 test("a search preview cuts a long title with no spaces by width and ends it with an ellipsis", () => {

@@ -117,7 +117,7 @@ test("without JavaScript the tools that work in the browser say they need it", a
     await page.goto(`/?look=${look}`);
     for (const tool of ["word-counter", "serp-preview"]) {
       await page.goto(`/tools/${tool}`);
-      const note = page.locator("[data-tool-form] .no-script-note");
+      const note = page.locator(".tool-panel .no-script-note");
       await expect(note).toHaveText(/^This tool runs in your browser, so it needs JavaScript\./);
       await expect(note).toBeVisible();
     }

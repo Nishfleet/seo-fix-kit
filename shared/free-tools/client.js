@@ -126,7 +126,7 @@ function wireTool(root, tool) {
   }
 
   function holdSample() {
-    const status = output.querySelector(".tool-status");
+    const status = output.querySelector(".tool-status:not(.is-failed)");
     if (!edited || !status) return;
     status.textContent = "Loading…";
     status.className = "tool-status is-waiting";

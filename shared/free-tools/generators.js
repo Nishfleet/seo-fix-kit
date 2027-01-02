@@ -956,7 +956,9 @@ function readPrice(typed) {
   if (!typed || price === typed) return { price, notes: [] };
   return {
     price,
-    notes: [error(`${note} ${price ? `“${typed}” was written as ${price}.` : "The offer was left out."}`)]
+    notes: [
+      (price ? warn : error)(`${note} ${price ? `“${typed}” was written as ${price}.` : "The offer was left out."}`)
+    ]
   };
 }
 
@@ -1315,7 +1317,7 @@ export function robotsTxt(values) {
     groups.push(`${[...new Set(blocked)].map((bot) => `User-agent: ${bot}`).join("\n")}\nDisallow: /`);
   if (whole && /^[^\n]*(\t|\|)[^\n]*$/.test(clean(values.customBlocked)))
     notes.push(warn("Every table cell was read as a crawler name. Check the list."));
-  if (blockAll) notes.push(error("This blocks every search engine from the whole site. Use it only on staging sites."));
+  if (blockAll) notes.push(warn("This blocks every search engine from the whole site. Use it only on staging sites."));
   for (const sitemap of sitemaps) if (!isAbsoluteUrl(sitemap)) notes.push(badAddress(`Sitemap “${sitemap}”`, sitemap));
   notes.push(...addressNotes(typedSitemaps, false));
   if (!sitemaps.length) notes.push(info("Add your sitemap URL so crawlers find every page."));
