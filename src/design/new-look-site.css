@@ -2051,14 +2051,13 @@
   margin: 0;
 }
 
-:root[data-look="new"] body[data-site-header] main .week-top li {
+:root[data-look="new"] body[data-site-header] main :is(.week-top, .changelog-week .fold .check-list) > li {
   color: var(--ink);
-  font-weight: var(--weight-semibold);
   padding: 6px 0 6px 18px;
   position: relative;
 }
 
-:root[data-look="new"] body[data-site-header] main .week-top li::before {
+:root[data-look="new"] body[data-site-header] main :is(.week-top, .changelog-week .fold .check-list) > li::before {
   background: var(--accent-line);
   border-radius: 2px;
   content: "";
@@ -2067,6 +2066,19 @@
   position: absolute;
   top: 15px;
   width: 7px;
+}
+
+:root[data-look="new"] body[data-site-header] main .changelog-week .fold .check-list > li {
+  border: 0;
+  padding-block: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .changelog-week .fold .check-list > li::before {
+  top: 9px;
+}
+
+:root[data-look="new"] body[data-site-header] main .changelog-week .fold .check-list.check-list {
+  padding-inline: 0;
 }
 
 :root[data-look="new"] body[data-site-header] main .changelog-week details.fold:last-of-type {
@@ -3499,7 +3511,6 @@
   align-self: start;
   max-height: calc(100vh - var(--header-height) - 48px);
   overflow-y: auto;
-  overscroll-behavior: contain;
   padding: 24px 0 24px;
   position: sticky;
   top: calc(var(--header-height) + 16px);
@@ -5484,17 +5495,29 @@
 
   :root[data-look="new"] body[data-site-header] main .side-api .api-groups {
     background: var(--bg);
+    border-top: 1px solid var(--line-2);
     min-height: 96px;
     overflow-y: auto;
-    overscroll-behavior: contain;
     scroll-padding-top: 40px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-groups[data-more~="top"]::before {
+    background: linear-gradient(var(--bg) 35%, transparent);
+    content: "";
+    flex: none;
+    height: 24px;
+    margin-bottom: -24px;
+    pointer-events: none;
+    position: sticky;
+    top: 0;
+    z-index: 1;
   }
 
   :root[data-look="new"] body[data-site-header] main .side-api .api-groups details[open] > summary {
     background: var(--bg);
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: 2;
   }
 
   :root[data-look="new"] body[data-site-header] main .side-api .api-groups details[open][data-current] > summary {
@@ -8788,7 +8811,6 @@
   :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] {
     max-height: calc(100dvh - var(--header-height) - 24px);
     overflow-y: auto;
-    overscroll-behavior: contain;
   }
 
   :root[data-look="new"] body[data-site-header] main .side-api .api-jump > summary {
@@ -8839,6 +8861,22 @@
   :root[data-look="new"] body[data-site-header] main .side-api .api-jump > summary {
     gap: 8px;
     padding-inline: 10px;
+  }
+}
+
+:root[data-look="new"] body[data-site-header] main .side-api .list-filter input,
+:root[data-look="new"] body[data-site-header] main .side-api .api-jump > ul > li {
+  max-width: none;
+}
+
+@media (max-width: 359px) {
+  :root[data-look="new"] body[data-site-header] main .tool-code-bar {
+    padding-inline: 14px;
+  }
+
+  :root[data-look="new"].js body[data-site-header] main .tool-code-actions {
+    display: grid;
+    width: 100%;
   }
 }
 
