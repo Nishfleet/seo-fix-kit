@@ -7,6 +7,7 @@ import {
   rememberedReportShape,
   reportHeightsKey
 } from "../lib/report-shape.js";
+import { foreseenReport } from "../lib/foreseen-report.js";
 import { heldAt, rememberedHeights } from "../lib/remembered-height.js";
 import { useNewLook } from "../lib/new-look.js";
 import { useLocation } from "../lib/router-hooks.js";
@@ -115,15 +116,13 @@ const ReportHeadShape = () => (
   </>
 );
 
-const UNSEEN_SQUARES = [60, 36, 28, 20, 10, 6];
-
 const UNSEEN_KEY = ["Critical 00", "Warning 000", "Notices only 00", "No problems 000"];
 
 /** @description The "Pages by section" map while the report loads: its title, key, rows and, past the three a phone
  * shows, the link to the rest, so each wraps as the map's own does. Where the card sits beside the side column its rows
- * draw the squares of a full map, so they wrap onto more lines as the card narrows.
- * @param {{ rows: number }} props */
-const MapShape = ({ rows }) => (
+ * draw the map's squares, so they wrap onto more lines as the card narrows.
+ * @param {{ squares: number[] }} props */
+const MapShape = ({ squares }) => (
   <div aria-hidden="true" className="nl-skel-map nl-unseen" inert>
     <div className="nl-skel-map-head">
       <h3 className="nl-card-title">
@@ -144,11 +143,11 @@ const MapShape = ({ rows }) => (
       </div>
     </div>
     <div>
-      {Array.from({ length: rows }, (_, index) => (
+      {squares.map((count, index) => (
         <span className="nl-loading-bar nl-skel-map-row" key={index}>
           <i />
           <span>
-            {Array.from({ length: UNSEEN_SQUARES[index % 6] }, (_, square) => (
+            {Array.from({ length: count }, (_, square) => (
               <i key={square} />
             ))}
           </span>
@@ -156,10 +155,10 @@ const MapShape = ({ rows }) => (
         </span>
       ))}
     </div>
-    {rows > 3 && (
+    {squares.length > 3 && (
       <span className="nl-skel-map-all">
         <Unseen>
-          All {rows} {forCount(rows, "section", "sections")}
+          All {squares.length} {forCount(squares.length, "section", "sections")}
         </Unseen>
       </span>
     )}
@@ -170,9 +169,11 @@ const MapShape = ({ rows }) => (
  * strip when this report showed one before.
  * @param {{ label: string, id?: string }} props */
 function ReportSkeleton({ label, id = "" }) {
-  const { rows = 6, offer = rememberedOpenedOffer(), strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
+  const shape = rememberedReportShape(id);
+  const { offer = rememberedOpenedOffer(), strip = "", hero = UNSEEN_HERO } = shape;
+  const { squares, areas } = foreseenReport(shape);
   const heights = rememberedHeights(reportHeightsKey(id));
-  const map = rows > 0 && <MapShape rows={rows} />;
+  const map = squares.length > 0 && <MapShape squares={squares} />;
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-report" role="status">
       <div className="nl-skel-report-head" style={heldAt(heights.head)}>
@@ -188,12 +189,12 @@ function ReportSkeleton({ label, id = "" }) {
           {offer && map}
         </div>
         <div className="nl-skel-side">
-          <div className="nl-card nl-skel-card">
+          <div className="nl-card nl-skel-card nl-skel-areas" style={{ "--areas": areas, ...heldAt(heights.areas) }}>
             {bar("nl-skel-head")}
-            {bars(5, "nl-skel-line")}
+            {bars(areas, "nl-skel-line")}
           </div>
           {offer && (
-            <div className="nl-card nl-skel-card nl-skel-offer">
+            <div className="nl-card nl-skel-card nl-skel-offer" style={heldAt(heights.offer)}>
               {bar("nl-skel-head")}
               {bars(2, "nl-skel-line")}
             </div>
