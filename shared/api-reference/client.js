@@ -30,7 +30,8 @@ function addCopyButton(wrap) {
   button.addEventListener("click", async () => {
     const done = await copyAndAnnounce(pre.textContent);
     button.textContent = done ? "Copied" : "Couldn't copy";
-    setTimeout(() => (button.textContent = "Copy"), done ? 1600 : 3000);
+    clearTimeout(Number(button.dataset.timer));
+    button.dataset.timer = String(setTimeout(() => (button.textContent = "Copy"), done ? 1600 : 3000));
   });
   wrap.append(button);
 }

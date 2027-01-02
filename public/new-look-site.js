@@ -780,7 +780,8 @@ if (scores.some(Boolean)) return scores;
     button.addEventListener("click", async () => {
       const done = await copyAndAnnounce(getText());
       button.textContent = done ? "Copied" : "Couldn't copy";
-      setTimeout(() => (button.textContent = "Copy"), done ? 1600 : 3000);
+      clearTimeout(Number(button.dataset.timer));
+      button.dataset.timer = String(setTimeout(() => (button.textContent = "Copy"), done ? 1600 : 3000));
     });
     return button;
   };

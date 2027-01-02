@@ -713,7 +713,8 @@ export const DEMO_REPORT_SCRIPT = `(() => {
     const label = button.textContent;
     button.addEventListener("click", async () => {
       button.textContent = (await copyAndAnnounce(source.textContent)) ? "Copied" : "Copy failed";
-      setTimeout(() => (button.textContent = label), 2000);
+      clearTimeout(Number(button.dataset.timer));
+      button.dataset.timer = String(setTimeout(() => (button.textContent = label), 2000));
     });
   });
 })();`;

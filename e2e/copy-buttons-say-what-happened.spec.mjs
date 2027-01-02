@@ -40,3 +40,24 @@ for (const { path, button, failed } of BUTTONS) {
     await expect(status).toContainText("Couldn't copy");
   });
 }
+
+test("a second copy keeps its own answer for the full time", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.refuseCopy = false;
+    document.execCommand = () => false;
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: () => (window.refuseCopy ? Promise.reject(new Error("denied")) : Promise.resolve()) }
+    });
+  });
+  await page.clock.install();
+  await page.goto("/docs/api?look=new");
+  const copy = page.locator("main .code-copy").first();
+  await copy.evaluate((node) => node.click());
+  await expect(copy).toHaveText("Copied");
+  await page.clock.runFor(1000);
+  await page.evaluate(() => (window.refuseCopy = true));
+  await copy.evaluate((node) => node.click());
+  await expect(copy).toHaveText("Couldn't copy");
+  await page.clock.runFor(1000);
+  await expect(copy).toHaveText("Couldn't copy");
+});
