@@ -28,7 +28,7 @@ export const SUPPORT_ANSWERS = [
     question: "How long does an audit take?",
     keywords: ["long", "time", "fast", "slow", "minutes", "wait", "stuck", "running"],
     answer:
-      "A free check takes about a minute. A full audit renders up to your plan’s page limit in a real browser and usually finishes in a few minutes; you get an email when it is done.",
+      "A free check takes about a minute. A full audit renders up to your plan's page limit in a real browser and usually finishes in a few minutes; you get an email when it is done.",
     link: "/check"
   },
   {

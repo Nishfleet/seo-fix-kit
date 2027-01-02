@@ -59,7 +59,7 @@ const accessCodeHash = (tokenHash, code) => sha256Hex(`access-code:${tokenHash}:
 /** @param {unknown} value */
 const cleanAccessCode = (value) => String(value || "").replace(/[\s-]/g, "");
 
-const ACCESS_EMAIL_FAILED = "We couldn’t send the email. Try again in a minute, or sign in with Google.";
+const ACCESS_EMAIL_FAILED = "We couldn't send the email. Try again in a minute, or sign in with Google.";
 
 /** @param {Request} request @param {Env} env */
 export async function requestAccessLink(request, env) {
@@ -276,8 +276,8 @@ export async function verifyAccessCode(request, env) {
       {
         error:
           left > 0
-            ? `That code isn’t right. ${left === 1 ? "1 try" : `${left} tries`} left.`
-            : "That code isn’t right, and this one is now used up. Send yourself a new one."
+            ? `That code isn't right. ${left === 1 ? "1 try" : `${left} tries`} left.`
+            : "That code isn't right, and this one is now used up. Send yourself a new one."
       },
       401
     );

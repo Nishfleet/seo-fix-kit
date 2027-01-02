@@ -75,10 +75,10 @@ export async function findLeads(request, env, _params, _origin, _ctx, { fetcher 
     area = areaFromPlace(Array.isArray(places) ? places[0] : null);
   } catch (error) {
     console.error("Lead finder geocode failed", error);
-    return jsonNoStore({ error: "We couldn’t look up that place right now. Try again in a minute." }, 502);
+    return jsonNoStore({ error: "We couldn't look up that place right now. Try again in a minute." }, 502);
   }
   if (!area)
-    return jsonNoStore({ error: `We couldn’t find “${city}”. Try adding the country, like “Leeds, UK”.` }, 404);
+    return jsonNoStore({ error: `We couldn't find "${city}". Try adding the country, like "Leeds, UK".` }, 404);
   let payload;
   try {
     payload = await fetchJson(fetcher, OVERPASS, {

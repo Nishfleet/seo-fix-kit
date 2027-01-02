@@ -2,7 +2,6 @@ import { unquoted } from "../quoted-value.js";
 import { checkHandoffHref } from "./check-handoff.js";
 import { publicUrlError } from "./url.js";
 import { runWithin } from "../deadline.js";
-import { typographic } from "../typographic.js";
 
 export { publicUrlError };
 
@@ -84,7 +83,7 @@ function findingNode(finding) {
   const box = el("article", "", `finding ${finding.severity}`);
   const top = el("div", "", "finding-top");
   top.appendChild(el("span", finding.severity === "guard" ? "Ruled out" : finding.severity, `sev ${finding.severity}`));
-  top.appendChild(el("h4", finding.locked ? `A problem in ${finding.area}` : typographic(finding.title)));
+  top.appendChild(el("h4", finding.locked ? `A problem in ${finding.area}` : finding.title));
   if (finding.scoreGain > 0)
     top.appendChild(el("span", `Fixing this adds ${plural(finding.scoreGain, "point")}`, "gain"));
   box.appendChild(top);
@@ -93,8 +92,8 @@ function findingNode(finding) {
     return box;
   }
   if (finding.evidence) box.appendChild(el("p", `Evidence: ${finding.evidence}`));
-  if (finding.why) box.appendChild(el("p", typographic(finding.why)));
-  if (finding.fix) box.appendChild(el("p", `Fix: ${typographic(finding.fix)}`, "fix"));
+  if (finding.why) box.appendChild(el("p", finding.why));
+  if (finding.fix) box.appendChild(el("p", `Fix: ${finding.fix}`, "fix"));
   if (finding.proposedMarkup) {
     box.appendChild(el("p", "Suggested markup. Generated for this page, not copied from it", "snippet-label"));
     const wrap = el("div", "", "snippet-wrap");
@@ -315,7 +314,7 @@ function failureCard(failure, retry) {
   const box = el("div", "", "error-box");
   box.tabIndex = -1;
   box.dataset.code = failure.code;
-  box.appendChild(el("strong", typographic(failure.title), "error-title"));
+  box.appendChild(el("strong", failure.title, "error-title"));
   box.appendChild(el("p", failure.message, "error-message"));
   if (failure.nextStep) box.appendChild(el("p", failure.nextStep, "error-next"));
   if (failure.retryable && retry) {

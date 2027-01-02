@@ -88,7 +88,7 @@ const SAFE_CHECK_MESSAGES = new Set([
   BROWSER_LAUNCH_MESSAGE,
   "Audit capacity is busy right now. Your audit stays queued and retries automatically.",
   "The audit browser stopped responding, so the crawl stopped early.",
-  "That address didn’t return a web page. Check the URL and try again.",
+  "That address didn't return a web page. Check the URL and try again.",
   "This URL points at a private or internal address and cannot be audited.",
   "Enter a valid public website URL.",
   "Only public http and https URLs can be audited.",

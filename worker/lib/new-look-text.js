@@ -1,5 +1,3 @@
-import { typographic } from "../../shared/typographic.js";
-
 const RAW_TEXT = new Set(["script", "style", "textarea"]);
 const KEEP_AS_TYPED = new Set(["code", "pre", "kbd", "samp", "script", "style", "textarea"]);
 const VOID = new Set([
@@ -39,7 +37,8 @@ const encode = (text) =>
 
 /** @param {string} text */
 const curlyApostrophes = (text) =>
-  typographic(text)
+  text
+    .replace(/(\w)'(\w)/g, "$1\u2019$2")
     .replace(/(\s|^)'(\w)/g, "$1\u2018$2")
     .replace(/(\w[.,!?]?)'(\s|$|[.,;:!?)])/g, "$1\u2019$2");
 
@@ -94,7 +93,7 @@ function typesetMain(html) {
         continue;
       }
       const text = decode(token);
-      let next = /["']/.test(text) ? curlyApostrophes(text) : text;
+      let next = text.includes("'") ? curlyApostrophes(text) : text;
       if (headings) next = next.replace(/SEO Fix Kit/g, "SEO\u00a0Fix\u00a0Kit");
       const parent = open.at(-1);
       if (parent?.name === "p") next = next.replace(/ · /g, "\u00a0· ");

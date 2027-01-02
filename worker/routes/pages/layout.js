@@ -1,6 +1,5 @@
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../../shared/site-nav.js";
 import { escapeHtml } from "../../../shared/html.js";
-import { typographic } from "../../../shared/typographic.js";
 import { dodoAgencyAnnualProductId, dodoMonitoringAnnualProductId } from "../../../shared/dodo.js";
 import { SUPPORT_REPLY_PROMISE } from "../../../shared/support-promise.js";
 import { ownRumAttribute } from "../../../shared/real-visitors.js";
@@ -523,7 +522,7 @@ const DESCRIPTION_MAX = 165;
 
 /** @param {string} title */
 export function brandedTitle(title) {
-  return typographic(`${title} - SEO Fix Kit`);
+  return `${title} - SEO Fix Kit`;
 }
 
 /** @param {...string} candidates @returns {string} */
@@ -533,7 +532,7 @@ export function fitTitle(...candidates) {
 
 /** @param {unknown} description */
 export function fitDescription(description) {
-  const text = typographic(String(description || ""));
+  const text = String(description || "");
   if (text.length <= DESCRIPTION_MAX) return text;
   const sentences = text.match(/[^.!?]+[.!?]+(?:\s+|$)/g) || [];
   let kept = "";
