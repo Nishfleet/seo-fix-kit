@@ -7,6 +7,32 @@
       .replace(/[‘’‚‛ʼ′]/g, "'")
       .replace(/[“”„‟″«»‹›]/g, '"');
 
+  const unwrapped = (text) => {
+    let term = text;
+    for (let last; last !== term; ) {
+      last = term;
+      term = term.replace(/^(?:\(([\s\S]*)\)|\[([\s\S]*)\]|["'`]([\s\S]*)["'`])$/, "$1$2$3").trim();
+    }
+    return term;
+  };
+
+  const searchTries = (text) => {
+    let tidy = text;
+    let last;
+    do {
+      last = tidy;
+      tidy = unwrapped(tidy)
+        .split(/\s+/)
+        .map((word) => word.replace(/[.?!,;:…]+$/, "") || word)
+        .join(" ");
+    } while (tidy !== last);
+    const bare = tidy
+      .split(" ")
+      .map((word) => word.replace(/^<\/?|\/?>$/g, "") || word)
+      .join(" ");
+    return [tidy, unwrapped(text), bare];
+  };
+
   const make = (tag, props = {}, text = "") => {
     const el = Object.assign(document.createElement(tag), props);
     if (text) el.textContent = text;
@@ -45,10 +71,12 @@
     };
     input.addEventListener("input", () => {
       if (chips) pick("");
-      const query = folded(input.value.trim()).replace(/^["']([\s\S]*)["']$/, "$1").trim();
+      const texts = items.map((item) => folded(`${item.textContent} ${item.dataset.filterItem}`));
+      const tries = searchTries(folded(input.value.trim()));
+      const query = tries.find((term) => texts.some((text) => text.includes(term))) ?? tries[0];
       let shown = 0;
-      for (const item of items) {
-        const hit = !query || folded(`${item.textContent} ${item.dataset.filterItem}`).includes(query);
+      for (const [at, item] of items.entries()) {
+        const hit = !query || texts[at].includes(query);
         item.hidden = !hit;
         if (hit) shown += 1;
       }

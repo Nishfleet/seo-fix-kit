@@ -110,3 +110,20 @@ test("Copy link stays clear of the row menu button", async ({ page, request, isM
     expect(button.x - (copy.x + copy.width), `gap at ${width}`).toBeGreaterThanOrEqual(8);
   }
 });
+
+test("withdrawing one of two proposals moves focus to the other row's menu", async ({ page, request }, testInfo) => {
+  await proposals(page, request, testInfo, "withdraw-next");
+  const reports = await (await page.request.get("/api/agency/proposals")).json();
+  const made = await page.request.post(`/api/reports/${reports.proposals[0].reportId}/proposals`, {
+    data: { title: "Second plan", price: 900, currency: "USD", bookingUrl: "https://book.example/x" }
+  });
+  expect(made.ok()).toBe(true);
+  await page.reload();
+  const table = page.getByRole("table", { name: "Proposals" });
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+  await page.getByLabel("More for Second plan").click();
+  await page.getByRole("button", { name: "Withdraw", exact: true }).click();
+  await page.getByRole("button", { name: "Withdraw proposal" }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByLabel("More for Harbor plan")).toBeFocused();
+});

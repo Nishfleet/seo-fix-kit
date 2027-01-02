@@ -567,6 +567,20 @@
   container: settings-table / inline-size;
 }
 
+:root[data-look="new"] .settings-panel .app-table-row-hooks > .app-table-fact {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The API key columns answer to the room around their table: a container query cannot style its own container. */
+:root[data-look="new"] .settings-panel .api-keys-room {
+  container: settings-table / inline-size;
+}
+
+:root[data-look="new"] .settings-panel .app-table-api-keys {
+  container: none;
+}
+
 :root[data-look="new"] .settings-panel .app-table-action button {
   white-space: nowrap;
 }
@@ -617,7 +631,7 @@
     white-space: normal;
   }
 
-  :root[data-look="new"] .settings-panel .app-table-headrow.app-table-row-stack > .app-table-fact {
+  :root[data-look="new"] .settings-panel .app-table-headrow.app-table-row-stack {
     clip-path: inset(50%);
     height: 1px;
     overflow: hidden;

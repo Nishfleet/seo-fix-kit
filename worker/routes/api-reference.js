@@ -370,8 +370,14 @@ const countLabel = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
 const foldLabel = (count) => (count ? `Details · ${countLabel(count, "parameter")}` : "Details");
 
 /** @param {Operation} operation */
+const sdkCalls = ({ operationId }) =>
+  [operationId, operationId.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)].map((name) => `seo.${name}(…)`);
+
+/** @param {Operation} operation */
 const sdkLine = (operation) =>
-  `<p class="api-sdk"><code>seo.${operation.operationId}(…)</code> · <code>seo.${operation.operationId.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}(…)</code></p>`;
+  `<p class="api-sdk">${sdkCalls(operation)
+    .map((call) => `<code>${call}</code>`)
+    .join(" · ")}</p>`;
 
 /** @param {string} rows */
 const paramsTable = (rows) =>
@@ -433,7 +439,7 @@ export function apiSideNavHtml(groups) {
     `<details data-filter-group data-group="${slug}"><summary>${escapeHtml(name)}<span class="side-count">${operations.length}</span></summary><ul>${operations
       .map(
         (operation) =>
-          `<li data-filter-item="${operation.method} ${escapeHtml(operation.path)}"><a href="#${operation.operationId}"><span>${operation.method.toUpperCase()}</span>${text(operation.summary)}</a></li>`
+          `<li data-filter-item="${operation.method} ${escapeHtml(operation.path)} ${sdkCalls(operation).join(" ")}"><a href="#${operation.operationId}"><span>${operation.method.toUpperCase()}</span>${text(operation.summary)}</a></li>`
       )
       .join("")}</ul></details>`;
   const total = groups.reduce((sum, { operations }) => sum + operations.length, 0);

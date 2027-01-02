@@ -8625,8 +8625,8 @@
   }
 }
 
-/* Phones: the raw HTML sample fits its pane, and wraps where it still cannot, so no tag is cut off. */
-@media (max-width: 480px) {
+/* Phones and small tablets: the raw HTML sample fits its pane, and wraps where it still cannot, so no tag is cut off. */
+@media (max-width: 900px) {
   :root[data-look="new"] body[data-site-header] main .split-pane pre {
     font-size: 13px;
     overflow-wrap: anywhere;

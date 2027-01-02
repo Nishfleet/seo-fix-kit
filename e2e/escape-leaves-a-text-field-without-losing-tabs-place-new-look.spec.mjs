@@ -37,6 +37,7 @@ test("Tab after Escape carries on from the text field that was typed in", async 
   await signIn(page, request, email, { look: "new" });
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await page.goto(`/beta/reports/${id}#repair`);
+  await page.waitForLoadState("networkidle");
   const row = page.locator(".issue-board-row").first();
   await row.locator("summary").first().click();
   const fields = [row.getByRole("textbox", { name: "Add a comment" }), row.getByRole("textbox", { name: "Note" })];
@@ -50,6 +51,7 @@ test("Tab after Escape carries on from the text field that was typed in", async 
   }
 
   await page.goto("/beta/reports");
+  await page.waitForLoadState("networkidle");
   const search = page.getByRole("searchbox", { name: "Search reports" });
   await expect(search).toBeVisible();
   await carriesOn(page, search, "Tab", "");

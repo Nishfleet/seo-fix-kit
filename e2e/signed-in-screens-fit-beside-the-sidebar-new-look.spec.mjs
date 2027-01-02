@@ -36,6 +36,7 @@ async function workspace(page, request, testInfo, label) {
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   let reportId = "";
   for (const [host, score] of [
+    ["fernway-supply.example", 64],
     [HOST, 53],
     [LONG_HOST, 78]
   ]) {
@@ -48,6 +49,13 @@ async function workspace(page, request, testInfo, label) {
     }
   }
   await request.post("/__e2e/site", { data: { ownerEmail: email, host: "unaudited.example" } });
+  const pages = ["alpine", "harbour", "meadow"].map((name, index) => ({
+    url: `https://fernway-supply.example/products/${name}-shell-${index + 1}`
+  }));
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 66, reportUrl: "https://fernway-supply.example/", pages }
+  });
+  await api(page, "POST", "/api/sites/claim", { host: "unverified.example", url: "https://unverified.example/" });
   return { email, reportId };
 }
 
@@ -80,14 +88,14 @@ test("Home, Reports, Sites and each site page fit at every width from 721 to 128
   const found = new Map();
   for (const path of ["/beta", "/beta/reports", "/beta/sites", "/beta/connect-ai", "/beta/nothing-here"])
     await visit(page, path, found);
-  for (const host of [HOST, LONG_HOST, "unaudited.example"])
+  for (const host of ["fernway-supply.example", HOST, LONG_HOST, "unaudited.example", "unverified.example"])
     for (const hash of ["", "#reports", "#pages", "#connections", "#settings"]) {
       await visit(page, `/beta/sites/${host}${hash}`, found);
       if (hash === "#settings" || hash === "#connections") {
         await unfold(page);
         await checkMidWidths(page, `/beta/sites/${host}${hash} unfolded`, found);
       }
-      if (hash === "#settings") {
+      if (hash === "#settings" && host !== "unverified.example") {
         await page.getByRole("button", { name: "Remove", exact: true }).click();
         await checkMidWidths(page, `removing ${host}`, found);
       }
@@ -189,6 +197,7 @@ test("Clients, each of its tabs and its panels fit at every width from 721 to 12
 test("every Settings tab fits at every width from 721 to 1280", async ({ page, request }, testInfo) => {
   await workspace(page, request, testInfo, "mid-settings");
   await api(page, "POST", "/api/team/members", { email: LONG_EMAIL, role: "member" });
+  await api(page, "POST", `/api/agency/clients/${HOST}/portal-users`, { email: LONG_EMAIL });
   const found = new Map();
   for (const tab of ["general", "billing", "notifications", "team", "security", "appearance", "privacy"]) {
     await visit(page, `/beta/settings/${tab}`, found);

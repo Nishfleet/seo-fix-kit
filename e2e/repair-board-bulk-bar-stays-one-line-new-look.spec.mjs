@@ -80,7 +80,7 @@ test("the desktop bulk bar keeps its controls on one line wherever they fit whol
 }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "the phone bar opens its fields below on purpose");
   const { bar } = await pickRows(page, testInfo, "bulk-one-line", 2);
-  for (const width of [1440, 1366, 1280, 1024, 820]) {
+  for (const width of [1440, 1366, 1280, 1060, 820]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await controlRowSpread(bar), `one line of controls at ${width}`).toBeLessThanOrEqual(2);
     expect(await crowdedControls(bar), `no control sits on another at ${width}`).toEqual([]);
@@ -90,7 +90,7 @@ test("the desktop bulk bar keeps its controls on one line wherever they fit whol
     expect(word?.width, `the count says what it counts at ${width}`).toBeGreaterThan(30);
   }
 
-  for (const width of [1023, 960, 901]) {
+  for (const width of [1059, 1024, 1023, 960, 901]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await controlRowSpread(bar), `one line of controls at ${width}`).toBeLessThanOrEqual(2);
     expect((await bar.boundingBox())?.height, `one control high at ${width}`).toBeLessThanOrEqual(56);
@@ -121,7 +121,7 @@ test("the desktop bulk bar keeps its controls on one line wherever they fit whol
     expect(box?.height, `two controls high at most at ${width}`).toBeLessThanOrEqual(108);
   }
 
-  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.setViewportSize({ width: 1060, height: 900 });
   await bar.getByRole("button", { name: "Set due" }).click();
   await expect(bar.getByText("Pick a due date first.")).toBeVisible();
   expect(await controlRowSpread(bar), "the due error sits on its own line under the controls").toBeLessThanOrEqual(2);

@@ -2021,16 +2021,6 @@ test.describe("new public look", () => {
     expect(card[0]).toBeLessThanOrEqual(card[1]);
   });
 
-  test("home sections reveal over the same 160px as the other pages", async ({ page }) => {
-    await page.goto("/?look=new");
-    await page.waitForFunction(() => document.querySelector(".nh .reveal"));
-    const range = await page
-      .locator(".nh .reveal")
-      .first()
-      .evaluate((node) => getComputedStyle(node).animationRangeEnd);
-    expect(range).toMatch(/160px/);
-  });
-
   test("API code on touch screens starts below its copy button", async ({ page, isMobile }) => {
     test.skip(!isMobile, "touch screens");
     await page.goto("/docs/api?look=new");

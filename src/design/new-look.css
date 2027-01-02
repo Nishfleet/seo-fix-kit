@@ -1284,7 +1284,7 @@
 
 /* Just past the sidebar's breakpoint the bar has no room for one row of fields, so they fold behind Actions, as on a
    phone, and come back when asked for. */
-@media (min-width: 901px) and (max-width: 1023px) {
+@media (min-width: 901px) and (max-width: 1059px) {
   :root[data-look="new"] .app-shell .bulk-bar:not([data-open]) .bulk-bar-row > :is(.bulk-bar-field, .bulk-bar-due) {
     display: none;
   }
@@ -3232,6 +3232,12 @@
   text-decoration: none;
 }
 
+/* A link inside a sentence is underlined, so colour isn't the only thing that marks it. */
+:root[data-look="new"] .settings-panel .app-card-subtle a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 :root[data-look="new"] .settings-panel .audit-widget-preview-box {
   border: 0;
   box-shadow: none;
@@ -4483,6 +4489,17 @@
 
 :root[data-look="new"] :is(.nl-skel-page, .agency-page) p:has(> .nl-skel-lede) {
   height: 20px;
+}
+
+/* The page's own stylesheet arrives with its code, so the frame states the header row and tab spacing itself. */
+:root[data-look="new"] .nl-skel-page .app-page-actions {
+  align-items: center;
+  display: flex;
+  gap: var(--space-8);
+}
+
+:root[data-look="new"] .nl-skel-page > .agency-tabs {
+  margin-bottom: 8px;
 }
 
 :root[data-look="new"] .agency-nl-loading > .nl-ghost {

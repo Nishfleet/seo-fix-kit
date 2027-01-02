@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { reveal } from "../../lib/reveal.js";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -218,7 +219,7 @@ function focusAuditInput(ref, tries = 40) {
       return;
     }
     const sheet = newLookOn();
-    if (!sheet) ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!sheet) reveal(ref.current, "start");
     input.focus({ preventScroll: !sheet });
   });
 }

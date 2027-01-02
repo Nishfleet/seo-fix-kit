@@ -431,75 +431,77 @@ export function DeveloperApiPanel({
                 <SkeletonRows rows={2} label="Loading API keys" />
               )
             ) : tokens.length ? (
-              <div className="app-table app-table-api-keys" role="table" aria-label="API keys">
-                <div className="app-table-row app-table-headrow app-table-row-keys app-table-row-stack" role="row">
-                  <span role="columnheader">Name</span>
-                  <span role="columnheader" className="app-table-fact">
-                    Key
-                  </span>
-                  <span role="columnheader" className="app-table-fact">
-                    Last used
-                  </span>
-                  <span role="columnheader" className="app-table-fact">
-                    This month
-                  </span>
-                  <span role="columnheader">
-                    <span className="visually-hidden">Actions</span>
-                  </span>
-                </div>
-                {tokens.map((token) => (
-                  <div className="app-table-row app-table-row-keys app-table-row-stack" role="row" key={token.id}>
-                    <span role="cell" className="app-table-primary">
-                      {token.label || "API key"}
-                      <small className="app-table-muted">
-                        {" "}
-                        {token.readOnly
-                          ? "Read only"
-                          : token.cmsWrite
-                            ? "Read and write, changes connected sites"
-                            : "Read and write"}
-                      </small>
-                      {token.expiresAt && (
-                        <small className="app-table-muted">
-                          {" "}
-                          {expired(token) ? "Expired" : "Expires"}{" "}
-                          {newLook ? shortDate(token.expiresAt) : formatDate(token.expiresAt)}
-                        </small>
-                      )}
+              <div className="api-keys-room">
+                <div className="app-table app-table-api-keys" role="table" aria-label="API keys">
+                  <div className="app-table-row app-table-headrow app-table-row-keys app-table-row-stack" role="row">
+                    <span role="columnheader">Name</span>
+                    <span role="columnheader" className="app-table-fact">
+                      Key
                     </span>
-                    <span role="cell" className="app-table-fact" data-label="Key">
-                      <code className="app-code">
-                        {token.tokenPrefix
-                          ? token.tokenPrefix.includes("...")
-                            ? token.tokenPrefix.replace("...", "…")
-                            : `${token.tokenPrefix}…`
-                          : "hidden"}
-                      </code>
+                    <span role="columnheader" className="app-table-fact">
+                      Last used
                     </span>
-                    <span role="cell" className="app-table-muted app-table-fact" data-label="Last used">
-                      {token.lastUsedAt
-                        ? newLook
-                          ? shortDate(token.lastUsedAt)
-                          : formatDate(token.lastUsedAt)
-                        : "Never"}
+                    <span role="columnheader" className="app-table-fact">
+                      This month
                     </span>
-                    <span role="cell" className="app-table-fact" data-label="This month">
-                      <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
-                    </span>
-                    <span role="cell" className="app-table-action">
-                      <ConfirmButton
-                        confirmLabel="Revoke key"
-                        disabled={busy}
-                        label="Revoke"
-                        onConfirm={() => {
-                          keyRemoval.removing(token.id);
-                          onApiTokenRevoke(token.id);
-                        }}
-                        ref={keyRemoval.actionRef(token.id)}
-                      />
+                    <span role="columnheader">
+                      <span className="visually-hidden">Actions</span>
                     </span>
                   </div>
-                ))}
+                  {tokens.map((token) => (
+                    <div className="app-table-row app-table-row-keys app-table-row-stack" role="row" key={token.id}>
+                      <span role="cell" className="app-table-primary">
+                        {token.label || "API key"}
+                        <small className="app-table-muted">
+                          {" "}
+                          {token.readOnly
+                            ? "Read only"
+                            : token.cmsWrite
+                              ? "Read and write, changes connected sites"
+                              : "Read and write"}
+                        </small>
+                        {token.expiresAt && (
+                          <small className="app-table-muted">
+                            {" "}
+                            {expired(token) ? "Expired" : "Expires"}{" "}
+                            {newLook ? shortDate(token.expiresAt) : formatDate(token.expiresAt)}
+                          </small>
+                        )}
+                      </span>
+                      <span role="cell" className="app-table-fact" data-label="Key">
+                        <code className="app-code">
+                          {token.tokenPrefix
+                            ? token.tokenPrefix.includes("...")
+                              ? token.tokenPrefix.replace("...", "…")
+                              : `${token.tokenPrefix}…`
+                            : "hidden"}
+                        </code>
+                      </span>
+                      <span role="cell" className="app-table-muted app-table-fact" data-label="Last used">
+                        {token.lastUsedAt
+                          ? newLook
+                            ? shortDate(token.lastUsedAt)
+                            : formatDate(token.lastUsedAt)
+                          : "Never"}
+                      </span>
+                      <span role="cell" className="app-table-fact" data-label="This month">
+                        <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
+                      </span>
+                      <span role="cell" className="app-table-action">
+                        <ConfirmButton
+                          confirmLabel="Revoke key"
+                          disabled={busy}
+                          label="Revoke"
+                          onConfirm={() => {
+                            keyRemoval.removing(token.id);
+                            onApiTokenRevoke(token.id);
+                          }}
+                          ref={keyRemoval.actionRef(token.id)}
+                        />
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : (
               noKeys

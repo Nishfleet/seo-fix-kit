@@ -397,8 +397,10 @@ test("after a free fix request is sent, the confirmation's next step is a button
       /<a class="btn btn-primary" href="https:\/\/seofixkit\.com\/#get-started">Create a free account<\/a>/
     );
     assert.doesNotMatch(sent, /Prefer email\?/, cookie);
+    assert.doesNotMatch(sent, /free-fix-offer|free-fix-steps|Tell us your agency/, cookie);
     const fresh = mainOf(await (await app.fetch(new Request(`${ORIGIN}/agencies`, { headers }), env, ctx)).text());
     assert.match(fresh, /Prefer email\? Write to/, cookie);
+    assert.match(fresh, /class="free-fix-offer"[\s\S]*class="free-fix-steps"/, cookie);
     assert.doesNotMatch(fresh, /Create a free account<\/a>/, cookie);
   }
 });
