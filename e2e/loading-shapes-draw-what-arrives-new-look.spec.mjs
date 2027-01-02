@@ -33,7 +33,7 @@ test("a site’s Reports and Pages tabs load as tables", async ({ page, request 
   await expect(reports).toHaveCount(0);
   await page.getByRole("tab", { name: "Pages" }).click();
   const pages = page.getByRole("status", { name: "Loading pages" });
-  await expect(pages.locator("table thead th")).toHaveCount(4);
+  await expect(pages.locator("table thead th")).toHaveCount(5);
   await expect(pages.locator(".rl-search")).toHaveCount(1);
   releaseReport();
   await expect(pages).toHaveCount(0);

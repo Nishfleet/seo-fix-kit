@@ -910,3 +910,12 @@
     min-height: 40px;
   }
 }
+
+/* A view drawn as its loading shape sits in two wrappers; both pass the panel's spacing on, so nothing moves when
+   the view arrives. */
+:root[data-look="new"] .app-site .site-panel > .nl-ghost,
+:root[data-look="new"] .app-site .site-panel > .nl-ghost > div {
+  display: grid;
+  gap: inherit;
+  grid-template-columns: minmax(0, 1fr);
+}
