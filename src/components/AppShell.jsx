@@ -10,6 +10,7 @@ import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher.jsx";
 import { saveEmailLanguage } from "../lib/requests.js";
 import { useNewLook } from "../lib/new-look.js";
+import { lazyWithPreload, preloadWhenIdle } from "../lib/lazy-with-preload.js";
 import { AccountMenu } from "./look/AccountMenu.jsx";
 import { moveInTablist } from "../lib/tablist-keys.js";
 import { useTabStrips } from "../lib/use-tab-strips.js";
@@ -18,7 +19,10 @@ import { keepFocusOffPage } from "../lib/keep-focus.js";
 import { tabsPastEnd } from "../lib/menu-focus.js";
 
 const TopBar = lazy(() => import("./look/TopBarNew.jsx").then((module) => ({ default: module.TopBar })));
-const HelpSheet = lazy(() => import("./look/HelpMenuNew.jsx").then((module) => ({ default: module.HelpMenu })));
+const helpMenu = lazyWithPreload(() =>
+  import("./look/HelpMenuNew.jsx").then((module) => ({ default: module.HelpMenu }))
+);
+const HelpSheet = helpMenu.Component;
 const BillingNotice = lazy(() => import("./BillingNotice.jsx").then((module) => ({ default: module.BillingNotice })));
 const RecoveryNotice = lazy(() =>
   import("./RecoveryNotice.jsx").then((module) => ({ default: module.RecoveryNotice }))
@@ -28,6 +32,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
   const who = userEmail || ownerEmail;
   const newLook = useNewLook();
   useTabStrips(newLook);
+  useEffect(() => (newLook ? preloadWhenIdle(helpMenu.preload) : undefined), [newLook]);
   useEffect(() => keepFocusOffPage(), []);
   useEffect(() => {
     const root = document.documentElement;

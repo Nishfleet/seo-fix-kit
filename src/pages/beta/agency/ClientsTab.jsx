@@ -10,6 +10,7 @@ import { scoreClass } from "../../../lib/score-tone.js";
 import { shortDate } from "../../../lib/look-date.js";
 import { TrendLine } from "../../../components/look/TrendLine.jsx";
 import { NoMatches } from "../../../components/look/Look.jsx";
+import { CLIENT_TABS } from "../../../lib/client-tabs.js";
 import { TREND_CHECKS, PAGE_SIZE, plural, firstOnPage, signed } from "./helpers.js";
 import { ProspectsNew } from "./Prospects.jsx";
 import { ProposalsNew } from "./Proposals.jsx";
@@ -212,7 +213,7 @@ function SortHead({ label, field, sort, onSort, className }) {
   );
 }
 
-const TAB_LABELS = { clients: "Clients", prospects: "Prospects", proposals: "Proposals", widget: "Lead widget" };
+const TAB_LABELS = Object.fromEntries(CLIENT_TABS);
 const COUNTED_TABS = [TAB_LABELS.clients];
 const TAB_VIEWS = { prospects: ProspectsNew, proposals: ProposalsNew, widget: WidgetNew };
 

@@ -26,3 +26,16 @@ export function lazyWithPreload(load) {
   });
   return { Component, preload };
 }
+
+/** @param {() => Promise<unknown>} preload fetches it once the browser is idle, so that what a press opens is already
+ *   there; a failed fetch is left for the press itself to try again
+ * @returns {() => void} calls the fetch off */
+export function preloadWhenIdle(preload) {
+  const run = () => void preload().catch(() => {});
+  if (!window.requestIdleCallback) {
+    const timer = window.setTimeout(run, 1);
+    return () => window.clearTimeout(timer);
+  }
+  const handle = window.requestIdleCallback(run, { timeout: 2000 });
+  return () => window.cancelIdleCallback(handle);
+}
