@@ -1230,6 +1230,13 @@
   }
 }
 
+/* Two pickers side by side cut their words off at this width, so each takes its own row. */
+@media (max-width: 360px) {
+  .bulk-bar-field:has(select) {
+    flex-basis: 100%;
+  }
+}
+
 .team-member-row {
   align-items: center;
   border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);

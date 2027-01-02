@@ -8913,7 +8913,8 @@
     min-width: 0;
     justify-content: center;
     text-align: center;
-    white-space: normal;
+    padding-inline: 2px;
+    white-space: nowrap;
   }
 }
 

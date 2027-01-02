@@ -59,7 +59,7 @@ test("Copy is announced by every generator that offers it", async ({ page, conte
     if (!(await copy.count())) continue;
     offered += 1;
     await copy.click();
-    await expect(page.locator("[data-tool-live]"), slug).toHaveText("Copied");
+    await expect(page.locator("#copy-status"), slug).toHaveText("Copied");
   }
   expect(offered).toBeGreaterThanOrEqual(10);
 });
@@ -114,7 +114,7 @@ test("the redirect generator copies the shown file while its code is still loadi
   const shown = await page.locator("[data-code]").textContent();
   await expect(async () => {
     await page.locator("[data-copy]").click();
-    await expect(page.locator("[data-tool-live]")).toHaveText("Copied", { timeout: 500 });
+    await expect(page.locator("#copy-status")).toHaveText("Copied", { timeout: 500 });
   }).toPass();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(shown);
   await page.locator("[data-tool-form] textarea").fill("/held-back /caught-up");

@@ -42,3 +42,23 @@ for (const width of [320, 390]) {
     });
   }
 }
+
+for (const width of [320, 390]) {
+  test(`at ${width}px every sample report tab label stays on one line`, async ({ browser, baseURL }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+    const context = await browser.newContext({ baseURL, viewport: { width, height: 844 } });
+    await context.addCookies([{ name: "sfk_look", value: "new", url: baseURL }]);
+    const page = await context.newPage();
+    await page.goto("/demo");
+    await expect(page.locator("#tab-problems")).toHaveAttribute("aria-selected", "true");
+    const lines = await page.locator(".demo-tablist a").evaluateAll((tabs) =>
+      tabs.map((tab) => {
+        const text = document.createRange();
+        text.selectNodeContents(tab);
+        return new Set([...text.getClientRects()].map((box) => Math.round(box.top))).size;
+      })
+    );
+    expect(lines).toEqual([1, 1, 1, 1, 1]);
+    await context.close();
+  });
+}

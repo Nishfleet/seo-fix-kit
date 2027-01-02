@@ -81,12 +81,19 @@ export function nextIndex(current, step, length) {
 
 export function filterJumpItems(items, query, limit = 12) {
   const words = searchTerm(query).toLowerCase().split(/\s+/).filter(Boolean);
+  const typed = words.join(" ");
   const scored = [];
   for (const [index, item] of items.entries()) {
+    if (item.asks) {
+      if (typed.length >= 5 && item.asks.some((phrase) => phrase.startsWith(typed)))
+        scored.push({ item, rank: 0, index });
+      continue;
+    }
     const haystack = `${item.label} ${item.hint || ""} ${item.keywords || ""}`.toLowerCase();
     if (!words.every((word) => holdsTerm(haystack, word))) continue;
     const label = item.label.toLowerCase();
-    const rank = !words.length ? 2 : label.startsWith(words[0]) ? 0 : holdsTerm(label, words[0]) ? 1 : 2;
+    const about = (item.keywords || "").toLowerCase().startsWith(words[0]) ? 2 : 3;
+    const rank = !words.length ? 3 : label.startsWith(words[0]) ? 0 : holdsTerm(label, words[0]) ? 1 : about;
     scored.push({ item, rank, index });
   }
   scored.sort((a, b) => a.rank - b.rank || a.index - b.index);

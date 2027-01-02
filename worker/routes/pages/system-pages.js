@@ -1,3 +1,4 @@
+import { copyAndAnnounce } from "../../../shared/copy-text.js";
 import { SITE_TAGLINE } from "../../../shared/site-nav.js";
 import { escapeHtml } from "../../../shared/html.js";
 import { publicAssetHead, siteFooter, siteHeader } from "./layout.js";
@@ -94,16 +95,12 @@ const errorPageHead = (title, description) => `
 ${LOST_PAGE_STYLE}${ERROR_PAGE_STYLE}    </style>`;
 
 const COPY_REFERENCE_SCRIPT = `<script nonce="__SFK_NONCE__">
+      ${copyAndAnnounce.toString()}
       for (const button of document.querySelectorAll("[data-copy-ref]")) {
         if (!navigator.clipboard) continue;
         button.hidden = false;
         button.addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(button.dataset.copyRef);
-            button.textContent = "Copied";
-          } catch {
-            button.textContent = "Select and copy";
-          }
+          button.textContent = (await copyAndAnnounce(button.dataset.copyRef)) ? "Copied" : "Select and copy";
         });
       }
     </script>`;

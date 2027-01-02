@@ -1,10 +1,12 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { issueCategory } from "../shared/issue-list.js";
 import { issueSlugFor } from "../shared/issue-match.js";
 import { createRequire } from "node:module";
 import { AXE_COVERED_ELSEWHERE, AXE_TAGS, wcagLevel } from "../shared/axe-rules.js";
 import { ACCESSIBILITY_CHECK_LIST } from "../shared/site-audit-rules.js";
+import { PAGESPEED_OPPORTUNITY_CHECKS } from "../shared/audit/pagespeed.js";
+import { findingSites } from "./check-sites.js";
+import { checkArea } from "./check-areas.js";
 
 const SHARED = new URL("../shared/", import.meta.url);
 export const CHECK_CATALOGUE_FILE = fileURLToPath(new URL("check-catalogue.json", SHARED));
@@ -16,7 +18,8 @@ const SKIP_FILES = new Set([
   "axe-rules.js",
   "etsy-audit.js",
   "amazon-listings.js",
-  "social-leads.js"
+  "social-leads.js",
+  "openapi.js"
 ]);
 
 export function axeChecks() {
@@ -32,86 +35,6 @@ export function axeChecks() {
       issue: ""
     }));
 }
-
-const FILE_AREAS = {
-  "ai-answer-readiness.js": "ai",
-  "agent-readiness.js": "ai",
-  "agent-tool-quality.js": "ai",
-  "agent-jobs.js": "ai",
-  "geo-readiness.js": "ai",
-  "entity-rules.js": "ai",
-  "vertical-rules.js": "industry",
-  "store-markup.js": "stores",
-  "platform-seo-audit.js": "stores",
-  "local-seo-audit.js": "local",
-  "local-seo-pack.js": "local",
-  "local-depth.js": "local",
-  "profile-actions.js": "local",
-  "google-listing-rules.js": "local",
-  "security-audit.js": "security",
-  "js-secrets.js": "security",
-  "consent-audit.js": "privacy",
-  "personal-data.js": "security",
-  "speed-rules.js": "speed",
-  "resource-waterfall.js": "speed",
-  "sitemap-rules.js": "indexing",
-  "user-pages.js": "indexing",
-  "coverage-rules.js": "indexing",
-  "crawl-intelligence.js": "indexing",
-  "rendered-crawl-scale.js": "indexing",
-  "log-file-analysis.js": "indexing",
-  "parity-rules.js": "indexing",
-  "quality-audit.js": "quality",
-  "content-refresh.js": "quality",
-  "writing-rules.js": "quality",
-  "keyword-rank-audit.js": "search",
-  "search-opportunities.js": "search",
-  "backlink-audit.js": "links",
-  "nav-rules.js": "links",
-  "paid-ads.js": "ads",
-  "openai-ads-audit.js": "ads"
-};
-
-const CATEGORY_AREAS = {
-  content: "content",
-  quality: "quality",
-  ai: "ai",
-  links: "links",
-  indexing: "indexing",
-  structured: "structured",
-  speed: "speed",
-  images: "images",
-  security: "security",
-  privacy: "privacy",
-  mobile: "accessibility",
-  other: "content"
-};
-
-const SEVERITIES = "(critical|warning|notice)";
-const TEXT = (group) => `(["'\`])((?:(?!\\${group}).){3,200}?)\\${group}`;
-const PATTERNS = [
-  {
-    regex: new RegExp(`\\b\\w+\\(\\s*(?:["'\`]issue["'\`],\\s*)?["'\`]${SEVERITIES}["'\`],\\s*${TEXT(2)}`, "gs"),
-    severity: 1,
-    title: 3
-  },
-  {
-    regex: new RegExp(
-      `severity:\\s*["'\`]${SEVERITIES}["'\`],\\s*(?:[a-zA-Z]+:[^\\n]*\\n\\s*){0,3}?title:\\s*${TEXT(2)}`,
-      "g"
-    ),
-    severity: 1,
-    title: 3
-  },
-  {
-    regex: new RegExp(
-      `title:\\s*${TEXT(1)},\\s*(?:[a-zA-Z]+:[^\\n]*\\n\\s*){0,3}?severity:\\s*["'\`]${SEVERITIES}["'\`]`,
-      "g"
-    ),
-    severity: 3,
-    title: 2
-  }
-];
 
 export function checkTitle(raw = "") {
   return raw
@@ -136,31 +59,82 @@ const singularCounts = (source) => source.replace(COUNTED_NAME, "$2$3$4");
 
 const RANK = { critical: 0, warning: 1, notice: 2 };
 
-export async function scanChecks() {
-  const byTitle = new Map();
+/** @description Places that only hand on the title of a finding built elsewhere, as file and title expression.
+ * Anything else the scan cannot spell out stops the build. */
+const CARRIED_TITLES = {
+  "account-repair-summary.js": [
+    "item.title",
+    'issue.title || `${worse} problem${worse === 1 ? "" : "s"} new or worse since the last run`'
+  ],
+  "agency-kit.js": ["item.title", "String(item.title).slice(0, 200)"],
+  "ai-answer-readiness.js": ['item.title || "AI Answer Readiness repair"'],
+  "audit/finalize-report.js": ["finding.title"],
+  "client-look-blocks.js": ["String(item.title).trim()"],
+  "competitor-benchmark.js": ['finding.title || ""', "`Competitor gap: ${areaLabel(area)}`"],
+  "delta-problems.js": ["key"],
+  "fix-kit-files.js": ["key"],
+  "fix-order.js": ["pages > 1 ? group.key : String(group.finding.title)", "item.key"],
+  "fix-pack-repair-selection.js": ['cleanText(selected.title || "Proof-backed repair", 180)'],
+  "home-digest.js": ["title", "group.title"],
+  "paid-ads.js": ["title"],
+  "proposal-scope.js": ["item.title"],
+  "remediation-brief.js": ['plan.title || issue.title || "SEO repair"'],
+  "repair-api-serializers.js": ['item.title || ""'],
+  "repair-execution.js": ['compactText(raw.title || raw.name || "", 180)'],
+  "repair-queue.js": [
+    'row.title || snapshot.title || ""',
+    "cleanText(finding.title || plan.title, 220)",
+    "cleanText(plan.title, 220)"
+  ],
+  "report-delta.js": ['cleanText(finding.title || "Issue")', 'issue.title || "Issue"'],
+  "report-steps.js": ["patternTitle(finding.title)", "value.title"],
+  "report-teaser.js": ["teaserTitle(finding.title)"],
+  "youtube-embeds.js": ["title"],
+  "audit/rules/page-resources.js": ["`${opportunity.title} on ${x}`", "`${opportunity.title} on ${label}`"]
+};
+
+const carried = ({ file, title }) => CARRIED_TITLES[file]?.includes(title);
+
+async function ruleSources() {
   const audit = (await readdir(new URL("audit/", SHARED), { recursive: true })).map((name) => `audit/${name}`);
   const files = [...(await readdir(SHARED)), ...audit]
     .filter((name) => name.endsWith(".js") && !name.endsWith(".browser.js") && !SKIP_FILES.has(name))
     .sort();
-  for (const file of files) {
-    const source = pluralWords(singularCounts(await readFile(new URL(file, SHARED), "utf8")));
-    for (const { regex, severity, title } of PATTERNS) {
-      for (const match of source.matchAll(regex)) {
-        const name = checkTitle(match[title]);
-        if (name.length < 4 || name.startsWith("…")) continue;
-        const key = name.toLowerCase();
-        const existing = byTitle.get(key);
-        if (existing && RANK[existing.severity] <= RANK[match[severity]]) continue;
-        const area = FILE_AREAS[file] || CATEGORY_AREAS[issueCategory({ title: name })] || "content";
-        byTitle.set(key, {
-          title: name,
-          severity: match[severity],
-          area,
-          source: file,
-          issue: issueSlugFor(name) || ""
-        });
-      }
-    }
+  return new Map(
+    await Promise.all(
+      files.map(async (file) => [file, pluralWords(singularCounts(await readFile(new URL(file, SHARED), "utf8")))])
+    )
+  );
+}
+
+/** @description The checks the rule sources can raise. Throws when a finding's title or severity cannot be read
+ * from the source. @param {Map<string, string>} sources file name to source */
+export function ruleChecks(sources) {
+  const { found, unresolved } = findingSites(sources);
+  const unread = unresolved.filter((site) => !carried(site));
+  const blank = found.filter((site) => !/[a-z]{3}/i.test(checkTitle(site.title).replace(/\$\{[^}]*\}/g, "")));
+  if (unread.length || blank.length)
+    throw new Error(
+      `The check catalogue cannot name these findings:\n${[...unread, ...blank]
+        .map((site) => `${site.file}: ${site.builder || site.title}`)
+        .join("\n")}`
+    );
+  return found.map(({ file, title, severity }) => ({ name: checkTitle(title), severity, file }));
+}
+
+export async function scanChecks() {
+  const byTitle = new Map();
+  const speed = Object.values(PAGESPEED_OPPORTUNITY_CHECKS).map((name) => ({
+    name,
+    severity: "warning",
+    file: "audit/pagespeed.js"
+  }));
+  for (const { name, severity, file } of [...ruleChecks(await ruleSources()), ...speed]) {
+    const key = name.toLowerCase();
+    const existing = byTitle.get(key);
+    if (existing && RANK[existing.severity] <= RANK[severity]) continue;
+    const area = checkArea(name, file);
+    byTitle.set(key, { title: name, severity, area, source: file, issue: issueSlugFor(name) || "" });
   }
   for (const check of axeChecks())
     if (!byTitle.has(check.title.toLowerCase())) byTitle.set(check.title.toLowerCase(), check);

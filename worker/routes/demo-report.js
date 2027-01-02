@@ -1,4 +1,5 @@
 import DEMO_REPORT from "../../shared/demo-report.json" with { type: "json" };
+import { copyAndAnnounce } from "../../shared/copy-text.js";
 import { escapeHtml } from "../../shared/html.js";
 import { SEVERITY_STEPS, severityPenalty } from "../../shared/fix-patterns.js";
 
@@ -475,7 +476,6 @@ export function demoReportMain(origin, data = DEMO_REPORT, { newLook = false } =
       ${queuePanel(data)}
       ${promptPanel(data)}
       ${rerunPanel(data, newLook)}
-      <p class="sr-only" aria-live="polite" data-copy-status></p>
       <section class="demo-limits" aria-labelledby="demo-limits-title">
         <h2 id="demo-limits-title">What this sample is, and is not</h2>
         <ul>
@@ -705,24 +705,16 @@ export const DEMO_REPORT_SCRIPT = `(() => {
       expand.textContent = open ? "Collapse all" : "Expand all";
     });
   }
-  const live = document.querySelector("[data-copy-status]");
+  ${copyAndAnnounce.toString()}
   document.querySelectorAll("[data-copy]").forEach((button) => {
     const source = document.querySelector(button.dataset.copy);
     if (!source || !navigator.clipboard) return;
     button.hidden = false;
     const label = button.textContent;
     button.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(source.textContent);
-        button.textContent = "Copied";
-        if (live) {
-          live.textContent = "";
-          setTimeout(() => (live.textContent = "Copied to the clipboard"), 50);
-        }
-      } catch {
-        button.textContent = "Copy failed";
-      }
-      setTimeout(() => (button.textContent = label), 2000);
+      button.textContent = (await copyAndAnnounce(source.textContent)) ? "Copied" : "Copy failed";
+      clearTimeout(Number(button.dataset.timer));
+      button.dataset.timer = String(setTimeout(() => (button.textContent = label), 2000));
     });
   });
 })();`;

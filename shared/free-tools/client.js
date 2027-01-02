@@ -1,3 +1,4 @@
+import { copyAndAnnounce } from "../copy-text.js";
 import { exampleValues, isFieldVisible, toolBySlug } from "./catalog.js";
 import { SERP_LIMITS, estimateTextWidth, info } from "./generators.js";
 import { renderOutput } from "./render.js";
@@ -36,27 +37,38 @@ function readValues(form, tool) {
   return values;
 }
 
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.readOnly = true;
-    area.style.cssText = "position:fixed;opacity:0";
-    document.body.append(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    area.remove();
-    return ok;
+function loadImages(root) {
+  for (const holder of root.querySelectorAll(".og-image[data-src]")) {
+    const image = new Image();
+    image.alt = "";
+    image.referrerPolicy = "no-referrer";
+    image.addEventListener("load", () => {
+      holder.replaceChildren(image);
+      holder.classList.add("has-image");
+    });
+    image.addEventListener("error", () => holder.classList.add("og-image-missing"));
+    image.src = holder.dataset.src;
   }
+}
+
+function copyBySelection(text) {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand("copy");
+  area.remove();
+  return ok;
 }
 
 function flash(button, label, live) {
   const original = button.dataset.label || button.textContent;
   button.dataset.label = original;
-  button.textContent = live.textContent = label;
+  button.textContent = label;
+  if (live) live.textContent = label;
   clearTimeout(Number(button.dataset.timer));
   button.dataset.timer = String(setTimeout(() => (button.textContent = original), 1600));
 }
@@ -369,7 +381,9 @@ function wireTool(root, tool) {
     }
     const copy = event.target.closest("[data-copy]");
     if (copy) {
-      flash(copy, (await copyText(lastCode)) ? "Copied" : "Press Ctrl+C", live);
+      const copied = await copyAndAnnounce(lastCode, copyBySelection);
+      copy.focus();
+      flash(copy, copied ? "Copied" : "Couldn't copy");
       return;
     }
     const download = event.target.closest("[data-download]");

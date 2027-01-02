@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { BULK_LIMIT } from "../../../shared/bulk-limits.js";
 import { cleanDueOn, dueOnBounds } from "../../../shared/team-access.js";
 import { TRACKERS } from "../../../shared/trackers.js";
@@ -70,6 +70,34 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
   const dueRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const barRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   usePublishedHeight(barRef, "--bulk-bar-h");
+  const toggleRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const unfolded = folds && toolsOpen;
+  useEffect(() => {
+    if (!unfolded) return undefined;
+    const close = () => {
+      setToolsOpen(false);
+      toggleRef.current?.focus({ preventScroll: true });
+    };
+    const inside = (target) => Boolean(barRef.current?.contains(/** @type {Node | null} */ (target)));
+    const onKey = (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      if (event.target !== document.body && !inside(event.target)) return;
+      event.preventDefault();
+      close();
+    };
+    const onClick = (event) => {
+      if (inside(event.target)) return;
+      const focus = document.activeElement;
+      if (!focus || focus === document.body || inside(focus)) close();
+      else setToolsOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [unfolded]);
   const noteId = useId();
   const dueErrorId = useId();
   const noDatesId = useId();
@@ -292,6 +320,7 @@ export default function BulkBar({ reportId, selected, issues, members, onDone, o
             aria-expanded={toolsOpen}
             className="app-button-secondary bulk-bar-toggle"
             onClick={() => setToolsOpen((open) => !open)}
+            ref={toggleRef}
             type="button"
           >
             {toolsOpen ? "Hide actions" : "Actions"}

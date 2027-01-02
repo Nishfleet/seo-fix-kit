@@ -1,3 +1,4 @@
+import { copyAndAnnounce } from "../copy-text.js";
 import { LANGUAGES, atSlashes, requestFromCurl, requestSnippet } from "./snippets.js";
 
 const STORAGE_KEY = "seofixkit.api-language";
@@ -20,17 +21,6 @@ const saveLanguage = (language) => {
   }
 };
 
-function announce(message) {
-  let live = document.getElementById("copy-status");
-  if (!live) {
-    live = Object.assign(document.createElement("p"), { id: "copy-status", className: "sr-only" });
-    live.setAttribute("role", "status");
-    document.body.append(live);
-  }
-  live.textContent = "";
-  setTimeout(() => (live.textContent = message), 50);
-}
-
 function addCopyButton(wrap) {
   const pre = wrap.querySelector("pre");
   if (!pre || wrap.querySelector(".code-copy")) return;
@@ -38,15 +28,10 @@ function addCopyButton(wrap) {
   button.textContent = "Copy";
   button.setAttribute("aria-label", `Copy ${pre.getAttribute("aria-label") || "code"}`);
   button.addEventListener("click", async () => {
-    let done = true;
-    try {
-      await navigator.clipboard.writeText(pre.textContent);
-    } catch {
-      done = false;
-    }
-    announce(done ? "Copied" : "Couldn't copy. Select the text and copy it instead.");
+    const done = await copyAndAnnounce(pre.textContent);
     button.textContent = done ? "Copied" : "Couldn't copy";
-    setTimeout(() => (button.textContent = "Copy"), done ? 1600 : 3000);
+    clearTimeout(Number(button.dataset.timer));
+    button.dataset.timer = String(setTimeout(() => (button.textContent = "Copy"), done ? 1600 : 3000));
   });
   wrap.append(button);
 }
