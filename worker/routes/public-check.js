@@ -747,9 +747,9 @@ export function checkHtml(/** @type {string} */ origin, { teaser = false, newLoo
       .sev.notice { background: var(--info-surface); color: var(--info); }
       .sev.guard { background: var(--success-surface); color: var(--success); }
       .finding.guard { background: var(--success-surface); border-color: var(--line-accent); }
-      .snippet-wrap { position: relative; }
-      .snippet { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-lg); color: var(--ink); display: block; font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 13px; margin: 6px 0 0; overflow-x: auto; padding: 12px 132px 12px 12px; white-space: pre-wrap; }
-      .copy { background: var(--card-bg); border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); font-size: 12px; font-weight: 600; padding: 5px 10px; position: absolute; right: 8px; top: 8px; }
+      .snippet-wrap { display: flex; flex-direction: column; }
+      .snippet { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-lg); color: var(--ink); display: block; font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 13px; margin: 6px 0 0; overflow-x: auto; padding: 12px; white-space: pre-wrap; }
+      .copy { background: var(--card-bg); border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); font-size: 12px; font-weight: 600; padding: 5px 10px; align-self: flex-end; margin-top: 6px; order: -1; }
       .copy:hover { background: var(--surface-hover); }
       .finding .snippet-label { color: var(--ink-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; margin: 6px 0 0; text-transform: uppercase; }
       .empty-note { background: var(--success-surface); border: 1px solid var(--line-accent); border-radius: var(--radius-lg); color: var(--success); font-size: 15px; margin: 0; padding: 14px 16px; }

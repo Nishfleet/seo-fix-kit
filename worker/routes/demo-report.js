@@ -53,7 +53,7 @@ const badge = (severity) =>
 
 /** @param {string} target @param {string} label */
 const copyButton = (target, label) =>
-  `<button class="btn btn-secondary btn-sm demo-copy" type="button" data-copy="${target}" hidden>${escapeHtml(label)}</button>`;
+  `<button class="btn btn-secondary btn-sm demo-copy" type="button" data-copy="${target}" data-hold="${escapeHtml(label)}" hidden>${escapeHtml(label)}</button>`;
 
 /** @param {string} origin */
 const hostOf = (origin) => new URL(origin).host;
@@ -712,7 +712,7 @@ export const DEMO_REPORT_SCRIPT = `(() => {
     button.hidden = false;
     const label = button.textContent;
     button.addEventListener("click", async () => {
-      button.textContent = (await copyAndAnnounce(source.textContent)) ? "Copied" : "Copy failed";
+      button.textContent = (await copyAndAnnounce(source.textContent)) ? "Copied" : "Couldn't copy";
       clearTimeout(Number(button.dataset.timer));
       button.dataset.timer = String(setTimeout(() => (button.textContent = label), 2000));
     });
