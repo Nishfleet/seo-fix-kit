@@ -73,8 +73,10 @@ const PAGE_COLUMNS = [
   ["Page", ""],
   ["Score", "nl-num"],
   ["Problems", "nl-num"],
+  ["H1", "nl-wide-only"],
   ["Words", "nl-num nl-wide-only"]
 ];
+const COLUMN_CLASS = { H1: "nl-site-col-h1 nl-wide-only" };
 
 /** @param {{ view: "reports" | "pages" }} props the site's Reports or Pages table drawn as its loading shape */
 export function SiteTableLoading({ view }) {
@@ -87,7 +89,12 @@ export function SiteTableLoading({ view }) {
         <table className={`nl-table ${pages ? "nl-site-pages" : "nl-site-reports"}`}>
           <colgroup>
             {columns.map(([name, className]) => (
-              <col className={className ? className.replace("nl-num", "nl-sites-col-num") : undefined} key={name} />
+              <col
+                className={
+                  COLUMN_CLASS[name] || (className ? className.replace("nl-num", "nl-sites-col-num") : undefined)
+                }
+                key={name}
+              />
             ))}
           </colgroup>
           <thead>

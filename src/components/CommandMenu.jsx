@@ -298,6 +298,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
         dismiss();
       }}
       ref={dialogRef}
+      tabIndex={-1}
     >
       {mode === "help" ? (
         <>
