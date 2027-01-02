@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { formatCount, viewMetaLine } from "../lib/format.js";
-import { rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
+import { rememberedOpenedOffer, rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
 import { heldAt, rememberedHeights } from "../lib/remembered-height.js";
 import { useNewLook } from "../lib/new-look.js";
 import { useLocation } from "../lib/router-hooks.js";
@@ -149,7 +149,7 @@ const MapShape = ({ rows }) => (
  * strip when this report showed one before.
  * @param {{ label: string, id?: string }} props */
 function ReportSkeleton({ label, id = "" }) {
-  const { rows = 6, offer = true, strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
+  const { rows = 6, offer = rememberedOpenedOffer(), strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
   const heights = rememberedHeights(reportHeightsKey(id));
   const map = rows > 0 && <MapShape rows={rows} />;
   return (

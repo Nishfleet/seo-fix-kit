@@ -86,7 +86,7 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { longDate, shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
-import { rememberReportShape, reportHeightsKey } from "../../lib/report-shape.js";
+import { rememberOpenedOffer, rememberReportShape, reportHeightsKey } from "../../lib/report-shape.js";
 import { useRememberedHeight } from "../../lib/remembered-height.js";
 import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { FixedProblems } from "./FixedProblems.jsx";
@@ -699,6 +699,7 @@ function ReportPage({
   useEffect(() => {
     if (!newLook || unlockUnknown || !report.id) return;
     rememberReportShape(report.id, { rows: mapRows, offer: offersFixPack, strip: paymentStrip, files: filesReady });
+    rememberOpenedOffer(offersFixPack);
   }, [newLook, unlockUnknown, report.id, mapRows, offersFixPack, paymentStrip, filesReady]);
   const proposals = report.repairProposals?.length > 0 &&
     (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
