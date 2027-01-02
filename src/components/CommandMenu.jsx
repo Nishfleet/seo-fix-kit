@@ -329,7 +329,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
             value={query}
           />
           {look ? (
-            <div className="command-menu-list command-nl-list" id={listId} role="listbox">
+            <div className="command-menu-list command-nl-list" id={listId} role="listbox" tabIndex={-1}>
               {groups.map((group) => (
                 <div aria-labelledby={`${listId}-${group.kind}`} key={group.kind} role="group">
                   <div className="command-nl-group" id={`${listId}-${group.kind}`} role="presentation">
@@ -365,7 +365,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
               ))}
             </div>
           ) : (
-            <ul className="command-menu-list" id={listId} role="listbox">
+            <ul className="command-menu-list" id={listId} role="listbox" tabIndex={-1}>
               {results.map((item, index) => (
                 <li
                   aria-selected={index === active}

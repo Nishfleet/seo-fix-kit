@@ -13,6 +13,7 @@ test("arrowing through Search keeps the chosen result and the field in view", as
   await page.keyboard.press("ArrowUp");
   await expect(chosen, "the last result, reached from the first").toBeInViewport({ ratio: 1 });
   await expect(field).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("listbox"), "the results are no tab stop of their own").toHaveAttribute("tabindex", "-1");
   await page.keyboard.press("ArrowDown");
   await expect(chosen, "the first result again").toBeInViewport({ ratio: 1 });
   await expect(field).toBeInViewport({ ratio: 1 });
