@@ -1,5 +1,12 @@
 [
   {
+    "title": "Accessibility barriers",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": "accessibility"
+  },
+  {
     "title": "Accessibility: [role=\"img\"] and [role=\"image\"] elements must have alternative text",
     "severity": "warning",
     "area": "accessibility",
@@ -672,11 +679,60 @@
     "issue": ""
   },
   {
+    "title": "A redirect drops ad click IDs and UTM tags",
+    "severity": "critical",
+    "area": "ads",
+    "source": "paid-ads.js",
+    "issue": ""
+  },
+  {
+    "title": "Ad spend on searches that never convert",
+    "severity": "critical",
+    "area": "ads",
+    "source": "google-ads-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Ads disapproved or limited by policy",
+    "severity": "critical",
+    "area": "ads",
+    "source": "google-ads-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Google Ads has no conversion tracking",
+    "severity": "critical",
+    "area": "ads",
+    "source": "google-ads-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "robots.txt blocks Google Ads from checking your pages",
+    "severity": "critical",
+    "area": "ads",
+    "source": "paid-ads.js",
+    "issue": "robots-txt"
+  },
+  {
+    "title": "A Google Ads conversion action recorded nothing in 30 days",
+    "severity": "warning",
+    "area": "ads",
+    "source": "google-ads-audit.js",
+    "issue": ""
+  },
+  {
     "title": "Ad conversion tags are missing on some pages",
     "severity": "warning",
     "area": "ads",
     "source": "paid-ads.js",
     "issue": "tracking-tags"
+  },
+  {
+    "title": "Broad match keywords on manual bidding",
+    "severity": "warning",
+    "area": "ads",
+    "source": "google-ads-audit.js",
+    "issue": ""
   },
   {
     "title": "ChatGPT ads with no conversions recorded",
@@ -693,11 +749,25 @@
     "issue": ""
   },
   {
+    "title": "Converting campaigns are limited by budget",
+    "severity": "warning",
+    "area": "ads",
+    "source": "google-ads-audit.js",
+    "issue": ""
+  },
+  {
     "title": "Google Ads tag runs without consent mode",
     "severity": "warning",
     "area": "ads",
     "source": "paid-ads.js",
     "issue": "tracking-tags"
+  },
+  {
+    "title": "Keywords with a low Quality Score",
+    "severity": "warning",
+    "area": "ads",
+    "source": "google-ads-audit.js",
+    "issue": ""
   },
   {
     "title": "No privacy policy link on pages that collect data",
@@ -728,6 +798,13 @@
     "issue": "tracking-tags"
   },
   {
+    "title": "Campaigns lose most impressions to ad rank",
+    "severity": "notice",
+    "area": "ads",
+    "source": "google-ads-audit.js",
+    "issue": ""
+  },
+  {
     "title": "ChatGPT ads people scroll past",
     "severity": "notice",
     "area": "ads",
@@ -742,11 +819,32 @@
     "issue": "tracking-tags"
   },
   {
+    "title": "Responsive search ads with poor or average ad strength",
+    "severity": "notice",
+    "area": "ads",
+    "source": "google-ads-audit.js",
+    "issue": ""
+  },
+  {
     "title": "robots.txt blocks OpenAI's ad checker",
     "severity": "notice",
     "area": "ads",
     "source": "paid-ads.js",
     "issue": "robots-txt"
+  },
+  {
+    "title": "You pay for searches you already rank top 3 for",
+    "severity": "notice",
+    "area": "ads",
+    "source": "google-ads-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "AI Answer Readiness: robots.txt blocks crawlers on key sections",
+    "severity": "critical",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
   },
   {
     "title": "Google lists this site as unsafe",
@@ -834,6 +932,13 @@
   },
   {
     "title": "AI Answer Readiness: pages skip the follow-up searches AI runs",
+    "severity": "warning",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "AI Answer Readiness: preferred source pages are unclear",
     "severity": "warning",
     "area": "ai",
     "source": "ai-answer-readiness.js",
@@ -1029,6 +1134,20 @@
     "issue": "ai-answer-readiness"
   },
   {
+    "title": "Cloudflare shares page insights with AI services unless you turn it off",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": ""
+  },
+  {
+    "title": "Cloudflare starts sharing page insights with AI services on 15 January 2027",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": ""
+  },
+  {
     "title": "Two agent tools share a name",
     "severity": "notice",
     "area": "ai",
@@ -1050,11 +1169,32 @@
     "issue": ""
   },
   {
+    "title": "Duplicate head tags",
+    "severity": "critical",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Forms send data over plain HTTP",
     "severity": "critical",
     "area": "content",
     "source": "hygiene-rules.js",
     "issue": "security-headers"
+  },
+  {
+    "title": "Googlebot gets a different page from visitors",
+    "severity": "critical",
+    "area": "content",
+    "source": "seo-spam-rules.js",
+    "issue": "search-console-signals"
+  },
+  {
+    "title": "Googlebot is shown spam that visitors never see",
+    "severity": "critical",
+    "area": "content",
+    "source": "seo-spam-rules.js",
+    "issue": "search-console-signals"
   },
   {
     "title": "Japanese text injected into pages in another language",
@@ -1069,6 +1209,13 @@
     "area": "content",
     "source": "audit/rules/page-basics.js",
     "issue": "missing-h1"
+  },
+  {
+    "title": "Missing or weak title",
+    "severity": "critical",
+    "area": "content",
+    "source": "audit/rules/page-basics.js",
+    "issue": "missing-title"
   },
   {
     "title": "Page answers with HTTP …",
@@ -1169,10 +1316,31 @@
     "issue": ""
   },
   {
-    "title": "Calls, clicks and directions from your Google profile fell …%",
+    "title": "Bing no longer reads … as an AI preference",
     "severity": "warning",
     "area": "content",
-    "source": "gbp-performance.js",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Content policy: banned phrase on pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "content-policy.js",
+    "issue": ""
+  },
+  {
+    "title": "Content policy: brand name written wrong",
+    "severity": "warning",
+    "area": "content",
+    "source": "content-policy.js",
+    "issue": ""
+  },
+  {
+    "title": "Content policy: required text missing",
+    "severity": "warning",
+    "area": "content",
+    "source": "content-policy.js",
     "issue": ""
   },
   {
@@ -1295,6 +1463,27 @@
     "issue": "missing-meta-description"
   },
   {
+    "title": "No clear call to action at the top",
+    "severity": "warning",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
+    "title": "No risk reversal near the price",
+    "severity": "warning",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
+    "title": "Opt-out text shames the visitor",
+    "severity": "warning",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
     "title": "Pages block search snippets",
     "severity": "warning",
     "area": "content",
@@ -1306,6 +1495,13 @@
     "severity": "warning",
     "area": "content",
     "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Phone visitors can't call or book from the first screen",
+    "severity": "warning",
+    "area": "content",
+    "source": "buying-psychology.js",
     "issue": ""
   },
   {
@@ -1330,7 +1526,28 @@
     "issue": "javascript-content"
   },
   {
-    "title": "Right-to-left pages don\\",
+    "title": "Real visitors' … got worse over the last 12 weeks",
+    "severity": "warning",
+    "area": "content",
+    "source": "crux-history.js",
+    "issue": ""
+  },
+  {
+    "title": "Reviewers complain about … more than at nearby rivals",
+    "severity": "warning",
+    "area": "content",
+    "source": "review-themes.js",
+    "issue": ""
+  },
+  {
+    "title": "Reviewers often complain about …",
+    "severity": "warning",
+    "area": "content",
+    "source": "review-themes.js",
+    "issue": ""
+  },
+  {
+    "title": "Right-to-left pages don't set dir=\"rtl\" on the html element",
     "severity": "warning",
     "area": "content",
     "source": "compliance-rules.js",
@@ -1379,6 +1596,13 @@
     "issue": ""
   },
   {
+    "title": "The page's unavailable_after date has passed",
+    "severity": "warning",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "The platform's default address still serves a copy of the site",
     "severity": "warning",
     "area": "content",
@@ -1407,6 +1631,13 @@
     "issue": ""
   },
   {
+    "title": "Trial terms don't say what happens after the trial",
+    "severity": "warning",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
     "title": "Your CDN may be serving old copies of updated pages",
     "severity": "warning",
     "area": "content",
@@ -1414,45 +1645,10 @@
     "issue": ""
   },
   {
-    "title": "Your primary Google category \"…\" is broader than your top local rivals use",
-    "severity": "warning",
-    "area": "content",
-    "source": "local-offers.js",
-    "issue": ""
-  },
-  {
-    "title": "Your store locator hides your stores from search engines",
-    "severity": "warning",
-    "area": "content",
-    "source": "multi-location.js",
-    "issue": ""
-  },
-  {
-    "title": "A category on your Google profile has no matching page on your site",
+    "title": "… stops keeping this page out of Bing AI on 1 March 2027",
     "severity": "notice",
     "area": "content",
-    "source": "local-offers.js",
-    "issue": ""
-  },
-  {
-    "title": "A service page asks only for a call or a free consultation",
-    "severity": "notice",
-    "area": "content",
-    "source": "local-offers.js",
-    "issue": ""
-  },
-  {
-    "title": "A service page has no matching category on your Google profile",
-    "severity": "notice",
-    "area": "content",
-    "source": "local-offers.js",
-    "issue": ""
-  },
-  {
-    "title": "A service-in-town page is missing what converts local visitors",
-    "severity": "notice",
-    "area": "content",
-    "source": "local-offers.js",
+    "source": "site-audit-rules.js",
     "issue": ""
   },
   {
@@ -1498,10 +1694,24 @@
     "issue": "viewport-and-basics"
   },
   {
+    "title": "Customer proof sits far from the main button",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
     "title": "Docs site is cut off from the main site",
     "severity": "notice",
     "area": "content",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Free trial doesn't say whether a card is needed",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
     "issue": ""
   },
   {
@@ -1538,6 +1748,13 @@
     "area": "content",
     "source": "audit/rules/page-basics.js",
     "issue": "multiple-h1"
+  },
+  {
+    "title": "Headline doesn't say what you do",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
   },
   {
     "title": "HTML doctype missing",
@@ -1610,6 +1827,13 @@
     "issue": "site-hygiene"
   },
   {
+    "title": "Meta refresh",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Multiple H1s",
     "severity": "notice",
     "area": "content",
@@ -1624,6 +1848,48 @@
     "issue": ""
   },
   {
+    "title": "No customer proof",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
+    "title": "No FAQ to answer buying objections",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
+    "title": "No prices shown",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
+    "title": "No rating or reviews on the phone first screen",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
+    "title": "No recommended plan among several",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
+    "title": "No tap-to-call number on the phone first screen",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
     "title": "Old docs versions compete with the latest",
     "severity": "notice",
     "area": "content",
@@ -1635,13 +1901,6 @@
     "severity": "notice",
     "area": "content",
     "source": "page-content-rules.js",
-    "issue": ""
-  },
-  {
-    "title": "Opt-out text shames the visitor",
-    "severity": "notice",
-    "area": "content",
-    "source": "buying-psychology.js",
     "issue": ""
   },
   {
@@ -1680,10 +1939,38 @@
     "issue": ""
   },
   {
+    "title": "Plans don't list what's included",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
     "title": "Podcast episodes have no transcripts or chapters in the feed",
     "severity": "notice",
     "area": "content",
     "source": "media-app-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Prices don't say what they cover",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
+    "title": "Pricing or comparison content has no HTML table",
+    "severity": "notice",
+    "area": "content",
+    "source": "page-content-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Refund or cancellation terms are far from the price",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
     "issue": ""
   },
   {
@@ -1729,6 +2016,13 @@
     "issue": ""
   },
   {
+    "title": "The page is set to leave Google on a date",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "The reviews shown look more positive than the overall rating",
     "severity": "notice",
     "area": "content",
@@ -1741,6 +2035,20 @@
     "area": "content",
     "source": "audit/rules/page-basics.js",
     "issue": "thin-content"
+  },
+  {
+    "title": "This page asks Bing to keep it out of AI answers",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "This page limits which Microsoft AI services can use it in answers",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
   },
   {
     "title": "Title and H1 name different topics",
@@ -1764,7 +2072,21 @@
     "issue": ""
   },
   {
+    "title": "Too many competing calls to action at the top",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
     "title": "Vague section headings",
+    "severity": "notice",
+    "area": "content",
+    "source": "page-content-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Video has no transcript",
     "severity": "notice",
     "area": "content",
     "source": "page-content-rules.js",
@@ -1995,6 +2317,13 @@
     "issue": "search-console-signals"
   },
   {
+    "title": "Googlebot did not crawl pages from your audit",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": "search-console-signals"
+  },
+  {
     "title": "Googlebot gets errors on URLs it crawls",
     "severity": "warning",
     "area": "indexing",
@@ -2037,6 +2366,13 @@
     "issue": "hreflang"
   },
   {
+    "title": "HTTP version does not redirect to HTTPS",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Invalid hreflang code",
     "severity": "warning",
     "area": "indexing",
@@ -2076,6 +2412,13 @@
     "severity": "warning",
     "area": "indexing",
     "source": "audit/rules/page-resources.js",
+    "issue": ""
+  },
+  {
+    "title": "Meta refresh redirect",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
     "issue": ""
   },
   {
@@ -2184,6 +2527,13 @@
     "issue": "robots-txt"
   },
   {
+    "title": "Robots.txt blocks one of Google's product crawlers",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit/rules/crawler-access.js",
+    "issue": "robots-txt"
+  },
+  {
     "title": "Robots.txt could not be loaded",
     "severity": "warning",
     "area": "indexing",
@@ -2254,6 +2604,41 @@
     "issue": "sitemap"
   },
   {
+    "title": "Sitemap lists noindex URLs",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": "sitemap"
+  },
+  {
+    "title": "Sitemap lists URLs that redirect",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": "sitemap"
+  },
+  {
+    "title": "Sitemap lists URLs that return errors",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": "sitemap"
+  },
+  {
+    "title": "Sitemap lists URLs that robots.txt blocks",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": "sitemap"
+  },
+  {
+    "title": "Sitemap lists URLs whose canonical points elsewhere",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": "sitemap"
+  },
+  {
     "title": "Sitemap not found",
     "severity": "warning",
     "area": "indexing",
@@ -2286,6 +2671,20 @@
     "severity": "warning",
     "area": "indexing",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Your site blocks AI shopping agents that browse like Chrome",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": ""
+  },
+  {
+    "title": "AI shopping agents browse your site like Chrome",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
     "issue": ""
   },
   {
@@ -2520,6 +2919,13 @@
     "issue": "soft-404"
   },
   {
+    "title": "The RSL licence file in robots.txt can't be read",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "skillpack-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Track large-crawl progress by batch",
     "severity": "notice",
     "area": "indexing",
@@ -2557,6 +2963,13 @@
   {
     "title": "Job pages ask applicants to pay",
     "severity": "critical",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "… traffic fell sharply",
+    "severity": "warning",
     "area": "industry",
     "source": "vertical-rules.js",
     "issue": ""
@@ -2604,6 +3017,13 @@
     "issue": ""
   },
   {
+    "title": "Expired jobs are still live",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Full recipe markup on collection pages",
     "severity": "warning",
     "area": "industry",
@@ -2612,6 +3032,13 @@
   },
   {
     "title": "Gated article text isn't in the HTML",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Google News sitemap breaks the news rules",
     "severity": "warning",
     "area": "industry",
     "source": "vertical-rules.js",
@@ -2646,7 +3073,21 @@
     "issue": "structured-data"
   },
   {
+    "title": "Long videos have no key moments",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Menu markup has no dishes or unnamed dishes",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "News article markup is incomplete",
     "severity": "warning",
     "area": "industry",
     "source": "vertical-rules.js",
@@ -2675,6 +3116,13 @@
   },
   {
     "title": "Recipe reviews look made up",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Recipe steps or times aren't machine readable",
     "severity": "warning",
     "area": "industry",
     "source": "vertical-rules.js",
@@ -2898,13 +3346,6 @@
     "issue": "internal-links"
   },
   {
-    "title": "All … of your Google listings link to your homepage",
-    "severity": "warning",
-    "area": "links",
-    "source": "multi-location.js",
-    "issue": ""
-  },
-  {
     "title": "Broken external links",
     "severity": "warning",
     "area": "links",
@@ -2917,6 +3358,13 @@
     "area": "links",
     "source": "technical-rules.js",
     "issue": "link-attributes"
+  },
+  {
+    "title": "Linked PDFs need attention",
+    "severity": "warning",
+    "area": "links",
+    "source": "site-signal-rules.js",
+    "issue": ""
   },
   {
     "title": "Links Google can't follow",
@@ -2938,6 +3386,13 @@
     "area": "links",
     "source": "platform-rules.js",
     "issue": ""
+  },
+  {
+    "title": "Lost backlinks need reclaim review",
+    "severity": "warning",
+    "area": "links",
+    "source": "backlink-audit.js",
+    "issue": "link-attributes"
   },
   {
     "title": "Malformed link URLs",
@@ -2970,6 +3425,13 @@
   {
     "title": "Your drop overlaps the …, and … of your links come from sites that sell posts",
     "severity": "warning",
+    "area": "links",
+    "source": "backlink-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "…% of your live backlinks use one of your target keywords as the link text",
+    "severity": "notice",
     "area": "links",
     "source": "backlink-audit.js",
     "issue": ""
@@ -3080,11 +3542,46 @@
     "issue": ""
   },
   {
+    "title": "… Google … to a broken page",
+    "severity": "critical",
+    "area": "local",
+    "source": "multi-location.js",
+    "issue": "broken-links"
+  },
+  {
+    "title": "… is disabled on Google",
+    "severity": "critical",
+    "area": "local",
+    "source": "gbp-status.js",
+    "issue": ""
+  },
+  {
+    "title": "… is suspended on Google",
+    "severity": "critical",
+    "area": "local",
+    "source": "gbp-status.js",
+    "issue": ""
+  },
+  {
+    "title": "… isn't verified on Google",
+    "severity": "critical",
+    "area": "local",
+    "source": "gbp-status.js",
+    "issue": ""
+  },
+  {
     "title": "Google Shopping rejected … of your products",
     "severity": "critical",
     "area": "local",
     "source": "google-listing-rules.js",
     "issue": "product-markup"
+  },
+  {
+    "title": "Google wants … brought in line with its guidelines",
+    "severity": "critical",
+    "area": "local",
+    "source": "gbp-status.js",
+    "issue": ""
   },
   {
     "title": "Your site offers a reward for reviews",
@@ -3098,6 +3595,48 @@
     "severity": "critical",
     "area": "local",
     "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "… … listed at your address",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "… Google … no reply",
+    "severity": "warning",
+    "area": "local",
+    "source": "google-listing-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "… has a verification waiting to be finished",
+    "severity": "warning",
+    "area": "local",
+    "source": "gbp-status.js",
+    "issue": ""
+  },
+  {
+    "title": "… location … match … Google listing",
+    "severity": "warning",
+    "area": "local",
+    "source": "multi-location.js",
+    "issue": ""
+  },
+  {
+    "title": "… of your … Google listings link to your homepage",
+    "severity": "warning",
+    "area": "local",
+    "source": "multi-location.js",
+    "issue": ""
+  },
+  {
+    "title": "… show a different phone number",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-seo-pack.js",
     "issue": ""
   },
   {
@@ -3115,10 +3654,38 @@
     "issue": ""
   },
   {
+    "title": "All … of your Google listings link to your homepage",
+    "severity": "warning",
+    "area": "local",
+    "source": "multi-location.js",
+    "issue": ""
+  },
+  {
+    "title": "Calls, clicks and directions from your Google profile fell …%",
+    "severity": "warning",
+    "area": "local",
+    "source": "gbp-performance.js",
+    "issue": ""
+  },
+  {
     "title": "Google changed your profile and is waiting for you to review it",
     "severity": "warning",
     "area": "local",
     "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Google is still reviewing …",
+    "severity": "warning",
+    "area": "local",
+    "source": "gbp-status.js",
+    "issue": ""
+  },
+  {
+    "title": "Google marked … as a duplicate",
+    "severity": "warning",
+    "area": "local",
+    "source": "gbp-status.js",
     "issue": ""
   },
   {
@@ -3171,6 +3738,13 @@
     "issue": "local-seo"
   },
   {
+    "title": "Your business is missing from …",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-seo-pack.js",
+    "issue": ""
+  },
+  {
     "title": "Your Business Profile has no … link of your own",
     "severity": "warning",
     "area": "local",
@@ -3213,6 +3787,20 @@
     "issue": "local-seo"
   },
   {
+    "title": "Your Google profile is …% ready for Ask Maps",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Your Google profile's … changed",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
     "title": "Your Google rating is … from … reviews",
     "severity": "warning",
     "area": "local",
@@ -3225,6 +3813,13 @@
     "area": "local",
     "source": "local-seo-audit.js",
     "issue": "structured-data"
+  },
+  {
+    "title": "Your primary Google category \"…\" is broader than your top local rivals use",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-offers.js",
+    "issue": ""
   },
   {
     "title": "Your service-area listing shows a street address",
@@ -3245,6 +3840,76 @@
     "severity": "warning",
     "area": "local",
     "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Your store locator hides your stores from search engines",
+    "severity": "warning",
+    "area": "local",
+    "source": "multi-location.js",
+    "issue": ""
+  },
+  {
+    "title": "… … review attention",
+    "severity": "notice",
+    "area": "local",
+    "source": "multi-location.js",
+    "issue": ""
+  },
+  {
+    "title": "… list… the businesses beating you on Maps, but not you",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-seo-pack.js",
+    "issue": ""
+  },
+  {
+    "title": "… of your … service areas aren't mentioned on your site",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "… service and town … no page",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-offers.js",
+    "issue": ""
+  },
+  {
+    "title": "… takes more of the map pack around you (…% vs your …%)",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "A category on your Google profile has no matching page on your site",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-offers.js",
+    "issue": ""
+  },
+  {
+    "title": "A service page asks only for a call or a free consultation",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-offers.js",
+    "issue": ""
+  },
+  {
+    "title": "A service page has no matching category on your Google profile",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-offers.js",
+    "issue": ""
+  },
+  {
+    "title": "A service-in-town page is missing what converts local visitors",
+    "severity": "notice",
+    "area": "local",
+    "source": "local-offers.js",
     "issue": ""
   },
   {
@@ -3388,6 +4053,13 @@
     "issue": ""
   },
   {
+    "title": "Your cookie banner may not be stopping GA4",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-gap.js",
+    "issue": ""
+  },
+  {
     "title": "Chat widget loads before the visitor answers the cookie banner",
     "severity": "notice",
     "area": "privacy",
@@ -3458,6 +4130,13 @@
     "issue": ""
   },
   {
+    "title": "Most indexable pages earn no search clicks",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
     "title": "Noindexed pages still show in Google",
     "severity": "warning",
     "area": "quality",
@@ -3470,6 +4149,20 @@
     "area": "quality",
     "source": "content-refresh.js",
     "issue": "search-console-signals"
+  },
+  {
+    "title": "Pages lost clicks from their peak, and why",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Pages miss Google's helpful content signals",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
   },
   {
     "title": "Ranking pages don't match what Google shows for the search",
@@ -3490,6 +4183,13 @@
     "severity": "warning",
     "area": "quality",
     "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Trust pages are missing",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-audit.js",
     "issue": ""
   },
   {
@@ -3584,6 +4284,13 @@
     "issue": ""
   },
   {
+    "title": "Signup form asks for too many fields",
+    "severity": "notice",
+    "area": "quality",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
     "title": "Spelling and grammar slips",
     "severity": "notice",
     "area": "quality",
@@ -3603,6 +4310,13 @@
     "area": "quality",
     "source": "quality-audit.js",
     "issue": ""
+  },
+  {
+    "title": "Google reports indexing problems on pages that matter",
+    "severity": "critical",
+    "area": "search",
+    "source": "search-opportunities.js",
+    "issue": "search-console-signals"
   },
   {
     "title": "High-impression keywords have low CTR",
@@ -3752,11 +4466,39 @@
     "issue": ""
   },
   {
+    "title": "SSL certificate has expired",
+    "severity": "critical",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": ""
+  },
+  {
     "title": "Different HTML for phones without a Vary: User-Agent header",
     "severity": "warning",
     "area": "security",
     "source": "technical-rules.js",
     "issue": "mobile-parity"
+  },
+  {
+    "title": "Domain has more than one SPF record",
+    "severity": "warning",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Domain has no DMARC record",
+    "severity": "warning",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Domain has no SPF record",
+    "severity": "warning",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": ""
   },
   {
     "title": "Front-end libraries with known vulnerabilities",
@@ -3801,6 +4543,13 @@
     "issue": ""
   },
   {
+    "title": "SSL certificate expires soon",
+    "severity": "warning",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": ""
+  },
+  {
     "title": "The BIMI record's logo isn't an HTTPS SVG",
     "severity": "warning",
     "area": "security",
@@ -3820,6 +4569,13 @@
     "area": "security",
     "source": "security-audit.js",
     "issue": "security-headers"
+  },
+  {
+    "title": "DMARC policy only monitors spoofed email",
+    "severity": "notice",
+    "area": "security",
+    "source": "security-audit.js",
+    "issue": ""
   },
   {
     "title": "HSTS security header missing",
@@ -3864,10 +4620,59 @@
     "issue": "security-headers"
   },
   {
+    "title": "Core Web Vitals fail for real visitors",
+    "severity": "critical",
+    "area": "speed",
+    "source": "audit/rules/page-resources.js",
+    "issue": "core-web-vitals"
+  },
+  {
+    "title": "High Total Blocking Time",
+    "severity": "critical",
+    "area": "speed",
+    "source": "audit/rules/page-resources.js",
+    "issue": "core-web-vitals"
+  },
+  {
+    "title": "JavaScript or CSS files fail to load",
+    "severity": "critical",
+    "area": "speed",
+    "source": "audit/rules/site-links.js",
+    "issue": ""
+  },
+  {
+    "title": "Layout shift risk",
+    "severity": "critical",
+    "area": "speed",
+    "source": "audit/rules/page-resources.js",
+    "issue": "core-web-vitals"
+  },
+  {
+    "title": "Low mobile PageSpeed performance",
+    "severity": "critical",
+    "area": "speed",
+    "source": "audit/rules/page-resources.js",
+    "issue": "core-web-vitals"
+  },
+  {
+    "title": "Slow Largest Contentful Paint",
+    "severity": "critical",
+    "area": "speed",
+    "source": "audit/rules/page-resources.js",
+    "issue": "core-web-vitals"
+  },
+  {
     "title": "App link files don't load cleanly",
     "severity": "warning",
     "area": "speed",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Both www and non-www versions load",
+    "severity": "warning",
+    "area": "speed",
+    "source": "site-audit-rules.js",
     "issue": ""
   },
   {
@@ -3920,10 +4725,164 @@
     "issue": ""
   },
   {
+    "title": "Lighthouse: CSS is not minified",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: elements shift while loading",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: files are cached too briefly",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: files block the first paint",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: fonts hide text while loading",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: images are heavier than they need to be",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: JavaScript is not minified",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: offscreen images load too early",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: old JavaScript is sent to new browsers",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: requests wait on each other",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: scripts force the layout to be worked out again",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: the largest element paints late",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: the largest image is found late",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: the page downloads too much",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: the page has too many elements",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: the page itself arrives slowly",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: the same JavaScript is sent twice",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: the viewport is not set up for phones",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: third-party code slows the page",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: unused CSS is downloaded",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
+    "title": "Lighthouse: unused JavaScript is downloaded",
+    "severity": "warning",
+    "area": "speed",
+    "source": "audit/pagespeed.js",
+    "issue": ""
+  },
+  {
     "title": "Pages for China load Google services that are blocked there",
     "severity": "warning",
     "area": "speed",
     "source": "region-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Real visitors see a slower … than on competing sites",
+    "severity": "warning",
+    "area": "speed",
+    "source": "crux-history.js",
     "issue": ""
   },
   {
@@ -3938,6 +4897,13 @@
     "severity": "warning",
     "area": "speed",
     "source": "audit/rules/page-delivery.js",
+    "issue": ""
+  },
+  {
+    "title": "Slow server response (TTFB)",
+    "severity": "warning",
+    "area": "speed",
+    "source": "speed-rules.js",
     "issue": ""
   },
   {
@@ -4060,6 +5026,13 @@
     "issue": "structured-data"
   },
   {
+    "title": "Collection product URLs duplicate your product pages",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
     "title": "E-book has no accessibility information",
     "severity": "warning",
     "area": "stores",
@@ -4096,6 +5069,13 @@
   },
   {
     "title": "Product certification markup is outdated or incomplete",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
+    "title": "Product images are smaller than Google Shopping's new 500 x 500 minimum",
     "severity": "warning",
     "area": "stores",
     "source": "store-markup.js",
@@ -4284,6 +5264,13 @@
     "issue": ""
   },
   {
+    "title": "Structured data has values Google rejects",
+    "severity": "warning",
+    "area": "structured",
+    "source": "site-audit-rules.js",
+    "issue": "structured-data"
+  },
+  {
     "title": "Structured data is over-escaped",
     "severity": "warning",
     "area": "structured",
@@ -4295,6 +5282,20 @@
     "severity": "warning",
     "area": "structured",
     "source": "audit/rules/page-rendering.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Structured data missing required properties",
+    "severity": "warning",
+    "area": "structured",
+    "source": "site-audit-rules.js",
+    "issue": "structured-data"
+  },
+  {
+    "title": "Embedded video has no VideoObject schema",
+    "severity": "notice",
+    "area": "structured",
+    "source": "page-content-rules.js",
     "issue": "structured-data"
   },
   {

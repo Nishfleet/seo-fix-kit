@@ -23,6 +23,41 @@ export const CHECK_CATALOGUE = CHECKS;
 
 const CHECK_NAMES = new Map(
   Object.entries({
+    "Bing no longer reads … as an AI preference": "Bing no longer reads an older AI preference on this page",
+    "Real visitors' … got worse over the last 12 weeks": "Real visitors' speed got worse over the last 12 weeks",
+    "Real visitors see a slower … than on competing sites": "Real visitors see a slower site than your competitors'",
+    "Reviewers complain about … more than at nearby rivals":
+      "Reviewers raise a complaint about you more than about nearby rivals",
+    "Reviewers often complain about …": "Reviewers often repeat the same complaint",
+    "… stops keeping this page out of Bing AI on 1 March 2027":
+      "An old tag stops keeping this page out of Bing AI on 1 March 2027",
+    "… traffic fell sharply": "Discover or Google News traffic fell sharply",
+    "…% of your live backlinks use one of your target keywords as the link text":
+      "Too many live backlinks use your target keywords as the link text",
+    "… Google … to a broken page": "Google listings link to a broken page",
+    "… has a verification waiting to be finished": "Your Business Profile has a verification waiting to be finished",
+    "… is disabled on Google": "Your Business Profile is disabled on Google",
+    "… is suspended on Google": "Your Business Profile is suspended on Google",
+    "… isn't verified on Google": "Your Business Profile isn't verified on Google",
+    "Google is still reviewing …": "Google is still reviewing your Business Profile",
+    "Google marked … as a duplicate": "Google marked your Business Profile as a duplicate",
+    "Google wants … brought in line with its guidelines":
+      "Google wants your Business Profile brought in line with its guidelines",
+    "… … listed at your address": "Other businesses are listed at your address",
+    "… Google … no reply": "Google reviews have no reply",
+    "… location … match … Google listing": "Location pages don't match their Google listings",
+    "… of your … Google listings link to your homepage": "Some of your Google listings link to your homepage",
+    "… show a different phone number": "Directory listings show a different phone number",
+    "Your business is missing from …": "Your business is missing from key directories",
+    "Your Google profile is …% ready for Ask Maps": "Your Google profile is not fully ready for Ask Maps",
+    "Your Google profile's … changed": "A detail on your Google profile changed",
+    "… … review attention": "Some locations need review attention",
+    "… list… the businesses beating you on Maps, but not you":
+      "Sites list the businesses beating you on Maps, but not you",
+    "… of your … service areas aren't mentioned on your site":
+      "Some of your service areas aren't mentioned on your site",
+    "… service and town … no page": "Service and town pairs have no page",
+    "… takes more of the map pack around you (…% vs your …%)": "A rival takes more of the map pack around you",
     "Page answers with HTTP …": "Page answers with an HTTP error",
     "Page shows content but answers with HTTP …": "Page shows content but answers with an HTTP error",
     "Bing can't read this page's … value": "Bing can't read a robots value on this page",

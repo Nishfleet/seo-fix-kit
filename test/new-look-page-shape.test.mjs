@@ -312,7 +312,11 @@ const FOCAL_FIRST = [
 
 test("pages whose own focal block would repeat a picture open with that block instead", () => {
   for (const path of FOCAL_FIRST) assert.equal(heroArtFor(path), "", path);
-  assert.equal(heroArtFor("/issues/missing-title"), "", "an issue with no audit check behind it has nothing to count");
+  assert.match(
+    heroArtFor("/issues/missing-title"),
+    /Missing or weak title/,
+    "an issue page counts the check behind it"
+  );
 });
 
 test("the picture joins the hero beside its own text and keeps every nested section", () => {

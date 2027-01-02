@@ -464,8 +464,10 @@
       for (const section of sections) section.classList.toggle("is-off", Boolean(id) && section.id !== id);
       for (const chip of chips?.children || []) chip.setAttribute("aria-pressed", String(chip.dataset.target === id));
     };
+    const keepGroup = (id) => history.replaceState({ ...history.state, group: id }, "");
     const filter = (typing) => {
       if (chips) pick("");
+      if (chips && typing) keepGroup("");
       const entries = items.map((item) => {
         const heading = item.closest("details[data-filter-group]")?.querySelector("summary h2");
         const tag = item.querySelector(".check-sev, a > em");
@@ -525,8 +527,17 @@
       if (query && typing) showResults(shown);
     };
     input.addEventListener("input", () => filter(true));
+    const showGroup = (chip) => {
+      pick(chip.dataset.target);
+      if (!chip.dataset.target) return;
+      const shown = items.filter((item) => !item.hidden && !item.closest(".is-off")).length;
+      empty.hidden = shown > 0 && !near;
+      say(`${chip.textContent}: ${shown} ${shown === 1 ? "integration" : "integrations"}`);
+    };
     const restore = () => {
+      const chosen = [...(chips?.children || [])].find((chip) => chip.dataset.target === history.state?.group);
       if (input.value) filter(false);
+      if (chosen?.dataset.target) showGroup(chosen);
     };
     window.addEventListener("pageshow", restore);
     restore();
@@ -538,11 +549,8 @@
     chips?.addEventListener("click", (event) => {
       const chip = event.target.closest("button");
       if (!chip) return;
-      pick(chip.dataset.target);
-      if (!chip.dataset.target) return;
-      const shown = items.filter((item) => !item.hidden && !item.closest(".is-off")).length;
-      empty.hidden = shown > 0 && !near;
-      say(`${chip.textContent}: ${shown} ${shown === 1 ? "integration" : "integrations"}`);
+      keepGroup(chip.dataset.target);
+      showGroup(chip);
     });
   };
 

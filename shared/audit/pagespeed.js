@@ -98,6 +98,31 @@ function fieldMetric(metric, unit) {
   };
 }
 
+/** @description What /checks calls each opportunity. A report words it as PageSpeed does. */
+export const PAGESPEED_OPPORTUNITY_CHECKS = {
+  "render-blocking-insight": "Lighthouse: files block the first paint",
+  "unused-javascript": "Lighthouse: unused JavaScript is downloaded",
+  "unused-css-rules": "Lighthouse: unused CSS is downloaded",
+  "unminified-javascript": "Lighthouse: JavaScript is not minified",
+  "unminified-css": "Lighthouse: CSS is not minified",
+  "image-delivery-insight": "Lighthouse: images are heavier than they need to be",
+  "offscreen-images": "Lighthouse: offscreen images load too early",
+  "total-byte-weight": "Lighthouse: the page downloads too much",
+  "document-latency-insight": "Lighthouse: the page itself arrives slowly",
+  "lcp-breakdown-insight": "Lighthouse: the largest element paints late",
+  "lcp-discovery-insight": "Lighthouse: the largest image is found late",
+  "cache-insight": "Lighthouse: files are cached too briefly",
+  "cls-culprits-insight": "Lighthouse: elements shift while loading",
+  "network-dependency-tree-insight": "Lighthouse: requests wait on each other",
+  "font-display-insight": "Lighthouse: fonts hide text while loading",
+  "third-parties-insight": "Lighthouse: third-party code slows the page",
+  "legacy-javascript-insight": "Lighthouse: old JavaScript is sent to new browsers",
+  "duplicated-javascript-insight": "Lighthouse: the same JavaScript is sent twice",
+  "dom-size-insight": "Lighthouse: the page has too many elements",
+  "forced-reflow-insight": "Lighthouse: scripts force the layout to be worked out again",
+  "viewport-insight": "Lighthouse: the viewport is not set up for phones"
+};
+
 /** @type {[string, string[]][]} */
 const PAGESPEED_OPPORTUNITIES = [
   ["render-blocking-insight", ["render-blocking-resources"]],
