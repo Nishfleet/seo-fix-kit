@@ -70,6 +70,7 @@
       if (all) return all;
       all = new Set(singulars(word));
       for (const one of [...all]) {
+        if (/^headings?$/.test(one)) continue;
         for (const ending of [/izations?$/, /ations?$/, /(?<=[st])ions?$/, /(?<=at)ors?$/, /ings?$/, /ed$/]) {
           const base = one.replace(ending, "");
           if (base === one || base.length < 3) continue;
@@ -114,9 +115,18 @@
       page,
       at,
       typed,
-      last
+      last,
+      whole
     ) => {
       const first = page.words[at];
+      if (whole) {
+        let run = "";
+        for (let next = at; next < page.words.length && next < at + 4; next++) {
+          run += page.words[next];
+          if (run === typed || singulars(run).some((one) => singulars(typed).includes(one))) return true;
+        }
+        return false;
+      }
       if (typed.length === 1 && !last) return first === typed;
       if (first.startsWith(typed) || alike(typed, first) || (last && singulars(first).some((one) => ending(typed, one)))) return true;
       let joined = first;
@@ -132,7 +142,7 @@
       return false;
     };
 
-    return (text, term) => {
+    const matches = (text, term, whole) => {
       const all = fold(term)
         .split(/[^\p{L}\p{N}]+/u)
         .filter(Boolean);
@@ -146,12 +156,20 @@
         for (let end = index; end < typed.length && end < index + 4; end++) {
           chunk += typed[end];
           const last = end === typed.length - 1;
-          if (page.words.some((_, at) => startsAt(page, at, chunk, last)) && from(end + 1)) return true;
+          if (page.words.some((_, at) => startsAt(page, at, chunk, last, whole)) && from(end + 1)) return true;
         }
         return false;
       };
       return from(0);
     };
+      const pick = (entries, term) => {
+      const strong = entries.map((entry) => matches(entry.name, term));
+      const named = strong.includes(true);
+      const hits = entries.map((entry, at) => strong[at] || matches(entry.text, term, named));
+      if (hits.includes(true)) return hits;
+      return entries.map((entry) => matches(`${entry.text} , ${entry.group || ""}`, term));
+    };
+    return Object.assign(matches, { pick });
   }
 
   const matches = finder();
@@ -160,6 +178,14 @@
     const el = Object.assign(document.createElement(tag), props);
     if (text) el.textContent = text;
     return el;
+  };
+
+  const spaced = (root, skip) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const apart = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode())
+      if (!skip?.contains(node)) apart.push(node.data);
+    return apart.join(" ");
   };
 
   const listFilter = () => {
@@ -194,17 +220,23 @@
     };
     input.addEventListener("input", () => {
       if (chips) pick("");
-      const texts = items.map((item) => {
-        const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
-        const apart = [];
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) apart.push(node.data);
-        return folded(`${apart.join(" ")} , ${item.dataset.filterItem}`);
+      const entries = items.map((item) => {
+        const heading = item.closest("details[data-filter-group]")?.querySelector("summary h2");
+        const tag = item.querySelector(".check-sev");
+        const words = item.dataset.filterItem;
+        const name = item.querySelector("strong") || item.querySelector("a") || item.lastElementChild;
+        return {
+          name: folded(`${spaced(name)} , ${words}`),
+          text: folded(`${spaced(item, tag)} , ${words}`),
+          group: folded(`${tag?.textContent || ""} ${heading?.textContent || ""}`)
+        };
       });
       const tries = searchTries(folded(input.value.trim()));
-      const query = tries.find((term) => texts.some((text) => matches(text, term))) ?? tries[0];
+      const query = tries.find((term) => matches.pick(entries, term).includes(true)) ?? tries[0];
+      const hits = query ? matches.pick(entries, query) : [];
       let shown = 0;
       for (const [at, item] of items.entries()) {
-        const hit = !query || matches(texts[at], query);
+        const hit = !query || hits[at];
         item.hidden = !hit;
         if (hit) shown += 1;
       }

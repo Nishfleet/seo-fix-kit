@@ -98,7 +98,7 @@ const INTEGRATIONS = {
 const GLOSSARY = {
   "canonical-tag": "rel canonical, canonical url, duplicate",
   noindex: "no index, meta robots, robots meta tag",
-  "robots-txt": "robots file, disallow",
+  "robots-txt": "robots file, disallow, crawl rules",
   "x-robots-tag": "x robots header",
   "xml-sitemap": "site map, sitemap.xml",
   lastmod: "last modified",
@@ -184,6 +184,8 @@ const CHECKS = [
   [/hreflang/i, "international, language"],
   [/sitemap/i, "site map"],
   [/\bh1\b|heading/i, "h1, headings"],
+  [/low-inbound|no internal links/i, "orphan pages"],
+  [/thin rendered content/i, "word count"],
   [/llms\.txt/i, "llm"]
 ];
 
@@ -194,6 +196,8 @@ export const toolKeywords = of(TOOLS);
 export const integrationKeywords = of(INTEGRATIONS);
 export const glossaryKeywords = of(GLOSSARY);
 
-/** @param {string} title @param {string} area */
-export const checkKeywords = (title, area) =>
-  [area, ...CHECKS.filter(([pattern]) => pattern.test(title)).map(([, words]) => words)].join(", ");
+/** @param {string} title */
+export const checkKeywords = (title) =>
+  CHECKS.filter(([pattern]) => pattern.test(title))
+    .map(([, words]) => words)
+    .join(", ");
