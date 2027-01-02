@@ -1,5 +1,5 @@
 import { escapeHtml } from "../../shared/html.js";
-import { CHECK_CATALOGUE } from "../../shared/check-catalogue.js";
+import { CHECK_CATALOGUE, checkName } from "../../shared/check-catalogue.js";
 import { SEO_MYTHS, SEO_MYTHS_PATH } from "../../shared/seo-myths.js";
 import { publicProductPageHtml } from "./pages.js";
 
@@ -20,7 +20,7 @@ const checkItem = (title, origin) => {
   const check = CHECK_CATALOGUE.find((item) => item.title === title);
   if (!check) throw new Error(`SEO myths page names an unknown check: ${title}`);
   const href = check.issue ? `${origin}/issues/${check.issue}` : `${origin}/checks#${check.area}`;
-  return `<li><span class="check-sev">${check.severity}</span><a href="${href}">${escapeHtml(title)}</a></li>`;
+  return `<li><span class="check-sev">${check.severity}</span><a href="${href}">${escapeHtml(checkName(title))}</a></li>`;
 };
 
 /** @param {{ id: string, myth: string, why: string[], sources: { href: string, label: string }[], instead: string, checks: string[] }} myth

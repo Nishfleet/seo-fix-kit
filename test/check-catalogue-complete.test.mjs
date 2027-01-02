@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ruleChecks } from "../server/check-catalogue.js";
-import { CHECK_CATALOGUE, checkName } from "../shared/check-catalogue.js";
+import { CHECK_CATALOGUE, RAISED_CHECKS, checkName } from "../shared/check-catalogue.js";
 import { PAGESPEED_OPPORTUNITY_CHECKS, pageSpeedOpportunityIds } from "../shared/audit/pagespeed.js";
 import { listingStatusFindings } from "../shared/gbp-status.js";
 import { ADS_ACCOUNT_TITLES } from "../shared/google-ads-audit.js";
@@ -10,7 +10,7 @@ import { ruleIndex } from "../shared/rule-ids.js";
 import { FIXTURES, SITES } from "./support/accuracy-corpus.mjs";
 import { corpusEngine, runFixture, startCorpus } from "./support/accuracy-harness.mjs";
 
-const listed = ruleIndex({ rules: CHECK_CATALOGUE.map(({ title }) => ({ id: title, title, since: 1 })) });
+const listed = ruleIndex({ rules: RAISED_CHECKS.map(({ title }) => ({ id: title, title, since: 1 })) });
 
 test("every problem the audit reports on the sample sites is a listed check", async () => {
   const corpus = await startCorpus(SITES);
@@ -34,7 +34,7 @@ test("every problem the audit reports on the sample sites is a listed check", as
 });
 
 test("problems built from a table of titles are each a listed check", () => {
-  const titles = new Set(CHECK_CATALOGUE.map((check) => check.title));
+  const titles = new Set(RAISED_CHECKS.map((check) => check.title));
   for (const title of Object.values(ADS_ACCOUNT_TITLES)) assert.ok(titles.has(title), title);
   const states = ["suspended", "disabled", "guidelines", "unverified", "pending", "waiting", "duplicate"];
   const names = new Set(CHECK_CATALOGUE.map((check) => checkName(check.title)));

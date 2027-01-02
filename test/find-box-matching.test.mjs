@@ -2,9 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
+import { CHECK_AREAS } from "../shared/check-catalogue.js";
 import { finder } from "../shared/find-match.js";
 import { searchTries } from "../shared/quoted-value.js";
 import { matchHelpDocs, searchHelpDocs } from "../src/lib/help-search.js";
+import { areaTopics } from "../worker/lib/find-keywords.js";
 import { apiReferenceHtml } from "../worker/routes/api-reference.js";
 import { checksIndexHtml } from "../worker/routes/checks.js";
 import { glossaryIndexHtml, integrationsIndexHtml } from "../worker/routes/growth-pages.js";
@@ -33,6 +35,8 @@ const shownName = (inner) =>
     /<a\b[^>]*>([\s\S]*?)<\/a>/.exec(inner) ||
     /<span>([\s\S]*?)<\/span>\s*$/.exec(inner))[1];
 
+const topicsBefore = (before) => [...before.matchAll(/data-filter-topics="([^"]*)"/g)].at(-1)?.[1] || "";
+
 const items = (html, name, groupOf = () => "") =>
   [...html.matchAll(/<li\b[^>]*\sdata-filter-item(?:="([^"]*)")?[^>]*>([\s\S]*?)<\/li>/g)].map((match) => {
     const [, words = "", inner] = match;
@@ -44,7 +48,8 @@ const items = (html, name, groupOf = () => "") =>
         title: plain(shownName(inner).replace(/<span>(?:GET|POST|PUT|PATCH|DELETE)<\/span>/, "")).toLowerCase(),
         name: `${plain(shownName(inner))} , ${plain(words)}`.toLowerCase(),
         text: `${plain(inner.replace(SEVERITY, ""))} , ${plain(words)}`.toLowerCase(),
-        group: `${tag} ${plain(groupOf(html.slice(0, match.index)))}`.toLowerCase()
+        group: `${tag} ${plain(groupOf(html.slice(0, match.index)))}`.toLowerCase(),
+        topics: plain(topicsBefore(html.slice(0, match.index))).toLowerCase()
       }
     };
   });
@@ -358,7 +363,7 @@ test('a "no" query lists the check for the missing thing first', () => {
     ["no character encoding", "Character encoding missing"],
     ["no hsts", "HSTS security header missing"],
     ["no sitemap", "Sitemap not found"],
-    ["no robots.txt", "Robots.txt not found"],
+    ["no robots.txt", "robots.txt not found"],
     ["no security headers", "Basic security headers missing"]
   ]) {
     const first = HITS.checks(query)[0];
@@ -410,4 +415,33 @@ test("wording about the same text on several pages finds duplicate content", () 
 test("asking for a missing title lists the missing title check first", () => {
   for (const query of ["missing title", "no title", "no title tag", "missing page title", "title too short"])
     assert.equal(HITS.checks(query)[0], "Missing or weak title", query);
+});
+
+test("an area's name and its everyday synonyms list every check in that area", () => {
+  const wrong = [];
+  const all = (area) => PAGES.checks.filter((item) => item.list === area).map((item) => item.name);
+  for (const { id, title } of CHECK_AREAS) {
+    const heading = title.replace(/&/g, "&amp;");
+    for (const query of [title.replace(/,/g, ""), ...areaTopics(id).split(", ")]) {
+      const hits = new Set(HITS.checks(query));
+      const missing = all(heading).filter((name) => !hits.has(name));
+      if (!all(heading).length || missing.length) wrong.push(`${query}: ${missing.length} of ${heading} missing`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("everyday speed and 404 phrases find the checks they name", () => {
+  for (const [query, wanted] of [
+    ["slow site", ["Slow rendered load", "Slow server response (TTFB)", "Slow Largest Contentful Paint"]],
+    ["404 errors", ["Unknown URLs return 200 instead of 404 (soft 404)", "Broken internal links"]],
+    ["gdpr", ["Trackers load before the visitor answers the cookie banner"]]
+  ]) {
+    const hits = HITS.checks(query);
+    assert.deepEqual(
+      wanted.filter((name) => !hits.includes(name)),
+      [],
+      query
+    );
+  }
 });

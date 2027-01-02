@@ -266,8 +266,14 @@ export function finder() {
     });
   };
 
-  const pick = (
-    /** @type {{ title?: string, name: string, text: string, group?: string }[]} */ entries,
+  const subject = (/** @type {string[]} */ words) =>
+    words
+      .map((word) => singulars(word).at(-1))
+      .filter((word) => !/^(?:check|issue|error|problem)$/.test(word || ""))
+      .join(" ");
+
+  const ranked = (
+    /** @type {{ title?: string, name: string, text: string, group?: string, topics?: string }[]} */ entries,
     /** @type {string} */ term
   ) => {
     const raw = wordsOf(term);
@@ -302,6 +308,28 @@ export function finder() {
     const rest = typed.filter((word) => !generic.has(word));
     if (rest.length === typed.length) return scores;
     return rest.length ? scored(rest) : entries.map(() => 1);
+  };
+
+  const pick = (
+    /** @type {{ title?: string, name: string, text: string, group?: string, topics?: string }[]} */ entries,
+    /** @type {string} */ term
+  ) => {
+    const scores = ranked(entries, term);
+    const topic = subject(meaningful(term));
+    if (!topic) return scores;
+    const about = new Map();
+    const covers = (/** @type {string} */ topics) => {
+      if (!about.has(topics))
+        about.set(
+          topics,
+          topics.split(",").some((one) => subject(meaningful(one)) === topic)
+        );
+      return about.get(topics);
+    };
+    return scores.map((score, at) => {
+      const { topics } = entries[at];
+      return topics && covers(topics) ? Math.max(score, 20) : score;
+    });
   };
 
   const near = (/** @type {string} */ a, /** @type {string} */ b) => {

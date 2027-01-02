@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import REGISTRY from "../shared/rule-ids.json" with { type: "json" };
-import { CHECK_CATALOGUE } from "../shared/check-catalogue.js";
+import { RAISED_CHECKS } from "../shared/check-catalogue.js";
 import { scanChecks, syncRuleIds } from "../server/check-catalogue.js";
 import { RULES_VERSION, ruleIdFor, ruleIndex, ruleKey, stampRuleIds } from "../shared/rule-ids.js";
 import { applyIgnoredIssues, ignoreRuleFor } from "../shared/ignored-issues.js";
@@ -34,7 +34,7 @@ test("every check the audit code can raise has one rule id, and the registry mat
   const ids = REGISTRY.rules.map((rule) => rule.id);
   assert.equal(new Set(ids).size, ids.length, "rule ids are unique");
   for (const id of ids) assert.match(id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, id);
-  for (const check of CHECK_CATALOGUE)
+  for (const check of RAISED_CHECKS)
     assert.ok(
       REGISTRY.rules.some((rule) => rule.title.toLowerCase() === check.title.toLowerCase()),
       `${check.title} has an id`

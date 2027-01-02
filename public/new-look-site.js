@@ -291,7 +291,13 @@
       });
     };
 
-    const pick = (
+    const subject = (words) =>
+      words
+        .map((word) => singulars(word).at(-1))
+        .filter((word) => !/^(?:check|issue|error|problem)$/.test(word || ""))
+        .join(" ");
+
+    const ranked = (
       entries,
       term
     ) => {
@@ -323,11 +329,30 @@
           scores[at] = Math.max(scores[at], made);
         }
       for (const [at, score] of lacking(entries, typed).entries()) if (score) scores[at] += score;
-      if (scores.some(Boolean)) return scores;
-      const rest = typed.filter((word) => !generic.has(word));
-      if (rest.length === typed.length) return scores;
-      return rest.length ? scored(rest) : entries.map(() => 1);
+if (scores.some(Boolean)) return scores;
+    const rest = typed.filter((word) => !generic.has(word));
+    if (rest.length === typed.length) return scores;
+    return rest.length ? scored(rest) : entries.map(() => 1);
+  };
+
+  const pick = (entries, term) => {
+    const scores = ranked(entries, term);
+    const topic = subject(meaningful(term));
+    if (!topic) return scores;
+    const about = new Map();
+    const covers = (topics) => {
+      if (!about.has(topics))
+        about.set(
+          topics,
+          topics.split(",").some((one) => subject(meaningful(one)) === topic)
+        );
+      return about.get(topics);
     };
+    return scores.map((score, at) => {
+      const { topics } = entries[at];
+      return topics && covers(topics) ? Math.max(score, 20) : score;
+    });
+  };
 
     const near = (a, b) => {
       if (Math.abs(a.length - b.length) > 1) return false;
@@ -478,7 +503,8 @@
           title,
           name: folded(`${spaced(name)} , ${words}`),
           text: folded(`${spaced(item, tag)} , ${words}`),
-          group: folded(`${tag?.textContent || ""} ${heading?.textContent || ""}`)
+          group: folded(`${tag?.textContent || ""} ${heading?.textContent || ""}`),
+          topics: folded(item.closest("[data-filter-topics]")?.dataset.filterTopics || "")
         };
       });
       const tries = searchTries(folded(input.value.trim()));
@@ -534,10 +560,19 @@
       empty.hidden = shown > 0 && !near;
       say(`${chip.textContent}: ${shown} ${shown === 1 ? "integration" : "integrations"}`);
     };
+    const reveal = (chip) => {
+      const box = chip.getBoundingClientRect();
+      const frame = chips.getBoundingClientRect();
+      if (box.left < frame.left || box.right > frame.right)
+        chips.scrollLeft += box.left - frame.left - (frame.width - box.width) / 2;
+    };
     const restore = () => {
       const chosen = [...(chips?.children || [])].find((chip) => chip.dataset.target === history.state?.group);
       if (input.value) filter(false);
-      if (chosen?.dataset.target) showGroup(chosen);
+      if (chosen?.dataset.target) {
+        showGroup(chosen);
+        reveal(chosen);
+      }
     };
     window.addEventListener("pageshow", restore);
     restore();
@@ -680,12 +715,8 @@
       }
     }
     for (const button of document.querySelectorAll("main .prompt-list .prompt-copy")) {
-      const text = button.getAttribute("aria-label").replace(/^Copy: /, "");
-      button.addEventListener("click", async () => {
-        await navigator.clipboard?.writeText(text).catch(() => {});
-        button.textContent = "Copied";
-        setTimeout(() => (button.textContent = "Copy"), 1600);
-      });
+      const label = button.getAttribute("aria-label");
+      copyButton(() => label.replace(/^Copy: /, ""), label, button);
     }
   };
 
@@ -723,24 +754,34 @@
     }
   };
 
+  async function copyAndAnnounce(text, fallback) {
+    const { document, navigator } = globalThis;
+    let copied = true;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      copied = Boolean(fallback?.(text));
+    }
+    let live = document.getElementById("copy-status");
+    if (!live) {
+      live = document.createElement("p");
+      live.id = "copy-status";
+      live.className = "sr-only";
+      live.setAttribute("role", "status");
+      document.body.append(live);
+    }
+    live.textContent = "";
+    setTimeout(() => (live.textContent = copied ? "Copied" : "Couldn't copy. Select the text and copy it instead."), 50);
+    return copied;
+  }
+
   const copyButton = (getText, label, button = make("button", { type: "button", className: "code-copy" }, "Copy")) => {
     button.setAttribute("aria-label", label);
     button.addEventListener("click", async () => {
-      let done = true;
-      try {
-        await navigator.clipboard.writeText(getText());
-      } catch {
-        done = false;
-      }
-      let live = document.getElementById("copy-status");
-      if (!live) {
-        live = make("p", { id: "copy-status", className: "sr-only", role: "status" });
-        document.body.append(live);
-      }
-      live.textContent = "";
-      setTimeout(() => (live.textContent = done ? "Copied" : "Couldn't copy. Select the text and copy it instead."), 50);
+      const done = await copyAndAnnounce(getText());
       button.textContent = done ? "Copied" : "Couldn't copy";
-      setTimeout(() => (button.textContent = "Copy"), done ? 1600 : 3000);
+      clearTimeout(Number(button.dataset.timer));
+      button.dataset.timer = String(setTimeout(() => (button.textContent = "Copy"), done ? 1600 : 3000));
     });
     return button;
   };

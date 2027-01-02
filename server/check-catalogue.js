@@ -1,12 +1,12 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { issueCategory } from "../shared/issue-list.js";
 import { issueSlugFor } from "../shared/issue-match.js";
 import { createRequire } from "node:module";
 import { AXE_COVERED_ELSEWHERE, AXE_TAGS, wcagLevel } from "../shared/axe-rules.js";
 import { ACCESSIBILITY_CHECK_LIST } from "../shared/site-audit-rules.js";
 import { PAGESPEED_OPPORTUNITY_CHECKS } from "../shared/audit/pagespeed.js";
 import { findingSites } from "./check-sites.js";
+import { checkArea } from "./check-areas.js";
 
 const SHARED = new URL("../shared/", import.meta.url);
 export const CHECK_CATALOGUE_FILE = fileURLToPath(new URL("check-catalogue.json", SHARED));
@@ -36,66 +36,6 @@ export function axeChecks() {
     }));
 }
 
-const FILE_AREAS = {
-  "ai-answer-readiness.js": "ai",
-  "agent-readiness.js": "ai",
-  "agent-tool-quality.js": "ai",
-  "agent-jobs.js": "ai",
-  "geo-readiness.js": "ai",
-  "entity-rules.js": "ai",
-  "vertical-rules.js": "industry",
-  "store-markup.js": "stores",
-  "platform-seo-audit.js": "stores",
-  "local-seo-audit.js": "local",
-  "local-seo-pack.js": "local",
-  "local-depth.js": "local",
-  "profile-actions.js": "local",
-  "google-listing-rules.js": "local",
-  "security-audit.js": "security",
-  "js-secrets.js": "security",
-  "consent-audit.js": "privacy",
-  "personal-data.js": "security",
-  "speed-rules.js": "speed",
-  "audit/pagespeed.js": "speed",
-  "gbp-status.js": "local",
-  "gbp-performance.js": "local",
-  "local-offers.js": "local",
-  "multi-location.js": "local",
-  "google-ads-audit.js": "ads",
-  "resource-waterfall.js": "speed",
-  "sitemap-rules.js": "indexing",
-  "user-pages.js": "indexing",
-  "coverage-rules.js": "indexing",
-  "crawl-intelligence.js": "indexing",
-  "rendered-crawl-scale.js": "indexing",
-  "log-file-analysis.js": "indexing",
-  "parity-rules.js": "indexing",
-  "quality-audit.js": "quality",
-  "content-refresh.js": "quality",
-  "writing-rules.js": "quality",
-  "keyword-rank-audit.js": "search",
-  "search-opportunities.js": "search",
-  "backlink-audit.js": "links",
-  "nav-rules.js": "links",
-  "paid-ads.js": "ads",
-  "openai-ads-audit.js": "ads"
-};
-
-const CATEGORY_AREAS = {
-  content: "content",
-  quality: "quality",
-  ai: "ai",
-  links: "links",
-  indexing: "indexing",
-  structured: "structured",
-  speed: "speed",
-  images: "images",
-  security: "security",
-  privacy: "privacy",
-  mobile: "accessibility",
-  other: "content"
-};
-
 export function checkTitle(raw = "") {
   return raw
     .replace(/\\(.)/g, "$1")
@@ -116,12 +56,6 @@ const pluralWords = (source) => source.replace(FOR_COUNT, "$1");
 
 /** @description A title that counts what it found is published in its wording for one. @param {string} source */
 const singularCounts = (source) => source.replace(COUNTED_NAME, "$2$3$4");
-
-const TITLE_AREAS = {
-  "Core Web Vitals fail for real visitors": "speed",
-  "High Total Blocking Time": "speed",
-  "Layout shift risk": "speed"
-};
 
 const RANK = { critical: 0, warning: 1, notice: 2 };
 
@@ -199,7 +133,7 @@ export async function scanChecks() {
     const key = name.toLowerCase();
     const existing = byTitle.get(key);
     if (existing && RANK[existing.severity] <= RANK[severity]) continue;
-    const area = TITLE_AREAS[name] || FILE_AREAS[file] || CATEGORY_AREAS[issueCategory({ title: name })] || "content";
+    const area = checkArea(name, file);
     byTitle.set(key, { title: name, severity, area, source: file, issue: issueSlugFor(name) || "" });
   }
   for (const check of axeChecks())
