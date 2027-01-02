@@ -9034,6 +9034,7 @@
 :root[data-look="new"].js body[data-site-header] main .code-wrap:where(:not(.install-steps .code-wrap)) > .code-copy {
   align-self: flex-end;
   margin: 6px 8px;
+  max-width: calc(100% - 16px);
   order: -1;
   position: static;
 }

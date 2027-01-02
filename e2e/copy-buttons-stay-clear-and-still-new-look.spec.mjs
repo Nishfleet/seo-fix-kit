@@ -143,3 +143,18 @@ for (const path of COPY_PAGES) {
     }
   });
 }
+
+test("a Copy button never reaches past its code block, even in a fold that is still closed", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/docs/api?look=new");
+  await expect(page.locator(".api-fold .code-copy").first()).toBeAttached();
+  const outside = await page.evaluate(
+    () =>
+      [...document.querySelectorAll(".code-wrap > .code-copy")].filter((button) => {
+        const box = button.getBoundingClientRect();
+        const wrap = button.parentElement.getBoundingClientRect();
+        return box.width > 1 && (box.left < wrap.left - 0.5 || box.right > wrap.right + 0.5);
+      }).length
+  );
+  expect(outside).toBe(0);
+});
