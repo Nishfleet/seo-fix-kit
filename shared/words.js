@@ -1,4 +1,4 @@
-const WORD = /[\p{L}\p{N}](?:(?<=\p{N})[.,](?=\p{N})|[\p{L}\p{M}\p{N}'-]|\u200c|\u200d)*/gu;
+const WORD = /[\p{L}\p{N}](?:(?<=\p{N})[.,](?=\p{N})|[\p{L}\p{M}\p{N}'-]|\u200c|\u200d)*(?<!')/gu;
 const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
 
 let segmenter;

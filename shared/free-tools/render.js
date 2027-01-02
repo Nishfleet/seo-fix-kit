@@ -1,5 +1,6 @@
 import { SERP_LIMITS, estimateTextWidth, truncateToWidth } from "./generators.js";
 import { isFieldVisible } from "./catalog.js";
+import { clip } from "./columns.js";
 
 /** @typedef {{ label?: unknown, value?: unknown, plain?: boolean }} Detail */
 /** @typedef {{ label?: unknown, value?: unknown, tone?: string, wide?: boolean }} StatRow */
@@ -12,7 +13,7 @@ import { isFieldVisible } from "./catalog.js";
 /** @typedef {import("./catalog.js").ToolField} Field */
 /** @typedef {{ slug: string, title: string, description: string, live?: unknown, fields: Field[] }} Tool */
 /** @typedef {{ empty?: boolean, unusable?: boolean, notes: Note[], code?: string, filename?: string, language?: string,
- *   codeLabel?: string, countsTips?: boolean, checked?: boolean, unreached?: boolean, preview?: Preview | null }} ToolResult */
+ *   codeLabel?: string, countsTips?: boolean, checked?: boolean, unreached?: boolean, pending?: boolean, preview?: Preview | null }} ToolResult */
 /** @typedef {import("./generators.js").TextMeasure} Measure */
 
 /** @param {unknown} value */
@@ -36,9 +37,9 @@ function fieldControl(field, value, id) {
     .join(". ");
   const common = `id="${id}" name="${esc(field.name)}" toolparamdescription="${esc(about)}"${field.placeholder ? ` placeholder="${esc(field.placeholder)}"` : ""}${field.help ? ` aria-describedby="${id}-help"` : ""}`;
   if (field.type === "textarea") {
-    const prose = /^(description|summary|text|faq)$/.test(field.name) ? " is-prose" : "";
+    const prose = /^(de|summary|text|faq)/.test(field.name) ? " is-prose" : "";
     const lines = field.lines ? " is-lines" : "";
-    return `<textarea class="field tool-textarea${prose}${lines}"${lines ? ' wrap="off"' : ""} ${common} rows="${field.rows ?? 5}" spellcheck="false">${esc(value)}</textarea>`;
+    return `<textarea class="field tool-textarea${prose}${lines}"${lines ? ' wrap="off"' : ""} ${common} rows="${field.rows ?? 5}"${prose ? ` style="--rows:${field.rows ?? 5}"` : ""} spellcheck="false">${esc(value)}</textarea>`;
   }
   if (field.type === "select") {
     const options = /** @type {NonNullable<Field["options"]>} */ (field.options)
@@ -62,7 +63,7 @@ export function webmcpFormAttributes(tool) {
     tool.live ? item.name === "url" : item.placeholder && !/^https?:\/\/$/.test(item.placeholder)
   );
   const sample = tool.live ? "https://example.com/page" : field?.placeholder;
-  const description = `${tool.description} Use it when someone asks for ${tool.title.toLowerCase()} and doesn't need an account. Returns the result on the page; nothing is saved or sent anywhere${tool.live ? " except the public URL it checks" : ""}. Example: ${field && sample ? `fill in ${field.label} with ${sample}` : "start from the built-in example"}.`;
+  const description = `${tool.description} Use it when someone asks for ${tool.title.toLowerCase()} and doesn’t need an account. Returns the result on the page; nothing is saved or sent anywhere${tool.live ? " except the public URL it checks" : ""}. Example: ${field && sample ? `fill in ${field.label} with ${sample}` : "start from the built-in example"}.`;
   return `toolname="${esc(name)}" tooldescription="${esc(description)}"`;
 }
 
@@ -102,11 +103,11 @@ function serpCard(preview, { measure, descriptionPx, variant }) {
   const { host, crumbs } = hostAndPath(preview.url);
   const trail = [host, ...crumbs].map(esc).join(" › ");
   return `<figure class="serp serp-${variant}">
-            <figcaption>${variant === "mobile" ? "Mobile" : "Desktop"}</figcaption>
-            <div class="serp-site"><span class="serp-favicon" aria-hidden="true">${esc(host.charAt(0).toUpperCase())}</span><span><strong>${esc(host)}</strong><small>${trail}</small></span></div>
-            <p class="serp-title">${esc(title.text)}</p>
-            <p class="serp-description">${esc(description.text)}</p>
-          </figure>`;
+<figcaption>${variant === "mobile" ? "Mobile" : "Desktop"}</figcaption>
+<div class="serp-site"><span class="serp-favicon" aria-hidden="true">${esc(host.charAt(0).toUpperCase())}</span><span><strong>${esc(host)}</strong><small>${trail}</small></span></div>
+<p class="serp-title">${esc(title.text)}</p>
+<p class="serp-description">${esc(description.text)}</p>
+</figure>`;
 }
 
 /** @param {Preview} preview */
@@ -116,22 +117,22 @@ function socialCard(preview) {
     ? `<div class="og-image" data-src="${esc(preview.image)}"><span>${esc(preview.large ? "1200 × 630 image" : "Square image")}</span></div>`
     : `<div class="og-image og-image-missing"><span>${preview.badImage ? "Image URL isn’t a web address" : "No image set"}</span></div>`;
   return `<figure class="og-card${preview.large ? "" : " og-card-small"}">
-            ${image}
-            <figcaption>
-              <small>${esc(host.toUpperCase())}</small>
-              <strong>${esc(preview.title || "Untitled page")}</strong>
-              <span>${esc(preview.description || "")}</span>
-            </figcaption>
-          </figure>`;
+${image}
+<figcaption>
+<small>${esc(host.toUpperCase())}</small>
+<strong>${esc(preview.title || "Untitled page")}</strong>
+<span>${esc(preview.description || "")}</span>
+</figcaption>
+</figure>`;
 }
 
 /** @param {TableRow[]} rows @param {Column[]} columns */
 function rowsTable(rows, columns) {
   if (!rows.length) return `<p class="tool-empty">Nothing repeats yet.</p>`;
   return `<table class="tool-table">
-            <thead><tr>${columns.map((c) => `<th scope="col">${esc(c.label)}</th>`).join("")}</tr></thead>
-            <tbody>${rows.map((row) => `<tr>${columns.map((c, i) => (i === 0 ? `<th scope="row">${esc(row[c.key])}</th>` : `<td>${esc(row[c.key])}</td>`)).join("")}</tr>`).join("")}</tbody>
-          </table>`;
+<thead><tr>${columns.map((c) => `<th scope="col">${esc(c.label)}</th>`).join("")}</tr></thead>
+<tbody>${rows.map((row) => `<tr>${columns.map((c, i) => (i === 0 ? `<th scope="row">${clipped(String(row[c.key]))}</th>` : `<td>${esc(row[c.key])}</td>`)).join("")}</tr>`).join("")}</tbody>
+</table>`;
 }
 
 /** @param {Preview | null | undefined} preview @param {Measure} measure */
@@ -143,33 +144,33 @@ function renderPreview(preview, measure) {
         ? `<dl class="tool-measure">${preview.measurements.map((m) => `<div><dt>${esc(m.label)}</dt><dd>${esc(m.value)}</dd></div>`).join("")}</dl>`
         : "";
       return `<div class="tool-preview serp-pair">
-          ${serpCard(preview, { measure, descriptionPx: SERP_LIMITS.descriptionPxDesktop, variant: "desktop" })}
-          ${serpCard(preview, { measure, descriptionPx: SERP_LIMITS.descriptionPxMobile, variant: "mobile" })}
-        </div>${measurements}`;
+${serpCard(preview, { measure, descriptionPx: SERP_LIMITS.descriptionPxDesktop, variant: "desktop" })}
+${serpCard(preview, { measure, descriptionPx: SERP_LIMITS.descriptionPxMobile, variant: "mobile" })}
+</div>${measurements}`;
     }
     case "social":
       return `<div class="tool-preview">${socialCard(preview)}</div>`;
     case "verdict":
       return `<div class="tool-preview verdict ${preview.ok ? "verdict-ok" : "verdict-blocked"}" role="status">
-          <p class="verdict-headline"><span aria-hidden="true">${preview.ok ? "✓" : "✕"}</span> ${esc(preview.headline)}</p>
-          <dl class="tool-measure">${/** @type {Detail[]} */ (preview.details).map((d) => `<div><dt>${esc(d.label)}</dt><dd>${d.plain ? esc(d.value) : `<code>${breakable(d.value)}</code>`}</dd></div>`).join("")}</dl>
-        </div>`;
+<p class="verdict-headline"><span aria-hidden="true">${preview.ok ? "✓" : "✕"}</span> ${esc(preview.headline)}</p>
+<dl class="tool-measure">${/** @type {Detail[]} */ (preview.details).map((d) => `<div><dt>${esc(d.label)}</dt><dd>${d.plain ? esc(d.value) : `<code>${clipRuns(d.value, /(\S{241,})/, breakable)}</code>`}</dd></div>`).join("")}</dl>
+</div>`;
     case "stats":
       return `<dl class="tool-stats">${/** @type {StatRow[]} */ (preview.rows).map(statTile).join("")}</dl>`;
     case "tables":
       return `${preview.summary ? `<p class="tool-summary">${esc(preview.summary)}</p>` : ""}
-        <div class="tool-tables">${
-          /** @type {NonNullable<Preview["tables"]>} */ (preview.tables)
-            .map(
-              (table) =>
-                `<section><h3>${esc(table.title)}</h3>${rowsTable(table.rows, [
-                  { key: "phrase", label: "Phrase" },
-                  { key: "count", label: "Times" },
-                  { key: "density", label: "Share" }
-                ])}</section>`
-            )
-            .join("")
-        }</div>`;
+<div class="tool-tables">${
+        /** @type {NonNullable<Preview["tables"]>} */ (preview.tables)
+          .map(
+            (table) =>
+              `<section><h3>${esc(table.title)}</h3>${rowsTable(table.rows, [
+                { key: "phrase", label: "Phrase" },
+                { key: "count", label: "Times" },
+                { key: "density", label: "Share" }
+              ])}</section>`
+          )
+          .join("")
+      }</div>`;
     default:
       return "";
   }
@@ -182,17 +183,17 @@ function breakable(text) {
   return esc(text).replace(/(\/+|\.|\?|&amp;|=)/g, "$1<wbr>");
 }
 
-const QUOTE_SHOWN_MAX = 60;
+/** @param {string} full */
+function clipped(full) {
+  const shown = clip(full);
+  return shown === full ? esc(full) : `<span class="note-clip" title="${esc(full)}">${esc(shown)}</span>`;
+}
 
-/** @param {unknown} text */
-function clipQuotes(text) {
-  return String(text ?? "")
-    .split(/("[^"]*")/)
-    .map((part) =>
-      part.length > QUOTE_SHOWN_MAX + 2 && part.startsWith('"') && part.endsWith('"')
-        ? `"<span class="note-clip" title="${esc(part.slice(1, -1))}">${esc(part.slice(1, QUOTE_SHOWN_MAX - 2).trimEnd())}…</span>"`
-        : esc(part)
-    )
+/** @param {unknown} text @param {RegExp} long @param {(part: string) => string} rest */
+function clipRuns(text, long, rest) {
+  return String(text)
+    .split(long)
+    .map((part, i) => (i % 2 ? (part[0] === "“" ? `“${clipped(part.slice(1, -1))}”` : clipped(part)) : rest(part)))
     .join("");
 }
 
@@ -206,7 +207,8 @@ function statTile(row) {
 
 /** @param {Note} note */
 function noteBody(note) {
-  const text = note.href ? `<a href="${note.href}">${clipQuotes(note.text)}</a>` : clipQuotes(note.text);
+  const body = clipRuns(note.text, /(“[^”]*”|(?<=URL: ).{81,}|\S{80,}[^\s.])/, esc);
+  const text = note.href ? `<a href="${note.href}">${body}</a>` : body;
   const retry =
     note.level !== "fail" || note.retry === false
       ? ""
@@ -231,20 +233,21 @@ function renderNotes(notes, empty) {
  * @param {{ measure?: Measure, countTips?: boolean }} [options] */
 export function renderOutput(result, { measure = estimateTextWidth, countTips = false } = {}) {
   const empty = Boolean(result.empty);
-  const off = empty || result.unusable ? " disabled" : "";
+  const off = result.unusable ? " disabled" : "";
   const errors = result.notes.filter((note) => note.level === "error").length;
-  const code = result.code
-    ? `<div class="tool-code">
-          <div class="tool-code-bar">
-            <span>${esc(result.filename || result.codeLabel || "Result")}</span>
-            <span class="tool-code-actions">
-              <button class="btn btn-secondary btn-sm" type="button" data-copy${off}>Copy</button>
-              ${result.filename ? `<button class="btn btn-ghost btn-sm" type="button" data-download="${esc(result.filename)}"${off}>Download</button>` : ""}
-            </span>
-          </div>
-          <pre class="code-block" data-code data-language="${esc(result.language)}" tabindex="0" aria-label="Generated code">${esc(result.code)}</pre>
-        </div>`
-    : "";
+  const code =
+    result.code && !empty
+      ? `<div class="tool-code">
+<div class="tool-code-bar">
+<span>${esc(result.filename || result.codeLabel || "Result")}</span>
+<span class="tool-code-actions">
+<button class="btn btn-secondary btn-sm" type="button" data-copy${off}>Copy</button>
+${result.filename ? `<button class="btn btn-ghost btn-sm" type="button" data-download="${esc(result.filename)}"${off}>Download</button>` : ""}
+</span>
+</div>
+<pre class="code-block" data-code data-language="${esc(result.language)}" tabindex="0" aria-label="Generated code">${esc(result.code)}</pre>
+</div>`
+      : "";
   const warnings = result.notes.filter((note) => note.level === "warn").length;
   const tips = countTips && result.countsTips ? result.notes.length - errors - warnings : 0;
   const waiting = result.checked === false;
@@ -253,27 +256,29 @@ export function renderOutput(result, { measure = estimateTextWidth, countTips = 
     ? "Couldn’t check that address"
     : failedRun
       ? "The check didn’t run"
-      : empty
-        ? "Waiting for input"
-        : errors
-          ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
-          : warnings
-            ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
-            : waiting
-              ? "Ready to check"
-              : tips
-                ? `${tips} tip${tips === 1 ? "" : "s"}`
-                : result.checked
-                  ? "Checked"
-                  : "Ready to use";
+      : errors
+        ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
+        : result.pending
+          ? "Choose your columns"
+          : empty
+            ? "Waiting for input"
+            : warnings
+              ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
+              : waiting
+                ? "Ready to check"
+                : tips
+                  ? `${tips} tip${tips === 1 ? "" : "s"}`
+                  : result.checked
+                    ? "Checked"
+                    : "Ready to use";
   const notes = renderNotes(result.notes, empty);
-  const lead = !empty && (failedRun || errors || warnings);
+  const lead = errors || (!empty && (failedRun || warnings));
   const preview = empty && result.preview?.kind === "verdict" ? null : result.preview;
-  return `<p class="tool-status${failedRun || result.unreached ? " is-failed" : empty || waiting ? " is-waiting" : errors ? " has-errors" : ""}">${esc(status)}</p>
-        ${lead ? notes : ""}
-        ${renderPreview(preview, measure)}
-        ${code}
-        ${lead ? "" : notes}`;
+  return `<p class="tool-status${failedRun || result.unreached ? " is-failed" : errors ? " has-errors" : empty || waiting || result.pending ? " is-waiting" : ""}">${esc(status)}</p>
+${lead ? notes : ""}
+${renderPreview(preview, measure)}
+${code}
+${lead ? "" : notes}`;
 }
 
 /** @param {{ id: string, title: string,
@@ -288,7 +293,7 @@ export function renderChecklist(checklist) {
             .map(
               (item) => `<label class="checklist-item">
               <input type="checkbox" name="${esc(group.id)}.${esc(item.id)}" />
-              <span>${esc(item.text)}${item.auto ? ' <em class="auto-tag">Checked for you</em>' : ""}${
+              <span><span>${esc(item.text)}</span>${item.auto ? ' <em class="auto-tag">Checked for you</em>' : ""}${
                 item.tool ? ` <a href="/tools/${esc(item.tool)}">Open tool</a>` : ""
               }</span>
             </label>`
@@ -303,6 +308,7 @@ export function renderChecklist(checklist) {
           <p><strong data-done>0</strong> of ${total} done</p>
           <div class="checklist-bar" role="progressbar" aria-label="Checklist progress" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="0"><span data-bar></span></div>
           <button class="btn btn-ghost btn-sm" type="button" data-reset-checklist>Clear ticks</button>
+          <p role="alert" hidden>The checklist could not load. Reload the page to try again.</p>
         </div>
         ${groups}
       </div>`;

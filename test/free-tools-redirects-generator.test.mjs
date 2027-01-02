@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { redirects } from "../shared/free-tools/generators.js";
+import { redirects } from "../shared/free-tools/redirects.js";
 
 const PLATFORMS = ["apache", "nginx", "netlify", "vercel", "nextjs"];
 
@@ -96,7 +96,7 @@ test("a source with a query string is written in each platform's own query synta
     'if ($request_uri = "/product.php?id=7&ref=a.b") { return 301 /trail-shoes; }'
   );
   assert.equal(run("netlify", rules).code, "/product.php  id=7  ref=a.b  /trail-shoes  301");
-  assert.ok(has(run("netlify", rules), "warn", /Cloudflare Pages can't match them/));
+  assert.ok(has(run("netlify", rules), "warn", /Cloudflare Pages can’t match them/));
   const expected = {
     source: "/product.php",
     has: [
@@ -110,7 +110,7 @@ test("a source with a query string is written in each platform's own query synta
   assert.match(run("nextjs", rules).code, /"source": "\/product\.php",\s+"has": \[/);
   assert.ok(!run("nextjs", rules).code.includes("product.php?"));
   for (const platform of ["netlify", "vercel", "nextjs"]) {
-    assert.match(errorText(run(platform, "/p?flag /x")), /can't be matched/, platform);
+    assert.match(errorText(run(platform, "/p?flag /x")), /can’t be matched/, platform);
     assert.match(errorText(run(platform, "/p?id=7 /p")), /keeps the query string/, platform);
   }
   for (const platform of ["apache", "nginx"]) assert.equal(errorText(run(platform, "/p?id=7 /p")), "", platform);

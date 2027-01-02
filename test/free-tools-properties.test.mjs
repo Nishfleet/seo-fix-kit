@@ -99,7 +99,7 @@ test("the SERP preview measures any text, counting full-width characters as wide
   fc.assert(
     fc.property(fc.record({ title: text, description: text, url: address }), (values) => {
       const [title] = serpPreview(values).preview.measurements;
-      assert.match(title.value, /^\d+ characters · ~\d+px/);
+      assert.match(title.value, /^\d+ characters? · ~\d+px/);
     }),
     RUNS
   );
@@ -135,7 +135,8 @@ test("schema markup is always JSON with only ISO dates, plain prices and answere
         breadcrumbs: rows(pair(piece, address))
       }),
       (values) => {
-        const { code } = schemaMarkup(values);
+        const { code, pending } = schemaMarkup(values);
+        if (pending) return assert.equal(code, "");
         const json = JSON.parse(code.replace(/^<script[^>]*>\n|\n<\/script>$/g, ""));
         const flat = JSON.stringify(json);
         for (const [, value] of flat.matchAll(/"(?:datePublished|dateModified|startDate|endDate)":"([^"]*)"/g))
@@ -191,7 +192,8 @@ test("llms.txt keeps one H1 and only working links, whatever is pasted", () => {
   const link = fc.oneof(pair(piece, address), address, text, fc.constant("- [Docs](https://example.com/a (1)): x"));
   fc.assert(
     fc.property(fc.record({ siteName: piece, details: rows(piece), links: rows(link) }), (values) => {
-      const { code } = llmsTxt({ ...values, siteName: values.siteName.replace(/\s/g, " ") });
+      const { code, pending } = llmsTxt({ ...values, siteName: values.siteName.replace(/\s/g, " ") });
+      if (pending) return assert.equal(code, "");
       assert.equal(code.split("\n").filter((line) => line.startsWith("# ")).length, 1);
       for (const line of code.split("\n").filter((entry) => entry.startsWith("- [")))
         assert.doesNotMatch(line, /\]\(\)/);

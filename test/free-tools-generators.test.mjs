@@ -12,7 +12,6 @@ import {
   normalizeHreflang,
   openGraph,
   parseFaq,
-  redirects,
   robotsTest,
   robotsTxt,
   schemaMarkup,
@@ -23,6 +22,7 @@ import {
   utmLink,
   wordCount
 } from "../shared/free-tools/generators.js";
+import { redirects } from "../shared/free-tools/redirects.js";
 
 const texts = (result, level) => result.notes.filter((note) => !level || note.level === level).map((note) => note.text);
 const has = (result, level, pattern) => texts(result, level).some((text) => pattern.test(text));
@@ -124,7 +124,7 @@ test("schema: an organization becomes JSON-LD with its profiles, and a missing n
   assert.equal(json["@type"], "Organization");
   assert.deepEqual(json.sameAs, ["https://x.com/ridgeline"]);
   assert.equal(result.filename, "organization-schema.html");
-  assert.ok(has(result, "error", /Profile link "ridgeline-on-insta" must be a full URL/));
+  assert.ok(has(result, "error", /Profile link “ridgeline-on-insta” must be a full URL/));
   assert.ok(has(schemaMarkup({ schemaType: "Organization" }), "error", /Organization needs a name/));
 });
 
@@ -135,7 +135,7 @@ test("schema: a product needs a plain-number price, and a FAQ page turns each qu
   assert.ok(has(schemaMarkup({ schemaType: "Product", name: "Shoe" }), "error", /need a price/));
   const faq = schemaMarkup({ schemaType: "FAQPage", faq: "Do you ship?\nYes.\nCan I return?" });
   assert.match(faq.code, /"@type": "Question",\s+"name": "Do you ship\?"/);
-  assert.ok(has(faq, "error", /"Can I return\?" has no answer/));
+  assert.ok(has(faq, "error", /“Can I return\?” has no answer/));
   assert.ok(has(schemaMarkup({ schemaType: "Article", name: "News", datePublished: "soon" }), "error", /not a date/));
 });
 
@@ -156,7 +156,7 @@ test("robots.txt: allow and disallow rules, AI bot blocks and the sitemap are wr
   assert.match(result.code, /User-agent: GPTBot\n[\s\S]*User-agent: Bytespider\nDisallow: \/\n/);
   assert.doesNotMatch(result.code, /OAI-SearchBot/);
   assert.match(result.code, /\n\nSitemap: https:\/\/shop\.example\/sitemap\.xml\n$/);
-  assert.ok(has(result, "warn", /"cart" was written as "\/cart"/));
+  assert.ok(has(result, "warn", /“cart” was written as “\/cart”/));
   const closed = robotsTxt({ access: "block", aiSearch: "block", disallow: "/assets/app.js" });
   assert.match(closed.code, /^User-agent: \*\nDisallow: \/\n/);
   assert.ok(has(closed, "error", /blocks every search engine/));
@@ -175,7 +175,7 @@ test("llms.txt: the name is the only H1, the summary a quote, and links are grou
     result.code,
     "# Ridgeline\n\n> Trail shoes for wet ground.\n\n## Docs\n\n- [Sizing](https://ridgeline.example/sizing): How to measure\n"
   );
-  assert.ok(has(result, "error", /"Returns" needs a full URL/));
+  assert.ok(has(result, "error", /“Returns” needs a full URL/));
   const empty = llmsTxt({});
   assert.match(empty.code, /^# Your site\n$/);
   assert.ok(has(empty, "error", /Add the site name/));
@@ -189,7 +189,7 @@ test("Open Graph: a relative image is previewed against the page URL and a value
     has(
       relative,
       "error",
-      /"\/relative\.png" is relative\. Apps need the full address: https:\/\/site\.example\/relative\.png/
+      /“\/relative\.png” is relative\. Apps need the full address: https:\/\/site\.example\/relative\.png/
     )
   );
   assert.match(renderOutput(relative), /data-src="https:\/\/site\.example\/relative\.png"/);
@@ -213,9 +213,9 @@ test("hreflang quotes codes exactly as typed, rewrites the case of valid ones an
     entries:
       "english-version | https://site.example/\nen_gb | https://site.example/uk/\nEN-uk | https://site.example/x/\nZZ-us | https://a.example/"
   });
-  assert.ok(has(result, "error", /^"english-version" is not a valid language code/));
-  assert.ok(has(result, "error", /^"EN-uk" should be en-GB/));
-  assert.ok(has(result, "error", /^"ZZ-us": "ZZ" isn't an ISO 639-1 language code/));
+  assert.ok(has(result, "error", /^“english-version” is not a valid language code/));
+  assert.ok(has(result, "error", /^“EN-uk” should be en-GB/));
+  assert.ok(has(result, "error", /^“ZZ-us”: “ZZ” isn’t an ISO 639-1 language code/));
   assert.doesNotMatch(texts(result).join("\n"), /VERSION/);
   assert.equal(result.code, '<link rel="alternate" hreflang="en-GB" href="https://site.example/uk/" />');
   assert.ok(has(result, "warn", /^3 language versions left out/));
@@ -306,7 +306,7 @@ test("sitemap: duplicate URLs are dropped, a relative URL or a second host is an
   assert.match(result.code, /<loc>https:\/\/shop\.example\/a\?x=1&amp;y=2<\/loc>\n {4}<lastmod>2026-12-01<\/lastmod>/);
   assert.deepEqual(texts(result, "error"), []);
   const mixed = sitemapXml({ urls: "/about\nhttps://a.example/\nhttps://b.example/", lastmod: "someday" });
-  assert.ok(has(mixed, "error", /"\/about" must be a full URL/));
+  assert.ok(has(mixed, "error", /“\/about” must be a full URL/));
   assert.ok(has(mixed, "error", /URLs come from 2 hosts/));
   assert.ok(has(mixed, "error", /last-modified date must look like/));
 });
@@ -320,8 +320,8 @@ test("sitemap: unsafe characters in an address are percent-encoded and XML-escap
   assert.doesNotMatch(result.code, /not-a-url|also wrong|<loc>[^<]* [^<]*<\/loc>/);
   assert.equal(result.code.match(/<url>/g).length, 2);
   assert.ok(has(result, "warn", /^2 lines skipped\./));
-  assert.ok(has(result, "error", /"not-a-url" must be a full URL, so it was left out/));
-  assert.ok(has(result, "info", /2 URLs have spaces or other unsafe characters, so they are percent-encoded/));
+  assert.ok(has(result, "error", /“not-a-url” must be a full URL, so it was left out/));
+  assert.ok(has(result, "warn", /2 URLs have spaces or other unsafe characters, so they are percent-encoded/));
   const html = renderOutput(sitemapXml({ urls: "not-a-url\nalso wrong" }));
   assert.match(html, /data-copy disabled>Copy</);
   assert.match(html, /data-download="sitemap\.xml" disabled>Download</);
@@ -389,7 +389,7 @@ test("keyword density: repeated phrases are ranked, the target is counted, and s
   const [single, pairs] = result.preview.tables;
   assert.deepEqual(single.rows[0], { phrase: "trail", count: 4, density: "4.9%" });
   assert.equal(pairs.rows[0].phrase, "trail shoes");
-  assert.equal(result.preview.summary, '"trail shoes" appears 3 times (7.3% of 82 words).');
+  assert.equal(result.preview.summary, "“trail shoes” appears 3 times (7.3% of 82 words).");
   assert.ok(has(result, "warn", /The keyword makes up 7\.3% of the text/));
   assert.ok(has(keywordDensity({ text: "shoes", keyword: "boots" }), "warn", /The keyword never appears/));
   assert.ok(has(keywordDensity({ text: "" }), "info", /Paste the text of a page/));
@@ -398,7 +398,10 @@ test("keyword density: repeated phrases are ranked, the target is counted, and s
 test("keyword density names a long keyword once, cut to 60 characters, and does not judge a short text as stuffed", () => {
   const keyword = `https://${"a".repeat(700)}`;
   const result = keywordDensity({ text: `${keyword} one two three four five six seven eight nine ten`, keyword });
-  assert.equal(result.preview.summary, `"https://${"a".repeat(52)}…" appears 1 time (16.7% of 12 words).`);
+  assert.equal(
+    result.preview.summary,
+    `“https://${"a".repeat(21)}…${"a".repeat(30)}” appears 1 time (16.7% of 12 words).`
+  );
   const echoed = [result.preview.summary, ...texts(result)].join(" ").match(/https:\/\/a+/g);
   assert.equal(echoed.length, 1);
   assert.ok(!has(result, "warn", /stuffed/));
@@ -411,7 +414,7 @@ test("disavow: domains are normalized and deduplicated, URLs kept, and junk line
     note: "Paid links\nfrom 2024"
   });
   assert.equal(result.code, "# Paid links from 2024\ndomain:spam.example\nhttps://bad.example/page\n");
-  assert.ok(has(result, "error", /"not a link" is not a URL or domain/));
+  assert.ok(has(result, "error", /“not a link” is not a URL or domain/));
   assert.equal(disavow({ entries: "https://www.bad.example/page", mode: "domain" }).code, "domain:bad.example\n");
 });
 
@@ -434,7 +437,7 @@ const blankValues = (tool) =>
     ])
   );
 
-test("a tool with nothing typed in shows a neutral prompt, never a pass, and turns off Copy and Download", () => {
+test("a tool with nothing typed in shows a neutral prompt, never a pass, and offers nothing to copy or download", () => {
   for (const tool of FREE_TOOLS.filter((item) => item.generate && !item.live && !CHOICES_ONLY.has(item.slug))) {
     const html = renderOutput(tool.generate(blankValues(tool)));
     const status = /<p class="tool-status[^"]*">([^<]*)<\/p>/.exec(html)[1];
@@ -451,9 +454,8 @@ test("a tool with nothing typed in shows a neutral prompt, never a pass, and tur
     assert.match(html, /<p class="tool-status is-waiting">Waiting for input<\/p>/, slug);
     assert.match(html, /class="note-info"/, slug);
   }
-  const sitemap = renderOutput(sitemapXml({ urls: "" }));
-  assert.match(sitemap, /data-copy disabled>Copy</);
-  assert.match(sitemap, /data-download="sitemap\.xml" disabled>Download</);
+  for (const empty of [sitemapXml({ urls: "" }), redirects({ rules: "" }), disavow({ entries: "" })])
+    assert.doesNotMatch(renderOutput(empty), /data-copy|data-download|data-code/);
 });
 
 test("once something is typed in, the generators drop the waiting prompt and turn Download back on", () => {
@@ -502,7 +504,7 @@ test("schema leaves a flagged address or currency out of the JSON-LD", () => {
 test("robots.txt leaves a flagged sitemap line out of the file", () => {
   const result = robotsTxt({ sitemaps: "/sitemap.xml\nhttps://site.example/sitemap.xml" });
   assert.deepEqual(result.code.match(/^Sitemap: .*$/gm), ["Sitemap: https://site.example/sitemap.xml"]);
-  assert.ok(has(result, "error", /"\/sitemap\.xml" must be a full URL/));
+  assert.ok(has(result, "error", /“\/sitemap\.xml” must be a full URL/));
   assert.doesNotMatch(robotsTxt({ sitemaps: "/sitemap.xml" }).code, /Sitemap:/);
 });
 
@@ -529,10 +531,10 @@ test("llms.txt leaves lines it flags out of the file and says how many", () => {
 });
 
 test("redirects: a bad line gets one message", () => {
-  const result = redirects({ rules: "badline\n/has space/ /y\nold new\n/ok /fine" });
+  const result = redirects({ rules: "/has space/ /y\nbadline\nold new\n/ok /fine" });
   assert.equal(texts(result, "error").length, 3);
-  assert.ok(has(result, "error", /"badline" has no destination/));
-  assert.ok(has(result, "error", /has extra text: "\/y"/));
+  assert.ok(has(result, "error", /“badline” has no destination/));
+  assert.ok(has(result, "error", /has extra text: “\/y”/));
   assert.ok(has(result, "warn", /^Left out 3 lines/));
 });
 
@@ -549,4 +551,11 @@ test("the link builder's output is labelled as the tagged link, not a second Res
   const html = renderOutput(utmLink({ url: "https://shop.example/", source: "a", medium: "b", campaign: "c" }));
   assert.match(html, /<span>Tagged link<\/span>/);
   assert.doesNotMatch(html, /<span>Result<\/span>/);
+});
+
+test("hreflang names an unknown language code once", () => {
+  const notes = hreflang({ entries: "zz | https://example.com/\nen-ZZ | https://example.com/uk/" }).notes;
+  const texts = notes.map((note) => note.text);
+  assert.ok(texts.includes(`“zz” isn’t an ISO 639-1 language code. Use codes like en or en-GB.`));
+  assert.ok(texts.includes(`“en-ZZ”: “ZZ” isn’t an ISO 3166-1 country code. Use codes like en or en-GB.`));
 });

@@ -4358,6 +4358,10 @@
   word-break: normal;
 }
 
+:root[data-look="new"] body[data-site-header] main .verdict .tool-measure dd code .note-clip {
+  word-break: break-all;
+}
+
 :root[data-look="new"] body[data-site-header] main.nl-prose .support-closer :is(p, h2) {
   max-width: none;
 }
@@ -4641,6 +4645,16 @@
 :where(:root[data-look="new"] body[data-site-header] main)
   :where([id], a, button, input, select, textarea, summary, [tabindex]) {
   scroll-margin-top: calc(var(--header-height) + 16px);
+}
+
+/* The checklist sits on a tinted well, so the strip that covers the gap above its stuck bar is tinted too. */
+:root[data-look="new"] body[data-site-header] main .checklist-progress::before {
+  background: var(--surface-well);
+}
+
+/* The checklist's progress bar sticks under the header, so a focused box or link stops below both. */
+:root[data-look="new"] body[data-site-header] main .checklist :is(input, a) {
+  scroll-margin-top: calc(var(--header-height) + var(--held, 80px) + 16px);
 }
 
 @media (max-width: 1000px) {

@@ -128,7 +128,7 @@ test("a site that times out gets the took-too-long copy, and one that can't be r
     assert.equal(slow.body.error, "That site took too long to answer. Try again, or check that it loads in a browser.");
     const down = await call(check("https://down.example/"));
     assert.equal(down.status, 422);
-    assert.equal(down.body.error, "We could not reach that URL. Check the address and that the site is up.");
+    assert.equal(down.body.error, "The site didn’t respond. Check that the address is right and the site is up.");
   });
   assert.deepEqual(outcomes(), { timeout: 1, unreachable: 1 });
 });

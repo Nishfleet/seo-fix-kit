@@ -34,6 +34,7 @@ const TOOLS_STYLE = `
       .tool-output-panel { max-height: calc(100vh - var(--header-height) - 32px); overflow-y: auto; position: sticky; top: calc(var(--header-height) + 16px); }
       .tool-output-panel[data-more~="bottom"]::after { background: linear-gradient(rgb(15 23 42 / 0), rgb(15 23 42 / 0.14)); bottom: -24px; content: ""; display: block; height: 28px; margin: -28px -24px 0; pointer-events: none; position: sticky; z-index: 1; }
       .tool-form { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tool-panel > noscript > .no-script-note { margin: 0 0 16px; }
       .tool-field { display: grid; gap: 6px; min-width: 0; }
       .tool-field[hidden] { display: none; }
       .tool-field-wide { grid-column: 1 / -1; }
@@ -41,12 +42,22 @@ const TOOLS_STYLE = `
       .tool-field label { color: var(--ink); font-size: 14px; font-weight: 500; }
       .tool-field .field { width: 100%; }
       .tool-textarea { font-family: var(--font-mono); font-size: 14px; line-height: 1.55; min-height: 0; padding: 12px 14px; resize: vertical; }
-      .tool-textarea.is-prose { font-family: inherit; font-size: 16px; max-height: 32em; }
+      .tool-textarea.is-prose { field-sizing: content; font-family: inherit; font-size: 16px; max-height: 32em; min-height: calc(var(--rows, 5) * 1.55em + 26px); width: 100%; }
       @media (pointer: coarse) { .tool-textarea { font-size: 16px; } }
-      .tool-textarea.is-lines { overflow-x: auto; overflow-wrap: normal; white-space: pre; }
+      .tool-textarea.is-lines { background: linear-gradient(to left, var(--surface-field) 60%, transparent) right / 40px 100% no-repeat local, linear-gradient(to left, color-mix(in srgb, var(--ink) 20%, transparent), transparent) right / 24px 100% no-repeat, var(--surface-field); overflow-x: auto; overflow-wrap: normal; white-space: pre; }
       :root:not(.js) :is(.tool-panel-head .actions, .tool-code-actions, [data-reset-checklist]) { display: none; }
       :root:not(.js) .tool-run [data-tool-run] { display: none !important; }
       .tool-help { color: var(--ink-muted); font-size: 13px; line-height: 1.45; }
+      .column-picker { border: 1px solid var(--line); border-radius: var(--radius-lg); margin: 0 0 16px; min-width: 0; padding: 12px 14px; }
+      .column-picker legend { color: var(--ink); font-size: 14px; font-weight: 600; padding: 0 4px; }
+      .column-picker p { margin: 0 0 10px; }
+      .column-picker-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+      .column-picker-grid .tool-field { align-content: start; }
+      .column-picker .field { max-width: 100%; min-width: 0; }
+      .column-picker .tool-help { overflow-wrap: anywhere; }
+      .column-picker-heading { align-items: center; cursor: pointer; display: flex; font-size: 14px; gap: 10px; margin-top: 8px; min-height: 44px; }
+      .column-picker-jump { display: none; font-size: 14px; }
+      .column-picker-heading input { accent-color: var(--accent-strong); flex: none; height: 18px; width: 18px; }
       .tool-status { align-items: center; color: var(--success); display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; margin: 0 0 14px; }
       .tool-status::before { background: currentColor; border-radius: 50%; content: ""; height: 7px; width: 7px; }
       .tool-status.has-errors { color: var(--error); }
@@ -134,8 +145,13 @@ const TOOLS_STYLE = `
       .back-link { display: inline-block; font-size: 14px; margin: 0 0 8px; }
       .checklist { display: grid; gap: 16px; margin: 0 0 48px; }
       .checklist-progress { align-items: center; background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 16px 20px; position: sticky; top: calc(var(--header-height) + 8px); z-index: 2; }
-      .checklist-progress p { margin: 0; }
+      .checklist-progress::before { background: var(--bg); bottom: 100%; content: ""; height: 9px; left: -1px; position: absolute; right: -1px; }
+      .checklist-progress p { margin: 0; white-space: nowrap; }
+      .checklist :is(input, a) { scroll-margin-top: var(--held, 80px); }
       .checklist-bar { background: var(--surface-sunken); border-radius: 999px; flex: 1 1 160px; height: 8px; overflow: hidden; }
+      .checklist-undo { flex-basis: 100%; font-size: 14px; margin: 0; }
+      .checklist-undo:empty { display: none; }
+      .checklist-undo button { margin-inline-start: 8px; }
       .checklist-bar span { background: var(--accent-strong); display: block; height: 100%; transition: width var(--duration) var(--ease-out); width: 0; }
       .checklist-group { background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-lg); margin: 0; min-width: 0; padding: 8px 20px 12px; }
       .checklist-group legend { color: var(--ink); float: left; font-size: 17px; font-weight: 600; margin: 12px 0 8px; width: 100%; }
@@ -143,12 +159,14 @@ const TOOLS_STYLE = `
       .checklist-item { align-items: start; border-top: 1px solid var(--line); clear: both; cursor: pointer; display: flex; gap: 12px; padding: 12px 0; }
       .checklist-item input { accent-color: var(--accent-strong); flex: none; height: 18px; margin: 3px 0 0; width: 18px; }
       .checklist-item span { color: var(--ink-soft); font-size: 15px; line-height: 1.55; }
-      .checklist-item input:checked + span { color: var(--ink-muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+      .checklist-item input:checked + span { color: var(--ink-muted); }
+      .checklist-item input:checked + span > span { text-decoration: line-through; text-decoration-color: var(--line-strong); }
       .auto-tag { background: var(--accent-surface); border-radius: 999px; color: var(--accent-strong); font-size: 12px; font-style: normal; font-weight: 600; margin-left: 4px; padding: 1px 8px; white-space: nowrap; }
       .checklist-item a { font-size: 13px; margin-left: 4px; white-space: nowrap; }
       .sr-live { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
-      @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { max-height: none; overflow: visible; position: static; } .tool-code .code-block { max-height: 440px; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      @media (max-width: 640px) { .tool-panel-head .actions { margin-inline-start: -15px; } .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } }`;
+      @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { max-height: none; overflow: visible; position: static; } .tool-code .code-block { max-height: 440px; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .column-picker-jump { align-items: center; display: flex; min-height: 44px; } }
+      @media (max-width: 640px) { .tool-panel-head .actions { margin-inline-start: -15px; } .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } .checklist-progress { gap: 8px 12px; padding: 8px 12px; } .checklist-bar { flex: 1 1 32px; } }
+      @media (max-width: 380px) { .checklist-progress { padding-bottom: 12px; } .checklist-progress p { font-size: 14px; margin-inline-end: auto; } .checklist-bar { bottom: 4px; height: 4px; left: 12px; position: absolute; right: 12px; } }`;
 
 const toolCard = (
   /** @type {string} */ origin,
@@ -271,9 +289,9 @@ function toolPageHtml(/** @type {string} */ origin, /** @type {FreeTool} */ tool
               <button class="btn btn-ghost btn-sm" type="button" data-tool-example>Example</button>
               <button class="btn btn-ghost btn-sm" type="button" data-tool-clear>Clear</button>
             </div>
-          </div>
+          </div>${tool.live ? "" : `\n          <noscript><p class="tool-help no-script-note">This tool runs in your browser, so it needs JavaScript. Turn JavaScript on, then edit a field to update the result.</p></noscript>`}
           <form class="tool-form" data-tool-form novalidate ${webmcpFormAttributes(tool)}>
-        ${renderFields(shown, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide tool-run"><button class="btn btn-primary" type="submit" data-tool-run>Check</button> <button class="btn btn-secondary" type="button" data-tool-cancel hidden>Cancel</button><noscript><p class="tool-help no-script-note">The check runs on our servers, but this form needs JavaScript to start it and show the result. Turn JavaScript on, then press Check.</p></noscript></div>` : `\n            <noscript><p class="tool-field tool-field-wide tool-help no-script-note">This tool runs in your browser, so it needs JavaScript. Turn JavaScript on, then edit a field to update the result.</p></noscript>`}
+        ${renderFields(shown, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide tool-run"><button class="btn btn-primary" type="submit" data-tool-run>Check</button> <button class="btn btn-secondary" type="button" data-tool-cancel hidden>Cancel</button><noscript><p class="tool-help no-script-note">The check runs on our servers, but this form needs JavaScript to start it and show the result. Turn JavaScript on, then press Check.</p></noscript></div>` : ""}
           </form>
         </section>
         <section class="tool-panel tool-output-panel" aria-labelledby="tool-output-title">

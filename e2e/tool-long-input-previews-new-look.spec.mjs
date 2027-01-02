@@ -60,6 +60,15 @@ test("keyword density names a long keyword once and does not call an 11-word tex
   await expect(output).toContainText("Density is only judged from 80 words up");
 });
 
+test("the keyword density tables keep a very long word to a few lines on the narrowest phones", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/tools/keyword-density");
+  await page.locator("#tool-text").fill("x".repeat(3000));
+  const cell = page.locator("[data-tool-output] tbody th").first();
+  await expect(cell).toContainText("…");
+  expect((await cell.boundingBox()).height).toBeLessThan(200);
+});
+
 test("the meta description box shows whole lines, with none cut in half", async ({ page }) => {
   await page.goto("/tools/meta-tags");
   const box = page.locator("#tool-description");

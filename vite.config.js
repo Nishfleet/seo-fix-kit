@@ -77,9 +77,34 @@ function workerPageScripts() {
   };
 }
 
+const PRELOAD_HELPER = "\0vite/preload-helper.js";
+const PLAIN_IMPORT = "\0seofixkit-plain-import";
+
+function plainToolImports() {
+  return {
+    name: "seofixkit-plain-tool-imports",
+    apply: "build",
+    enforce: "pre",
+    applyToEnvironment: isClient,
+    resolveId(id, importer) {
+      if (id === PRELOAD_HELPER && importer?.includes("/shared/free-tools/")) return PLAIN_IMPORT;
+    },
+    load(id) {
+      if (id === PLAIN_IMPORT) return "export const __vitePreload = (load) => load();";
+    }
+  };
+}
+
+// Only the live checkers need ./live.js, and only the redirect generator needs
+// ./redirects.js, so the script fetches each on those pages alone, through
+// ./live-lazy.js.
 // The browser's free-tools script never reads a tool's page copy (the Worker
-// renders it), so the assets build leaves that copy out of the catalog.
-const TOOL_PAGE_COPY = ["title", "description", "lead", "short", "related"];
+// renders it), so the assets build leaves that copy out of the catalog. Typed
+// examples, labels and select choices are left out too: the Example button reads
+// them back from the form.
+const TOOL_PAGE_COPY = ["title", "description", "lead", "short", "related", "name", "category"];
+const FIELD_PAGE_COPY = ["faq", "howTo", "help", "placeholder", "label", "rows", "wide", "lines"];
+const FIELD_BUILDERS = ["text", "url", "area", "select"];
 
 function slimToolCatalog() {
   return {
@@ -91,13 +116,41 @@ function slimToolCatalog() {
       const cuts = [];
       const visit = (node) => {
         if (!node || typeof node.type !== "string") return;
-        if (node.type === "ObjectExpression") {
-          const isTool = node.properties.some((property) => property.key?.name === "slug");
-          for (const { key, value } of node.properties) {
-            const name = key?.name;
-            if (["faq", "howTo"].includes(name) && value.type === "ArrayExpression") cuts.push(value);
-            else if (isTool && TOOL_PAGE_COPY.includes(name)) cuts.push(value);
+        if (node.type === "CallExpression" && FIELD_BUILDERS.includes(node.callee.name)) {
+          const [name, label, typed, chosen] = node.arguments;
+          const isSelect = node.callee.name === "select";
+          const extra = node.arguments[isSelect ? 4 : 3];
+          const keepsExtra =
+            extra &&
+            (extra.type !== "ObjectExpression" ||
+              extra.properties.some((property) => !FIELD_PAGE_COPY.includes(property.key?.name)));
+          const dropsTyped = isSelect || typed?.type === "Literal" || typed?.name === "SAMPLE_TEXT";
+          if (dropsTyped && !keepsExtra) {
+            cuts.push({ start: name.end, end: node.end - 1, text: "" });
+            return;
           }
+          cuts.push({ start: name.end, end: (isSelect ? (chosen ?? typed) : label).end, text: "" });
+          if (!isSelect && dropsTyped) cuts.push(typed);
+        }
+        if (node.type === "VariableDeclarator" && FIELD_BUILDERS.includes(node.id.name)) {
+          const [name, label, , value] = node.init.params;
+          const { properties } = node.init.body;
+          const at = (key) => properties.findIndex((property) => property.key?.name === key);
+          const isSelect = node.id.name === "select";
+          cuts.push({ start: name.end, end: (isSelect ? value : label).end, text: "" });
+          cuts.push({ start: properties[at("label")].start, end: properties[at("label") + 1].start, text: "" });
+          if (isSelect)
+            cuts.push({ start: properties[at("options")].start, end: properties[at("value") + 1].start, text: "" });
+        }
+        if (node.type === "ObjectExpression") {
+          const isTool = node.properties.some((property) => ["slug", "live"].includes(property.key?.name));
+          node.properties.forEach((property, index) => {
+            const { key, value, start } = property;
+            const name = key?.name;
+            const copy = FIELD_PAGE_COPY.includes(name) && ["ArrayExpression", "Literal"].includes(value.type);
+            if (copy || (isTool && TOOL_PAGE_COPY.includes(name)))
+              cuts.push({ start, end: node.properties[index + 1]?.start ?? property.end, text: "" });
+          });
         }
         for (const value of Object.values(node)) {
           if (Array.isArray(value)) value.forEach(visit);
@@ -107,7 +160,8 @@ function slimToolCatalog() {
       visit(this.parse(code));
       let out = code;
       for (const node of cuts.sort((a, b) => b.start - a.start))
-        out = out.slice(0, node.start) + '""' + out.slice(node.end);
+        out = out.slice(0, node.start) + (node.text ?? '""') + out.slice(node.end);
+      out = out.replace(/"\.\/(live|redirects)\.js"/g, '"./live-lazy.js"');
       return { code: out, map: null };
     }
   };
@@ -220,9 +274,11 @@ export default defineConfig({
     cloudflare(),
     siteStylesheet(),
     workerPageScripts(),
+    plainToolImports(),
     slimToolCatalog(),
     prerenderHomepage(),
     workspaceEarlyStart(),
     newHomeEarlyStart()
-  ]
+  ],
+  environments: { client: { build: { rolldownOptions: { output: { chunkFileNames: "assets/[name]-[hash:7].js" } } } } }
 });

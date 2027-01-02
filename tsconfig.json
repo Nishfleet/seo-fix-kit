@@ -111,6 +111,7 @@
     "shared/free-tools/generators.js",
     "shared/free-tools/live-slugs.js",
     "shared/free-tools/live.js",
+    "shared/free-tools/redirects.js",
     "shared/gbp-performance.js",
     "shared/geo-readiness.js",
     "shared/glossary.js",

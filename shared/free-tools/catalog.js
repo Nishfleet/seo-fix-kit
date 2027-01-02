@@ -6,7 +6,6 @@ import {
   llmsTxt,
   metaTags,
   openGraph,
-  redirects,
   robotsTest,
   robotsTxt,
   schemaMarkup,
@@ -23,6 +22,7 @@ import {
   structuredDataCheck,
   vitalsCheck
 } from "./live.js";
+import { redirects } from "./redirects.js";
 
 /** @typedef {import("./generators.js").ToolValues} ToolValues */
 /** @typedef {import("./generators.js").TextMeasure} TextMeasure */

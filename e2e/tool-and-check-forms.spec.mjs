@@ -117,7 +117,7 @@ test("without JavaScript the tools that work in the browser say they need it", a
     await page.goto(`/?look=${look}`);
     for (const tool of ["word-counter", "serp-preview"]) {
       await page.goto(`/tools/${tool}`);
-      const note = page.locator("[data-tool-form] .no-script-note");
+      const note = page.locator(".tool-panel .no-script-note");
       await expect(note).toHaveText(/^This tool runs in your browser, so it needs JavaScript\./);
       await expect(note).toBeVisible();
     }
@@ -160,4 +160,99 @@ test("the chat panel shows a missing question under the question field", async (
   await page.locator("#sfk-chat").getByRole("button", { name: "Send" }).click();
   await expect(page.locator("#sfk-chat-email-error")).toHaveText("Enter your email so we can reply.");
   await expect(page.locator("#sfk-chat-email")).toBeFocused();
+});
+
+const CHECKED = {
+  url: "https://shop.example/",
+  finalUrl: "https://shop.example/",
+  status: 200,
+  chain: [],
+  headers: {}
+};
+
+test("a live tool shows it is checking while its code is still loading", async ({ page }) => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(/\/live-[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.route("**/api/tools/live", (route) => route.fulfill({ json: CHECKED }));
+  await page.goto("/tools/redirect-checker?look=new", { waitUntil: "commit" });
+  await page.getByLabel("Page URL").fill("https://shop.example/");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Checking…" })).toHaveAttribute("aria-disabled", "true");
+  release();
+  await expect(page.locator("[data-tool-output] .tool-status")).toHaveText("Checked");
+});
+
+test.describe("a broken connection", () => {
+  test.use({ allowFailedRequests: true });
+
+  test("a live tool whose code fails to load says so and works on Try again", async ({ page }) => {
+    let blocked = true;
+    await page.route(/\/live-[^/]*\.js$/, (route) => (blocked ? route.abort() : route.continue()));
+    await page.route("**/api/tools/live", (route) => route.fulfill({ json: CHECKED }));
+    await page.goto("/tools/redirect-checker?look=new");
+    await page.getByLabel("Page URL").fill("https://shop.example/");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    const output = page.locator("[data-tool-output]");
+    await expect(output).toContainText("We could not reach SEO Fix Kit.");
+    await expect(page.getByRole("button", { name: "Check", exact: true })).not.toHaveAttribute("aria-disabled", "true");
+    blocked = false;
+    await output.getByRole("button", { name: "Try again" }).click();
+    await expect(output.locator(".tool-status")).toHaveText("Checked");
+  });
+});
+
+test("a quoted address in a single address field is read without its quotes", async ({ page }) => {
+  await page.goto("/tools/serp-preview?look=new");
+  for (const quoted of ["“https://example.com/trail”", '"https://example.com/trail"']) {
+    await page.locator("#tool-url").fill(quoted);
+    await expect(page.locator("figure.serp-desktop .serp-site")).toContainText("example.com › trail");
+    await expect(page.locator("[data-tool-output]")).not.toContainText("full address");
+  }
+
+  let body;
+  await page.route("**/api/tools/live", (route) => {
+    body = route.request().postDataJSON();
+    return route.fulfill({ json: { finalUrl: "https://example.com/trail", status: 200, chain: [] } });
+  });
+  await page.goto("/tools/redirect-checker?look=new");
+  await page.locator("#tool-url").fill("‘https://example.com/trail’");
+  await page.locator("[data-tool-run]").click();
+  await expect(page.locator("[data-tool-output] .verdict-headline")).toContainText("No redirect: 200");
+  expect(body.url).toBe("https://example.com/trail");
+});
+
+test("pressing Check straight after typing a new address sends it", async ({ page }) => {
+  const sent = [];
+  await page.route("**/api/tools/live", (route) => {
+    sent.push(route.request().postDataJSON().url);
+    return route.fulfill({ json: { finalUrl: "https://example.com/", status: 200, chain: [] } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
+  await page.goto("/tools/redirect-checker?look=new");
+  const button = page.locator("[data-tool-run]");
+  const addresses = ["https://example.com/one", "https://example.com/two", "https://example.com/three"];
+  for (const address of addresses) {
+    await page.locator("#tool-url").fill(address);
+    await button.click();
+    await expect(page.locator("[data-tool-output] .tool-status")).toHaveText("Checked");
+    await expect(button).toBeFocused();
+  }
+  expect(sent).toEqual(addresses);
+});
+
+test("a share image and a generated file still arrive when their code loads on demand", async ({ page }) => {
+  await page.route("https://images.example/**", (route) =>
+    route.fulfill({ path: "public/icon-192.png", contentType: "image/png" })
+  );
+  await page.goto("/tools/open-graph?look=new");
+  await page.locator("#tool-image").fill("https://images.example/share.png");
+  await expect(page.locator(".og-image.has-image img")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.locator("[data-download]").click();
+  expect((await download).suggestedFilename()).toMatch(/\.html$/);
 });
