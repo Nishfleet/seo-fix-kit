@@ -37,7 +37,7 @@ import { fetchAccountSummary } from "../../lib/requests.js";
 import "./home-new.css";
 import "./reports-new.css";
 import "./sites-new.css";
-import { searchTerm } from "../../../shared/quoted-value.js";
+import { holdsTerm, searchTerm } from "../../../shared/quoted-value.js";
 
 const CrawlMap = lazy(() => import("./CrawlMap.jsx").then((module) => ({ default: module.CrawlMap })));
 
@@ -73,8 +73,10 @@ const PAGE_COLUMNS = [
   ["Page", ""],
   ["Score", "nl-num"],
   ["Problems", "nl-num"],
+  ["H1", "nl-wide-only"],
   ["Words", "nl-num nl-wide-only"]
 ];
+const COLUMN_CLASS = { H1: "nl-site-col-h1 nl-wide-only" };
 
 /** @param {{ view: "reports" | "pages" }} props the site's Reports or Pages table drawn as its loading shape */
 export function SiteTableLoading({ view }) {
@@ -87,7 +89,12 @@ export function SiteTableLoading({ view }) {
         <table className={`nl-table ${pages ? "nl-site-pages" : "nl-site-reports"}`}>
           <colgroup>
             {columns.map(([name, className]) => (
-              <col className={className ? className.replace("nl-num", "nl-sites-col-num") : undefined} key={name} />
+              <col
+                className={
+                  COLUMN_CLASS[name] || (className ? className.replace("nl-num", "nl-sites-col-num") : undefined)
+                }
+                key={name}
+              />
             ))}
           </colgroup>
           <thead>
@@ -232,7 +239,9 @@ export function SitesListNew({
     );
   };
   const words = searchTerm(query).toLowerCase();
-  const found = siteOrder(entries, sort).filter((entry) => !words || String(entry.host).toLowerCase().includes(words));
+  const found = siteOrder(entries, sort).filter(
+    (entry) => !words || holdsTerm(String(entry.host).toLowerCase(), words)
+  );
   const first = firstOnPage(page, found.length);
   const scored = entries.filter((entry) => entry.progress);
   const problems = toFixTotal(scored.map((entry) => entry.progress));
@@ -799,7 +808,7 @@ export function SitePagesNew({ pages, latestPath }) {
     sort
   );
   const found = rows.filter(
-    (item) => !words || `${item.path || item.url} ${item.h1 || ""}`.toLowerCase().includes(words)
+    (item) => !words || holdsTerm(`${item.path || item.url} ${item.h1 || ""}`.toLowerCase(), words)
   );
   const first = firstOnPage(page, found.length);
   return (

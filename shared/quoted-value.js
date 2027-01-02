@@ -50,6 +50,48 @@ export function searchTries(value) {
   return [...new Set([tidy, searchTerm(value), bare])];
 }
 
+/** @param {string} text lowercase
+ * @param {string} term lowercase word or words
+ * @returns {boolean} whether the text holds the term once each plural word in it may also be its singular, as a whole
+ * word, so "broken links" finds "broken link" without "news" finding "new". Self-contained, so a page can inline it as
+ * source text.
+ */
+export function holdsSingular(text, term) {
+  const odd = /** @type {Record<string, string>} */ ({
+    indices: "index",
+    analyses: "analysis",
+    criteria: "criterion",
+    statuses: "status",
+    aliases: "alias",
+    menus: "menu",
+    skus: "sku"
+  });
+  let plural = false;
+  const parts = term.split(" ").map((word) => {
+    const escape = (/** @type {string} */ part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const end = /[a-z]*$/.exec(word)?.[0] || "";
+    let ones = /** @type {string[]} */ ([]);
+    if (Object.hasOwn(odd, end)) ones = [odd[end]];
+    else if (/^(?:news|https|analytics|this|its|was|has|does|yes|axis|cms|sms|aws|dns|ios)$|sis$/.test(end)) ones = [];
+    else if (end.length > 4 && end.endsWith("ies")) ones = [`${end.slice(0, -3)}y`, end.slice(0, -1)];
+    else if (end.length > 4 && /(?:ss|x|z|ch|sh)es$/.test(end)) ones = [end.slice(0, -2), end.slice(0, -1)];
+    else if (end.length > 2 && /[^su]s$/.test(end)) ones = [end.slice(0, -1)];
+    if (!ones.length) return escape(word);
+    plural = true;
+    return `(?<![a-z0-9])${escape(word.slice(0, -end.length))}(?:${[end, ...ones].join("|")})(?![a-z0-9])`;
+  });
+  return plural && new RegExp(parts.join("\\s+")).test(text);
+}
+
+/** @param {string} text lowercase
+ * @param {string} term lowercase word or words
+ * @returns {boolean} whether a find box counts the text as matching the term. Needs holdsSingular beside it, so a page
+ * can inline both as source text.
+ */
+export function holdsTerm(text, term) {
+  return text.includes(term) || holdsSingular(text, term);
+}
+
 const ADDRESS_FIELDS = 'input:is([type="email"], [type="url"], [inputmode="email"], [inputmode="url"])';
 
 /** @description Takes the wrapping quotes out of an address field once it is typed or pasted, before the browser or

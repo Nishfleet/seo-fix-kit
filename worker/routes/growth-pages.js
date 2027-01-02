@@ -6,6 +6,7 @@ import { readyIntegrations } from "../lib/integration-ready.js";
 import { TEMPLATES, TEMPLATE_TYPES } from "../../shared/templates.js";
 import { fitTitle, publicProductPageHtml } from "./pages.js";
 import { filterBoxHtml, rowListHtml } from "../lib/new-look.js";
+import { glossaryKeywords, integrationKeywords } from "../lib/find-keywords.js";
 
 /** @typedef {import("../../shared/glossary.js").GlossaryExtra} GlossaryExtra */
 /** @typedef {ReturnType<typeof servedIntegrations>[number]} ServedIntegration */
@@ -84,6 +85,7 @@ const integrationRows = (/** @type {string} */ origin, /** @type {ServedIntegrat
       href: `${origin}/integrations/${item.slug}`,
       name: item.name,
       line: item.summary,
+      keywords: integrationKeywords(item.slug),
       label:
         item.status === "soon"
           ? item.soonLabel === "Switching on soon"
@@ -259,7 +261,7 @@ const codeInText = (/** @type {string} */ html) =>
 
 export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) {
   const group = newLook ? " data-filter-group" : "";
-  const item = newLook ? " data-filter-item" : "";
+  const item = (/** @type {string} */ slug) => (newLook ? ` data-filter-item="${esc(glossaryKeywords(slug))}"` : "");
   const sections = GLOSSARY_CATEGORIES.map((category) => {
     const terms = GLOSSARY.filter((entry) => entry.category === category.id).sort((a, b) =>
       a.term.localeCompare(b.term)
@@ -267,7 +269,7 @@ export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = fals
     return `
       <section class="growth-section" aria-labelledby="g-${category.id}"${group}>
         <h2 id="g-${category.id}">${esc(category.label)}</h2>
-        <ul class="growth-terms">${terms.map((entry) => `<li${item}>${glossaryLink(origin, entry)}<span>${esc(firstSentence(entry.definition))}</span></li>`).join("")}</ul>
+        <ul class="growth-terms">${terms.map((entry) => `<li${item(entry.slug)}>${glossaryLink(origin, entry)}<span>${esc(firstSentence(entry.definition))}</span></li>`).join("")}</ul>
       </section>`;
   }).join("");
   const html = publicProductPageHtml({

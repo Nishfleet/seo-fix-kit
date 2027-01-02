@@ -35,14 +35,19 @@ const STILL_REACHABLE = {
     ':root[data-look="new"] .nl-wide-only':
       "Sites repeats the weekly check under the name; trend, H1, words and page counts are on the site or report",
     ':root[data-look="new"] .nl-topbar': "Search is in the tab bar and Help in the More sheet",
-    ':root[data-look="new"] .nl-skel-card + .nl-skel-card': "loading shape",
-    ':root[data-look="new"] .nl-skel-map-row:nth-child(n + 4)': "loading shape",
-    ':root[data-look="new"] .nl-skel-hero > .nl-loading-bar': "loading shape"
+    ':root[data-look="new"] .nl-skel-page .nl-skel-card + .nl-skel-card': "loading shape",
+    ':root[data-look="new"] .nl-skel-page .nl-skel-map-row:nth-child(n + 4)': "loading shape",
+    ':root[data-look="new"] .nl-skel-side': "loading shape",
+    ':root[data-look="new"] .nl-skel-hero .nl-skel-map-all': "loading shape",
+    ':root[data-look="new"] .nl-skel-score-bar, :root[data-look="new"] .nl-skel-score-steps': "loading shape",
+    ':root[data-look="new"] .nl-skel-report .nl-skel-map-row:nth-child(n + 4)': "loading shape"
   },
   "design/score-card-shape.css": {
     ':root[data-look="new"] .rnl-hero .rnl-fixes-wide': "the Fixed tab lists the fixes"
   },
   "pages/billing/settings.css": {
+    ':root[data-look="new"] .settings-panel .app-table-headrow.app-table-row-security':
+      "column headings; each row names the device and repeats the other two under it",
     ".app-table-row-security > :nth-child(2), .app-table-row-security > :nth-child(3)":
       ".security-phone-facts repeats both under the name",
     ':root[data-look="new"] .settings-panel .app-table-row-security > :nth-child(2), :root[data-look="new"] .settings-panel .app-table-row-security > :nth-child(3)':
@@ -83,6 +88,8 @@ const STILL_REACHABLE = {
       ".rl-sub and .rl-job-sub repeat change, to fix and progress; page counts are on the report"
   },
   "pages/beta/sites-new.css": {
+    ':root[data-look="new"] .nl-site-pages :is(col, th, td).nl-wide-only':
+      "the H1 and words columns phones already leave to the report (.nl-wide-only), dropped a little wider",
     ':root[data-look="new"] .nl-sites-table .nl-sites-trend': "the site's page draws the history",
     ':root[data-look="new"] .app-site .site-connection-chevron': "decoration",
     ':root[data-look="new"] .app-site .site-setting > .nl-site-verify-art': "decoration"

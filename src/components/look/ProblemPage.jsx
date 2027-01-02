@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { fetchWorkspaces } from "../../lib/requests.js";
 import { openJumpMenu } from "../../lib/shortcuts.js";
 import "../../design/problem-page-new.css";
 import { retryKeepingFocus, takeRetryFocus } from "../../lib/focus-revealed.js";
@@ -37,8 +39,26 @@ const SAID = {
   noAccess: /\bhave access\b|\bpermission\b/i
 };
 
+/** @param {boolean} asked whether a record was missing @returns {boolean} whether this account can open another
+ *   workspace, where the record may well be */
+function useOtherWorkspaces(asked) {
+  const [several, setSeveral] = useState(false);
+  useEffect(() => {
+    if (!asked) return undefined;
+    let live = true;
+    fetchWorkspaces()
+      .then((payload) => live && setSeveral(payload.workspaces.length > 1))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [asked]);
+  return several;
+}
+
 export function ProblemPage({ kind = "notFound", detail = "", onRetry = null, back = null }) {
   const copy = KINDS[kind] || KINDS.notFound;
+  const elsewhere = useOtherWorkspaces(kind === "reportMissing");
   const target = back || { to: "/beta", label: "Go to Home" };
   const plain = (text) =>
     String(text)
@@ -84,6 +104,11 @@ export function ProblemPage({ kind = "notFound", detail = "", onRetry = null, ba
             </>
           )}
         </div>
+        {elsewhere && (
+          <p className="nl-problem-detail" role="status">
+            It may be in another of your workspaces. Switch workspace to open it.
+          </p>
+        )}
       </div>
     </div>
   );

@@ -1636,21 +1636,29 @@
   line-height: 1.3;
 }
 
-/* Five counts on the Repair board: narrow tracks, and on a phone one row, so the board's empty note, which takes the
-   counts' place, leaves no blank under it. */
+/* Five counts on the Repair board, in one row at every width, so the board's empty note, which takes the counts'
+   place, leaves no blank under it. */
 :root[data-look="new"] .report-layout .report-tab-panel .team-board-summary {
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  column-gap: 16px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+/* A label that wraps in its narrow column keeps every number on one line. */
+:root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > div {
+  justify-content: space-between;
 }
 
 @media (max-width: 560px) {
   :root[data-look="new"] .report-layout .report-tab-panel .team-board-summary {
     column-gap: 8px;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+}
 
-  /* A label that wraps in its narrow column keeps every number on one line. */
-  :root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > div {
-    justify-content: space-between;
+/* The narrowest phones give each count less than a word's width at full size. */
+@media (max-width: 360px) {
+  :root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > div:not(.team-board-zero) > span {
+    font-size: 11px;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -2828,7 +2836,13 @@
   }
 }
 
-@media (max-width: 560px) {
+/* Beside Approve and Ignore, a row too narrow for its title and pills side by side drops the pills under the title. */
+:root[data-look="new"] .report-layout .repair-proposal-row > details {
+  align-self: stretch;
+  container: proposal-row / inline-size;
+}
+
+@container proposal-row (max-width: 599px) {
   :root[data-look="new"] .app-shell .report-layout .repair-proposal-row > details > summary {
     grid-template-columns: auto minmax(0, 1fr);
   }

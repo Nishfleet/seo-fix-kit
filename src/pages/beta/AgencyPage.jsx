@@ -28,7 +28,7 @@ import { ProspectsTab, ProspectsNew } from "./agency/Prospects.jsx";
 import { ProposalsTab, ProposalsNew } from "./agency/Proposals.jsx";
 import { WidgetTab, WidgetNew } from "./agency/Widget.jsx";
 import { SettingsTab } from "./agency/SettingsTab.jsx";
-import { searchTerm } from "../../../shared/quoted-value.js";
+import { holdsTerm, searchTerm } from "../../../shared/quoted-value.js";
 
 const TAB_KEYS = [...TABS.map(([key]) => key), "settings"];
 const CLIENT_SORT_KEYS = Object.keys(CLIENT_SORTS);
@@ -66,12 +66,7 @@ export default function AgencyPage() {
     : null;
   const words = look ? searchTerm(clientQuery).toLowerCase() : "";
   const found = (client) =>
-    !words ||
-    [client.name, client.host].some((text) =>
-      String(text || "")
-        .toLowerCase()
-        .includes(words)
-    );
+    !words || [client.name, client.host].some((text) => holdsTerm(String(text || "").toLowerCase(), words));
   const shown = (look && clientSort ? sortClients(active, clientSort) : active).filter(found);
   const archivedShown = archived.filter(found);
   const openClient = data?.clients.find((client) => client.host === openHost) || null;

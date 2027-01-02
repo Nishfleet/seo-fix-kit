@@ -40,11 +40,12 @@ test("the widget switch and area boxes keep focus while saving and take one pres
   await expect(speed).toBeFocused();
   await page.keyboard.press("Space");
   await expect(speed).not.toBeChecked();
-  expect(areas.writes()).toBe(1);
+  await expect.poll(areas.writes).toBe(1);
   areas.release();
   await expect(speed).toBeChecked();
   await expect(speed).toBeFocused();
   await expect(preview).toContainText("top problems in Speed.");
+  expect(areas.writes()).toBe(1);
 
   const power = await hold(page, "**/api/widget");
   const switcher = page.getByRole("switch", { name: "Widget" });
@@ -53,10 +54,11 @@ test("the widget switch and area boxes keep focus while saving and take one pres
   await expect(switcher).toBeDisabled();
   await expect(switcher).toBeFocused();
   await page.keyboard.press("Enter");
-  expect(power.writes()).toBe(1);
+  await expect.poll(power.writes).toBe(1);
   power.release();
   await expect(switcher).toHaveAttribute("aria-checked", "true");
   await expect(switcher).toBeFocused();
+  expect(power.writes()).toBe(1);
 });
 
 test("checking the first list of prospects lands focus on Check a list", async ({ page, request }, testInfo) => {
@@ -78,9 +80,10 @@ test("checking the first list of prospects lands focus on Check a list", async (
   await expect(submit).toBeDisabled();
   await expect(submit).toBeFocused();
   await page.keyboard.press("Enter");
-  expect(check.writes()).toBe(1);
+  await expect.poll(check.writes).toBe(1);
   check.release();
   await expect(panel).toHaveCount(0);
+  expect(check.writes()).toBe(1);
   await expect(page.getByRole("button", { name: "Check a list" })).toBeFocused();
 });
 

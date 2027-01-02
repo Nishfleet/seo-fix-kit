@@ -137,7 +137,7 @@ function wireTool(root, tool) {
     lastCode = result.code;
     lastFilename = result.filename;
     const html = renderOutput(result, { measure, countTips: newLook });
-    if (html === lastHtml) return;
+    if (html === lastHtml && (!edited || live.textContent)) return;
     lastHtml = html;
     output.innerHTML = html;
     if (edited && result.preview?.image)

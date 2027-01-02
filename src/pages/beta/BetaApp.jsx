@@ -993,7 +993,7 @@ export function BetaApp() {
           </nav>
         )}
         <BreadcrumbSlot.Provider value={crumbSlot}>
-          <section className="audit-stage">
+          <section className="audit-stage" key={reportQuery.isError && newLookOn() ? "problem" : "report"}>
             {reportQuery.isError && newLookOn() && (
               <Suspense fallback={<LoadingAuditState page message="Loading…" />}>
                 <ProblemPage

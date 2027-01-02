@@ -366,7 +366,7 @@ export function pageSocialHead({ origin, title, description, path = "/" }) {
 export const previewFold = (newLook, summary, content) =>
   newLook ? `<details class="fold"><summary>${summary}</summary>${content}</details>` : content;
 
-/** @typedef {{ origin: string, path?: string, title: string, description: string, eyebrow?: string, eyebrowHtml?: string, heading: string, lead: string, byline?: string, body: string, faq?: FaqItem[], softwareDescription?: string | null, extraStyle?: string, structuredData?: unknown[], scripts?: string, breadcrumbs?: string, headLinks?: string, mainClass?: string, withContents?: boolean, withContentsJump?: boolean, withHeroActions?: boolean, afterHero?: string, heroAside?: string, heroEnd?: string, nextSteps?: boolean, closing?: string, wide?: boolean }} PublicProductPage */
+/** @typedef {{ origin: string, path?: string, title: string, description: string, eyebrow?: string, eyebrowHtml?: string, heading: string, lead: string, byline?: string, body: string, faq?: FaqItem[], softwareDescription?: string | null, extraStyle?: string, structuredData?: unknown[], scripts?: string, breadcrumbs?: string, headLinks?: string, mainClass?: string, withContents?: boolean | "below-hero", withContentsJump?: boolean, withHeroActions?: boolean, afterHero?: string, heroAside?: string, heroEnd?: string, nextSteps?: boolean, closing?: string, wide?: boolean }} PublicProductPage */
 
 /** @param {PublicProductPage} page */
 export function publicProductPageHtml({
@@ -425,7 +425,7 @@ export function publicProductPageHtml({
         <p class="byline">${byline}</p>`
             : ""
         }${withHeroActions ? heroActions(origin, pageCta(path)) : ""}${heroEnd}${heroAside ? `</div>${heroAside}` : ""}
-      </section>${afterHero}`;
+      </section>${withContents === "below-hero" && withContentsJump ? legalContents(body.slice(firstBand(body))).jump : ""}${afterHero}`;
   const faqSection =
     faq.length > 0
       ? `
@@ -492,9 +492,12 @@ ${extraLd.join("\n")}
     ${siteHeader(origin, path)}
     <main class="hero-light${mainClass ? ` ${mainClass}` : ""}" id="main">
       ${
-        withContents
-          ? contentsLayout(body, hero, withContentsJump)
-          : `${hero}
+        withContents === "below-hero"
+          ? `${hero}
+      ${contentsBelowHero(body)}`
+          : withContents
+            ? contentsLayout(body, hero, withContentsJump)
+            : `${hero}
       ${body}`
       }
       ${faqSection}
@@ -560,6 +563,12 @@ export const legalContents = (body) => {
     jump: `<details class="help-jump toc-jump"><summary>On this page</summary><nav aria-label="On this page"><ul>${entries.join("")}</ul></nav></details>`
   };
 };
+
+/** @param {string} body */
+const firstBand = (body) => Math.max(0, body.indexOf('<section class="band'));
+
+/** @param {string} body */
+const contentsBelowHero = (body) => `${body.slice(0, firstBand(body))}${contentsLayout(body.slice(firstBand(body)))}`;
 
 /** @param {string} body @param {string} [top] */
 const contentsLayout = (body, top = "", withJump = false) => {

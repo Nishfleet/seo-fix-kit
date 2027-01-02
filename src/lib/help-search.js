@@ -1,6 +1,7 @@
 import { searchTries } from "../../shared/quoted-value.js";
+import { finder } from "../../shared/find-match.js";
 
-/** @typedef {{ title: string, path: string, words: string }} HelpEntry */
+/** @typedef {{ title: string, path: string, words: string, group?: string }} HelpEntry */
 
 export const POPULAR = [
   { title: "Run your first audit", path: "/docs/first-audit", words: "start begin new scan crawl check" },
@@ -13,6 +14,7 @@ export const POPULAR = [
   }
 ];
 const SHOWN = 6;
+const holds = finder();
 
 /** @type {Promise<HelpEntry[] | null> | null} */
 let helpIndex = null;
@@ -65,18 +67,21 @@ export function matchHelpDocs(query, entries) {
 /** @param {string} phrase
  * @param {HelpEntry[]} entries */
 function matching(phrase, entries) {
-  const words = phrase.split(/\s+/).filter(Boolean);
   const rank = (entry) => {
     const title = folded(entry.title);
     if (title.startsWith(phrase)) return 0;
-    if (words.every((word) => title.includes(word))) return 1;
-    return 2;
+    return holds(title, phrase) ? 1 : 2;
   };
+  const hits = holds.pick(
+    entries.map((entry) => ({
+      name: folded(`${entry.title} , ${entry.words}`),
+      text: folded(`${entry.title} , ${entry.words} , ${entry.path}`),
+      group: folded(entry.group || "")
+    })),
+    phrase
+  );
   return entries
-    .filter((entry) => {
-      const text = folded(`${entry.title} ${entry.words} ${entry.path}`);
-      return words.every((word) => text.includes(word));
-    })
+    .filter((_, at) => hits[at])
     .map((entry, index) => ({ entry, index, rank: rank(entry) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .slice(0, SHOWN)

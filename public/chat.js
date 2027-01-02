@@ -33,10 +33,10 @@
     panel.setAttribute("aria-labelledby", "sfk-chat-title");
     panel.hidden = true;
     panel.innerHTML = `
-      <header>
+      <div class="sfk-chat-head">
         <h2 id="sfk-chat-title">Ask us anything</h2>
         <button class="sfk-chat-close" type="button" aria-label="Close chat">\u00d7</button>
-      </header>
+      </div>
       <form novalidate>
         <div class="sfk-chat-thread">
           <label for="sfk-chat-message">Your question</label>

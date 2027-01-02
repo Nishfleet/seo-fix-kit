@@ -1,4 +1,5 @@
-import { expect, finishSignIn, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, finishSignIn, signIn as signInAt, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { holdRequests, settle, shiftSinceStart, startCounting, watchLayoutShifts } from "./layout-shift.mjs";
 
 const SHOTS = process.env.PROBLEM_SHOTS || "";
 
@@ -80,4 +81,38 @@ test.describe("leaving a page before the app starts", () => {
     await page.goto("/beta/clients-old");
     await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   });
+});
+
+test("a missing report draws in place, moving nothing that was already on screen", async ({
+  page,
+  request
+}, testInfo) => {
+  await signInAt(page, request, uniqueEmail(testInfo, "missing-still"), { look: "new" });
+  await watchLayoutShifts(page);
+  const release = await holdRequests(page, "**/api/reports/no-such-report");
+  await page.goto("/beta/reports/no-such-report");
+  await expect(page.getByRole("status", { name: "Loading report" })).toBeVisible();
+  await settle(page);
+  await startCounting(page);
+  release();
+  await expect(page.getByRole("heading", { level: 1, name: "Report not found" })).toBeVisible();
+  await settle(page);
+  expect(await shiftSinceStart(page)).toBe(0);
+});
+
+test("a report missing for someone with two workspaces says it may be in the other one", async ({
+  page,
+  request
+}, testInfo) => {
+  const owner = uniqueEmail(testInfo, "elsewhere-owner");
+  const mate = uniqueEmail(testInfo, "elsewhere-mate");
+  await signInAt(page, request, owner, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: owner, offerKey: "agency_workspace", subscription: true } });
+  expect((await page.request.post("/api/team/members", { data: { email: mate, role: "editor" } })).ok()).toBe(true);
+  await page.context().clearCookies({ name: /sfk/ });
+  await page.evaluate(() => localStorage.clear());
+  await signInAt(page, request, mate, { look: "new" });
+  expect((await page.request.post("/api/team/invites", { data: { owner, accept: true } })).ok()).toBe(true);
+  await page.goto("/beta/reports/no-such-report");
+  await expect(page.getByText("It may be in another of your workspaces.")).toBeVisible();
 });

@@ -12,6 +12,7 @@ import { metaAdsOn, tiktokAdsOn } from "../lib/ad-libraries.js";
 import { reportDomainsOn } from "../lib/report-domain-claims.js";
 import { filterEmptyHtml } from "../lib/new-look.js";
 import { searchTerm, searchTries } from "../../shared/quoted-value.js";
+import { finder } from "../../shared/find-match.js";
 
 /** @typedef {NonNullable<ReturnType<typeof helpArticle>> & { video?: { youtubeId?: string, title?: string, uploaded?: string } }} HelpArticle */
 /** @typedef {import("../../shared/help-articles.js").HelpBlock & { id?: string, anchors?: boolean }} HelpBlock */
@@ -94,6 +95,8 @@ const bodyWords = (article) =>
 /** @param {unknown} query */
 export const queryTries = (query) => searchTries(query).map((term) => foldText(term).split(/\s+/).filter(Boolean));
 
+const holds = finder();
+
 /** @param {{ title: string, summary: string, text: string }} entry lowercase title, summary with keywords, and body
  * @param {string[]} words lowercase query words
  * @returns {number} 0 unless every word starts a word somewhere in the entry; otherwise higher for title hits, then
@@ -101,32 +104,45 @@ export const queryTries = (query) => searchTries(query).map((term) => foldText(t
  * text, in the help center's own search script, so both rank the same way.
  */
 export function helpRank(entry, words) {
-  /** @param {string} text
-   * @param {string} word */
-  const startsWord = (text, word) => {
-    let at = text.indexOf(word);
-    while (at > -1) {
-      if (at === 0 || !/[a-z0-9]/.test(text[at - 1])) return true;
-      at = text.indexOf(word, at + 1);
-    }
-    return false;
-  };
+  const phrase = words.join(" ");
+  if (!holds(`${entry.title} , ${entry.summary} , ${entry.text}`, phrase)) return 0;
   let score = 0;
   for (const word of words) {
-    if (startsWord(entry.title, word)) score += 100;
-    else if (startsWord(entry.summary, word)) score += 10;
-    else if (startsWord(entry.text, word)) score += 1;
-    else return 0;
+    if (holds(entry.title, word)) score += 100;
+    else if (holds(entry.summary, word)) score += 10;
+    else score += 1;
   }
-  const phrase = words.join(" ");
   if (entry.title.startsWith(phrase)) return score + 2000;
   return words.length > 1 && entry.title.includes(phrase) ? score + 1000 : score;
 }
 
-/** @param {HelpArticle} article
+/** @param {{ title: string, summary: string, text: string }[]} entries
+ * @param {string[]} words
+ * @returns {number[]} each entry's rank. While any title or summary matches, a body counts only for whole words, so a
+ * stem or the start of a longer word doesn't list an article. Runs on the server and, as source text, in the page.
+ */
+export function helpScores(entries, words) {
+  const phrase = words.join(" ");
+  const named = entries.map((entry) => holds(`${entry.title} , ${entry.summary}`, phrase));
+  const strict = named.includes(true);
+  return entries.map((entry, at) =>
+    !strict || named[at] || holds(`${entry.title} , ${entry.summary} , ${entry.text}`, phrase, true)
+      ? helpRank(entry, words)
+      : 0
+  );
+}
+
+/** @param {HelpArticle[]} articles
  * @param {string[]} words */
-const rankArticle = (article, words) =>
-  helpRank({ title: foldText(article.title), summary: searchText(article), text: bodyText(article) }, words);
+const rankArticles = (articles, words) =>
+  helpScores(
+    articles.map((article) => ({
+      title: foldText(article.title),
+      summary: searchText(article),
+      text: bodyText(article)
+    })),
+    words
+  );
 
 /** @param {string} origin
  * @param {HelpArticle} article */
@@ -171,7 +187,9 @@ const ARTICLE_STYLE = `
 const searchScript = (newLook) => `
     <script nonce="__SFK_NONCE__">
       (() => {
-        const rank = ${helpRank.toString()};
+        const holds = (${finder.toString()})();
+        const helpRank = ${helpRank.toString()};
+        const rank = ${helpScores.toString()};
         const fold = ${foldText.toString()};
         const searchTerm = ${searchTerm.toString()};
         const searchTries = ${searchTries.toString()};
@@ -201,10 +219,11 @@ const searchScript = (newLook) => `
         const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
         const run = () => {
           const tries = searchTries(input.value).map((term) => fold(term).split(/\\s+/).filter(Boolean));
-          const words = tries.find((words) => items.some((item) => rank(item, words))) || tries[0];
+          const words = tries.find((words) => rank(items, words).some(Boolean)) || tries[0];
+          const scores = words.length ? rank(items, words) : items.map(() => 1);
           let shown = 0;
-          for (const item of items) {
-            item.score = words.length ? rank(item, words) : 1;
+          for (const [at, item] of items.entries()) {
+            item.score = scores[at];
             item.card.hidden = !item.score;
             if (item.score) shown += 1;
           }
@@ -330,7 +349,7 @@ const INDEX_PAGES = [
 /** @param {{ features?: Record<string, boolean> }} [installs]
  * @param {{ withBody?: boolean }} [options] withBody adds each help article's body words as text, for the help center's
  * own search
- * @returns {{ title: string, path: string, words: string, text?: string }[]} every help article, issue explanation, glossary term and
+ * @returns {{ title: string, path: string, words: string, group?: string, text?: string }[]} every help article, issue explanation, glossary term and
  * docs page, as the title, the path and extra words to match, for the app's Help search. Switched-off features stay out.
  */
 export function helpSearchIndex(installs = {}, { withBody = false } = {}) {
@@ -340,15 +359,22 @@ export function helpSearchIndex(installs = {}, { withBody = false } = {}) {
     ...listedArticles(installs).map((article) => ({
       title: article.title,
       path: `/docs/${article.slug}`,
-      words: [category[article.category], ...(article.keywords || [])].filter(Boolean).join(" "),
+      words: (article.keywords || []).join(" "),
+      group: category[article.category] || "",
       ...(withBody ? { text: bodyWords(article) } : {})
     })),
     ...ISSUE_LIBRARY.map((entry) => ({
       title: entry.name,
       path: `/issues/${entry.slug}`,
-      words: area[entry.area] || ""
+      words: "",
+      group: area[entry.area] || ""
     })),
-    ...GLOSSARY.map((entry) => ({ title: entry.term, path: `/glossary/${entry.slug}`, words: "glossary definition" })),
+    ...GLOSSARY.map((entry) => ({
+      title: entry.term,
+      path: `/glossary/${entry.slug}`,
+      words: "",
+      group: "glossary definition"
+    })),
     ...INDEX_PAGES
   ];
 }
@@ -361,8 +387,9 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
     .slice(0, 80);
   const listed = listedArticles(installs);
   const tries = queryTries(q);
-  const words = tries.find((words) => listed.some((article) => rankArticle(article, words))) || tries[0];
-  const scores = new Map(listed.map((article) => [article, words.length ? rankArticle(article, words) : 1]));
+  const words = tries.find((words) => rankArticles(listed, words).some(Boolean)) || tries[0];
+  const ranks = words.length ? rankArticles(listed, words) : listed.map(() => 1);
+  const scores = new Map(listed.map((article, at) => [article, ranks[at]]));
   const shown = listed
     .filter((article) => scores.get(article))
     .sort(

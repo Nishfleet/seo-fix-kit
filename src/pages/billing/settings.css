@@ -663,6 +663,10 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
+  :root[data-look="new"] .settings-panel .app-table-headrow.app-table-row-security {
+    display: none;
+  }
+
   :root[data-look="new"] .settings-panel .app-table-row-security > :nth-child(2),
   :root[data-look="new"] .settings-panel .app-table-row-security > :nth-child(3) {
     display: none;

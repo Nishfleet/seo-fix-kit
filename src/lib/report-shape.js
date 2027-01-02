@@ -30,6 +30,17 @@ export function rememberReportShape(id, shape) {
   storageSet(shapeKey(id), JSON.stringify({ ...rememberedReportShape(id), ...shape }), "local");
 }
 
+const offerKey = () => `sfk-report-offer:${storageGet(BETA_EMAIL_KEY) || ""}`;
+
+/** @returns {boolean} false when the account's last opened report was paid for, so one never opened here draws the
+ *   same layout; true on a browser that has opened none, which is what a new account gets */
+export const rememberedOpenedOffer = () => remembered(offerKey()).offer !== false;
+
+/** @param {boolean} offer whether the report on screen offers the Fix Pack */
+export function rememberOpenedOffer(offer) {
+  storageSet(offerKey(), JSON.stringify({ offer }), "local");
+}
+
 const listKey = (/** @type {string} */ list) => `sfk-list-shape:${storageGet(BETA_EMAIL_KEY) || ""}:${list}`;
 
 /** @param {string} list a list of the signed-in account

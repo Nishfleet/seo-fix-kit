@@ -10,6 +10,7 @@ import {
 import { publicProductPageHtml } from "./pages.js";
 import { lowerFirst } from "../../shared/acquisition-pages.js";
 import { filterBoxHtml, rowListHtml } from "../lib/new-look.js";
+import { toolKeywords } from "../lib/find-keywords.js";
 
 /** @typedef {import("../../shared/free-tools/catalog.js").FreeTool} FreeTool */
 
@@ -179,7 +180,14 @@ const toolCount = FREE_TOOLS.length;
 const START_TOOLS = ["meta-tags", "robots-txt"];
 
 const toolRows = (/** @type {string} */ origin, /** @type {FreeTool[]} */ tools) =>
-  rowListHtml(tools.map((tool) => ({ href: `${origin}/tools/${tool.slug}`, name: tool.name, line: tool.short })));
+  rowListHtml(
+    tools.map((tool) => ({
+      href: `${origin}/tools/${tool.slug}`,
+      name: tool.name,
+      line: tool.short,
+      keywords: toolKeywords(tool.slug)
+    }))
+  );
 
 const TOOLS_FILTER = filterBoxHtml("Find a tool");
 
