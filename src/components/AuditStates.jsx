@@ -5,7 +5,7 @@ import { rememberedOpenedOffer, rememberedReportShape, reportHeightsKey } from "
 import { heldAt, rememberedHeights } from "../lib/remembered-height.js";
 import { useNewLook } from "../lib/new-look.js";
 import { useLocation } from "../lib/router-hooks.js";
-import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath } from "../pages/billing/settings-tabs.js";
+import { settingsSkeletonCards, settingsTabFromPath, settingsTabs } from "../pages/billing/settings-tabs.js";
 import { PageHeader } from "./AppShell.jsx";
 import { SkeletonRows } from "./AppStates.jsx";
 import { Unseen } from "./Unseen.jsx";
@@ -369,7 +369,7 @@ export function TabStrip({ labels, current = "", className = "", counted = [] })
 /** @param {{ label: string }} props */
 function SettingsSkeleton({ label }) {
   const tab = settingsTabFromPath(useLocation().pathname);
-  const tabs = SETTINGS_TABS.filter(([key]) => key !== "appearance");
+  const tabs = settingsTabs(true);
   return (
     <div aria-busy="true" aria-label={label} className="app-page nl-page settings-page" role="status">
       <PageHeader title="Settings" />

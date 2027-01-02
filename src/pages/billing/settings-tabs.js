@@ -8,6 +8,10 @@ export const SETTINGS_TABS = [
   ["privacy", "Privacy and data"]
 ];
 
+/** @param {boolean} newLook whether Appearance and language sits inside General instead of on its own tab */
+export const settingsTabs = (newLook) =>
+  newLook ? SETTINGS_TABS.filter(([key]) => key !== "appearance") : SETTINGS_TABS;
+
 const KEYS = new Set(SETTINGS_TABS.map(([key]) => key));
 
 export function settingsTabFromPath(pathname = "") {

@@ -15,12 +15,6 @@ export const KEYS = {
   widget: ["agency", "widget"],
   sender: ["agency", "sender"]
 };
-export const TABS = [
-  ["clients", "Clients"],
-  ["prospects", "Prospects"],
-  ["proposals", "Proposals"],
-  ["widget", "Lead widget"]
-];
 export const PAGE_SIZE = 25;
 export const ACCESS_STATUS = [
   ["", "Not asked"],
