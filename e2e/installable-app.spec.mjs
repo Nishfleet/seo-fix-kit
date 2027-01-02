@@ -1,5 +1,7 @@
 import { expect, finishSignIn, signIn, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
+test.use({ serviceWorkers: "allow" });
+
 test("the app can be installed and offers push on the alerts page", async ({ page, request }, testInfo) => {
   const manifest = await (await request.get("/manifest.webmanifest")).json();
   expect(manifest.display).toBe("standalone");
