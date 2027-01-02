@@ -37,7 +37,6 @@ export function MicrosoftAdsCard() {
   const data = status.data;
   if (!status.isError && !data?.configured) return null;
   const connection = data?.connection;
-  const error = connect.error || disconnect.error;
 
   return (
     <section className="app-card" aria-labelledby="microsoft-ads-title">
@@ -74,7 +73,7 @@ export function MicrosoftAdsCard() {
       </div>
       {outcome && <StatusMessage tone={outcome[0]}>{outcome[1]}</StatusMessage>}
       {status.isError && <LoadError error={status.error} onRetry={() => status.refetch()} />}
-      {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {connect.error && <StatusMessage tone="error">{connect.error.message}</StatusMessage>}
       {connection && (
         <p className="app-card-text">
           {connection.status === "active" ? (
@@ -93,6 +92,7 @@ export function MicrosoftAdsCard() {
           </BusyButton>
         </p>
       )}
+      {disconnect.error && <StatusMessage tone="error">{disconnect.error.message}</StatusMessage>}
       {connection?.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
     </section>
   );

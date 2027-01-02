@@ -686,7 +686,7 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
       queryClient.removeQueries({ queryKey: [...queryKeys.cmsFixes(reportId), "wordpress-site", id] });
       queryClient.invalidateQueries({ queryKey: queryKeys.cmsFixes(reportId), exact: true });
     },
-    onError: (caught) => setError(caught.message)
+    onError: (caught) => toast(caught.message, { tone: "error" })
   });
   if (!data?.unlocked) return null;
   const noticeNote = notice && <ReturnNote notice={notice} />;

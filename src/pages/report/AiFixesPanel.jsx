@@ -61,7 +61,7 @@ function Meter({ kind, value }) {
   );
 }
 
-function Draft({ draft, onReview, busy }) {
+function Draft({ draft, onReview, busy, failure }) {
   const [value, setValue] = useState(draft.value);
   const edited = value.trim() !== draft.value;
   const label = draft.kind === "alt" ? pathOf(draft.target) : pathOf(draft.pageUrl);
@@ -115,6 +115,7 @@ function Draft({ draft, onReview, busy }) {
           <CopyButton className="app-button-secondary" value={draft.value} />
         )}
       </div>
+      {failure}
     </li>
   );
 }
@@ -218,8 +219,7 @@ export default function AiFixesPanel({ reportId }) {
   const review = useMutation({
     mutationFn: (/** @type {{ ids: string[], status: string, value?: string }} */ body) =>
       aiFixAction(reportId, "review", body),
-    onSuccess: saved,
-    onError: (caught) => setMessage({ tone: "error", text: caught.message })
+    onSuccess: saved
   });
   const fromUrl = useMutation({
     mutationFn: (/** @type {{ pageUrl: string, sourceUrl: string }} */ body) =>
@@ -244,6 +244,12 @@ export default function AiFixesPanel({ reportId }) {
   const waiting = shown.filter((draft) => draft.status === "draft");
   const state = aiFixesBlockState(data);
   const nothingToWrite = state === "nothing";
+  const reviewFailure = (ids) =>
+    review.error && review.variables.ids.join() === ids.join() ? (
+      <p className="cms-note cms-error" role="alert">
+        {review.error.message}
+      </p>
+    ) : null;
   const onReview = (ids, status, value) => review.mutate({ ids, status, ...(value === undefined ? {} : { value }) });
   return (
     <div className="ai-fixes-panel">
@@ -336,10 +342,19 @@ export default function AiFixesPanel({ reportId }) {
               Approve all {waiting.length}
             </BusyButton>
           )}
+          {waiting.length > 1 && reviewFailure(waiting.map((draft) => draft.id))}
           {shown.length ? (
             <ul className="ai-fix-list">
               {shown.map((draft) => (
-                <Draft busy={review.isPending} draft={draft} key={`${draft.id}:${draft.value}`} onReview={onReview} />
+                <Draft
+                  busy={review.isPending}
+                  draft={draft}
+                  failure={
+                    waiting.length === 1 || review.variables?.ids.length === 1 ? reviewFailure([draft.id]) : null
+                  }
+                  key={`${draft.id}:${draft.value}`}
+                  onReview={onReview}
+                />
               ))}
             </ul>
           ) : (

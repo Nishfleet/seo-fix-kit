@@ -7,6 +7,7 @@ import "./WordPressSiteTools.css";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { toast } from "../../lib/toast.js";
 
 function NotFoundRow({ item, onSave, busy }) {
   const [to, setTo] = useState(item.suggestion || "");
@@ -109,7 +110,8 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
   const queryClient = useQueryClient();
   const query = wordPressSiteQuery(reportId, connectionId);
   const key = query.queryKey;
-  const [message, setMessage] = useState(null);
+  const setMessage = ({ tone, text }) =>
+    toast(text, { tone: tone === "error" ? "error" : "info", topic: "wordpress-site" });
   const { data, error } = useQuery(query);
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
   const redirects = useMutation({
@@ -173,11 +175,6 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
         Broken addresses and site schema ({data.notFound.length} address{data.notFound.length === 1 ? "" : "es"}{" "}
         returning 404)
       </summary>
-      {message && (
-        <p className={`cms-note ${message.tone === "error" ? "cms-error" : ""}`} role="status">
-          {message.text}
-        </p>
-      )}
       <h3>Addresses visitors hit that don’t exist</h3>
       {data.notFound.length ? (
         <>

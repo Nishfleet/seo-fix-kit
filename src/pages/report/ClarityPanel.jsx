@@ -11,6 +11,7 @@ import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
 import { settleField } from "../../lib/settle-field.js";
+import { toast } from "../../lib/toast.js";
 
 const base = (reportId) => `/api/reports/${encodeURIComponent(reportId)}/clarity`;
 
@@ -145,7 +146,7 @@ export default function ClarityPanel({ reportId }) {
     await refresh();
   }
   async function disconnect() {
-    await call(base(reportId), { method: "DELETE" }).catch(() => null);
+    await call(base(reportId), { method: "DELETE" }).catch((error) => toast(error.message, { tone: "error" }));
     setState({ busy: false, message: "", tone: "" });
     await refresh();
   }

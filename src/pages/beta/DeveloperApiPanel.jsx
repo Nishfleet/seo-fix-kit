@@ -267,6 +267,13 @@ export function DeveloperApiPanel({
     webhooksTitle
   );
   const busy = developerStatus === "loading";
+  const [pressed, setPressed] = useState({ tab: "", key: "" });
+  const press = (key) => setPressed({ tab, key });
+  const answersBeside = pressed.tab === tab && !(developerStatus === "success" && pressed.key.startsWith("gone:"));
+  const answerAt = (...keys) =>
+    answersBeside && !keyBannerSaysIt && !secretSaysIt && keys.includes(pressed.key) ? (
+      <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>
+    ) : null;
   const [editingHook, setEditingHook] = useState("");
   const hookOpener = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const closeHookEditor = () => {
@@ -305,7 +312,9 @@ export function DeveloperApiPanel({
     <>
       <DeveloperTabs tab={tab} />
       {loadError && tabNeedsSummary && <LoadError message={loadError} onRetry={onRetry} />}
-      {!secretSaysIt && !keyBannerSaysIt && <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>}
+      {!answersBeside && !secretSaysIt && !keyBannerSaysIt && (
+        <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>
+      )}
       <div
         className="settings-panel"
         id="developers-panel"
@@ -351,6 +360,7 @@ export function DeveloperApiPanel({
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (busy || loading || liveKeys >= API_KEY_LIMIT) return;
+                  press("key:new");
                   onApiTokenCreate(
                     keyExpiry ? Number(keyExpiry) : null,
                     keyAccess === "read_only",
@@ -423,6 +433,7 @@ export function DeveloperApiPanel({
                 </div>
               </form>
             )}
+            {answerAt("key:new")}
             {apiTokenSecret && <SecretBox copyRef={newKeyCopy} title={keyBannerText} value={apiTokenSecret} />}
             {loading ? (
               newLook && wasEmpty.keys ? (
@@ -485,7 +496,14 @@ export function DeveloperApiPanel({
                           : "Never"}
                       </span>
                       <span role="cell" className="app-table-fact" data-label="This month">
-                        <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
+                        <KeyCapCell
+                          busy={busy}
+                          onSave={(id, limit) => {
+                            press(`cap:${id}`);
+                            return onApiTokenCapSave(id, limit);
+                          }}
+                          token={token}
+                        />
                       </span>
                       <span role="cell" className="app-table-action">
                         <ConfirmButton
@@ -494,11 +512,13 @@ export function DeveloperApiPanel({
                           label="Revoke"
                           onConfirm={() => {
                             keyRemoval.removing(token.id);
+                            press(`gone:${token.id}`);
                             onApiTokenRevoke(token.id);
                           }}
                           ref={keyRemoval.actionRef(token.id)}
                         />
                       </span>
+                      {answerAt(`cap:${token.id}`, `gone:${token.id}`)}
                     </div>
                   ))}
                 </div>
@@ -555,6 +575,7 @@ export function DeveloperApiPanel({
               {...webhookChecks.formProps}
               className="developer-webhook-form"
               onSubmit={webhookChecks.guard(async (event) => {
+                press("webhook:new");
                 const refused = await onWebhookCreate(event);
                 if (refused) webhookChecks.setError("webhook-url", refused);
               })}
@@ -580,6 +601,7 @@ export function DeveloperApiPanel({
                   Add
                 </BusyButton>
               </div>
+              {answerAt("webhook:new")}
               {webhookSiteOptions.length > 1 && (
                 <fieldset className="webhook-sites">
                   <legend>Only for these sites</legend>
@@ -657,7 +679,10 @@ export function DeveloperApiPanel({
                           confirmLabel="Replace secret"
                           disabled={busy}
                           label="New secret"
-                          onConfirm={() => onWebhookRotate(webhook.id)}
+                          onConfirm={() => {
+                            press(`hook:${webhook.id}`);
+                            onWebhookRotate(webhook.id);
+                          }}
                         />
                       )}
                       <ConfirmButton
@@ -666,6 +691,7 @@ export function DeveloperApiPanel({
                         label="Remove"
                         onConfirm={() => {
                           webhookRemoval.removing(webhook.id);
+                          press(`gone:${webhook.id}`);
                           onWebhookRevoke(webhook.id);
                         }}
                         ref={webhookRemoval.actionRef(webhook.id)}
@@ -677,12 +703,14 @@ export function DeveloperApiPanel({
                           busy={busy}
                           onCancel={closeHookEditor}
                           onSave={async (events) => {
+                            press(`hook:${webhook.id}`);
                             if (await onWebhookUpdate?.(webhook.id, { events })) closeHookEditor();
                           }}
                           webhook={webhook}
                         />
                       </Suspense>
                     )}
+                    {answerAt(`hook:${webhook.id}`, `gone:${webhook.id}`)}
                   </div>
                 ))}
               </div>

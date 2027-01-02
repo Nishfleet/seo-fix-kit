@@ -706,8 +706,9 @@ function waitingWords(site, ready) {
 
 /** @description A site with no results yet, in the new look: what it is waiting for, then the questions and engines the
  * first check asks, in the table the results arrive in.
- * @param {{ site: any, ready: boolean, engines: string[], onEdit: () => void, onResume: () => void }} props */
-function WaitingForCheck({ site, ready, engines, onEdit, onResume }) {
+ * @param {{ site: any, ready: boolean, engines: string[], onEdit: () => void, onResume: () => void,
+ *   failure: import("react").ReactNode }} props */
+function WaitingForCheck({ site, ready, engines, onEdit, onResume, failure }) {
   const { title, text } = waitingWords(site, ready);
   const { prompts } = sitePrompts(site);
   const editButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
@@ -730,6 +731,7 @@ function WaitingForCheck({ site, ready, engines, onEdit, onResume }) {
             <button className="app-button-secondary" key="edit" onClick={onEdit} ref={editButton} type="button">
               Edit questions
             </button>
+            {failure}
           </>
         }
         art="answers"
@@ -845,7 +847,8 @@ function SiteView({ data, site, sites, engines, view, staleAt, focusRequest, onS
   const summary = site.latest?.summary;
   const newLook = useNewLook();
   const dateText = newLook ? lookDate : shortDate;
-  const error = run.error || toggle.error || remove.error;
+  const resumeRefused = newLook && !summary && site.status === "paused" && toggle.error;
+  const error = run.error || (resumeRefused ? null : toggle.error) || remove.error;
   const label = (key) => PROVIDER_LABELS[key] || key;
   const askedKeys = enginesForSite(engines, site.engines || []).map((engine) => engine.key);
   const lastKeys = summary?.engines || [];
@@ -1010,6 +1013,7 @@ function SiteView({ data, site, sites, engines, view, staleAt, focusRequest, onS
               engines={askedKeys}
               onEdit={() => open("settings")}
               onResume={flip}
+              failure={resumeRefused && <StatusMessage tone="error">{resumeRefused.message}</StatusMessage>}
               ready={data.ready}
               site={site}
             />

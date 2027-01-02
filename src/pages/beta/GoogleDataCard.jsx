@@ -1,6 +1,6 @@
 import { busyControl } from "../../lib/busy-control.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useFocusResult } from "../../lib/use-focus-result.js";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -43,7 +43,10 @@ export function GoogleDataCard({ sites = [] }) {
   const connection = data?.connection;
   const verified = sites.filter((site) => site.status === "verified").map((site) => hostKey(site.host));
   const hosts = [...new Set([...verified, ...(data?.siteLinks || []).map((link) => link.host)])];
-  const error = connect.error || disconnect.error;
+  const connectFailure = (...scopes) =>
+    connect.error && (connect.variables[0] || "") === (scopes[0] || "") ? (
+      <StatusMessage tone="error">{connect.error.message}</StatusMessage>
+    ) : null;
 
   return (
     <section className="app-card" aria-labelledby="google-data-title">
@@ -90,7 +93,7 @@ export function GoogleDataCard({ sites = [] }) {
       {outcome && <StatusMessage tone={outcome[0]}>{outcome[1]}</StatusMessage>}
       {status.isPending && <SkeletonRows rows={1} label="Loading your Google connection" />}
       {status.isError && <LoadError error={status.error} onRetry={() => status.refetch()} />}
-      {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {connectFailure()}
       {disconnect.data?.revokedAtGoogle === false && (
         <StatusMessage tone="info">
           Google is disconnected here, but Google didn’t confirm that our access was removed.{" "}
@@ -178,6 +181,9 @@ export function GoogleDataCard({ sites = [] }) {
                     </BusyButton>
                   )}
                 </div>
+                {["business", "ads", "youtube", "merchant"].map((scope) => (
+                  <Fragment key={scope}>{connectFailure(scope)}</Fragment>
+                ))}
               </div>
             )}
           {connection.status === "active" && data.sitemapsReady && !connection.scopes.sitemaps && (
@@ -196,6 +202,7 @@ export function GoogleDataCard({ sites = [] }) {
                   Allow sitemap submits
                 </BusyButton>
               </div>
+              {connectFailure("sitemaps")}
             </div>
           )}
           {connection.status === "active" && hosts.length > 0 && (
@@ -224,6 +231,7 @@ export function GoogleDataCard({ sites = [] }) {
               onConfirm={() => disconnect.mutate()}
             />
           </div>
+          {disconnect.error && <StatusMessage tone="error">{disconnect.error.message}</StatusMessage>}
         </>
       )}
     </section>

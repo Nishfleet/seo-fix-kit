@@ -21,6 +21,7 @@ import { VideoFacts } from "./VideoFacts.jsx";
 import { recentContactNote } from "../../../shared/do-not-contact.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { toast } from "../../lib/toast.js";
 
 const MAILBOX_OUTCOMES = {
   connected: "Mailbox connected. Outreach now sends from it.",
@@ -93,7 +94,7 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
   const links = useQuery(linksQuery).data;
   const mailbox = useQuery(outreachMailboxQuery()).data || null;
   const messages = useQuery({ ...outreachMessagesQuery(reportId), enabled: Boolean(mailbox) }).data || [];
-  const [state, setState] = useState({ error: "", busy: "" });
+  const [state, setState] = useState({ busy: "" });
   const [writing, setWriting] = useState("");
   const [notice] = useState(() =>
     typeof window === "undefined"
@@ -113,7 +114,7 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
   }
 
   async function disconnect() {
-    await disconnectMailbox().catch(() => null);
+    await disconnectMailbox().catch((error) => toast(error.message, { tone: "error" }));
     await queryClient.refetchQueries({ queryKey: outreachMailboxQuery().queryKey, exact: true });
   }
 
@@ -124,28 +125,30 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
   const [listVersion, setListVersion] = useState(0);
 
   async function onNever(domain) {
-    setState((current) => ({ ...current, busy: domain, error: "" }));
+    setState({ busy: domain });
     try {
       await addDoNotContact({ entries: domain, reason: "refused", site: links.site || "" });
       const known = links.outreach.some((row) => row.domain === domain);
       if (known) await saveOutreach(reportId, { domain, status: "lost", note: "On the do-not-contact list." });
       await refresh();
-      setState({ error: "", busy: "" });
+      setState({ busy: "" });
       setListVersion((value) => value + 1);
       if (writing === domain) setWriting("");
     } catch (error) {
-      setState((current) => ({ ...current, busy: "", error: error.message }));
+      setState({ busy: "" });
+      toast(error.message, { tone: "error" });
     }
   }
 
   async function onSave(domain, status, linkUrl = "") {
-    setState((current) => ({ ...current, busy: domain, error: "" }));
+    setState({ busy: domain });
     try {
       await saveOutreach(reportId, { domain, status, ...(linkUrl ? { linkUrl } : {}) });
       await refresh();
-      setState({ error: "", busy: "" });
+      setState({ busy: "" });
     } catch (error) {
-      setState((current) => ({ ...current, busy: "", error: error.message }));
+      setState({ busy: "" });
+      toast(error.message, { tone: "error" });
     }
   }
 
@@ -166,7 +169,6 @@ export function LinkOpportunitiesPanel({ reportId, authority = null }) {
           you’ve contacted, are left out.
         </p>
       </div>
-      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {notice && <StatusMessage>{notice}</StatusMessage>}
       {mailbox?.mailbox?.status === "active" && (
         <p className="quiet-note">

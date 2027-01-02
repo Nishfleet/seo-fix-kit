@@ -14,6 +14,7 @@ import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { toast } from "../../lib/toast.js";
 
 const GOAL_LABELS = {
   clicks: "Google clicks a month",
@@ -140,7 +141,10 @@ function GoalForm({ reportId, onSaved }) {
   const save = useMutation({
     mutationFn: (/** @type {string} */ day) =>
       saveGoal(reportId, { metric, target: Number(target) || 0, by: day || null }),
-    onSuccess: onSaved
+    onSuccess: () => {
+      toast("Goal saved.");
+      return onSaved();
+    }
   });
   const held = busyControl(save.isPending);
   return (
@@ -275,7 +279,11 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
   const client = useQueryClient();
   const proof = useQuery(proofQuery(reportId));
   const refresh = () => client.invalidateQueries({ queryKey: queryKeys.proof(reportId) });
-  const stop = useMutation({ mutationFn: (testId) => endSplitTest(reportId, testId), onSuccess: refresh });
+  const stop = useMutation({
+    mutationFn: (testId) => endSplitTest(reportId, testId),
+    onSuccess: refresh,
+    onError: (error) => toast(error.message, { tone: "error" })
+  });
   const data = proof.data?.locked ? null : proof.data;
   if (!forecast && !data) return null;
   return (

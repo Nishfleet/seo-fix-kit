@@ -45,6 +45,7 @@ export function BillingNotice() {
             : onHold
               ? "Your plan is on hold. Update your card and it picks up where it left off."
               : "We’ll retry the card. Update it now to keep your plan on."}
+          {portal.isError ? ` ${portal.error.message}` : ""}
         </p>
         <BusyButton
           className={look ? "app-button-secondary" : "app-button"}

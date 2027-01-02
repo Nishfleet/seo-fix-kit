@@ -21,6 +21,7 @@ import { BusyButton } from "../../components/BusyButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { toast } from "../../lib/toast.js";
 
 const NEXT_LABELS = {
   post: "Ready to post",
@@ -247,19 +248,22 @@ export function PostStackPanel({ reportId }) {
   const accounts = publishAccounts.data?.accounts || null;
   const setAccounts = (/** @type {any} */ next) =>
     queryClient.setQueryData(publishAccountsQuery().queryKey, { ...publishAccounts.data, accounts: next });
-  const [state, setState] = useState({ error: "", notice: "", busy: "" });
+  const [state, setState] = useState({ busy: "" });
   const [keyword, setKeyword] = useState("");
   const [subreddit, setSubreddit] = useState("");
 
   /** @param {string} busy @param {() => Promise<any>} task @param {string | ((result: any) => string)} [notice] */
   async function run(busy, task, notice = "") {
-    setState((current) => ({ ...current, busy, error: "", notice: "" }));
+    setState({ busy });
     try {
       const result = await task();
       queryClient.setQueryData(postStacksQuery(reportId).queryKey, await fetchPostStacks(reportId));
-      setState({ error: "", notice: typeof notice === "function" ? notice(result) : notice, busy: "" });
+      const text = typeof notice === "function" ? notice(result) : notice;
+      setState({ busy: "" });
+      if (text) toast(text);
     } catch (error) {
-      setState((current) => ({ ...current, busy: "", error: error.message }));
+      setState({ busy: "" });
+      toast(error.message, { tone: "error" });
     }
   }
 
@@ -300,8 +304,6 @@ export function PostStackPanel({ reportId }) {
           }
         />
       )}
-      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
-      {state.notice && <StatusMessage tone="success">{state.notice}</StatusMessage>}
       {data.stacks.length > 0 && (
         <div className="performance-grid">
           <Metric label="Keywords with a stack" value={formatCount(data.summary.stacks)} />
@@ -421,7 +423,11 @@ export function PostStackPanel({ reportId }) {
                 post={post}
                 busy={state.busy === `${stack.id}:${post.channel}`}
                 onRecord={(channel, input) =>
-                  run(`${stack.id}:${channel}`, () => recordPostStackPost(reportId, stack.id, { channel, ...input }))
+                  run(
+                    `${stack.id}:${channel}`,
+                    () => recordPostStackPost(reportId, stack.id, { channel, ...input }),
+                    input.postUrl ? "Link saved." : ""
+                  )
                 }
                 account={accounts?.[post.channel]}
                 onPublish={(channel) =>

@@ -119,7 +119,7 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
     const result = await patchRepairProposalApproval(reportId, proposal.id, { action });
     setSavingId("");
     if (!result.ok) {
-      showMessage(result.error || "That change didn’t save. Try again.", true);
+      toast(result.error || "That change didn’t save. Try again.", { tone: "error" });
       return;
     }
     queryClient.setQueryData(

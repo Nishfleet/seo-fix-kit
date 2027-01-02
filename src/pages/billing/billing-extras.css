@@ -8,9 +8,14 @@
   align-items: center;
   border-top: 1px solid var(--line);
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-16);
   justify-content: space-between;
   padding-top: var(--space-12);
+}
+
+.billing-addon > .form-message {
+  flex-basis: 100%;
 }
 
 .billing-addon strong {

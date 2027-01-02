@@ -3,6 +3,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { fetchLocalBaseline, saveLocalBaseline } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { toast } from "../../lib/toast.js";
 
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 const day = (value) => (value ? DAY.format(new Date(`${String(value).slice(0, 10)}T00:00:00Z`)) : "");
@@ -14,7 +15,10 @@ export default function LocalBaselinePanel({ reportId }) {
   const { data } = useQuery({ queryKey, queryFn: () => fetchLocalBaseline(reportId), retry: false });
   const save = useMutation({
     mutationFn: () => saveLocalBaseline(reportId),
-    onSuccess: (saved) => queryClient.setQueryData(queryKey, saved)
+    onSuccess: (saved) => {
+      queryClient.setQueryData(queryKey, saved);
+      toast("Baseline saved.");
+    }
   });
 
   if (!data || data.locked || (!data.baseline && !data.canSave)) return null;
@@ -22,7 +26,6 @@ export default function LocalBaselinePanel({ reportId }) {
   return (
     <div className="local-baseline">
       <h3>Baseline and week 12</h3>
-      {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {comparison ? (
         <>
           <p className="quiet-note">
@@ -68,6 +71,7 @@ export default function LocalBaselinePanel({ reportId }) {
           {save.isPending ? "Saving…" : comparison ? "Save a new baseline" : "Save baseline"}
         </BusyButton>
       )}
+      {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
     </div>
   );
 }

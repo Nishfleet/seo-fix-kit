@@ -19,6 +19,7 @@ import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
 import { settleField } from "../../lib/settle-field.js";
+import { toast } from "../../lib/toast.js";
 
 const PROMPTS = {
   tripadvisor: { placeholder: "https://www.tripadvisor.com/Restaurant_Review-g…-d12345-…", button: "Add Tripadvisor" },
@@ -119,7 +120,6 @@ export default function ReviewSources({ reportId, standalone = false }) {
     queryClient.setQueryData(reviewSourcesQuery(reportId).queryKey, payload);
   const [inputs, setInputs] = useState({ tripadvisor: "", trustpilot: "", facebook: "" });
   const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
 
   const data = /** @type {any} */ (sources.data);
   if (!data || data.locked) return null;
@@ -129,12 +129,11 @@ export default function ReviewSources({ reportId, standalone = false }) {
 
   async function run(key, work) {
     setBusy(key);
-    setError("");
     try {
       const payload = await work();
       if (payload?.sources) setData(payload);
     } catch (failure) {
-      setError(failure.message);
+      toast(failure.message, { tone: "error" });
     }
     setBusy("");
   }
@@ -268,7 +267,6 @@ export default function ReviewSources({ reportId, standalone = false }) {
             Connect Facebook
           </BusyButton>
         ))}
-      {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </div>
   );
   if (!standalone) return body;

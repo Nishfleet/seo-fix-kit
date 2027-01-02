@@ -15,6 +15,7 @@ import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
 import { settleText } from "../../lib/settle-field.js";
+import { toast } from "../../lib/toast.js";
 
 const MAILBOX_LABELS = { google: "Gmail", microsoft: "Outlook" };
 const STATUS_LABELS = {
@@ -90,8 +91,12 @@ function SmsLine({ sms, onChange }) {
         <button
           className="text-button"
           onClick={async () => {
-            await removeSmsSender().catch(() => null);
-            onChange(null);
+            try {
+              await removeSmsSender();
+              onChange(null);
+            } catch (failure) {
+              toast(failure.message, { tone: "error" });
+            }
           }}
           type="button"
         >

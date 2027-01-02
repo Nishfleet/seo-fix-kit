@@ -11,11 +11,11 @@ import {
   searchGbpCategories,
   undoGbpEdit
 } from "../../lib/requests.js";
-import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { toast } from "../../lib/toast.js";
 
 const STATUS = {
   live: ["Live on Google", "is-live"],
@@ -458,7 +458,7 @@ function ValueInput({ field, holidays, value, onChange, reportId, location }) {
 }
 
 export default function GbpEditor({ reportId }) {
-  const [state, setState] = useState({ status: "loading", listings: [], edits: [], error: "", note: "" });
+  const [state, setState] = useState({ status: "loading", listings: [], edits: [] });
   const [field, setField] = useState("description");
   const [value, setValue] = useState("");
   const [locations, setLocations] = useState([]);
@@ -470,10 +470,9 @@ export default function GbpEditor({ reportId }) {
     setState({
       status: payload.connected ? "ready" : "hidden",
       listings: payload.listings || [],
-      edits: payload.edits || [],
-      error: "",
-      note: keepNote
+      edits: payload.edits || []
     });
+    if (keepNote) toast(keepNote);
     return payload;
   }
 
@@ -485,9 +484,7 @@ export default function GbpEditor({ reportId }) {
         setState({
           status: payload.connected ? "ready" : "hidden",
           listings: payload.listings || [],
-          edits: payload.edits || [],
-          error: "",
-          note: ""
+          edits: payload.edits || []
         });
         const first = payload.listings?.[0];
         if (first) {
@@ -507,11 +504,10 @@ export default function GbpEditor({ reportId }) {
 
   async function act(key, work) {
     setBusy(key);
-    setState((current) => ({ ...current, error: "", note: "" }));
     try {
       await work();
     } catch (error) {
-      setState((current) => ({ ...current, error: error.message }));
+      toast(error.message, { tone: "error" });
     }
     setBusy("");
   }
@@ -527,8 +523,6 @@ export default function GbpEditor({ reportId }) {
         Change your listing here instead of in Google. You see the before and after first, Google reviews each edit, and
         every change can be undone.
       </p>
-      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
-      {state.note && <StatusMessage tone="success">{state.note}</StatusMessage>}
       {updates.length > 0 && (
         <div className="keyword-rank-grid">
           {updates.map((row) => (
@@ -674,7 +668,7 @@ export default function GbpEditor({ reportId }) {
                     ? ""
                     : "Sent to Google. Edits usually show within a few hours, after Google reviews them."
                 );
-                if (failed.length) setState((current) => ({ ...current, error: failed[0].error }));
+                if (failed.length) toast(failed[0].error, { tone: "error" });
               })
             }
             type="button"

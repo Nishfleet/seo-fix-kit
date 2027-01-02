@@ -56,7 +56,6 @@ export function OpenaiAdsCard() {
         )}
       </div>
       {status.isError && <LoadError error={status.error} onRetry={() => status.refetch()} />}
-      {disconnect.error && <StatusMessage tone="error">{disconnect.error.message}</StatusMessage>}
       {connection && (
         <p className="app-card-text">
           {connection.status === "active" ? (
@@ -75,6 +74,7 @@ export function OpenaiAdsCard() {
           </BusyButton>
         </p>
       )}
+      {disconnect.error && <StatusMessage tone="error">{disconnect.error.message}</StatusMessage>}
       {connection?.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
       {needsKey && (
         <form

@@ -1,12 +1,12 @@
 import { useEffect, useId, useState } from "react";
 import { cancelGbpPost, createGbpPost, fetchGbpPosts } from "../../lib/requests.js";
-import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { settleForm } from "../../lib/settle-field.js";
+import { toast } from "../../lib/toast.js";
 
 const ACTIONS = [
   ["", "No button"],
@@ -62,15 +62,15 @@ function when(value) {
 export default function GooglePosts({ reportId }) {
   const checks = useFieldErrors();
   const id = useId();
-  const [state, setState] = useState({ status: "loading", posts: [], error: "", note: "" });
+  const [state, setState] = useState({ status: "loading", posts: [] });
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState("");
 
   useEffect(() => {
     let live = true;
     fetchGbpPosts(reportId).then(
-      (payload) => live && setState({ status: "ready", posts: payload.posts || [], error: "", note: "" }),
-      () => live && setState({ status: "hidden", posts: [], error: "", note: "" })
+      (payload) => live && setState({ status: "ready", posts: payload.posts || [] }),
+      () => live && setState({ status: "hidden", posts: [] })
     );
     return () => {
       live = false;
@@ -85,20 +85,20 @@ export default function GooglePosts({ reportId }) {
   async function submit(event) {
     event.preventDefault();
     setBusy("post");
-    setState((current) => ({ ...current, error: "", note: "" }));
     try {
       const publishAt = form.publishAt ? new Date(form.publishAt).toISOString() : "";
       const payload = await createGbpPost(reportId, { ...form, publishAt });
       const listed = form.repeat ? await fetchGbpPosts(reportId).catch(() => null) : null;
       setState((current) => ({
         ...current,
-        posts: listed?.posts || [payload.post, ...current.posts],
-        note:
-          payload.post.status === "scheduled" ? `Scheduled for ${when(payload.post.publishAt)}.` : "Posted on Google."
+        posts: listed?.posts || [payload.post, ...current.posts]
       }));
+      toast(
+        payload.post.status === "scheduled" ? `Scheduled for ${when(payload.post.publishAt)}.` : "Posted on Google."
+      );
       settleForm(setForm, form, EMPTY);
     } catch (error) {
-      setState((current) => ({ ...current, error: error.message }));
+      toast(error.message, { tone: "error" });
     }
     setBusy("");
   }
@@ -112,7 +112,7 @@ export default function GooglePosts({ reportId }) {
         posts: current.posts.map((post) => (post.id === id ? { ...post, status: "cancelled" } : post))
       }));
     } catch (error) {
-      setState((current) => ({ ...current, error: error.message }));
+      toast(error.message, { tone: "error" });
     }
     setBusy("");
   }
@@ -127,8 +127,6 @@ export default function GooglePosts({ reportId }) {
         Updates show on your Business Profile in Search and Maps. Post now or pick a time, and we publish it then. A
         weekly or monthly post goes out again on its own until you stop it.
       </p>
-      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
-      {state.note && <StatusMessage tone="success">{state.note}</StatusMessage>}
       <form {...checks.formProps} className="content-score-form" onSubmit={(event) => checks.guard(submit)(event)}>
         <label>
           Kind of post

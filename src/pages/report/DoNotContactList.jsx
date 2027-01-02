@@ -9,6 +9,7 @@ import { settleText } from "../../lib/settle-field.js";
 import { refusalText } from "../../lib/load-error.js";
 import { isNewLook } from "../../lib/new-look.js";
 import { holdsTerm, searchTerm } from "../../../shared/quoted-value.js";
+import { toast } from "../../lib/toast.js";
 
 const REASON_TONES = { opted_out: "bad", refused: "warn", manual: "neutral", imported: "neutral" };
 const SHOWN = 50;
@@ -73,11 +74,13 @@ export function DoNotContactList({ site, refreshKey = 0, onChange }) {
     setState({ busy: true, message: "", tone: "" });
     try {
       await removeDoNotContact(entry);
-      setState({ busy: false, message: `${entry} can be contacted again.`, tone: "" });
+      setState({ busy: false, message: "", tone: "" });
+      toast(`${entry} can be contacted again.`);
       await load();
       onChange?.();
     } catch (error) {
-      setState({ busy: false, message: error.message, tone: "error" });
+      setState({ busy: false, message: "", tone: "" });
+      toast(error.message, { tone: "error" });
     }
   }
 

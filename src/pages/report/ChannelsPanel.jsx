@@ -7,6 +7,7 @@ import { PanelLoadError } from "../../components/AppStates.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { toast } from "../../lib/toast.js";
 
 const ARRIVALS = {
   connected: ["good", "Connected."],
@@ -347,7 +348,9 @@ export default function ChannelsPanel({ reportId }) {
   if (channels.isError) return <PanelLoadError query={channels} title="YouTube, Pinterest and marketplaces" />;
   if (!data) return null;
   async function disconnect(provider) {
-    await call(`/api/channels/${provider}`, { method: "DELETE" }).catch(() => null);
+    await call(`/api/channels/${provider}`, { method: "DELETE" }).catch((error) =>
+      toast(error.message, { tone: "error" })
+    );
     await queryClient.invalidateQueries({ queryKey: ["channels"] });
   }
   const connected = data.connections || {};

@@ -18,6 +18,7 @@ import { LISTING_STATES, blocksPublishing, isListingProblem } from "../../../sha
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { forCount } from "../../../shared/for-count.js";
 import { settleForm } from "../../lib/settle-field.js";
+import { toast } from "../../lib/toast.js";
 
 const ReviewSources = lazy(() => import("./ReviewSources.jsx"));
 
@@ -280,7 +281,6 @@ function ReviewReplies({ reportId, standalone = false }) {
   const checks = useFieldErrors();
   const reviewId = useId();
   const loaded = useQuery(reviewRepliesQuery(reportId)).data;
-  const [failure, setFailure] = useState("");
   const [drafts, setDrafts] = useState({});
   const [posted, setPosted] = useState({});
   const [drafting, setDrafting] = useState(false);
@@ -289,30 +289,27 @@ function ReviewReplies({ reportId, standalone = false }) {
   const state = {
     reviews: loaded?.reviews || [],
     connected: Boolean(loaded?.connected),
-    waiting: Number(loaded?.waiting || 0),
-    error: failure
+    waiting: Number(loaded?.waiting || 0)
   };
 
   async function draft(reviews) {
     setDrafting(true);
-    setFailure("");
     try {
       const payload = await draftReviewReplies(reportId, reviews);
       settleForm(setDrafts, drafts, Object.fromEntries(payload.replies.map((row) => [row.id, row.reply])));
     } catch (error) {
-      setFailure(error.message);
+      toast(error.message, { tone: "error" });
     }
     setDrafting(false);
   }
 
   async function post(id) {
     setPosting((current) => ({ ...current, [id]: true }));
-    setFailure("");
     try {
       await postReviewReply(reportId, id, drafts[id]);
       setPosted((current) => ({ ...current, [id]: true }));
     } catch (error) {
-      setFailure(error.message);
+      toast(error.message, { tone: "error" });
     }
     setPosting((current) => ({ ...current, [id]: false }));
   }
@@ -333,7 +330,6 @@ function ReviewReplies({ reportId, standalone = false }) {
       <Suspense fallback={null}>
         <ReviewSources reportId={reportId} />
       </Suspense>
-      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {state.connected && !state.reviews.length && (
         <StatusMessage>
           {state.waiting

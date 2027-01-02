@@ -92,7 +92,6 @@ export default function RecoveryContactCard({ ghost = false }) {
           A recovery by {request.contactEmail} is in progress. Cancel it from the notice at the top of the page.
         </p>
       )}
-      {notice.text && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>}
       {recovery.isPending ? (
         <SkeletonRows rows={1} />
       ) : recovery.isError ? (
@@ -190,6 +189,7 @@ export default function RecoveryContactCard({ ghost = false }) {
           )}
         </>
       )}
+      {notice.text && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>}
     </section>
   );
 }

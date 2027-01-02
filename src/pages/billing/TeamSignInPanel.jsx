@@ -105,6 +105,7 @@ export default function TeamSignInPanel() {
           <span aria-hidden="true" />
         </BusyButton>
       </div>
+      {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {held.length > 0 && (
         <div className="app-table" role="table" aria-label="Passkeys waiting for your approval">
           <div className="app-table-row app-table-headrow app-table-row-keys app-table-row-stack" role="row">
@@ -150,7 +151,6 @@ export default function TeamSignInPanel() {
           ))}
         </div>
       )}
-      {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {decide.isError && <StatusMessage tone="error">{decide.error.message}</StatusMessage>}
     </section>
   );

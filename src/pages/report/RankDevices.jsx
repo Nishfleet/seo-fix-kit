@@ -7,10 +7,11 @@ import { COUNTRY_OPTIONS, countryName } from "../../lib/countries.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { toast } from "../../lib/toast.js";
 
 export default function RankDevices({ reportId, current }) {
   const path = `/api/reports/${encodeURIComponent(reportId)}/rank-devices`;
-  const [state, setState] = useState({ status: "loading", settings: null, error: "", saved: false });
+  const [state, setState] = useState({ status: "loading", settings: null, error: "" });
   const [placeText, setPlaceText] = useState("");
   const checks = useFieldErrors();
   const [suggestions, setSuggestions] = useState([]);
@@ -21,8 +22,8 @@ export default function RankDevices({ reportId, current }) {
       if (!live) return;
       setState(
         ok && payload.ok
-          ? { status: "ready", settings: payload.rankDevices, error: "", saved: false }
-          : { status: "hidden", settings: null, error: "", saved: false }
+          ? { status: "ready", settings: payload.rankDevices, error: "" }
+          : { status: "hidden", settings: null, error: "" }
       );
     });
     return () => {
@@ -31,13 +32,20 @@ export default function RankDevices({ reportId, current }) {
   }, [path]);
 
   async function save(body) {
-    setState((old) => ({ ...old, status: "saving", error: "", saved: false }));
+    setState((old) => ({ ...old, status: "saving", error: "" }));
     const { ok, payload } = await apiRequest(path, { method: "PUT", body });
     setState((old) =>
       ok && payload.ok
-        ? { status: "ready", settings: payload.rankDevices, error: "", saved: true }
-        : { ...old, status: "ready", error: apiErrorMessage(payload, "That didn’t save. Try again.") }
+        ? { status: "ready", settings: payload.rankDevices, error: "" }
+        : {
+            ...old,
+            status: "ready",
+            error: body.place === undefined ? "" : apiErrorMessage(payload, "That didn’t save. Try again.")
+          }
     );
+    if (ok && payload.ok) toast("Saved.", { topic: "rank-devices" });
+    else if (body.place === undefined)
+      toast(apiErrorMessage(payload, "That didn’t save. Try again."), { tone: "error", topic: "rank-devices" });
     setSuggestions(ok && payload.ok ? [] : payload?.suggestions || []);
     if (ok && payload.ok && body.place !== undefined) setPlaceText("");
   }
@@ -200,7 +208,6 @@ export default function RankDevices({ reportId, current }) {
             : "City and ZIP checks aren’t available yet."}
         </p>
       </form>
-      {state.saved && !changed && <StatusMessage tone="success">Saved.</StatusMessage>}
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
     </div>
   );

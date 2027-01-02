@@ -138,13 +138,20 @@ export function SummaryCard({ reportId, nl = false }) {
   const recipients = data.clientEmail?.recipients || [];
   const held = Boolean(data.clientEmail?.held);
   const sent = save.data?.sent || sendNow.data?.sent;
+  const sentNote = sent && (
+    <StatusMessage tone={sent.count ? "success" : "error"}>
+      {sent.count
+        ? `Sent to ${sent.count} client ${sent.count === 1 ? "address" : "addresses"}${sent.summaryIncluded ? " with the summary" : ""}.`
+        : "The report email didn’t reach anyone. Check the client addresses."}
+    </StatusMessage>
+  );
   const field = (name) => ({
     value: draft?.[name] ?? "",
     onChange: (event) => setDraft((current) => ({ ...current, [name]: event.target.value }))
   });
   const addWork = (text) =>
     setDraft((current) => ({ ...current, wins: [current.wins.trim(), text].filter(Boolean).join("\n") }));
-  const error = write.error || save.error || sendNow.error;
+  const failure = (mutation) => mutation.error && <StatusMessage tone="error">{mutation.error.message}</StatusMessage>;
   const secondary = nl ? "akit-nl-link" : "app-button-secondary";
   const main = nl ? "app-button-secondary" : "app-button";
   return (
@@ -190,7 +197,7 @@ export function SummaryCard({ reportId, nl = false }) {
         )}
       </div>
       {!data.enabled && <StatusMessage tone="info">Summaries aren’t switched on yet.</StatusMessage>}
-      {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {failure(write)}
       {held && !sent && (
         <StatusMessage tone="info">
           {summary
@@ -205,12 +212,11 @@ export function SummaryCard({ reportId, nl = false }) {
           </BusyButton>
         </div>
       )}
-      {sent && (
-        <StatusMessage tone={sent.count ? "success" : "error"}>
-          {sent.count
-            ? `Sent to ${sent.count} client ${sent.count === 1 ? "address" : "addresses"}${sent.summaryIncluded ? " with the summary" : ""}.`
-            : "The report email didn’t reach anyone. Check the client addresses."}
-        </StatusMessage>
+      {!summary && !draft && (
+        <>
+          {failure(sendNow)}
+          {sentNote}
+        </>
       )}
       {summary && !draft && (
         <>
@@ -292,6 +298,9 @@ export function SummaryCard({ reportId, nl = false }) {
               </span>
             )}
           </div>
+          {failure(save)}
+          {failure(sendNow)}
+          {sentNote}
         </>
       )}
       {draft && (
@@ -364,6 +373,7 @@ export function SummaryCard({ reportId, nl = false }) {
               Cancel
             </BusyButton>
           </div>
+          {failure(save)}
         </form>
       )}
     </section>
