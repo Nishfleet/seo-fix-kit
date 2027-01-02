@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { openChat } from "../lib/open-chat.js";
 import { BrandTile } from "./BrandTile.jsx";
 import { Link } from "../lib/router.jsx";
 import { APP_SECTIONS } from "../lib/app-sections.js";
@@ -284,15 +285,6 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
       )}
     </div>
   );
-}
-
-function openChat() {
-  const toggle = document.querySelector("#sfk-chat .sfk-chat-toggle");
-  if (toggle instanceof HTMLElement) {
-    toggle.click();
-    return;
-  }
-  window.location.href = "mailto:support@seofixkit.com";
 }
 
 /** @param {{
