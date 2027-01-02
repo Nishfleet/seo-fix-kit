@@ -1,42 +1,65 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FREE_TOOLS, defaultValues, exampleValues } from "../shared/free-tools/catalog.js";
+import { hreflang, llmsTxt, metaTags, openGraph, robotsTxt, schemaMarkup } from "../shared/free-tools/generators.js";
+import { disavow, sitemapXml, utmLink } from "../shared/free-tools/generators.js";
+import { structuredDataCheck } from "../shared/free-tools/live.js";
 import { redirects } from "../shared/free-tools/redirects.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 
-const BROKEN = {
-  "meta-tags": { title: "Shoes", description: "Trail shoes.", url: "nope" },
-  "open-graph": { title: "Shoes", locale: "english" },
-  schema: { schemaType: "Organization", name: "Ridgeline", url: "nope" },
-  "robots-txt": { sitemaps: "nope" },
-  "llms-txt": { siteName: "Ridgeline", links: "Docs | https://a.example/docs\nPricing | nope" },
-  hreflang: { entries: "en | https://a.example/\nde | https://a.example/de\nenglish | https://a.example/en" },
-  redirects: { rules: "/a /b\n/c" },
-  "sitemap-generator": { urls: "https://a.example/\nnope" },
-  "utm-builder": { url: "https://a.example/x" },
-  disavow: { entries: "spam.example\nnot a domain" }
+const offered = (result, label) => {
+  const html = renderOutput(result);
+  assert.match(html, /\d things? to fix/, label);
+  assert.match(html, /data-copy>/, label);
+  assert.doesNotMatch(html, / disabled>/, label);
 };
 
-const generators = FREE_TOOLS.filter((tool) => tool.generate && !tool.live);
-const run = (tool, values) => (tool.slug === "redirects" ? redirects(values) : tool.generate(values));
+const held = (result, label) => {
+  const html = renderOutput(result);
+  assert.match(html, /\d things? to fix/, label);
+  assert.match(html, /data-copy disabled>/, label);
+  assert.doesNotMatch(html, /data-download="[^"]*">/, label);
+};
 
-test("output that comes with things to fix cannot be copied or downloaded", () => {
-  for (const [slug, values] of Object.entries(BROKEN)) {
-    const tool = generators.find((item) => item.slug === slug);
-    const html = renderOutput(run(tool, values));
-    assert.match(html, /\d things? to fix/, slug);
-    assert.match(html, /data-copy disabled>/, slug);
-    assert.doesNotMatch(html, /data-download="[^"]*">/, slug);
-  }
+const product = { schemaType: "Product", name: "Shoe", price: "49", currency: "USD" };
+const event = { schemaType: "Event", name: "Run", startDate: "2027-03-01", venue: "Hall", city: "Leeds" };
+
+test("a correct file that leaves out bad lines or values can still be copied and downloaded", () => {
+  offered(metaTags({ title: "Shoes", description: "Trail shoes.", url: "nope" }), "meta-tags");
+  offered(openGraph({ title: "Shoes", locale: "english" }), "open-graph");
+  offered(schemaMarkup({ schemaType: "Organization", name: "Ridgeline", url: "nope" }), "schema");
+  offered(schemaMarkup({ schemaType: "FAQPage", faq: "Do you ship?\nYes.\nCan I return?" }), "faq");
+  offered(
+    schemaMarkup({ schemaType: "BreadcrumbList", breadcrumbs: "Home | https://a.example/\nShoes | nope" }),
+    "last"
+  );
+  offered(robotsTxt({ sitemaps: "nope" }), "robots-txt");
+  offered(llmsTxt({ siteName: "A", links: "Docs | https://a.example/docs\nPricing | nope" }), "llms-txt");
+  offered(
+    hreflang({ entries: "en | https://a.example/\nde | https://a.example/de\nenglish | https://a.example/en" }),
+    "hreflang"
+  );
+  offered(redirects({ rules: "/a /b\n/c" }), "redirects");
+  offered(sitemapXml({ urls: "https://a.example/\nnope" }), "sitemap");
+  offered(disavow({ entries: "spam.example\nnot a domain" }), "disavow");
 });
 
-test("every generator that writes output offers it for copying when nothing needs fixing", () => {
-  const writing = [];
-  for (const tool of generators) {
-    const result = run(tool, exampleValues(tool, defaultValues(tool)));
-    if (!result.code) continue;
-    writing.push(tool.slug);
-    assert.match(renderOutput(result), /data-copy>/, tool.slug);
-  }
-  assert.deepEqual(writing.sort(), Object.keys(BROKEN).sort());
+test("output that is itself broken cannot be copied or downloaded", () => {
+  held(utmLink({ url: "https://a.example/x" }), "untagged link");
+  held(utmLink({ url: "https://a.example/x", source: "news", medium: "email" }), "no campaign");
+  held(sitemapXml({ urls: "https://a.example/\nhttps://b.example/" }), "two hosts");
+  held(sitemapXml({ urls: "https://a.example/\nhttp://a.example/b" }), "mixed schemes");
+  held(schemaMarkup({ schemaType: "BreadcrumbList", breadcrumbs: "Home | nope\nShoes" }), "crumb without URL");
+  held(schemaMarkup({ ...product, price: "free" }), "product without price");
+  held(schemaMarkup({ ...product, currency: "dollars" }), "offer without currency");
+  held(schemaMarkup({ ...event, startDate: "soon" }), "event without start");
+  held(schemaMarkup({ schemaType: "WebSite", name: "A", url: "nope" }), "website without URL");
+});
+
+test("the structured data validator lets the visitor copy their own markup back", () => {
+  const result = structuredDataCheck({}, undefined, {
+    finalUrl: "https://a.example/",
+    status: 200,
+    page: { jsonLd: [{ text: "{", types: [] }], jsonLdProblems: ["Block 1 is not valid JSON."] }
+  });
+  offered(result, "validator");
 });

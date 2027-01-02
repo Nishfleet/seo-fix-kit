@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/?look=new");
 });
 
-test("the sitemap generator encodes spaces, leaves out lines that are not URLs and keeps Download off until every line is fixed", async ({
+test("the sitemap generator encodes spaces, leaves out lines that are not URLs and turns Download off when none are left", async ({
   page
 }) => {
   await page.goto("/tools/sitemap-generator");
@@ -17,8 +17,6 @@ test("the sitemap generator encodes spaces, leaves out lines that are not URLs a
   await expect(output.locator("pre")).toContainText("<loc>https://example.com/a%20page%20with%20spaces</loc>");
   await expect(output.locator("pre")).not.toContainText("not-a-url");
   await expect(output).toContainText("1 line skipped.");
-  await expect(output.getByRole("button", { name: "Download" })).toBeDisabled();
-  await urls.fill("https://example.com/a page with spaces");
   await expect(output.getByRole("button", { name: "Download" })).toBeEnabled();
   await urls.fill("not-a-url\nalso wrong");
   await expect(output).toContainText("2 lines skipped.");

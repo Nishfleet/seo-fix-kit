@@ -956,9 +956,7 @@ function readPrice(typed) {
   if (!typed || price === typed) return { price, notes: [] };
   return {
     price,
-    notes: [
-      (price ? warn : error)(`${note} ${price ? `“${typed}” was written as ${price}.` : "The offer was left out."}`)
-    ]
+    notes: [error(`${note} ${price ? `“${typed}” was written as ${price}.` : "The offer was left out."}`)]
   };
 }
 
@@ -1059,6 +1057,7 @@ export function schemaMarkup(values) {
       need("a name", name);
       if (!clean(values.price)) missing("Product rich results need a price (or reviews or a rating).");
       notes.push(...priceNotes);
+      if (!price) incomplete = true;
       if (!typedImage) notes.push(warn("Google recommends a product image."));
       break;
     }
@@ -1109,7 +1108,11 @@ export function schemaMarkup(values) {
           item: absoluteOnly(item) || undefined
         }))
       };
-      if (!crumbs.some(([crumbName]) => crumbName)) incomplete = true;
+      if (
+        !crumbs.length ||
+        crumbs.some(([crumbName, item], index) => !crumbName || (index < crumbs.length - 1 && !absoluteOnly(item)))
+      )
+        incomplete = true;
       if (crumbs.length < 2 && !isPending(notes)) notes.push(warn("Breadcrumbs usually have at least two levels."));
       crumbs.forEach(([crumbName, item, fault], index) => {
         if (fault) notes.push(error(fault));
@@ -1148,6 +1151,7 @@ export function schemaMarkup(values) {
         need("a venue name", values.venue);
         need("a venue address", clean(values.city) || clean(values.street));
       } else need("the event URL", typedUrl);
+      if (!schemaDate(values.startDate) || (online && !url)) incomplete = true;
       break;
     }
     case "Person":
@@ -1180,6 +1184,7 @@ export function schemaMarkup(values) {
       data = { "@type": "WebSite", name, alternateName: clean(values.alternateName), url };
       need("a name", name);
       need("the home page URL", typedUrl);
+      if (!url) incomplete = true;
       break;
     default:
       data = {
@@ -1212,8 +1217,10 @@ export function schemaMarkup(values) {
       notes.push(error(`“${value}” is not a date, so it was left out. Use the format 2026-10-13.`));
   }
   const currency = clean(values.currency).toUpperCase();
-  if (clean(values.price) && !currencyCode(values.currency))
+  if (clean(values.price) && !currencyCode(values.currency)) {
     notes.push(error(`“${currency}” is not a currency code, like USD or EUR.`));
+    if (data && "offers" in data && data.offers) incomplete = true;
+  }
   const json = JSON.stringify({ "@context": "https://schema.org", ...compact(data) }, null, 2).replace(/</g, "\\u003c");
   return result({
     unusable: incomplete,
@@ -1317,7 +1324,7 @@ export function robotsTxt(values) {
     groups.push(`${[...new Set(blocked)].map((bot) => `User-agent: ${bot}`).join("\n")}\nDisallow: /`);
   if (whole && /^[^\n]*(\t|\|)[^\n]*$/.test(clean(values.customBlocked)))
     notes.push(warn("Every table cell was read as a crawler name. Check the list."));
-  if (blockAll) notes.push(warn("This blocks every search engine from the whole site. Use it only on staging sites."));
+  if (blockAll) notes.push(error("This blocks every search engine from the whole site. Use it only on staging sites."));
   for (const sitemap of sitemaps) if (!isAbsoluteUrl(sitemap)) notes.push(badAddress(`Sitemap “${sitemap}”`, sitemap));
   notes.push(...addressNotes(typedSitemaps, false));
   if (!sitemaps.length) notes.push(info("Add your sitemap URL so crawlers find every page."));
@@ -1784,14 +1791,14 @@ export function sitemapXml(values) {
       )
     );
   const hosts = new Set(unique.map((url) => new URL(url).host));
+  const mixed = hosts.size > 1 || new Set(unique.map((url) => new URL(url).protocol)).size > 1;
   if (hosts.size > 1)
     notes.push(
       error(
         `URLs come from ${hosts.size} hosts (${listed([...hosts])}). A sitemap may only list URLs from its own host.`
       )
     );
-  else if (new Set(unique.map((url) => new URL(url).protocol)).size > 1)
-    notes.push(error("Use https addresses only, not a mix."));
+  else if (mixed) notes.push(error("Use https addresses only, not a mix."));
   if (unique.length > 50000)
     notes.push(error("A sitemap holds at most 50,000 URLs. Split it and add a sitemap index."));
   if (typed && !lastmod) notes.push(error("The last-modified date must look like 2026-10-13, so it was left out."));
@@ -1811,7 +1818,7 @@ export function sitemapXml(values) {
     filename: "sitemap.xml",
     notes,
     empty: !urls.length,
-    unusable: Boolean(urls.length) && !unique.length
+    unusable: Boolean(urls.length) && (!unique.length || unique.length > 50000 || mixed)
   });
 }
 
@@ -1849,9 +1856,9 @@ export function utmLink(values) {
     pairs = [...others, `${key}=${encodeURIComponent(joined.replace(/\p{Surrogate}/gu, "\uFFFD"))}`];
   }
   url.search = pairs.join("&");
-  for (const key of ["utm_source", "utm_medium", "utm_campaign"]) {
-    if (!url.searchParams.get(key))
-      notes.push(error(`Add ${key.replace("utm_", "the ")}. Analytics needs source, medium and campaign.`));
+  const missing = ["utm_source", "utm_medium", "utm_campaign"].filter((key) => !url.searchParams.get(key));
+  for (const key of missing) {
+    notes.push(error(`Add ${key.replace("utm_", "the ")}. Analytics needs source, medium and campaign.`));
   }
   if (params.some(([, value]) => /[A-Z]/.test(value)))
     notes.push(info("Analytics treats Email and email as different sources. Lowercase keeps reports clean."));
@@ -1860,7 +1867,13 @@ export function utmLink(values) {
       "Use UTM links only on links from other sites, ads and emails. Tagging your own internal links splits your traffic data."
     )
   );
-  return result({ code: url.toString(), language: "text", filename: "", notes });
+  return result({
+    code: url.toString(),
+    language: "text",
+    filename: "",
+    notes,
+    unusable: missing.length > 0
+  });
 }
 
 const STOP_WORDS = new Set(

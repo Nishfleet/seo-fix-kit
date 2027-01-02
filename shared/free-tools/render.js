@@ -233,8 +233,8 @@ function renderNotes(notes, empty) {
  * @param {{ measure?: Measure, countTips?: boolean }} [options] */
 export function renderOutput(result, { measure = estimateTextWidth, countTips = false } = {}) {
   const empty = Boolean(result.empty);
+  const off = result.unusable ? " disabled" : "";
   const errors = result.notes.filter((note) => note.level === "error").length;
-  const off = result.unusable || errors ? " disabled" : "";
   const code =
     result.code && !empty
       ? `<div class="tool-code">

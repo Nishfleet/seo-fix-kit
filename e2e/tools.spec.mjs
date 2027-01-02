@@ -26,8 +26,6 @@ test("the meta tag generator updates as you type and copies the result", async (
 
   await page.getByLabel("Canonical URL").fill("/relative");
   await expect(output.getByText(/1 thing to fix/)).toBeVisible();
-  await expect(output.getByRole("button", { name: "Copy" })).toBeDisabled();
-  await page.getByLabel("Canonical URL").fill("https://example.com/page");
 
   await output.getByRole("button", { name: "Copy" }).click();
   await expect(output.getByRole("button", { name: "Copied" })).toBeVisible();
