@@ -172,8 +172,6 @@ const toolRows = (/** @type {string} */ origin, /** @type {FreeTool[]} */ tools)
     }))
   );
 
-const TOOLS_FILTER = filterBoxHtml("Find a tool");
-
 function toolsIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) {
   const listed = new Set(
     TOOL_CATEGORIES.flatMap((category) => FREE_TOOLS.filter((tool) => tool.category === category.id))
@@ -205,7 +203,7 @@ function toolsIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) 
     eyebrow: "Free tools",
     heading: "Free SEO tools that check your work as you type.",
     lead: `${toolCount} tools for the everyday SEO jobs. Each one flags mistakes before you publish. Live checks fetch the address you enter from our server; the rest run in your browser and send nothing to us. None need an account.`,
-    heroEnd: newLook ? TOOLS_FILTER : "",
+    heroEnd: newLook ? filterBoxHtml("Find a tool", [`${origin}/check`, "check your page for free"]) : "",
     body: newLook
       ? `
       <h2 class="sr-only" id="tools-start">Start here</h2>${categories}`

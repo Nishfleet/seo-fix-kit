@@ -46,7 +46,7 @@ export function checksIndexHtml(/** @type {string} */ origin, { newLook = false 
     extraStyle: STYLE,
     heroEnd: newLook
       ? `
-        ${filterBoxHtml("Find a check")}`
+        ${filterBoxHtml("Find a check", [`${origin}/check`, "check your page for free"])}`
       : "",
     body: `
       <section class="band${newLook ? " check-summary" : ""}">

@@ -1796,6 +1796,27 @@
   font-weight: var(--weight-semibold);
 }
 
+:root[data-look="new"] body[data-site-header] main .filter-empty .filter-closest {
+  align-items: center;
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  order: 1;
+}
+
+:root[data-look="new"] body[data-site-header] main .filter-closest[hidden] {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body[data-site-header] main .filter-closest a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 44px;
+  }
+}
+
 /* The empty panel sits before the count, so a sibling rule hides the count. A :has() that reads [hidden] would make
    every hidden toggle on the page restyle the whole document (about 150 ms per keystroke on /docs/api at 4x CPU). */
 :root[data-look="new"] body[data-site-header] main .filter-empty:not([hidden]) + .help-count {
@@ -4880,6 +4901,11 @@
 
 :root[data-look="new"] body[data-site-header] main .side-api details[open] > summary::after {
   content: "−";
+}
+
+:root[data-look="new"] body[data-site-header] main .side-api :is(.api-groups, .api-groups ul) {
+  display: flex;
+  flex-direction: column;
 }
 
 :root[data-look="new"] body[data-site-header] main .side-api details ul {

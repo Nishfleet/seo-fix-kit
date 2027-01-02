@@ -34,8 +34,62 @@
   };
 
   function finder() {
-    const small = new Set("a an and are as at be by can for from in is it its no not of on or so the to use we with you".split(" "));
+    const small = new Set(
+      "a an and are as at be by can for from in is it its no not of on or so the to use we with you".split(" ")
+    );
     const filler = new Set("a an and can do for free get how i me my of the to tool tools".split(" "));
+    const asking = new Set(
+      (
+        "am any are arent be by cannot cant could did didnt does doesnt dont had has hasnt have hows im is isnt it its ive " +
+        "our please shall should some that theres this was wasnt we were what whats when where which who why will wont would " +
+        "you your"
+      ).split(" ")
+    );
+    const generic = new Set(
+      (
+        "all app at here nothing check checker connect fix free from generator good in long many mean meaning much need on online page set setup " +
+        "show showing simulator site test tester tool tools up use using validator want website with work working wrong"
+      ).split(" ")
+    );
+    const acronyms = new Set(["cls", "inp", "lcp"]);
+    const synonyms = (
+      Object.entries({
+        404: ["not found"],
+        charged: ["payment"],
+        claudebot: ["ai crawler"],
+        cost: ["price", "pricing"],
+        create: ["start", "add", "build"],
+        credits: ["usage", "allowance"],
+        delete: ["remove"],
+        download: ["export"],
+        excel: ["spreadsheet", "xlsx", "sheets"],
+        export: ["download", "csv"],
+        findings: ["issues"],
+        generate: ["generator"],
+        gptbot: ["ai crawler"],
+        hacked: ["injected"],
+        "log in": ["signin"],
+        login: ["signin"],
+        "log into": ["signin"],
+        make: ["create", "generator"],
+        malware: ["injected", "hacked"],
+        new: ["start", "create", "add"],
+        perplexitybot: ["ai crawler"],
+        photos: ["images"],
+        pictures: ["images"],
+        price: ["pricing", "cost"],
+        problems: ["issues"],
+        quota: ["usage", "allowance"],
+        receive: ["arrive"],
+        receiving: ["arrive"],
+        remove: ["delete"],
+        run: ["start"],
+        simulator: ["preview"],
+        spreadsheet: ["excel", "sheets"],
+        trigger: ["start", "run"],
+        woocommerce: ["wordpress"]
+      })
+    );
     const odd = ({
       indices: "index",
       analyses: "analysis",
@@ -52,7 +106,7 @@
         .replace(/colour/g, "color")
         .replace(/(optim|local|canonical|personal|organ|custom|priorit|summar|categor)is/g, "$1iz");
 
-    const singulars = (word) => {
+    const readSingulars = (word) => {
       if (/\d(?:xx)?s$/.test(word)) return [word, word.slice(0, -1)];
       const end = /[a-z]*$/.exec(word)?.[0] || "";
       let ones = ([]);
@@ -62,6 +116,13 @@
       else if (end.length > 4 && /(?:ss|x|z|ch|sh)es$/.test(end)) ones = [end.slice(0, -2), end.slice(0, -1)];
       else if (end.length > 2 && /[^su]s$/.test(end)) ones = [end.slice(0, -1)];
       return [word, ...ones.map((one) => word.slice(0, word.length - end.length) + one)];
+    };
+
+    const plain = (new Map());
+    const singulars = (word) => {
+      let ones = plain.get(word);
+      if (!ones) plain.set(word, (ones = readSingulars(word)));
+      return ones;
     };
 
     const known = (new Map());
@@ -119,7 +180,7 @@
       whole
     ) => {
       const first = page.words[at];
-      if (whole) {
+      if (whole || acronyms.has(typed)) {
         let run = "";
         for (let next = at; next < page.words.length && next < at + 4; next++) {
           run += page.words[next];
@@ -128,7 +189,8 @@
         return false;
       }
       if (typed.length === 1 && !last) return first === typed;
-      if (first.startsWith(typed) || alike(typed, first) || (last && singulars(first).some((one) => ending(typed, one)))) return true;
+      if (first.startsWith(typed) || alike(typed, first) || (last && singulars(first).some((one) => ending(typed, one))))
+        return true;
       let joined = first;
       for (let next = at + 1; next < page.words.length && next < at + 4; next++) {
         const tight = page.tight[next - 1];
@@ -142,13 +204,19 @@
       return false;
     };
 
-    const matches = (text, term, whole) => {
-      const all = fold(term)
+    const wordsOf = (term) =>
+      fold(term)
         .split(/[^\p{L}\p{N}]+/u)
         .filter(Boolean);
-      const asked = all.filter((word, at) => !filler.has(word) || (at === all.length - 1 && !/^tools?$/.test(word)));
-      const typed = asked.length ? asked : all;
-      if (!typed.length) return fold(text).includes(fold(term).trim());
+    const meaningful = (term) => {
+      const all = wordsOf(term);
+      const asked = all.filter(
+        (word, at) => !asking.has(word) && (!filler.has(word) || (at === all.length - 1 && !/^tools?$/.test(word)))
+      );
+      return asked.length ? asked : all;
+    };
+
+    const holds = (text, typed, whole) => {
       const page = split(text);
       const from = (index) => {
         if (index === typed.length) return true;
@@ -156,20 +224,109 @@
         for (let end = index; end < typed.length && end < index + 4; end++) {
           chunk += typed[end];
           const last = end === typed.length - 1;
-          if (page.words.some((_, at) => startsAt(page, at, chunk, last, whole)) && from(end + 1)) return true;
+          const found = page.words.some((word, at) => word[0] === chunk[0] && startsAt(page, at, chunk, last, whole));
+          if (found && from(end + 1)) return true;
         }
         return false;
       };
       return from(0);
     };
-      const pick = (entries, term) => {
-      const strong = entries.map((entry) => matches(entry.name, term));
-      const named = strong.includes(true);
-      const hits = entries.map((entry, at) => strong[at] || matches(entry.text, term, named));
-      if (hits.includes(true)) return hits;
-      return entries.map((entry) => matches(`${entry.text} , ${entry.group || ""}`, term));
+
+    const swapped = (new Map());
+    const readings = (typed) => {
+      const key = typed.join(" ");
+      let all = swapped.get(key);
+      if (all) return all;
+      all = [typed];
+      for (const [word, others] of synonyms) {
+        const from = word.split(" ");
+        for (const reading of [...all]) {
+          const at = reading.findIndex((_, start) => from.every((part, step) => reading[start + step] === part));
+          if (at < 0 || all.length > 12) continue;
+          for (const other of others)
+            all.push([...reading.slice(0, at), ...other.split(" "), ...reading.slice(at + from.length)]);
+        }
+      }
+      swapped.set(key, all);
+      return all;
     };
-    return Object.assign(matches, { pick });
+
+    const level = (text, typed, whole) => {
+      if (holds(text, typed, whole)) return 2;
+      return readings(typed).some((reading, at) => at > 0 && holds(text, reading, true)) ? 1 : 0;
+    };
+
+    const matches = (text, term, whole = false, literal = false) => {
+      const typed = meaningful(term);
+      if (!typed.length) return fold(text).includes(fold(term).trim());
+      return literal ? holds(text, typed, whole) : level(text, typed, whole) > 0;
+    };
+
+    const pick = (
+      entries,
+      term
+    ) => {
+      const raw = wordsOf(term);
+      const typed = meaningful(term);
+      if (!typed.length) return entries.map((entry) => (fold(entry.text).includes(fold(term).trim()) ? 1 : 0));
+      const scored = (words) => {
+        const phrase = words.join(" ");
+        const strong = entries.map((entry) => {
+          const title = entry.title ?? entry.name;
+          const keyed = entry.name.split(",").some((part) => meaningful(part).join(" ") === phrase) ? 55 : 0;
+          const inTitle = level(title, words, false);
+          if (!inTitle) return keyed || level(entry.name, words, false) * 15;
+          const own = meaningful(title).join(" ") === phrase ? 2 : 0;
+          return Math.max(keyed, 40 + inTitle * 10 + own + (holds(title, raw, false) ? 3 : 0));
+        });
+        const named = strong.some(Boolean);
+        const scores = entries.map((entry, at) => strong[at] || (holds(entry.text, words, named) ? 5 : 0));
+        if (scores.some(Boolean)) return scores;
+        return entries.map((entry) => (holds(`${entry.text} , ${entry.group || ""}`, words, false) ? 1 : 0));
+      };
+      const scores = scored(typed);
+      if (scores.some(Boolean)) return scores;
+      const rest = typed.filter((word) => !generic.has(word));
+      if (rest.length === typed.length) return scores;
+      return rest.length ? scored(rest) : entries.map(() => 1);
+    };
+
+    const near = (a, b) => {
+      if (Math.abs(a.length - b.length) > 1) return false;
+      let start = 0;
+      while (start < a.length && a[start] === b[start]) start++;
+      let end = 0;
+      while (end < a.length - start && end < b.length - start && a.at(-1 - end) === b.at(-1 - end)) end++;
+      const left = Math.max(a.length, b.length) - start - end;
+      if (left <= 1) return true;
+      return left === 2 && a.length === b.length && a[start] === b[start + 1] && a[start + 1] === b[start];
+    };
+
+    const closest = (
+      entries,
+      term,
+      most = 3
+    ) => {
+      const asked = meaningful(term).filter((word) => word.length > 2 && !generic.has(word));
+      return entries
+        .map((entry, at) => {
+          let score = 0;
+          for (const word of asked) {
+            const title = entry.title ?? entry.name;
+            if (level(title, [word], false)) score += 6;
+            else if (level(entry.name, [word], false)) score += 4;
+            else if (word.length > 3 && split(entry.name).words.some((other) => near(word, other))) score += 3;
+            else if (holds(entry.text, [word], true)) score += 1;
+          }
+          return { at, score };
+        })
+        .filter((one) => one.score > 1)
+        .sort((a, b) => b.score - a.score || a.at - b.at)
+        .slice(0, most)
+        .map((one) => one.at);
+    };
+    const core = (term) => meaningful(term).filter((word) => !generic.has(word));
+    return Object.assign(matches, { pick, closest, core, words: meaningful });
   }
 
   const matches = finder();
@@ -197,6 +354,56 @@
     const items = [...document.querySelectorAll("main [data-filter-item]")];
     const chips = document.querySelector("main .group-chips");
     const sections = [...document.querySelectorAll("main .growth-section[data-filter-group]")];
+    const groups = [...document.querySelectorAll("main [data-filter-group]")];
+    const bands = [...input.closest("main").querySelectorAll(":scope > .band")].filter((band) =>
+      band.querySelector(":scope > [data-filter-group]")
+    );
+    const marks = new Map(
+      [...items, ...groups, ...bands].map((node) => {
+        const mark = document.createTextNode("");
+        node.before(mark);
+        return [node, mark];
+      })
+    );
+    const arrange = (nodes, rank) => {
+      const lists = new Map();
+      for (const node of nodes) {
+        const parent = marks.get(node).parentNode;
+        if (!lists.has(parent)) lists.set(parent, []);
+        lists.get(parent).push(node);
+      }
+      for (const own of lists.values()) {
+        if (own[0].closest(".side-api")) {
+          for (const node of own) node.style.order = String(-rank(node));
+          continue;
+        }
+        const ranked = [...own].sort((a, b) => rank(b) - rank(a));
+        const seen = ranked.filter((node) => !node.hidden);
+        if (seen.every((node, at) => !at || seen[at - 1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING))
+          continue;
+        ranked.forEach((node, at) => {
+          const mark = marks.get(own[at]);
+          if (mark.nextSibling !== node) mark.after(node);
+        });
+      }
+    };
+    const nearby = empty.querySelector(".filter-closest");
+    const offer = (entries, query) => {
+      if (!query) {
+        nearby.hidden = true;
+        return;
+      }
+      const links = matches
+        .closest(entries, query, entries.length)
+        .map((at) => [items[at].querySelector("a"), entries[at].title])
+        .filter(([link]) => link)
+        .slice(0, 3);
+      nearby.replaceChildren(
+        "Closest: ",
+        ...links.map(([link, title]) => make("a", { href: link.href }, title.replace(/\s+/g, " ").trim()))
+      );
+      nearby.hidden = !links.length;
+    };
     box.classList.add("is-wired");
     chips?.classList.add("is-wired");
     const liveText = document.createTextNode(live.textContent);
@@ -207,7 +414,9 @@
     const main = input.closest("main");
     const inHero = Boolean(box.closest(".hero, .enter"));
     const showResults = (shown) => {
-      const first = shown ? items.find((item) => !item.hidden && item.getClientRects().length) : empty;
+      const first = shown
+        ? [...main.querySelectorAll("[data-filter-item]:not([hidden])")].find((item) => item.getClientRects().length)
+        : empty;
       const height = window.visualViewport?.height || window.innerHeight;
       if (!first || first.getBoundingClientRect().bottom <= height) return;
       const head = document.querySelector(".site-header")?.getBoundingClientRect().bottom || 0;
@@ -222,25 +431,27 @@
       if (chips) pick("");
       const entries = items.map((item) => {
         const heading = item.closest("details[data-filter-group]")?.querySelector("summary h2");
-        const tag = item.querySelector(".check-sev");
+        const tag = item.querySelector(".check-sev, a > em");
         const words = item.dataset.filterItem;
         const name = item.querySelector("strong") || item.querySelector("a") || item.lastElementChild;
+        const title = spaced(name, name.querySelector(":scope > span"));
         return {
+          title,
           name: folded(`${spaced(name)} , ${words}`),
           text: folded(`${spaced(item, tag)} , ${words}`),
           group: folded(`${tag?.textContent || ""} ${heading?.textContent || ""}`)
         };
       });
       const tries = searchTries(folded(input.value.trim()));
-      const query = tries.find((term) => matches.pick(entries, term).includes(true)) ?? tries[0];
+      const query = tries.find((term) => matches.pick(entries, term).some(Boolean)) ?? tries[0];
       const hits = query ? matches.pick(entries, query) : [];
       let shown = 0;
       for (const [at, item] of items.entries()) {
-        const hit = !query || hits[at];
+        const hit = !query || Boolean(hits[at]);
         item.hidden = !hit;
         if (hit) shown += 1;
       }
-      for (const group of document.querySelectorAll("main [data-filter-group]")) {
+      for (const group of groups) {
         const matches = [...group.querySelectorAll("[data-filter-item]")].filter((item) => !item.hidden).length;
         group.hidden = !matches;
         const count = group.querySelector(".side-count")?.firstChild;
@@ -255,11 +466,16 @@
           delete group.dataset.filterOpen;
         }
       }
-      for (const area of main.querySelectorAll(":scope > .band")) {
-        const groups = area.querySelectorAll(":scope > [data-filter-group]");
-        if (groups.length) area.hidden = [...groups].every((group) => group.hidden);
-      }
+      for (const band of bands)
+        band.hidden = [...band.querySelectorAll(":scope > [data-filter-group]")].every((group) => group.hidden);
+      const score = new Map(items.map((item, at) => [item, hits[at] || 0]));
+      const best = (node) =>
+        Math.max(0, ...[...node.querySelectorAll("[data-filter-item]")].map((item) => score.get(item)));
+      arrange(items, (item) => score.get(item));
+      arrange(groups, best);
+      arrange(bands, best);
       empty.hidden = shown > 0;
+      offer(entries, shown ? "" : query);
       if (chips) chips.hidden = !shown;
       say(!query ? "" : shown ? `${shown} ${shown === 1 ? "match" : "matches"}` : "Nothing matches");
       if (!inHero) return;
