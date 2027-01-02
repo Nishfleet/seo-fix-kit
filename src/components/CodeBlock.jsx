@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { copyText } from "../lib/browser.js";
+import { CopyButton } from "./CopyButton.jsx";
 import { newLookOn } from "../lib/new-look.js";
 import { forCount } from "../../shared/for-count.js";
 
@@ -16,11 +16,7 @@ export function CodeBlock({ code, copy = true }) {
     <div className="code-block">
       <div className="code-block-bar">
         <span>Code</span>
-        {copy && (
-          <button type="button" onClick={() => copyText(code)}>
-            Copy code
-          </button>
-        )}
+        {copy && <CopyButton className="" label="Copy code" value={code} />}
       </div>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <pre tabIndex={0}>{shown}</pre>
