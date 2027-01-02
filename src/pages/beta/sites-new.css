@@ -542,6 +542,15 @@
   display: none !important;
 }
 
+/* The status line or Weekly check cell that holds the Verify link wraps instead of cutting it, and leaves its touch
+   reach unclipped. */
+:root[data-look="new"] .nl-sites-name:has(.nl-sites-verify),
+:root[data-look="new"] .nl-sites-name > .nl-sites-sub:has(.nl-sites-verify),
+:root[data-look="new"] .nl-sites-table td:last-child:has(.nl-sites-verify) {
+  overflow: visible;
+  white-space: normal;
+}
+
 :root[data-look="new"] .nl-sites-verify {
   color: var(--accent);
   font-weight: 500;
@@ -616,6 +625,11 @@
 @media (max-width: 860px) {
   :root[data-look="new"] .nl-sites-sub {
     display: block !important;
+  }
+
+  /* The Verify link is the last line of its row and needs room under it for its touch reach. */
+  :root[data-look="new"] .nl-sites-table td.nl-sites-name:has(.nl-sites-verify) {
+    padding-block: 10px;
   }
 
   :root[data-look="new"] .nl-sites-table td,
@@ -802,8 +816,32 @@
   }
 
   :root[data-look="new"] .nl-site-pages col:nth-child(3) {
-    width: 100px;
+    width: 80px;
   }
+}
+
+/* Phone Pages: the figure columns hold just their labels, so an ordinary path stays on one line. */
+@media (max-width: 640px) {
+  :root[data-look="new"] .nl-site-pages :is(th, td).nl-num {
+    padding-inline: 0 12px;
+  }
+
+  :root[data-look="new"] .nl-site-pages col:nth-child(2) {
+    width: 52px;
+  }
+
+  :root[data-look="new"] .nl-site-pages col:nth-child(3) {
+    width: 76px;
+  }
+}
+
+/* A loading row's stand-in words are cut at their column's edge, never spilt into the next. */
+:root[data-look="new"] .app-site .nl-ghost :is(.nl-site-reports, .nl-site-pages) td > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: top;
+  white-space: nowrap;
 }
 
 /* Round 6. A long host: the title breaks only between its dot-separated parts (each part is one unit, and only a part

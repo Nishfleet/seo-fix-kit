@@ -468,22 +468,6 @@
     font-size: 12px;
     grid-area: meta;
   }
-
-  /* The locked report's problem table takes the same narrow layout as the problem rows above: the title wraps with
-     its severity, area and pages in one line under it (.rnl-row-meta), and only the gain keeps a column. */
-  :root[data-look="new"] .rnl-teaser-table tr > :is(th, td).rnl-teaser-col {
-    display: none;
-  }
-
-  :root[data-look="new"] .rnl-teaser-table tbody td:first-child {
-    padding-block: 10px;
-    white-space: normal;
-    width: auto;
-  }
-
-  :root[data-look="new"] .rnl-teaser-table .rnl-row-meta {
-    margin-top: 2px;
-  }
 }
 
 @media (max-width: 720px) {
@@ -1405,43 +1389,6 @@
   margin-inline-end: 8px;
 }
 
-/* Locked report (teaser) */
-:root[data-look="new"] .rnl-teaser-lock {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--surface-strong);
-  color: var(--ink-2);
-  font-size: 12px;
-}
-
-:root[data-look="new"] .rnl-teaser-table td:first-child {
-  width: 1%;
-  white-space: nowrap;
-}
-
-:root[data-look="new"] .rnl-teaser-stakes {
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 8px;
-  color: var(--ink-2);
-  font-size: 14px;
-}
-
-:root[data-look="new"] .rnl-teaser-price {
-  margin: 0 0 12px;
-  color: var(--ink);
-  font-size: 15px;
-}
-
-:root[data-look="new"] .rnl-teaser-price strong {
-  font-size: 22px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Report that got an error page instead of the site */
 :root[data-look="new"] .rnl-served-error p {
   margin: 0 0 8px;
@@ -1459,20 +1406,6 @@
   margin: 12px 0 0;
   color: var(--ink-3);
   font-size: 13px;
-}
-
-@media (max-width: 720px) {
-  :root[data-look="new"] .rnl-teaser-table th:nth-child(3),
-  :root[data-look="new"] .rnl-teaser-table td:nth-child(3) {
-    display: none;
-  }
-}
-
-:root[data-look="new"] .rnl-teaser-buy {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  margin: 4px 0 12px;
 }
 
 :root[data-look="new"] .rnl-keep p {
@@ -1654,9 +1587,14 @@
   }
 }
 
-/* The narrowest phones give each count less than a word's width at full size. */
+/* Five across gives a count less than its word's width on the narrowest phones, so the counts take two rows there. A
+   board with nothing moving keeps the one row, as its note takes that room, and its hidden labels fit their columns. */
 @media (max-width: 360px) {
-  :root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > div:not(.team-board-zero) > span {
+  :root[data-look="new"] .report-layout .report-tab-panel .team-board-summary:not([data-empty]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :root[data-look="new"] .report-layout .report-tab-panel .team-board-summary[data-empty] > div > span {
     font-size: 11px;
     overflow-wrap: anywhere;
   }
@@ -2192,12 +2130,6 @@
   :root[data-look="new"] .report-menu-panel .table-export-button:hover {
     background: var(--surface-well);
   }
-}
-
-/* Locked report: the stakes read as body copy. */
-:root[data-look="new"] .rnl-teaser-stakes,
-:root[data-look="new"] .rnl-teaser-stakes p {
-  line-height: 1.5;
 }
 
 /* Data tables inside report tabs follow the shared table: 12px headers, 44px rows, ink figures. */

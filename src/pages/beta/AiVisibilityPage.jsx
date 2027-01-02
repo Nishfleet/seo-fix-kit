@@ -140,7 +140,14 @@ const bar = (width, className = "") => (
 /** @param {{ line: Lede }} props */
 const SiteLede = ({ line }) => (
   <>
-    {line.host && `${line.host} · `}
+    {line.host && (
+      <>
+        <span className="aiv-lede-host" title={line.host}>
+          {line.host}
+        </span>
+        <span className="aiv-lede-sep">{" · "}</span>
+      </>
+    )}
     {line.count === 1
       ? `1 question asked to ${line.asked} ${line.every}`
       : `${line.count} questions asked to ${line.asked} ${line.every}`}
@@ -2110,7 +2117,11 @@ function SiteDetail({ id }) {
         ]}
       />
       <p className="quiet-note">
-        <a className="inline-link" download href={`/api/ai-visibility/sites/${encodeURIComponent(id)}/answers.csv`}>
+        <a
+          className="inline-link sentence-link"
+          download
+          href={`/api/ai-visibility/sites/${encodeURIComponent(id)}/answers.csv`}
+        >
           Download every answer from the last 90 days (CSV)
         </a>{" "}
         One dated row per answer: engine, question, named or not, your position, rivals named and the links cited.

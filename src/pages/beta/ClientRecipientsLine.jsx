@@ -9,7 +9,7 @@ export function ClientRecipientsLine({ schedule, open = false, opener, onOpen })
       {!open && (
         <p className="site-row-uptime">
           {saved.length ? <>Reports also go to {saved.join(", ")}. </> : ""}
-          <button className="text-button accent-text" onClick={onOpen} ref={opener} type="button">
+          <button className="text-button accent-text sentence-link" onClick={onOpen} ref={opener} type="button">
             {saved.length ? "Change client emails" : "Email each report to a client"}
           </button>
         </p>

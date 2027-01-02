@@ -64,3 +64,25 @@ test("AI visibility's header line gives the check date its own line", async ({ p
   const status = page.locator(".aiv-head p .aiv-lede-status");
   await expect(status).toHaveCSS("display", "block");
 });
+
+test("at 320px no count label on the Repair board breaks inside a word", async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await paidBoard(page, request, testInfo, "counts-words-320");
+  await page.getByRole("button", { name: "Approve", exact: true }).first().click();
+  const counts = page.locator("#report-panel-repair .team-board-summary:not([data-empty])");
+  await expect(counts).toBeVisible();
+  const broken = await counts.locator("> div:not(.team-board-zero) > span").evaluateAll((labels) =>
+    labels.flatMap((label) => {
+      const text = /** @type {Text} */ (label.firstChild);
+      return [...text.data.matchAll(/\S+/g)]
+        .filter((match) => {
+          const range = document.createRange();
+          range.setStart(text, match.index);
+          range.setEnd(text, match.index + match[0].length);
+          return range.getClientRects().length > 1 || label.scrollWidth > label.parentElement.clientWidth;
+        })
+        .map(([word]) => word);
+    })
+  );
+  expect(broken).toEqual([]);
+});

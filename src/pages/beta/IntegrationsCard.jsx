@@ -38,7 +38,7 @@ export function IntegrationsCard({ children, label }) {
           <h2 id={label ? undefined : "integrations-title"}>Integrations</h2>
           <p className="app-card-subtle">
             What’s connected, and where to set it up.{" "}
-            <a className="inline-link" href="/integrations">
+            <a className="inline-link sentence-link" href="/integrations">
               All integrations
             </a>
           </p>
