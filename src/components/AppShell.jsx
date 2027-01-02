@@ -129,7 +129,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
             who={who}
           />
         )}
-        <KeyboardShortcuts />
+        <KeyboardShortcuts onSignOut={onSignOut} />
         <nav aria-label="App" className="app-nav">
           {main.map((item) => link(item))}
           {build.length > 0 && (
