@@ -10,7 +10,7 @@ import { checksIndexHtml } from "../worker/routes/checks.js";
 import { glossaryIndexHtml, integrationsIndexHtml } from "../worker/routes/growth-pages.js";
 import { helpIndexHtml } from "../worker/routes/help.js";
 import { toolsIndexHtml } from "../worker/routes/tools.js";
-import { TABLES } from "./find-box-queries.mjs";
+import { FIRST_THREE, TABLES } from "./find-box-queries.mjs";
 
 const ORIGIN = "https://seofixkit.com";
 const matches = finder();
@@ -26,7 +26,7 @@ const plain = (html) =>
     .replace(/\s+/g, " ")
     .trim();
 
-const SEVERITY = /<span class="check-sev[^>]*>([\s\S]*?)<\/span>/;
+const SEVERITY = /(?:<span class="check-sev[^>]*>|<em>)([\s\S]*?)<\/(?:span|em)>/;
 
 const shownName = (inner) =>
   (/<strong>([\s\S]*?)<\/strong>/.exec(inner) ||
@@ -39,7 +39,9 @@ const items = (html, name, groupOf = () => "") =>
     const tag = SEVERITY.exec(inner)?.[1] || "";
     return {
       name: name(inner),
+      list: groupOf(html.slice(0, match.index)),
       entry: {
+        title: plain(shownName(inner).replace(/<span>(?:GET|POST|PUT|PATCH|DELETE)<\/span>/, "")).toLowerCase(),
         name: `${plain(shownName(inner))} , ${plain(words)}`.toLowerCase(),
         text: `${plain(inner.replace(SEVERITY, ""))} , ${plain(words)}`.toLowerCase(),
         group: `${tag} ${plain(groupOf(html.slice(0, match.index)))}`.toLowerCase()
@@ -49,22 +51,35 @@ const items = (html, name, groupOf = () => "") =>
 
 const areaHeading = (before) => [...before.matchAll(/<summary><h2>([\s\S]*?)<\/h2>/g)].at(-1)?.[1] || "";
 
+const lastHeading = (before) => [...before.matchAll(/<(?:h2|summary)\b[^>]*>([^<]*)/g)].at(-1)?.[1] || "";
+
 const slugIn = (folder) => (inner) => new RegExp(`/${folder}/([\\w-]+)"`).exec(inner)?.[1] || "";
 
 const PAGES = {
-  tools: items(toolsIndexHtml(ORIGIN, { newLook: true }), slugIn("tools")),
-  integrations: items(integrationsIndexHtml(ORIGIN, {}, { newLook: true }), slugIn("integrations")),
-  glossary: items(glossaryIndexHtml(ORIGIN, { newLook: true }), slugIn("glossary")),
+  tools: items(toolsIndexHtml(ORIGIN, { newLook: true }), slugIn("tools"), lastHeading),
+  integrations: items(integrationsIndexHtml(ORIGIN, {}, { newLook: true }), slugIn("integrations"), lastHeading),
+  glossary: items(glossaryIndexHtml(ORIGIN, { newLook: true }), slugIn("glossary"), lastHeading),
   checks: items(checksIndexHtml(ORIGIN, { newLook: true }), (inner) => plain(inner.replace(SEVERITY, "")), areaHeading),
-  api: items(apiReferenceHtml(ORIGIN, { newLook: true }), (inner) => /href="#(\w+)"/.exec(inner)?.[1] || "")
+  api: items(
+    apiReferenceHtml(ORIGIN, { newLook: true }),
+    (inner) => /href="#(\w+)"/.exec(inner)?.[1] || "",
+    lastHeading
+  )
 };
 
 const listHits = (page) => (query) => {
   const tries = searchTries(query.toLowerCase());
   const entries = PAGES[page].map((item) => item.entry);
-  const term = tries.find((one) => matches.pick(entries, one).includes(true)) ?? tries[0];
+  const term = tries.find((one) => matches.pick(entries, one).some(Boolean)) ?? tries[0];
   const hits = term ? matches.pick(entries, term) : [];
-  return PAGES[page].filter((_, at) => !term || hits[at]).map((item) => item.name);
+  const best = new Map();
+  PAGES[page].forEach((item, at) => best.set(item.list, Math.max(best.get(item.list) || 0, hits[at] || 0)));
+  const lists = [...best.keys()].sort((a, b) => best.get(b) - best.get(a));
+  return PAGES[page]
+    .map((item, at) => ({ item, score: term ? hits[at] : 1 }))
+    .filter(({ score }) => score)
+    .sort((a, b) => lists.indexOf(a.item.list) - lists.indexOf(b.item.list) || b.score - a.score)
+    .map(({ item }) => item.name);
 };
 
 const docHits = (query) =>
@@ -109,15 +124,52 @@ for (const [page, table] of Object.entries(TABLES)) {
   });
 }
 
+for (const [page, table] of Object.entries(FIRST_THREE)) {
+  test(`the ${page} find box lists what a visitor's question names among the first three`, () => {
+    const all = rows(table);
+    assert.ok(all.length >= 90, `${page} has ${all.length} queries`);
+    const wrong = [];
+    for (const { query, wanted } of all) {
+      if (!wanted.length) continue;
+      const first = HITS[page](query).slice(0, 3);
+      const named = (hit) =>
+        wanted.some((name) => (page === "checks" ? hit.toLowerCase().includes(name.toLowerCase()) : hit === name));
+      if (!first.some(named)) wrong.push(`${query}: first are [${first}], wanted one of [${wanted}]`);
+    }
+    assert.deepEqual(wrong, []);
+  });
+}
+
+test("a query that matches nothing still names the nearest entries", () => {
+  const entries = PAGES.tools.map((item) => item.entry);
+  for (const [query, named] of [
+    ["keyword research", "keyword-density"],
+    ["broken link checker", ""],
+    ["hreflnag", "hreflang"],
+    ["sitemap compressor", "sitemap-generator"]
+  ]) {
+    assert.equal(matches.pick(entries, query).some(Boolean), false, query);
+    const near = matches.closest(entries, query).map((at) => PAGES.tools[at].name);
+    if (named) assert.ok(near.includes(named), `${query}: ${near}`);
+    assert.ok(near.length <= 3, query);
+  }
+});
+
+test("a help search that matches nothing links the nearest articles", () => {
+  const html = helpIndexHtml(ORIGIN, "refund zzqq", {}, { newLook: true });
+  assert.match(html, /class="filter-closest">Closest: <a href="https:\/\/seofixkit\.com\/docs\/refunds">/);
+});
+
 test("the find box script on server pages matches as the shared matcher does", async () => {
   const script = await readFile(new URL("../public/new-look-site.js", import.meta.url), "utf8");
   const source = script.slice(script.indexOf("function finder()"), script.indexOf("const matches = finder();"));
   const copy = new Function(`${source}; return finder();`)();
-  for (const [page, table] of Object.entries(TABLES)) {
+  for (const [page, table] of [...Object.entries(TABLES), ...Object.entries(FIRST_THREE)]) {
     if (!PAGES[page]) continue;
     const entries = PAGES[page].map((item) => item.entry);
     for (const { query } of rows(table)) {
       assert.deepEqual(copy.pick(entries, query), matches.pick(entries, query), query);
+      assert.deepEqual(copy.closest(entries, query), matches.closest(entries, query), query);
       for (const item of entries)
         for (const whole of [false, true])
           assert.equal(copy(item.text, query, whole), matches(item.text, query, whole), `${query} in ${item.text}`);

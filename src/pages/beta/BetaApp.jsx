@@ -1,5 +1,6 @@
 import "../../design/signed-in-base.css";
 import "../../design/audit-form-new.css";
+import { CLIENT_TABS } from "../../lib/client-tabs.js";
 import { EMPTY_CRAWL_FORM, crawlFormChanged, crawlSettingsPayload } from "../../lib/crawl-form.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, use, useEffect, useRef, useState } from "react";
@@ -129,7 +130,7 @@ function AwaitingData() {
 const REPORT_VIEW_TITLES = { repair: "Repair board", insights: "Insights", share: "Share and white-label" };
 /** @param {string} hash @returns {string} the report view an address opens: its own key, or Insights for one tool's #insight-<key> */
 const reportViewOf = (hash) => (hash.startsWith("#insight-") ? "insights" : hash.slice(1));
-const CLIENT_TABS = ["Clients", "Prospects", "Proposals", "Lead widget"];
+const CLIENT_TAB_LABELS = CLIENT_TABS.map(([, label]) => label);
 
 const SECTION_TITLES = {
   overview: "Home",
@@ -1159,8 +1160,8 @@ export function BetaApp() {
               shape: "table",
               title: "Clients",
               described: true,
-              tabs: CLIENT_TABS,
-              counted: [CLIENT_TABS[0]],
+              tabs: CLIENT_TAB_LABELS,
+              counted: [CLIENT_TAB_LABELS[0]],
               tabsClass: "agency-tabs",
               tools: true
             }}

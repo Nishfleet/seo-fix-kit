@@ -74,6 +74,7 @@ function matching(phrase, entries) {
   };
   const hits = holds.pick(
     entries.map((entry) => ({
+      title: folded(entry.title),
       name: folded(`${entry.title} , ${entry.words}`),
       text: folded(`${entry.title} , ${entry.words} , ${entry.path}`),
       group: folded(entry.group || "")
@@ -81,9 +82,10 @@ function matching(phrase, entries) {
     phrase
   );
   return entries
-    .filter((_, at) => hits[at])
-    .map((entry, index) => ({ entry, index, rank: rank(entry) }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry, index) => ({ entry, index, score: hits[index] }))
+    .filter((item) => item.score)
+    .map((item) => ({ ...item, rank: rank(item.entry) }))
+    .sort((a, b) => a.rank - b.rank || b.score - a.score || a.index - b.index)
     .slice(0, SHOWN)
     .map((item) => item.entry);
 }

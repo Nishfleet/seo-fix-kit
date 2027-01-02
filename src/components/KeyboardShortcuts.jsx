@@ -1,17 +1,20 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "../lib/router-hooks.js";
 import { Icon } from "./Icon.jsx";
 import { isNewLook } from "../lib/new-look.js";
+import { lazyWithPreload, preloadWhenIdle } from "../lib/lazy-with-preload.js";
 import {
   OPEN_JUMP_EVENT,
   OPEN_SHORTCUTS_EVENT,
   SEQUENCE_MS,
   nextIndex,
+  openJumpMenu,
   resolveShortcut,
   showReportTab
 } from "../lib/shortcuts.js";
 
-const CommandMenu = lazy(() => import("./CommandMenu.jsx"));
+const commandMenu = lazyWithPreload(() => import("./CommandMenu.jsx"));
+const CommandMenu = commandMenu.Component;
 
 const HELD_BY_DIALOG = ["pending", "go", "move", "row"];
 const TYPING = "input, textarea, select, [contenteditable='true'], [contenteditable='']";
@@ -73,13 +76,41 @@ function actOnRow(row, key, tries = 12) {
   if (tries > 0) requestAnimationFrame(() => actOnRow(row, key, tries - 1));
 }
 
+/** @param {{ onType: ((edit: (text: string) => string) => void) | null, onClose: () => void }} props onType is null for a
+ * sheet with nothing to type in. Stands in while the menu's code is still on its way, so that what is typed reaches the
+ * menu instead of running the page's shortcuts. */
+function HeldKeys({ onType, onClose }) {
+  useEffect(() => {
+    function hold(event) {
+      if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "Escape") onClose();
+      else if (!onType) return;
+      else if (event.key === "Backspace") onType((text) => text.slice(0, -1));
+      else if (event.key.length === 1) onType((text) => text + event.key);
+      else if (event.key !== "Enter") return;
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    document.addEventListener("keydown", hold, true);
+    return () => document.removeEventListener("keydown", hold, true);
+  }, [onType, onClose]);
+  return null;
+}
+
 export function KeyboardShortcuts() {
   const navigate = useNavigate();
   const [menu, setMenu] = useState("");
   const pending = useRef({ key: "", at: 0 });
+  const [early, setEarly] = useState("");
+  const close = useCallback(() => setMenu(""), []);
+
+  useEffect(() => preloadWhenIdle(commandMenu.preload), []);
 
   useEffect(() => {
-    const open = () => setMenu("jump");
+    const open = () => {
+      setEarly("");
+      setMenu("jump");
+    };
     const openKeys = () => setMenu("help");
     window.addEventListener(OPEN_JUMP_EVENT, open);
     window.addEventListener(OPEN_SHORTCUTS_EVENT, openKeys);
@@ -112,8 +143,10 @@ export function KeyboardShortcuts() {
       if (action.type === "cancel") return;
       if (HELD_BY_DIALOG.includes(action.type) && document.querySelector("dialog:modal")) return;
       event.preventDefault();
-      if (action.type === "jump") setMenu((open) => (open === "jump" ? "" : "jump"));
-      else if (action.type === "help") setMenu("help");
+      if (action.type === "jump") {
+        setEarly("");
+        setMenu((open) => (open === "jump" ? "" : "jump"));
+      } else if (action.type === "help") setMenu("help");
       else if (action.type === "pending") pending.current = { key: action.pending, at: Date.now() };
       else if (action.type === "search") {
         const fields = [...document.querySelectorAll("[data-shortcut-search], .app-main input[type='search']")];
@@ -143,14 +176,14 @@ export function KeyboardShortcuts() {
 
   return (
     <>
-      <button aria-keyshortcuts="Meta+K Control+K" className="app-jump" onClick={() => setMenu("jump")} type="button">
+      <button aria-keyshortcuts="Meta+K Control+K" className="app-jump" onClick={openJumpMenu} type="button">
         <Icon name="search" size={15} />
         <span>Search</span>
         <kbd>{/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "") ? "⌘K" : "Ctrl K"}</kbd>
       </button>
       {menu && (
-        <Suspense fallback={null}>
-          <CommandMenu mode={menu} onClose={() => setMenu("")} onMode={setMenu} />
+        <Suspense fallback={<HeldKeys onClose={close} onType={menu === "jump" ? setEarly : null} />}>
+          <CommandMenu mode={menu} onClose={close} onMode={setMenu} early={early} />
         </Suspense>
       )}
     </>
