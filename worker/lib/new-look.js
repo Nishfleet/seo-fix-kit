@@ -113,12 +113,12 @@ export const rowListHtml = (rows) =>
     )
     .join("")}</ul>`;
 
-export const filterEmptyHtml = ({ shown = false, also = "", clearHref = "", closest = "" } = {}) =>
-  `<div class="filter-empty list-filter-empty"${shown ? "" : " hidden"}><p><strong>Nothing matches.</strong> Try another word${also}.</p>${
+export const filterEmptyHtml = ({ shown = false, near = false, also = "", clearHref = "" } = {}) =>
+  `<div class="filter-empty list-filter-empty"${shown ? "" : " hidden"}><p><strong>${near ? "Closest matches." : "Nothing matches."}</strong> <span data-filter-hint>${near ? "None has every word. Try another word" : "Try another word"}</span>${also}.</p>${
     clearHref
       ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(clearHref)}" data-filter-clear>Clear search</a>`
       : '<button type="button" class="btn btn-secondary btn-sm" data-filter-clear>Clear search</button>'
-  }<div class="filter-closest"${closest ? "" : " hidden"}>${closest ? `Closest: ${closest}` : ""}</div></div>`;
+  }</div>`;
 
 /** @param {string} label
  * @param {[string, string]} onward the link an empty result offers, as its address and its words */

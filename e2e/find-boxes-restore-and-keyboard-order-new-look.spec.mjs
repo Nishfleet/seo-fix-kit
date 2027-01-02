@@ -61,9 +61,9 @@ test("an empty find box result is tabbed through in the order it is drawn", asyn
     if (path !== "/docs") await expect(page.locator("main .list-filter")).toHaveClass(/is-wired/);
     await input.fill(query);
     const empty = page.locator("main .filter-empty");
-    await expect(empty.locator(".filter-closest a").first()).toBeVisible();
+    await expect(empty).toContainText("Closest matches.");
     const order = await topToBottom(empty.locator("a, button"));
-    expect(order.dom.length, path).toBeGreaterThan(2);
+    expect(order.dom.length, path).toBeGreaterThan(path === "/docs" ? 0 : 1);
     expect(order.dom, path).toEqual(order.drawn);
   }
 });

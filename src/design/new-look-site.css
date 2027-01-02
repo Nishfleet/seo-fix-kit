@@ -1628,12 +1628,33 @@
 }
 
 :root[data-look="new"] body[data-site-header] main .legal-toc li + li {
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
 :root[data-look="new"] body[data-site-header] main .legal-toc a {
   color: var(--ink-2);
+  display: block;
+  min-height: 24px;
+  padding: 2px 0;
   text-decoration: none;
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body[data-site-header] main .legal-toc {
+    margin: -4px;
+    max-height: calc(100vh - var(--header-height) - 48px);
+    overflow-y: auto;
+    padding: 4px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .legal-toc li + li {
+    margin-top: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .legal-toc a {
+    align-content: center;
+    min-height: 44px;
+  }
 }
 
 @media (hover: hover) {
@@ -1794,26 +1815,6 @@
 :root[data-look="new"] body[data-site-header] main .filter-empty strong {
   color: var(--ink);
   font-weight: var(--weight-semibold);
-}
-
-:root[data-look="new"] body[data-site-header] main .filter-empty .filter-closest {
-  align-items: center;
-  display: flex;
-  flex-basis: 100%;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-
-:root[data-look="new"] body[data-site-header] main .filter-closest[hidden] {
-  display: none;
-}
-
-@media (pointer: coarse) {
-  :root[data-look="new"] body[data-site-header] main .filter-closest a {
-    align-items: center;
-    display: inline-flex;
-    min-height: 44px;
-  }
 }
 
 /* The empty panel sits before the count, so a sibling rule hides the count. A :has() that reads [hidden] would make

@@ -3,7 +3,7 @@ import { Icon } from "../Icon.jsx";
 import { OPEN_SHORTCUTS_EVENT } from "../../lib/shortcuts.js";
 import { placeMenu } from "../../lib/place-menu.js";
 import { tabsPastEnd } from "../../lib/menu-focus.js";
-import { POPULAR, helpKind, loadHelpIndex, matchHelpDocs } from "../../lib/help-search.js";
+import { POPULAR, helpKind, loadHelpIndex, searchHelpDocs } from "../../lib/help-search.js";
 
 const ITEMS = "input, a[href], button:not([disabled])";
 
@@ -24,7 +24,8 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
   const titleId = useId();
   const trimmed = query.trim();
   const broken = Boolean(trimmed) && failed && !entries;
-  const docs = broken ? [] : matchHelpDocs(query, entries || POPULAR);
+  const found = broken ? { docs: [], near: false } : searchHelpDocs(query, entries || POPULAR);
+  const docs = found.near && !entries ? [] : found.docs;
   const loading = Boolean(trimmed) && !entries && !failed && !docs.length;
   const none = Boolean(trimmed) && Boolean(entries) && !docs.length;
   const load = useCallback(() => {
@@ -125,7 +126,13 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
         <p className="nl-help-empty" role="status">{`No articles match “${trimmed}”`}</p>
       ) : (
         <p className="nl-help-label" role={trimmed ? "status" : undefined}>
-          {trimmed ? (loading ? "Searching articles…" : "Matching articles") : "Popular articles"}
+          {trimmed
+            ? loading
+              ? "Searching articles…"
+              : found.near
+                ? "Closest matches"
+                : "Matching articles"
+            : "Popular articles"}
         </p>
       )}
       <ul className="nl-help-docs">
