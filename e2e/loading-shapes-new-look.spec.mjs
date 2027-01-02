@@ -709,3 +709,33 @@ test("in the new look Settings, Security loads at the height its cards then take
     expect(Math.abs(loading[index][1] - drawn[index][1]), `card ${index} height`).toBeLessThanOrEqual(8);
   }
 });
+
+test("in the new look the Clients frame puts its tabs and search where the page does, before the page's code arrives", async ({
+  page,
+  request,
+  browser
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "clients-frame-places");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  await request.post("/__e2e/reports", { data: { ownerEmail: email, reportUrl: "https://orbitbikes.example/" } });
+  const context = await browser.newContext({ ...testInfo.project.use, serviceWorkers: "block" });
+  await context.addCookies(await page.context().cookies());
+  const fresh = await context.newPage();
+  await fresh.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
+  const release = await holdRequests(fresh, /\/assets\/AgencyPage-[\w-]+\.js$/);
+  await fresh.goto("/beta/agency");
+  const places = async () => ({
+    tabs: await top(fresh.locator("main .agency-tabs")),
+    search: await top(fresh.locator("main .nl-skel-search-box, main input[type=search]").first())
+  });
+  await expect(fresh.locator(".nl-skel-page"), "the frame, not yet the page").toBeVisible();
+  await settle(fresh);
+  const framed = await places();
+  release();
+  await expect(fresh.getByRole("table")).toBeVisible();
+  await expect(fresh.locator(".nl-skel-search-box")).toHaveCount(0);
+  await settle(fresh);
+  expect(await places(), "nothing moves when the page takes over from its frame").toEqual(framed);
+  await context.close();
+});

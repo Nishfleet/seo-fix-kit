@@ -4491,6 +4491,17 @@
   height: 20px;
 }
 
+/* The page's own stylesheet arrives with its code, so the frame states the header row and tab spacing itself. */
+:root[data-look="new"] .nl-skel-page .app-page-actions {
+  align-items: center;
+  display: flex;
+  gap: var(--space-8);
+}
+
+:root[data-look="new"] .nl-skel-page > .agency-tabs {
+  margin-bottom: 8px;
+}
+
 :root[data-look="new"] .agency-nl-loading > .nl-ghost {
   margin-top: 24px;
 }
