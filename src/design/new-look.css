@@ -2461,7 +2461,8 @@
 
 /* Dark: on whenever the app is dark (no data-theme="light" on html, from Settings > Appearance). Same tokens,
    navy surfaces; every text colour is AA on the card, the well and the page. */
-:root[data-look="new"]:not([data-theme="light"]) body {
+:root[data-look="new"]:not([data-theme="light"]) body,
+:root[data-look="new"]:not([data-theme="light"]):has(.app-shell) {
   background: #0b131e;
 }
 
@@ -4058,8 +4059,8 @@
 
 :root[data-look="new"] .nl-skel-board-counts {
   display: grid;
-  gap: 16px 32px;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 16px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 :root[data-look="new"] .nl-skel-board-count {
