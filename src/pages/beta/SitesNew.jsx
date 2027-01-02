@@ -63,25 +63,27 @@ function ListSearch({ label, placeholder, value, onChange, ref = undefined }) {
 }
 
 const REPORT_COLUMNS = [
-  ["Date", ""],
-  ["Score", "nl-num"],
-  ["Change", "nl-num"],
-  ["To fix", "nl-num"],
-  ["Pages", "nl-num nl-wide-only"]
+  ["Date", "", "date", "00 000 0000"],
+  ["Score", "nl-num", "score", "00"],
+  ["Change", "nl-num", "change", "+0"],
+  ["To fix", "nl-num", "toFix", "00"],
+  ["Pages", "nl-num nl-wide-only", "pages", "00"]
 ];
 const PAGE_COLUMNS = [
-  ["Page", ""],
-  ["Score", "nl-num"],
-  ["Problems", "nl-num"],
-  ["H1", "nl-wide-only"],
-  ["Words", "nl-num nl-wide-only"]
+  ["Page", "", "path", "/00000000/000000000"],
+  ["Score", "nl-num", "score", "00"],
+  ["Problems", "nl-num", "problems", "0"],
+  ["H1", "nl-wide-only", "", "0000000 000 000000"],
+  ["Words", "nl-num nl-wide-only", "words", "000"]
 ];
 const COLUMN_CLASS = { H1: "nl-site-col-h1 nl-wide-only" };
+const UNEVEN_COLUMNS = ["Page", "H1"];
 
 /** @param {{ view: "reports" | "pages" }} props the site's Reports or Pages table drawn as its loading shape */
 export function SiteTableLoading({ view }) {
   const pages = view === "pages";
   const columns = pages ? PAGE_COLUMNS : REPORT_COLUMNS;
+  const [sort] = useUrlSort(pages ? PAGE_SORT_FIRST : REPORT_SORT_FIRST, pages ? PAGE_SORT_KEYS : REPORT_SORT_KEYS);
   return (
     <GhostView label={pages ? "Loading pages" : "Loading this site’s reports"}>
       {pages && <ListSearch label="Search pages" onChange={() => {}} placeholder="" value="" />}
@@ -99,19 +101,23 @@ export function SiteTableLoading({ view }) {
           </colgroup>
           <thead>
             <tr>
-              {columns.map(([name, className]) => (
-                <th className={className} key={name}>
-                  {name}
-                </th>
-              ))}
+              {columns.map(([name, className, field]) =>
+                field ? (
+                  <SortHead className={className} field={field} key={name} label={name} onSort={() => {}} sort={sort} />
+                ) : (
+                  <th className={className} key={name}>
+                    {name}
+                  </th>
+                )
+              )}
             </tr>
           </thead>
           <tbody>
             {[1, 2, 3, 4, 5, 6].map((row) => (
               <tr key={row}>
-                {columns.map(([name, className]) => (
+                {columns.map(([name, className, , stub]) => (
                   <td className={className} key={name}>
-                    <span>{name}</span>
+                    <span>{UNEVEN_COLUMNS.includes(name) ? stub.slice(0, stub.length - (row % 3) * 2) : stub}</span>
                   </td>
                 ))}
               </tr>
