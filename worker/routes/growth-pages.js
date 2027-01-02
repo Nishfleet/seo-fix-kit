@@ -145,7 +145,7 @@ export function integrationsIndexHtml(
     withHeroActions: newLook,
     heroEnd: newLook
       ? `
-        <div class="list-tools">${filterBoxHtml("Find a tool you use")}<div class="group-chips" role="group" aria-label="Show a group"><button type="button" data-target="" aria-pressed="true">All</button>${INTEGRATION_CATEGORIES.map(
+        <div class="list-tools">${filterBoxHtml("Find a tool you use", ["mailto:support@seofixkit.com", "ask us about another tool"])}<div class="group-chips" role="group" aria-label="Show a group"><button type="button" data-target="" aria-pressed="true">All</button>${INTEGRATION_CATEGORIES.map(
           (category, index) =>
             `<button type="button" data-target="group-${index + 1}" aria-pressed="false">${esc(category.label)}</button>`
         ).join("")}</div></div>`
@@ -283,7 +283,7 @@ export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = fals
     ...(newLook ? { mainClass: "nl-reading", closing: "light" } : {}),
     heroEnd: newLook
       ? `
-        ${filterBoxHtml("Find a term")}`
+        ${filterBoxHtml("Find a term", [`${origin}/docs`, "search the help centre"])}`
       : "",
     body: sections,
     structuredData: [

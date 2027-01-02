@@ -76,7 +76,7 @@ const foldText = (text) =>
 
 /** @param {HelpArticle} article */
 const searchText = (article) =>
-  foldText([article.title, article.summary, ...(article.keywords || [])].join(" ")).replace(/\s+/g, " ");
+  foldText([article.title, article.summary, ...(article.keywords || [])].join(" , ")).replace(/\s+/g, " ");
 
 /** @param {HelpArticle} article */
 const bodyText = (article) => foldText(helpArticleMarkdown(article, "")).replace(/\s+/g, " ");
@@ -97,52 +97,87 @@ export const queryTries = (query) => searchTries(query).map((term) => foldText(t
 
 const holds = finder();
 
-/** @param {{ title: string, summary: string, text: string }} entry lowercase title, summary with keywords, and body
+/** @typedef {{ title: string, summary: string, text: string, group?: string }} SearchEntry */
+
+/** @param {SearchEntry} entry lowercase title, summary with keywords, body and category title
  * @param {string[]} words lowercase query words
  * @returns {number} 0 unless every word starts a word somewhere in the entry; otherwise higher for title hits, then
- * summary hits, then body hits, with a bonus when the title starts with or holds the whole query. Runs on the server and, as source
- * text, in the help center's own search script, so both rank the same way.
+ * summary hits, then body hits, with bonuses when the title starts with or holds the whole query, when the keywords hold
+ * the whole question as typed and when the category is what was named. Runs on the server and, as source text, in the
+ * help center's own search script, so both rank the same way.
  */
 export function helpRank(entry, words) {
-  const phrase = words.join(" ");
-  if (!holds(`${entry.title} , ${entry.summary} , ${entry.text}`, phrase)) return 0;
+  const raw = words.join(" ");
+  const typed = holds.words(raw);
+  const phrase = typed.join(" ");
+  if (
+    !holds(`${entry.title} , ${entry.summary}`, raw) &&
+    !holds(`${entry.title} , ${entry.summary} , ${entry.text}`, raw, false, true)
+  )
+    return 0;
   let score = 0;
-  for (const word of words) {
+  for (const word of typed) {
     if (holds(entry.title, word)) score += 100;
     else if (holds(entry.summary, word)) score += 10;
     else score += 1;
   }
+  if (entry.summary.split(" , ").includes(raw)) score += 1000;
+  if (entry.group && holds(entry.group, raw)) score += 500;
   if (entry.title.startsWith(phrase)) return score + 2000;
-  return words.length > 1 && entry.title.includes(phrase) ? score + 1000 : score;
+  return typed.length > 1 && entry.title.includes(phrase) ? score + 1000 : score;
 }
 
-/** @param {{ title: string, summary: string, text: string }[]} entries
+/** @param {SearchEntry[]} entries
  * @param {string[]} words
  * @returns {number[]} each entry's rank. While any title or summary matches, a body counts only for whole words, so a
- * stem or the start of a longer word doesn't list an article. Runs on the server and, as source text, in the page.
+ * stem or the start of a longer word doesn't list an article. When nothing matches, generic words are dropped. Runs on
+ * the server and, as source text, in the page.
  */
 export function helpScores(entries, words) {
-  const phrase = words.join(" ");
-  const named = entries.map((entry) => holds(`${entry.title} , ${entry.summary}`, phrase));
-  const strict = named.includes(true);
-  return entries.map((entry, at) =>
-    !strict || named[at] || holds(`${entry.title} , ${entry.summary} , ${entry.text}`, phrase, true)
-      ? helpRank(entry, words)
-      : 0
-  );
+  const ranked = (/** @type {string[]} */ typed) => {
+    const phrase = typed.join(" ");
+    const named = entries.map((entry) => holds(`${entry.title} , ${entry.summary}`, phrase));
+    const strict = named.includes(true);
+    return entries.map((entry, at) =>
+      !strict || named[at] || holds(`${entry.title} , ${entry.summary} , ${entry.text}`, phrase, true, true)
+        ? helpRank(entry, typed)
+        : 0
+    );
+  };
+  const scores = ranked(words);
+  const rest = holds.core(words.join(" "));
+  if (scores.some(Boolean) || !rest.length || rest.length === holds.words(words.join(" ")).length) return scores;
+  return ranked(rest);
 }
+
+/** @param {HelpArticle} article */
+const searchEntry = (article) => ({
+  title: foldText(article.title),
+  summary: searchText(article),
+  text: bodyText(article),
+  group: foldText(HELP_CATEGORIES.find((category) => category.id === article.category)?.title)
+});
 
 /** @param {HelpArticle[]} articles
  * @param {string[]} words */
-const rankArticles = (articles, words) =>
-  helpScores(
-    articles.map((article) => ({
-      title: foldText(article.title),
-      summary: searchText(article),
-      text: bodyText(article)
-    })),
-    words
-  );
+const rankArticles = (articles, words) => helpScores(articles.map(searchEntry), words);
+
+/** @param {string} origin
+ * @param {HelpArticle[]} articles
+ * @param {string} query
+ * @returns {string} links to the articles nearest a query that matches none */
+const closestArticles = (origin, articles, query) =>
+  holds
+    .closest(
+      articles.map((article) => ({
+        title: foldText(article.title),
+        name: searchText(article),
+        text: bodyText(article)
+      })),
+      query
+    )
+    .map((at) => `<a href="${origin}/docs/${articles[at].slug}">${escapeHtml(articles[at].title)}</a>`)
+    .join("");
 
 /** @param {string} origin
  * @param {HelpArticle} article */
@@ -204,6 +239,7 @@ const searchScript = (newLook) => `
           band: card.closest(".help-category"),
           title: fold(card.querySelector("strong").textContent),
           summary: card.dataset.search,
+          group: fold(card.closest(".help-category").querySelector("h2").textContent),
           text: "",
           score: 1
         }));
@@ -249,6 +285,17 @@ const searchScript = (newLook) => `
             newLook
               ? `
           empty.hidden = !words.length || shown > 0;
+          const near = empty.querySelector(".filter-closest");
+          const links = empty.hidden
+            ? []
+            : holds
+                .closest(items.map((item) => ({ title: item.title, name: item.summary, text: item.text })), input.value)
+                .map((at) => {
+                  const link = items[at].card.querySelector("a");
+                  return Object.assign(document.createElement("a"), { href: link.href, textContent: link.textContent });
+                });
+          near.replaceChildren("Closest: ", ...links);
+          near.hidden = !links.length;
           document.querySelector(".help-sections").hidden = !shown;
           for (const link of document.querySelectorAll(".help-sections a")) {
             const hits = items.filter((item) => item.score && item.band.id === link.hash.slice(1)).length;
@@ -440,7 +487,8 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
             ? filterEmptyHtml({
                 shown: Boolean(q) && !shown.length,
                 also: ', or email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>',
-                clearHref: `${origin}/docs`
+                clearHref: `${origin}/docs`,
+                closest: q && !shown.length ? closestArticles(origin, listed, q) : ""
               })
             : ""
         }<p class="help-count" id="help-count" aria-live="polite">${q ? (shown.length ? `${shown.length} ${shown.length === 1 ? "article" : "articles"}` : newLook ? "Nothing matches" : "No articles match. Try fewer words, or email support@seofixkit.com.") : ""}</p>
