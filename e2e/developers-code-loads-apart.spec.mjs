@@ -27,6 +27,7 @@ test("Developers draws with no placeholder from code the first screen does not c
 
   await page.goto("/beta");
   await panelCode;
+  await page.waitForLoadState("networkidle");
   await goToSection(page, "Developers", isMobile);
   await expect(page.getByRole("tab", { name: "API keys" })).toBeVisible();
   expect(await placeholderDrawn()).toBe(false);
