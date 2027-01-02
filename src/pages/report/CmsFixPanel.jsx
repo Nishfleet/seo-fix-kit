@@ -17,6 +17,7 @@ import UninstallCheck from "./UninstallCheck.jsx";
 import UndoLimits from "./UndoLimits.jsx";
 import { Link } from "../../lib/router.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { CopyButton } from "../../components/CopyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
 
@@ -382,13 +383,7 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged, star
                 {item.copyText && (
                   <>
                     <pre className="code-block">{item.copyText}</pre>
-                    <button
-                      className="action-link"
-                      onClick={() => navigator.clipboard?.writeText(item.copyText)}
-                      type="button"
-                    >
-                      Copy
-                    </button>
+                    <CopyButton value={item.copyText} />
                     {item.editUrl && (
                       <a href={item.editUrl} rel="noreferrer" target="_blank">
                         Open the theme code editor
