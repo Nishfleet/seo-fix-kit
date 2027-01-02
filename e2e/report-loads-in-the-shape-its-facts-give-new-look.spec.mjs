@@ -184,3 +184,32 @@ for (const [kind, extra] of /** @type {const} */ ([
     }
   });
 }
+
+test("a small report that stopped at its page limit loads with that line in its header", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "limit-shape");
+  const id = await seed(request, { ownerEmail: email, reportUrl: "https://orbitbikes.example/", pageLimit: 3 });
+  await page.setViewportSize({ width: isMobile ? 390 : 1101, height: 900 });
+  for (const how of ["direct link", "from the list"]) {
+    await forget(page);
+    if (how === "from the list") {
+      await page.goto("/beta/reports?look=new");
+      await expect(page.getByRole("link", { name: /orbitbikes/ }).first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+    }
+    const release = await hold(page, id);
+    await page.goto(`/beta/reports/${id}?look=new`);
+    const loading = page.locator(".nl-skel-report");
+    await expect(loading.locator(".nl-skel-tabs")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await box(loading.locator(".nl-skel-hero"));
+    await release();
+    await expect(page.locator(".report-header-meta")).toContainText("stopped at the 3-page limit");
+    await page.waitForLoadState("networkidle");
+    const after = await box(page.locator(".rnl-hero"));
+    expect.soft(Math.abs(after.top - before.top), `${how} score card top`).toBeLessThanOrEqual(8);
+  }
+});

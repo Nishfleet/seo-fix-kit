@@ -89,9 +89,10 @@ const ScoreWords = ({ words }) => (
   </div>
 );
 
-/** @description The report header's words, unseen, in boxes that take the header's own layout rules, so the title and
- * the buttons wrap where the report's do. */
-const ReportHeadShape = () => (
+/** @description The report header's words, unseen, in boxes that take the header's own layout rules, so the title, the
+ * lines under it and the buttons wrap where the report's do.
+ * @param {{ compared?: boolean, pageLimit?: number }} props */
+const ReportHeadShape = ({ compared = false, pageLimit = 0 }) => (
   <>
     <div aria-hidden="true" className="nl-skel-report-main nl-unseen">
       <div className="nl-skel-report-title">
@@ -108,6 +109,16 @@ const ReportHeadShape = () => (
         <span>
           <Unseen>Checked 26 December 2026</Unseen>
         </span>
+        {compared && (
+          <span>
+            <Unseen>compared with 26 December 2026</Unseen>
+          </span>
+        )}
+        {pageLimit > 0 && (
+          <span>
+            <Unseen>{`stopped at the ${formatCount(pageLimit)}-page limit`}</Unseen>
+          </span>
+        )}
       </p>
     </div>
     <div className="nl-skel-report-actions">
@@ -177,7 +188,7 @@ function ReportSkeleton({ label, id = "" }) {
   return (
     <div aria-busy="true" aria-label={label} className="nl-skel-report" role="status">
       <div className="nl-skel-report-head" style={heldAt(heights.head)}>
-        <ReportHeadShape />
+        <ReportHeadShape compared={shape.compared} pageLimit={shape.pageLimit} />
       </div>
       <div className="nl-cols nl-skel-cols">
         <div className="nl-card nl-skel-card nl-skel-hero" data-offer={offer || undefined} style={heldAt(heights.hero)}>

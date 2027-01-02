@@ -6,7 +6,7 @@ import { newLookOn } from "../../lib/new-look.js";
 import { fitColumns } from "./fit-columns.js";
 import { useUrlState } from "../../lib/use-url-state.js";
 import { useUrlSort } from "../../lib/use-url-list.js";
-import { BusyButton } from "../../components/BusyButton.jsx";
+import { PagerButtons } from "../../components/look/PagerButtons.jsx";
 
 const redirects = (page) => Number(page.status) >= 300 && Number(page.status) < 400;
 /** @param {{ status?: number | string }} page
@@ -186,6 +186,7 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
   const [batch, setBatch] = useUrlState("pp", "", { push: true, keepScroll: true });
   const [sort, setSort] = useUrlSort(FIRST_SORT, SORT_KEYS, { resets: SORT_RESETS });
   const [linked] = useState(linkedPagePath);
+  const listStart = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [space, tableRef] = useRowRoom(Boolean(pages?.length));
   useEffect(() => {
     if (!linked) return;
@@ -223,175 +224,174 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
   const rows = paged ? sorted.slice(first, first + PAGE_SIZE) : sorted;
   return (
     <>
-      <TableExportMenu
-        filename="crawled-pages"
-        label="crawled pages"
-        rows={[
-          [
-            "Page",
-            "Score",
-            "Indexable",
-            "Link score",
-            "Inlinks",
-            "Inlinks from page text",
-            "Critical",
-            "Warnings",
-            "Notices",
-            "H1",
-            "Words",
-            "Internal links",
-            "Broken links",
-            "Broken images",
-            "Load (ms)",
-            "Rendered",
-            "Schema"
-          ],
-          ...pages.map((page) => [
-            page.url,
-            page.score,
-            indexableLabel(page),
-            page.linkScore,
-            page.inlinks ?? "",
-            page.contentInlinks ?? "",
-            page.critical,
-            page.warnings,
-            page.notices,
-            page.h1,
-            page.wordCount,
-            page.internalLinks,
-            page.brokenLinks || 0,
-            page.brokenImages || 0,
-            page.rendered === false ? page.responseTimeMs : page.loadDurationMs,
-            page.rendered === false ? "No" : "Yes",
-            (page.schemaTypes || []).join("; ")
-          ])
-        ]}
-      >
-        {available.some((column) => !column.always) && (
-          <fieldset className="report-menu-field page-table-columns">
-            <legend>Columns</legend>
-            {available
-              .filter((column) => !column.always)
-              .map((column) => (
-                <label key={column.key}>
-                  <input checked={picked.has(column.key)} onChange={() => toggle(column.key)} type="checkbox" />
-                  {column.label}
-                </label>
-              ))}
-          </fieldset>
-        )}
-      </TableExportMenu>
-      {sortable && (
-        <p className="page-table-caption" id="page-table-order">
-          {ORDER_NOTE[`${sort.key}-${sort.dir}`]}
-          {squeezed.length > 0 && (
-            <span className="page-table-squeezed">{` Hidden to fit this width: ${squeezed.map((column) => column.label).join(", ")}.`}</span>
-          )}
-        </p>
-      )}
       <div
-        aria-describedby={sortable ? "page-table-order" : undefined}
-        aria-label="Crawled pages"
-        className="page-table page-table-fit"
-        ref={tableRef}
-        role="table"
+        aria-label={paged ? "Current page" : undefined}
+        data-paged-list={paged ? "" : undefined}
+        ref={listStart}
+        role={paged ? "group" : undefined}
+        tabIndex={-1}
       >
-        <div className="page-table-row page-table-head" role="row" style={template}>
-          {fitted.map((column) => {
-            const canSort = sortable && SORTABLE.has(column.key);
-            const on = canSort && sort.key === column.key;
-            return (
-              <span
-                aria-sort={canSort ? (on ? (sort.dir === "asc" ? "ascending" : "descending") : "none") : undefined}
-                className={NUMERIC.has(column.key) ? "page-table-num" : undefined}
-                key={column.key}
-                role="columnheader"
-              >
-                {canSort ? (
-                  <button className="rr5-sort" onClick={() => sortBy(column.key)} type="button">
-                    {column.label}
-                    <span aria-hidden="true" className={on ? "rr5-sort-mark rr5-sort-on" : "rr5-sort-mark"}>
-                      {on && sort.dir === "asc" ? "↑" : "↓"}
-                    </span>
-                  </button>
-                ) : (
-                  column.label
-                )}
-              </span>
-            );
-          })}
-        </div>
-        {rows.map((page) => (
-          <div
-            aria-current={isLinked(page) ? "true" : undefined}
-            className="page-table-row"
-            data-linked-page={isLinked(page) ? "" : undefined}
-            key={page.url}
-            role="row"
-            style={template}
-          >
-            {fitted.map((column) => (
-              <span
-                className={NUMERIC.has(column.key) ? "page-table-cell page-table-num" : "page-table-cell"}
-                key={column.key}
-                role="cell"
-              >
-                {cell(column.key, page, problemsOf(page))}
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="page-card-list" aria-label="Crawled pages mobile summary">
-        {rows.map((page) => (
-          <article
-            aria-current={isLinked(page) ? "true" : undefined}
-            className="page-summary-card"
-            data-linked-page={isLinked(page) ? "" : undefined}
-            key={`card-${page.url}`}
-          >
-            <div>
-              <span>{pathOf(page)}</span>
-              {scored(page) ? (
-                <strong className={scoreClass(page.score)}>{newLookOn() ? page.score : `${page.score}/100`}</strong>
-              ) : (
-                <span>{`Redirects (${page.status})`}</span>
-              )}
-            </div>
-            <dl>
-              {visible
-                .filter((column) => !["page", "score"].includes(column.key))
+        <TableExportMenu
+          filename="crawled-pages"
+          label="crawled pages"
+          rows={[
+            [
+              "Page",
+              "Score",
+              "Indexable",
+              "Link score",
+              "Inlinks",
+              "Inlinks from page text",
+              "Critical",
+              "Warnings",
+              "Notices",
+              "H1",
+              "Words",
+              "Internal links",
+              "Broken links",
+              "Broken images",
+              "Load (ms)",
+              "Rendered",
+              "Schema"
+            ],
+            ...pages.map((page) => [
+              page.url,
+              page.score,
+              indexableLabel(page),
+              page.linkScore,
+              page.inlinks ?? "",
+              page.contentInlinks ?? "",
+              page.critical,
+              page.warnings,
+              page.notices,
+              page.h1,
+              page.wordCount,
+              page.internalLinks,
+              page.brokenLinks || 0,
+              page.brokenImages || 0,
+              page.rendered === false ? page.responseTimeMs : page.loadDurationMs,
+              page.rendered === false ? "No" : "Yes",
+              (page.schemaTypes || []).join("; ")
+            ])
+          ]}
+        >
+          {available.some((column) => !column.always) && (
+            <fieldset className="report-menu-field page-table-columns">
+              <legend>Columns</legend>
+              {available
+                .filter((column) => !column.always)
                 .map((column) => (
-                  <div key={column.key}>
-                    <dt>{column.label}</dt>
-                    <dd>{cell(column.key, page, problemsOf(page))}</dd>
-                  </div>
+                  <label key={column.key}>
+                    <input checked={picked.has(column.key)} onChange={() => toggle(column.key)} type="checkbox" />
+                    {column.label}
+                  </label>
                 ))}
-            </dl>
-          </article>
-        ))}
+            </fieldset>
+          )}
+        </TableExportMenu>
+        {sortable && (
+          <p className="page-table-caption" id="page-table-order">
+            {ORDER_NOTE[`${sort.key}-${sort.dir}`]}
+            {squeezed.length > 0 && (
+              <span className="page-table-squeezed">{` Hidden to fit this width: ${squeezed.map((column) => column.label).join(", ")}.`}</span>
+            )}
+          </p>
+        )}
+        <div
+          aria-describedby={sortable ? "page-table-order" : undefined}
+          aria-label="Crawled pages"
+          className="page-table page-table-fit"
+          ref={tableRef}
+          role="table"
+        >
+          <div className="page-table-row page-table-head" role="row" style={template}>
+            {fitted.map((column) => {
+              const canSort = sortable && SORTABLE.has(column.key);
+              const on = canSort && sort.key === column.key;
+              return (
+                <span
+                  aria-sort={canSort ? (on ? (sort.dir === "asc" ? "ascending" : "descending") : "none") : undefined}
+                  className={NUMERIC.has(column.key) ? "page-table-num" : undefined}
+                  key={column.key}
+                  role="columnheader"
+                >
+                  {canSort ? (
+                    <button className="rr5-sort" onClick={() => sortBy(column.key)} type="button">
+                      {column.label}
+                      <span aria-hidden="true" className={on ? "rr5-sort-mark rr5-sort-on" : "rr5-sort-mark"}>
+                        {on && sort.dir === "asc" ? "↑" : "↓"}
+                      </span>
+                    </button>
+                  ) : (
+                    column.label
+                  )}
+                </span>
+              );
+            })}
+          </div>
+          {rows.map((page) => (
+            <div
+              aria-current={isLinked(page) ? "true" : undefined}
+              className="page-table-row"
+              data-linked-page={isLinked(page) ? "" : undefined}
+              key={page.url}
+              role="row"
+              style={template}
+            >
+              {fitted.map((column) => (
+                <span
+                  className={NUMERIC.has(column.key) ? "page-table-cell page-table-num" : "page-table-cell"}
+                  key={column.key}
+                  role="cell"
+                >
+                  {cell(column.key, page, problemsOf(page))}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="page-card-list" aria-label="Crawled pages mobile summary">
+          {rows.map((page) => (
+            <article
+              aria-current={isLinked(page) ? "true" : undefined}
+              className="page-summary-card"
+              data-linked-page={isLinked(page) ? "" : undefined}
+              key={`card-${page.url}`}
+            >
+              <div>
+                <span>{pathOf(page)}</span>
+                {scored(page) ? (
+                  <strong className={scoreClass(page.score)}>{newLookOn() ? page.score : `${page.score}/100`}</strong>
+                ) : (
+                  <span>{`Redirects (${page.status})`}</span>
+                )}
+              </div>
+              <dl>
+                {visible
+                  .filter((column) => !["page", "score"].includes(column.key))
+                  .map((column) => (
+                    <div key={column.key}>
+                      <dt>{column.label}</dt>
+                      <dd>{cell(column.key, page, problemsOf(page))}</dd>
+                    </div>
+                  ))}
+              </dl>
+            </article>
+          ))}
+        </div>
       </div>
       {paged && (
         <div className="page-table-footer">
           <span aria-live="polite">{`${formatCount(first + 1)}–${formatCount(first + rows.length)} of ${formatCount(pages.length)} ${pages.length === 1 ? "page" : "pages"}`}</span>
-          <span className="page-table-pager">
-            <BusyButton
-              className="app-button-secondary"
-              disabled={first === 0}
-              onClick={() => turnTo(Math.max(0, first - PAGE_SIZE))}
-              type="button"
-            >
-              Previous
-            </BusyButton>
-            <BusyButton
-              className="app-button-secondary"
-              disabled={first + PAGE_SIZE >= pages.length}
-              onClick={() => turnTo(first + PAGE_SIZE)}
-              type="button"
-            >
-              Next
-            </BusyButton>
-          </span>
+          <PagerButtons
+            canNext={first + PAGE_SIZE < pages.length}
+            canPrevious={first > 0}
+            className="page-table-pager"
+            drawn={first}
+            listStart={listStart}
+            onNext={() => turnTo(first + PAGE_SIZE)}
+            onPrevious={() => turnTo(Math.max(0, first - PAGE_SIZE))}
+          />
         </div>
       )}
     </>

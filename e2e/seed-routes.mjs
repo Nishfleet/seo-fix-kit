@@ -155,7 +155,8 @@ async function seedReport(db, ownerEmail, options) {
     servedError,
     home,
     ignore,
-    digest
+    digest,
+    pageLimit
   } = options;
   const id = seedId("acme-widgets-example");
   const rehost = (value) =>
@@ -171,7 +172,8 @@ async function seedReport(db, ownerEmail, options) {
     summary: {
       ...fixtureReport.summary,
       scoring: scoreBreakdown(REPORT_FIXTURE.findings),
-      ...(home ? { home } : {})
+      ...(home ? { home } : {}),
+      ...(pageLimit ? { maxPages: pageLimit, crawlLimitHit: true } : {})
     },
     repairPlan: searchPerformance ? rankRepairPlanBySearchValue(fixturePlan, searchPerformance) : fixturePlan,
     ...(searchPerformance ? { searchPerformance } : {}),

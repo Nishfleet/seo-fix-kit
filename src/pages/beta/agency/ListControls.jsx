@@ -2,9 +2,9 @@ import { Icon } from "../../../components/Icon.jsx";
 import { PagerButtons } from "../../../components/look/PagerButtons.jsx";
 import { PAGE_SIZE } from "./helpers.js";
 
-export function ListSearch({ label, placeholder, value, onChange, ref = undefined }) {
+export function ListSearch({ label, placeholder, value, onChange, ref = undefined, rowRef = undefined }) {
   return (
-    <label className="rl-search">
+    <label className="rl-search" ref={rowRef}>
       <Icon name="search" size={16} />
       <span className="nl-visually-hidden">{label}</span>
       <input
@@ -18,7 +18,7 @@ export function ListSearch({ label, placeholder, value, onChange, ref = undefine
   );
 }
 
-export function ListPager({ first, shown, total, noun, onPage, listStart }) {
+export function ListPager({ first, shown, total, noun, onPage, listStart, blockStart = undefined }) {
   if (total <= PAGE_SIZE) return null;
   const count = (value) => value.toLocaleString("en-US");
   return (
@@ -32,6 +32,7 @@ export function ListPager({ first, shown, total, noun, onPage, listStart }) {
         className="agency-nl-pager"
         drawn={first}
         listStart={listStart}
+        blockStart={blockStart}
         onNext={() => onPage(first / PAGE_SIZE + 1)}
         onPrevious={() => onPage(first / PAGE_SIZE - 1)}
       />

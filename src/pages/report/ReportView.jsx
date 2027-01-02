@@ -20,6 +20,7 @@ import { createPortal } from "react-dom";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
 import { focusArrival, focusInPlace, handBackToRow } from "../../lib/focus-in-place.js";
 import { reveal } from "../../lib/reveal.js";
+import { keepPlaced } from "../../lib/keep-placed.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
@@ -704,6 +705,11 @@ function ReportPage({
   useEffect(() => {
     if (newLook && report.id) rememberReportShape(report.id, { meta: viewMeta });
   }, [newLook, report.id, viewMeta]);
+  const compared = Boolean(reportDelta?.status === "ready" && reportDelta.previous?.scannedAt);
+  const pageLimit = report.summary?.crawlLimitHit && !reportServedError(report) ? maxPages : 0;
+  useEffect(() => {
+    if (newLook && report.id) rememberReportShape(report.id, { compared, pageLimit });
+  }, [newLook, report.id, compared, pageLimit]);
   const headRef = useRememberedHeight(newLook ? reportHeightsKey(report.id) : "", "head");
   useEffect(() => {
     if (!newLook || unlockUnknown || !report.id) return;
@@ -987,12 +993,8 @@ function ReportPage({
               {newLook ? (
                 <p className="report-header-meta">
                   <span>Checked {report.scannedAt ? longDate(report.scannedAt) : "just now"}</span>
-                  {reportDelta?.status === "ready" && reportDelta.previous?.scannedAt && (
-                    <span>{`compared with ${longDate(reportDelta.previous.scannedAt)}`}</span>
-                  )}
-                  {report.summary?.crawlLimitHit && !reportServedError(report) && (
-                    <span>{`stopped at the ${formatCount(maxPages)}-page limit`}</span>
-                  )}
+                  {compared && <span>{`compared with ${longDate(reportDelta.previous.scannedAt)}`}</span>}
+                  {pageLimit > 0 && <span>{`stopped at the ${formatCount(pageLimit)}-page limit`}</span>}
                   {report.storageNote && <span>{report.storageNote}</span>}
                 </p>
               ) : (
@@ -1951,6 +1953,21 @@ function ReportTabs({
     if (!anchorTab) return undefined;
     return revealAnchor(fromHash);
   }, [anchorTab, fromHash]);
+
+  const [landOnTabs] = useState(
+    () =>
+      !location.returned &&
+      keys.includes(fromHash) &&
+      !isView(fromHash) &&
+      !new URLSearchParams(location.search).get("page")
+  );
+  useLayoutEffect(() => {
+    if (!landOnTabs) return undefined;
+    return keepPlaced(() => {
+      listRef.current?.scrollIntoView({ behavior: "instant", block: "start" });
+      return window.scrollY < document.documentElement.scrollHeight - window.innerHeight - 1;
+    });
+  }, [landOnTabs, listRef]);
 
   const openedFirst = useRef(false);
   useEffect(() => {

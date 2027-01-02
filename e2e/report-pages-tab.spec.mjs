@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.mjs";
 import { signIn, seed, busyReport } from "./support/report-session.mjs";
+import { expectAtListStart } from "./support/list-start.mjs";
 
 test("the Pages tab leaves top-folder segments to the header's sections, with plain hyphens and link-styled connections", async ({
   page,
@@ -81,7 +82,7 @@ test("the report Pages tab keeps its page and sort in the URL, so reload and Bac
   await footer.getByRole("button", { name: "Next" }).click();
   await expect(footer).toContainText(/26–50 of/);
   await expect(page).toHaveURL(/[?&]pp=2.*#pages$/);
-  await expect(footer.getByRole("button", { name: "Next" }), "turning a page keeps the pager in view").toBeInViewport();
+  await expectAtListStart(page, "[role=row]:not(.page-table-head), article");
   await page.reload();
   await expect(footer).toContainText(/26–50 of/);
   await page.goBack();

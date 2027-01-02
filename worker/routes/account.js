@@ -1,5 +1,6 @@
 import { fixPackPaidForReportSql, hasAgencyExtras } from "../lib/paid-features.js";
 import { FIX_REQUEST_PAID_LIKE } from "../../shared/billing-states.js";
+import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { cleanLocale, cleanTimeZone } from "../../shared/client-locale.js";
 import { isUiLanguage } from "../../shared/ui-language.js";
@@ -490,6 +491,7 @@ function reportListItem(row) {
     ...(row.served_error ? { notScored: true } : {}),
     ...(row.paid ? { paid: true } : {}),
     ...(summary.facts ? { facts: summary.facts } : {}),
+    ...(summary.crawlLimitHit && !row.served_error ? { pageLimit: summary.maxPages || DEFAULT_CRAWL_PAGES } : {}),
     scoreChange:
       row.served_error || row.score == null || row.previous_score == null
         ? null

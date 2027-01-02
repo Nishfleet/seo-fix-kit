@@ -39,6 +39,7 @@ export function ClientsTab({
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const archiveToggle = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const listStart = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const searchRow = useRef(/** @type {HTMLLabelElement | null} */ (null));
   const list = (props) =>
     look ? (
       <ClientTable {...props} openHost={openHost} />
@@ -81,6 +82,7 @@ export function ClientsTab({
     <>
       {look && activeTotal > 0 && (
         <ListSearch
+          rowRef={searchRow}
           ref={searchBox}
           label="Search clients"
           onChange={onQuery}
@@ -105,7 +107,7 @@ export function ClientsTab({
           title={`No clients match “${query.trim()}”.`}
         />
       ) : active.length > 0 ? (
-        <div ref={listStart} role="group" aria-label="Current page" tabIndex={-1}>
+        <div ref={listStart} role="group" aria-label="Current page" data-paged-list="" tabIndex={-1}>
           {list({
             clients: look ? active.slice(first, first + PAGE_SIZE) : active,
             label: sort ? "Clients" : "Clients, needing attention first",
@@ -131,6 +133,7 @@ export function ClientsTab({
       )}
       {look && (
         <ListPager
+          blockStart={searchRow}
           first={first}
           listStart={listStart}
           noun="clients"
