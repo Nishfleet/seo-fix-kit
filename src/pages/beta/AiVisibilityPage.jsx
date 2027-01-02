@@ -144,10 +144,12 @@ const SiteLede = ({ line }) => (
     {line.count === 1
       ? `1 question asked to ${line.asked} ${line.every}`
       : `${line.count} questions asked to ${line.asked} ${line.every}`}
-    {" · "}
-    {line.status}
-    {line.lastAsked && ` · The last check asked ${line.lastAsked}`}
-    {line.paused && " · Paused"}
+    <span className="aiv-lede-sep">{" · "}</span>
+    <span className="aiv-lede-status">
+      {line.status}
+      {line.lastAsked && ` · The last check asked ${line.lastAsked}`}
+      {line.paused && " · Paused"}
+    </span>
   </>
 );
 

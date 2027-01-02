@@ -1654,6 +1654,14 @@
   }
 }
 
+/* The narrowest phones give each count less than a word's width at full size. */
+@media (max-width: 360px) {
+  :root[data-look="new"] .report-layout .report-tab-panel .team-board-summary > div:not(.team-board-zero) > span {
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* The Repair board's counts take their tone: drafted and approved are amber, applied and fixed green. A count above
    zero stands up in weight; a zero recedes, light and muted, so four zeros read as an empty board, not four figures.
    The size stays the same, so the counts arriving never move the board. */
@@ -2828,7 +2836,13 @@
   }
 }
 
-@media (max-width: 560px) {
+/* Beside Approve and Ignore, a row too narrow for its title and pills side by side drops the pills under the title. */
+:root[data-look="new"] .report-layout .repair-proposal-row > details {
+  align-self: stretch;
+  container: proposal-row / inline-size;
+}
+
+@container proposal-row (max-width: 599px) {
   :root[data-look="new"] .app-shell .report-layout .repair-proposal-row > details > summary {
     grid-template-columns: auto minmax(0, 1fr);
   }
