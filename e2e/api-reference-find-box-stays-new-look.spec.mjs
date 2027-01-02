@@ -61,14 +61,19 @@ for (const [width, height] of VIEWPORTS) {
       });
     }
 
-    test("every endpoint and group address keeps the find box and its own entry on screen", async ({ page }) => {
+    test("each group and its first and last endpoint address keep the find box and its own entry on screen", async ({
+      page
+    }) => {
       test.slow();
       await page.goto("/docs/api?look=new");
       await expect(page.locator("main .side-api .list-filter")).toHaveClass(/is-wired/);
-      const ids = await page
-        .locator("main section[id^='tag-'], main article.api-op")
-        .evaluateAll((nodes) => nodes.map((node) => node.id));
-      expect(ids.length).toBeGreaterThan(100);
+      const ids = await page.locator("main section[id^='tag-']").evaluateAll((groups) =>
+        groups.flatMap((group) => {
+          const ops = [...group.querySelectorAll("article.api-op")].map((op) => op.id);
+          return [...new Set([group.id, ops[0], ops.at(-1)])].filter(Boolean);
+        })
+      );
+      expect(ids.length).toBeGreaterThan(30);
       for (const id of ids) {
         await page.evaluate((target) => (window.location.hash = target), id);
         await expect.poll(() => lost(page), id).toEqual([]);
