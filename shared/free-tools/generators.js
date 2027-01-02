@@ -1580,7 +1580,7 @@ export function llmsTxt(values) {
   if (!linkCount && !isPending(notes)) notes.push(warn("Add the pages that matter most, one per line."));
   notes.push(
     info(
-      "llms.txt is a proposed standard (llmstxt.org). No major AI search engine has said it reads it yet, so treat it as cheap insurance, not a ranking lever."
+      "llms.txt is a proposed standard (llmstxt.org). No major AI search engine says it reads it yet, so it is not a ranking lever."
     )
   );
   return result({
@@ -2364,9 +2364,7 @@ export function keywordDensity(values) {
   }
   if (!total) notes.push(info("Paste the text of a page to see which words and phrases it repeats."));
   notes.push(
-    info(
-      "There is no ideal density. Google ranks pages that answer the search well, not pages that repeat a word a set number of times."
-    )
+    info("There is no ideal density. Google ranks pages that answer the search well, not pages that repeat a word.")
   );
   return result({ notes, preview: { kind: "tables", summary, tables, total }, empty: !total });
 }
