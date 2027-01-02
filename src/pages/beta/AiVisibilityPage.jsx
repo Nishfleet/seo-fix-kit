@@ -1,4 +1,5 @@
 import { Unseen } from "../../components/Unseen.jsx";
+import { AI_VIEWS } from "../../lib/ai-views.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MenuButton } from "../../components/MenuButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
@@ -106,20 +107,6 @@ const INSIGHTS = {
   changes: "Whether a change on your site moved the answers",
   demand: "How often people ask AI about your topics",
   answers: "Read every answer in full and download them"
-};
-
-const VIEWS = {
-  insights: "Insights",
-  scores: "Scores and trend",
-  competitors: "Competitors",
-  sources: "Sources AI cites",
-  next: "What to do next",
-  followups: "Questions AI suggests next",
-  changes: "Did a change move AI answers?",
-  demand: "AI search demand",
-  answers: "Every answer",
-  settings: "Questions and settings",
-  add: "Track another site"
 };
 
 const DRAWER_FILTERS = ["branding", "intent", "trend"];
@@ -435,7 +422,7 @@ export function AiVisibilityPage() {
   const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
   const [view, setView] = useUrlState("view", "", {
     resets: DRAWER_FILTERS,
-    values: Object.keys(VIEWS)
+    values: Object.keys(AI_VIEWS)
   });
   const [askedSite, replaceSite] = useUrlState("site", "", { resets: SITE_PARAMS });
   const gone = Boolean(data) && !query.isFetching && Boolean(askedSite) && !hosts.includes(askedSite);
@@ -1048,7 +1035,7 @@ function SiteView({ data, site, sites, engines, view, staleAt, focusRequest, onS
         )}
       </section>
       {view && (
-        <Drawer onClose={close} title={VIEWS[view]}>
+        <Drawer onClose={close} title={AI_VIEWS[view]}>
           <ViewBody
             data={data}
             engines={engines}
@@ -1643,7 +1630,7 @@ function ViewBody({ view, site, sites, data, engines, onAdded, onDone, onOpen, f
           .map(([key, text]) => (
             <li key={key}>
               <button onClick={() => onOpen(key)} type="button">
-                <strong>{VIEWS[key]}</strong>
+                <strong>{AI_VIEWS[key]}</strong>
                 <span>{text}</span>
                 <span aria-hidden="true" className="aiv-insight-end">
                   {figures[key]}

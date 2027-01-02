@@ -6,6 +6,7 @@ import { focusInPlace } from "../../lib/focus-in-place.js";
 import { useLocationSelector } from "../../lib/router-hooks.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { storageGet, storageSet } from "../../storage.js";
+import { INSIGHT_TOOLS } from "../../lib/insight-tools.js";
 import { insightToolState } from "./insight-tool-states.js";
 import {
   amazonSearchQuery,
@@ -22,61 +23,7 @@ import {
 } from "./report-view-queries.js";
 import { rememberReportShape } from "../../lib/report-shape.js";
 
-/** @typedef {{ label: string, setup?: boolean }} Tool */
-
-/** @type {Record<string, Tool>} */
-const TOOLS = {
-  search: { label: "Search performance" },
-  "update-impact": { label: "Google updates" },
-  "bing-organic": { label: "Bing search" },
-  callrail: { label: "Phone calls", setup: true },
-  "consent-gap": { label: "Consent gap" },
-  "search-opportunities": { label: "Search opportunities" },
-  "content-refresh": { label: "Content to refresh" },
-  "quality-audit": { label: "Content quality" },
-  "buying-psychology": { label: "Buying psychology" },
-  "content-policy": { label: "Content rules", setup: true },
-  benchmark: { label: "Competitor benchmark" },
-  playbook: { label: "Competitor playbook", setup: true },
-  "content-inventory": { label: "Content inventory" },
-  "content-score": { label: "Content score", setup: true },
-  migration: { label: "Site migration", setup: true },
-  ai: { label: "AI answer readiness" },
-  "brand-authority": { label: "Brand authority" },
-  "fan-out": { label: "AI follow-up searches", setup: true },
-  growth: { label: "Growth opportunities" },
-  geo: { label: "AI search readiness" },
-  ranks: { label: "Rank tracking" },
-  "rank-depth": { label: "Rank depth" },
-  "keyword-trends": { label: "Keyword trends" },
-  "serp-insights": { label: "Google results" },
-  "ai-overviews": { label: "AI Overviews" },
-  links: { label: "Link profile" },
-  research: { label: "Keyword research", setup: true },
-  "link-engine": { label: "Link opportunities" },
-  "data-assets": { label: "Data studies", setup: true },
-  "power-links": { label: "Internal links" },
-  "post-stack": { label: "Post stack", setup: true },
-  backlinks: { label: "Backlinks" },
-  local: { label: "Local SEO" },
-  "crux-history": { label: "Speed history" },
-  "rank-grid": { label: "Local rank grid" },
-  "review-request": { label: "Review requests", setup: true },
-  "local-pack": { label: "Local pack" },
-  "local-depth": { label: "Google profile and reviews" },
-  "review-sources": { label: "Review sources", setup: true },
-  locations: { label: "Locations" },
-  keywords: { label: "Keyword rankings" },
-  volumes: { label: "Keyword volumes" },
-  ideas: { label: "Keyword ideas" },
-  "paid-ads": { label: "Paid ads" },
-  platform: { label: "Platform SEO" },
-  proof: { label: "Proof of results" },
-  store: { label: "Store markup" },
-  "amazon-search": { label: "Amazon search", setup: true },
-  verticals: { label: "Industry checks" },
-  "visual-search": { label: "Visual search" }
-};
+/** @typedef {import("../../lib/insight-tools.js").Tool} Tool */
 
 const storageKey = (/** @type {string} */ reportId) => `seofixkit-insights-open:${reportId}`;
 
@@ -177,7 +124,7 @@ export default function InsightsOverviewNew({ report, panels }) {
   ];
   const tools = ordered.map((panel) => {
     const key = String(panel.key);
-    const tool = TOOLS[key] || { label: key };
+    const tool = INSIGHT_TOOLS[key] || { label: key };
     return { key, panel, tool, id: `insight-${key}`, state: insightToolState(key, Boolean(tool.setup), report, data) };
   });
   const groups = [

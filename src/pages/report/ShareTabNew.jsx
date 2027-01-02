@@ -10,6 +10,7 @@ import { awaitingFirstAnswer } from "../../lib/queries.js";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
 import { agencyProposalsQuery, clientSummaryQuery, clientToolsQuery, scoreBadgeQuery } from "./report-view-queries.js";
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
+import { SHARE_PANELS } from "../../lib/share-panels.js";
 import "./share-tab-new.css";
 
 const SummaryCard = lazy(() => import("./AgencyKitPanel.jsx").then((m) => ({ default: m.SummaryCard })));
@@ -76,11 +77,11 @@ function useRowStates(report) {
 }
 
 const ROWS = [
-  { key: "summary", title: "Client summary", text: "Wins and next steps in your client’s language", wide: false },
-  { key: "proposal", title: "Proposal", text: "A priced plan your client can open and book", wide: true },
-  { key: "branding", title: "Branding", text: "Your name, logo and colours on links and PDFs", wide: false },
-  { key: "domain", title: "Custom domain", text: "Send links from your own address", wide: false },
-  { key: "badge", title: "Score badge", text: "A live score badge and public score page", wide: false }
+  { key: "summary", title: SHARE_PANELS.summary, text: "Wins and next steps in your client’s language", wide: false },
+  { key: "proposal", title: SHARE_PANELS.proposal, text: "A priced plan your client can open and book", wide: true },
+  { key: "branding", title: SHARE_PANELS.branding, text: "Your name, logo and colours on links and PDFs", wide: false },
+  { key: "domain", title: SHARE_PANELS.domain, text: "Send links from your own address", wide: false },
+  { key: "badge", title: SHARE_PANELS.badge, text: "A live score badge and public score page", wide: false }
 ];
 
 const ROW_KEYS = ROWS.map((row) => row.key);

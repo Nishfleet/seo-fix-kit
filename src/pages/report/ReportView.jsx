@@ -55,6 +55,7 @@ import { FindingItem, PageProof, ProblemBody, ProblemRow } from "./FindingItems.
 import { PageSummaryTable } from "./PageTable.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
 import { dismissSidePanel } from "../../lib/side-panel-dismiss.js";
+import { REPORT_TABS } from "../../lib/report-tab-list.js";
 import { publishReportTabs } from "../../lib/report-tabs.js";
 import { DeltaIssueColumn, ReportDeltaPanel, RemediationBriefPanel } from "./HistoryPanels.jsx";
 import { ReportLanguagePicker } from "./ReportLanguagePicker.jsx";
@@ -650,13 +651,21 @@ function ReportPage({
   const fixedProblems =
     reportDelta?.status === "ready" ? reportDelta.fixedProblems || groupFixedByProblem(fixedSinceLast) : [];
   const tabs = [
-    { key: "problems", label: "To fix", count: newLook ? issueGroups.length : allGroups.length },
-    { key: "fixed", label: "Fixed", count: (newLook ? fixedProblems.length : fixedSinceLast.length) + ignoredCount },
-    { key: "pages", label: "Pages", count: newLook && reportServedError(report) ? null : pageSummaries.length },
-    { key: "history", label: "History" },
-    { key: "repair", label: "Repair board", extra: true },
-    ...(insightPanels.length ? [{ key: "insights", label: "Insights", extra: true }] : []),
-    { key: "share", label: "Share", title: "Share and white-label", extra: true }
+    { key: "problems", label: REPORT_TABS.problems, count: newLook ? issueGroups.length : allGroups.length },
+    {
+      key: "fixed",
+      label: REPORT_TABS.fixed,
+      count: (newLook ? fixedProblems.length : fixedSinceLast.length) + ignoredCount
+    },
+    {
+      key: "pages",
+      label: REPORT_TABS.pages,
+      count: newLook && reportServedError(report) ? null : pageSummaries.length
+    },
+    { key: "history", label: REPORT_TABS.history },
+    { key: "repair", label: REPORT_TABS.repair, extra: true },
+    ...(insightPanels.length ? [{ key: "insights", label: REPORT_TABS.insights, extra: true }] : []),
+    { key: "share", label: REPORT_TABS.share, title: "Share and white-label", extra: true }
   ];
   const viewKeys = newLook ? tabs.filter((tab) => tab.extra).map((tab) => tab.key) : NO_VIEWS;
   const checkoutParam = new URLSearchParams(window.location.search).get("checkout");

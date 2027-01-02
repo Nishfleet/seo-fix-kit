@@ -8864,8 +8864,19 @@
   }
 }
 
+/* The menu opens scrolled to the endpoint being read, so its search stays under the toggle. */
+@media (max-width: 1000px) {
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] .list-filter {
+    background: var(--bg);
+    position: sticky;
+    top: 52px;
+    z-index: 2;
+  }
+}
+
 :root[data-look="new"] body[data-site-header] main .side-api .list-filter input,
-:root[data-look="new"] body[data-site-header] main .side-api .api-jump > ul > li {
+:root[data-look="new"] body[data-site-header] main .side-api .api-jump > ul > li,
+:root[data-look="new"] body[data-site-header] main .side-api .api-groups li {
   max-width: none;
 }
 
