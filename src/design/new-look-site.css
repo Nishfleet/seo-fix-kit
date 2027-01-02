@@ -8754,6 +8754,7 @@
     margin: 0 0 16px;
     padding: 8px 0;
     position: sticky;
+    scroll-margin-top: var(--header-height);
     top: var(--header-height);
     z-index: 3;
   }

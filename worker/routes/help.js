@@ -11,7 +11,7 @@ import { liveCmsNames } from "../lib/integration-ready.js";
 import { metaAdsOn, tiktokAdsOn } from "../lib/ad-libraries.js";
 import { reportDomainsOn } from "../lib/report-domain-claims.js";
 import { filterEmptyHtml } from "../lib/new-look.js";
-import { searchTerm, searchTries } from "../../shared/quoted-value.js";
+import { holdsSingular, searchTerm, searchTries } from "../../shared/quoted-value.js";
 
 /** @typedef {NonNullable<ReturnType<typeof helpArticle>> & { video?: { youtubeId?: string, title?: string, uploaded?: string } }} HelpArticle */
 /** @typedef {import("../../shared/help-articles.js").HelpBlock & { id?: string, anchors?: boolean }} HelpBlock */
@@ -116,6 +116,9 @@ export function helpRank(entry, words) {
     if (startsWord(entry.title, word)) score += 100;
     else if (startsWord(entry.summary, word)) score += 10;
     else if (startsWord(entry.text, word)) score += 1;
+    else if (holdsSingular(entry.title, word)) score += 100;
+    else if (holdsSingular(entry.summary, word)) score += 10;
+    else if (holdsSingular(entry.text, word)) score += 1;
     else return 0;
   }
   const phrase = words.join(" ");
@@ -171,6 +174,7 @@ const ARTICLE_STYLE = `
 const searchScript = (newLook) => `
     <script nonce="__SFK_NONCE__">
       (() => {
+        const holdsSingular = ${holdsSingular.toString()};
         const rank = ${helpRank.toString()};
         const fold = ${foldText.toString()};
         const searchTerm = ${searchTerm.toString()};

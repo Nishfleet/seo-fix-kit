@@ -22,7 +22,7 @@ import { fillAuditUrl } from "../../lib/audit-prefill.js";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import "./reports-new.css";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
-import { searchTerm } from "../../../shared/quoted-value.js";
+import { holdsTerm, searchTerm } from "../../../shared/quoted-value.js";
 
 const ACTIVE = new Set(["queued", "running"]);
 const PAGE_SIZE = 25;
@@ -332,7 +332,7 @@ function FixPackTable({ requests }) {
 function matches(item, words) {
   if (!words) return true;
   const { host, path } = siteParts(item);
-  return `${host}${path}`.toLowerCase().includes(words);
+  return holdsTerm(`${host}${path}`.toLowerCase(), words);
 }
 
 export default function ReportsListNew({ accountData, status, message, onRetry, myFixes }) {
@@ -384,11 +384,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const { failed, fetching, rowsFrom } = paged;
   const pageRows = shown.slice(rowsFrom, rowsFrom + PAGE_SIZE);
   const shownJobs = (tab === "running" ? running : jobs).filter(
-    (job) =>
-      !words ||
-      String(job.targetHost || job.targetUrl)
-        .toLowerCase()
-        .includes(words)
+    (job) => !words || holdsTerm(String(job.targetHost || job.targetUrl).toLowerCase(), words)
   );
   const empty = loaded && !reports.length && !jobs.length;
   const tabs = [
