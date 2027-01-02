@@ -538,6 +538,21 @@ test("redirects: a bad line gets one message", () => {
   assert.ok(has(result, "warn", /^Left out 3 lines/));
 });
 
+test("an empty robots.txt tester only asks for the file", () => {
+  const empty = robotsTest({ robots: "", userAgent: "Googlebot", path: "/" });
+  assert.deepEqual(
+    empty.notes.map((note) => note.text),
+    ["Paste your robots.txt to test it."]
+  );
+  assert.doesNotMatch(renderOutput(empty), /everything is allowed/);
+});
+
+test("the link builder's output is labelled as the tagged link, not a second Result", () => {
+  const html = renderOutput(utmLink({ url: "https://shop.example/", source: "a", medium: "b", campaign: "c" }));
+  assert.match(html, /<span>Tagged link<\/span>/);
+  assert.doesNotMatch(html, /<span>Result<\/span>/);
+});
+
 test("hreflang names an unknown language code once", () => {
   const notes = hreflang({ entries: "zz | https://example.com/\nen-ZZ | https://example.com/uk/" }).notes;
   const texts = notes.map((note) => note.text);

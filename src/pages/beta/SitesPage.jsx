@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { SITE_TABS } from "../../lib/site-tabs.js";
 import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
@@ -86,14 +87,7 @@ function SparkNotesList({ notes }) {
   );
 }
 
-const TABS = [
-  ["overview", "Overview"],
-  ["reports", "Reports"],
-  ["pages", "Pages"],
-  ["connections", "Connections"],
-  ["settings", "Settings"]
-];
-const TAB_KEYS = TABS.map(([key]) => key);
+const TAB_KEYS = SITE_TABS.map(([key]) => key);
 const LIST_PARAMS = ["q", "sort", "page"];
 
 const reportIdOf = (path) => String(path || "").match(/^\/beta\/reports\/([^/?#]+)/)?.[1] || "";
@@ -841,7 +835,8 @@ function SitePage({ host, ...props }) {
   const unverified = entry?.site && entry.site.status !== "verified";
   const newLook = useNewLook();
   const siteReports = useSiteReports(entry ? hostKey(entry.host) : "", newLook && Boolean(entry) && !unverified);
-  const tabs = newLook && unverified ? TABS.filter(([key]) => key === "overview" || key === "settings") : TABS;
+  const tabs =
+    newLook && unverified ? SITE_TABS.filter(([key]) => key === "overview" || key === "settings") : SITE_TABS;
   const current = tabs.some(([key]) => key === tab) ? tab : "overview";
   const tabList = useSelectedTabFocus(current);
   const reportTotal = siteReports.data?.pages[0]?.total;

@@ -806,12 +806,21 @@ if (scores.some(Boolean)) return scores;
 
   const endpointMenu = () => {
     const menu = document.querySelector("main .side-api .api-jump");
-    menu?.addEventListener("toggle", () => menu.open && menu.closest(".side-api").scrollIntoView());
+    menu?.addEventListener("toggle", () => {
+      if (!menu.open) return;
+      menu.closest(".side-api").scrollIntoView();
+      const current = menu.querySelector(".api-groups a[aria-current]");
+      const group = current?.closest("details");
+      if (!group || !menu.querySelector(":scope > summary").getClientRects().length) return;
+      group.open = true;
+      const box = current.closest(".api-groups");
+      const room = box.clientHeight + group.firstElementChild.offsetHeight - current.offsetHeight;
+      box.scrollTop += current.getBoundingClientRect().top - box.getBoundingClientRect().top - room / 2;
+    });
     const list = menu?.querySelector(".api-groups");
     list?.addEventListener("click", ({ target }) => {
       const group = target.closest("summary")?.parentElement;
-      if (!group?.matches("details[data-filter-group]") || menu.querySelector(":scope > summary").getClientRects().length)
-        return;
+      if (!group?.matches("details[data-filter-group]")) return;
       requestAnimationFrame(() => {
         if (!group.open) return;
         const frame = list.getBoundingClientRect();

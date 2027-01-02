@@ -544,11 +544,12 @@ export function meant(typed) {
   return fixed !== typed && isAbsoluteUrl(fixed) && !hostDoubt(fixed) ? ` Did you mean ${fixed}?` : "";
 }
 
-/** @template [P=null] @param {{ code?: string, language?: string, filename?: string, notes?: ToolNote[], preview?: P, empty?: boolean, unusable?: boolean }} input */
+/** @template [P=null] @param {{ code?: string, language?: string, filename?: string, codeLabel?: string, notes?: ToolNote[], preview?: P, empty?: boolean, unusable?: boolean }} input */
 export const result = ({
   code = "",
   language = "text",
   filename = "",
+  codeLabel,
   notes = [],
   preview,
   empty = false,
@@ -560,6 +561,7 @@ export const result = ({
     code: refused ? "" : code,
     language,
     filename,
+    ...(codeLabel ? { codeLabel } : {}),
     notes: notes.filter((note) => !note.table),
     ...(tables.length ? { tables } : {}),
     ...(notes.some((note) => note.field === "columns") ? { pending: true } : {}),
@@ -1478,7 +1480,8 @@ export function robotsTest(values) {
         `No group names ${agent}, so it follows the User-agent: ${TRAINING_USAGE_TOKEN} group, which Anthropic honours for training. Other training crawlers ignore that group so far.`
       )
     );
-  if (!groups.length)
+  if (!clean(values.robots)) notes.push(info("Paste your robots.txt to test it."));
+  else if (!groups.length)
     notes.push(info("No rules found, so everything is allowed. Paste the contents of your robots.txt."));
   if (!matchedAgent && groups.length) notes.push(info(`No group applies to ${agent}, so it may crawl everything.`));
   return result({
@@ -1871,6 +1874,7 @@ export function utmLink(values) {
     code: url.toString(),
     language: "text",
     filename: "",
+    codeLabel: "Tagged link",
     notes,
     unusable: missing.length > 0
   });

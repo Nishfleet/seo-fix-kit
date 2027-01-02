@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { app } from "../worker/index.js";
-import { buildDemoReport } from "../server/demo-report.js";
+import { auditDemoSite, buildDemoReport } from "../server/demo-report.js";
+import { toFixList } from "../shared/fix-order.js";
 import { DEMO_SITE_ORIGIN, DEMO_SITE_PATHS, demoSiteFetch } from "../server/demo-site.js";
 import { DEMO_REPORT, demoReportMain, severityRule } from "../worker/routes/demo-report.js";
 import { SITE_NAV } from "../shared/site-nav.js";
@@ -138,4 +139,36 @@ test("llms.txt describes the sample report", async () => {
 test("the header menu describes the sample report as the made-up site it audits, with its page count", () => {
   const item = SITE_NAV.flatMap((entry) => entry.items || []).find((link) => link.href === "/demo");
   assert.equal(item.text, `Real engine output for a made-up ${DEMO_REPORT.site.pages}-page site, with the evidence.`);
+});
+
+test("the sample repair queue is in the order a report's To fix list shows, and says so", async () => {
+  const toFix = toFixList(await auditDemoSite("before"));
+  const { queue, projected } = DEMO_REPORT.audit;
+  assert.deepEqual(
+    queue.map((item) => item.key),
+    toFix.slice(0, queue.length).map((item) => item.key)
+  );
+  const first = queue.slice(0, projected.fixes).map((item) => ["critical", "warning", "notice"].indexOf(item.severity));
+  assert.deepEqual(
+    first,
+    [...first].sort((a, b) => a - b)
+  );
+  assert.match(textOf(demoReportMain("https://seofixkit.com")), /same order as a report’s To fix list/);
+});
+
+test("the sample score card says when its gains don't add up, and its bar ends at the projected score", () => {
+  const card = (data) => demoReportMain("https://seofixkit.com", data, { newLook: true });
+  const { audit } = DEMO_REPORT;
+  const html = card(DEMO_REPORT);
+  const widths = [...html.matchAll(/demo-focal-step demo-step-\d" style="width: ([\d.]+)%/g)].map((m) => Number(m[1]));
+  assert.equal(
+    widths.reduce((sum, width) => sum + width, audit.score),
+    audit.projected.to
+  );
+  assert.match(html, /they don’t add up exactly/);
+  const exact = structuredClone(DEMO_REPORT);
+  exact.audit.projected.to = audit.queue
+    .slice(0, audit.projected.fixes)
+    .reduce((sum, item) => sum + item.gain, audit.score);
+  assert.doesNotMatch(card(exact), /add up exactly/);
 });

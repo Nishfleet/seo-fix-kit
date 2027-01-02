@@ -44,14 +44,27 @@ export function deepJumpItems({ look, agency, sites = [], reports = [], onSignOu
   const verified = sites.filter((site) => site.status === "verified" && site.host);
   const latest = reports[0];
   const report = latest ? latest.reportPath || `/beta/reports/${latest.id}` : "";
+  const connectionsOf = (host) => `/beta/sites/${encodeURIComponent(host)}#connections`;
+  const connections =
+    verified.length > 1
+      ? verified.map(({ host }) => ({
+          id: `section-site-connections-${host}`,
+          label: "Site connections",
+          hint: host,
+          keywords: `${SITE_CONNECTIONS} ${host}`,
+          path: connectionsOf(host)
+        }))
+      : [
+          {
+            id: "section-site-connections",
+            label: "Site connections",
+            hint: "Go to",
+            keywords: SITE_CONNECTIONS,
+            path: verified.length ? connectionsOf(verified[0].host) : "/beta/sites"
+          }
+        ];
   return [
-    {
-      id: "section-site-connections",
-      label: "Site connections",
-      hint: "Go to",
-      keywords: SITE_CONNECTIONS,
-      path: verified.length === 1 ? `/beta/sites/${encodeURIComponent(verified[0].host)}#connections` : "/beta/sites"
-    },
+    ...connections,
     ...(agency && report
       ? [
           {

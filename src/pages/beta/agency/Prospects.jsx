@@ -304,6 +304,7 @@ export function ProspectsNew({ ghost = false }) {
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const listStart = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const searchRow = useRef(/** @type {HTMLLabelElement | null} */ (null));
   const [page, setPage] = useUrlPage();
   const words = searchTerm(query).toLowerCase();
   const found = rows.filter((row) => !words || holdsTerm(String(row.host || "").toLowerCase(), words));
@@ -345,6 +346,7 @@ export function ProspectsNew({ ghost = false }) {
             </StatusMessage>
           )}
           <ListSearch
+            rowRef={searchRow}
             ref={searchBox}
             label="Search prospects"
             onChange={onQuery}
@@ -374,6 +376,7 @@ export function ProspectsNew({ ghost = false }) {
             ref={listStart}
             role="group"
             aria-label="Current page"
+            data-paged-list=""
             tabIndex={-1}
           >
             <table aria-label="Prospects ranked by need" className="nl-table agency-nl-table agency-nl-prospects">
@@ -433,6 +436,7 @@ export function ProspectsNew({ ghost = false }) {
             </table>
           </div>
           <ListPager
+            blockStart={searchRow}
             first={first}
             listStart={listStart}
             noun="prospects"

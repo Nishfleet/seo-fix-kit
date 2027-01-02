@@ -3,9 +3,9 @@ import { BETA_EMAIL_KEY } from "./constants.js";
 
 /** @typedef {{ title: string, share: boolean, change: string, fixes: string, problems: string, rest: string, path: boolean, empty: boolean, why: string }} HeroWords the words of the report's score card */
 
-/** @typedef {{ hero: HeroWords, mapSquares: number[], areas: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, moving: boolean, tiles: string[][][], meta: string, shareLink: boolean, listed: [string?, string?], pages: number, teaser: boolean }} ReportShape */
+/** @typedef {{ hero: HeroWords, mapSquares: number[], areas: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, moving: boolean, tiles: string[][][], meta: string, shareLink: boolean, listed: [string?, string?], pages: number, teaser: boolean, compared: boolean, pageLimit: number }} ReportShape */
 
-/** @typedef {{ id: string, url?: string, createdAt?: string, pagesScanned?: number, facts?: { mapSquares?: number[], areas?: number }, paid?: boolean, fixFiles?: boolean, locked?: boolean }} ListedReport what a report list or the account summary says of a report */
+/** @typedef {{ id: string, url?: string, createdAt?: string, pagesScanned?: number, facts?: { mapSquares?: number[], areas?: number }, paid?: boolean, fixFiles?: boolean, locked?: boolean, pageLimit?: number, scoreChange?: number | null }} ListedReport what a report list or the account summary says of a report */
 
 const shapeKey = (/** @type {string} */ id) => `sfk-report-shape:${id}`;
 
@@ -35,10 +35,12 @@ export function rememberReportShape(id, shape) {
 /** @param {ListedReport[]} [reports] listed reports, remembered so one not opened here yet loads with its own header
  *   and in the shape its page count, saved facts, lock and payment give it */
 export function rememberListedReports(reports = []) {
-  for (const { id, url, createdAt, pagesScanned, facts, paid, fixFiles, locked } of reports)
+  for (const { id, url, createdAt, pagesScanned, facts, paid, fixFiles, locked, pageLimit, scoreChange } of reports)
     rememberReportShape(id, {
       listed: [url, createdAt],
       pages: pagesScanned,
+      pageLimit: pageLimit || 0,
+      ...(typeof scoreChange === "number" ? { compared: true } : {}),
       ...facts,
       ...(typeof locked === "boolean" ? { teaser: locked } : {}),
       ...(fixFiles ? { offer: false } : {}),

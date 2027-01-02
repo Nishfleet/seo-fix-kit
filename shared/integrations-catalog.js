@@ -992,7 +992,6 @@ export const INTEGRATIONS = [
     name: "Google Docs",
     category: "developers",
     status: "soon",
-    soonLabel: "Awaiting publish",
     summary: "Check a draft for search before you publish it, without leaving Google Docs.",
     does: [
       "Checks word count, section headings, title width in pixels and where the search term appears.",
@@ -1067,7 +1066,6 @@ export const INTEGRATIONS = [
     name: "n8n",
     category: "developers",
     status: "soon",
-    soonLabel: "Awaiting publish",
     summary:
       "Run n8n workflows when an audit finishes or a page breaks, and start audits or read issues from any workflow or AI agent.",
     does: [

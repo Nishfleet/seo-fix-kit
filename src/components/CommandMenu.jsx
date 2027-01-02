@@ -1,9 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { apiFetch } from "../api.js";
-import { APP_SECTIONS } from "../lib/app-sections.js";
-import { deepJumpItems, tabJumpItems } from "../lib/tab-jump-items.js";
-import { formatDate, safeHostnameLabel } from "../lib/format.js";
+import { jumpItems } from "../lib/jump-items.js";
 import { queryKeys } from "../lib/queries.js";
 import { fetchAccountSummary } from "../lib/requests.js";
 import { useLocation, useNavigate } from "../lib/router-hooks.js";
@@ -11,7 +9,6 @@ import { filterJumpItems, shortcutGroups, showReportTab } from "../lib/shortcuts
 import { groupJumpResults } from "../lib/command-groups.js";
 import { openReportTabs, subscribeReportTabs } from "../lib/report-tabs.js";
 import { useNewLook } from "../lib/new-look.js";
-import { shortDate } from "../lib/look-date.js";
 import { fillAuditUrl } from "../lib/audit-prefill.js";
 import "./command-menu-new.css";
 import { useRestoreFocus } from "../lib/use-restore-focus.js";
@@ -46,93 +43,6 @@ function keyLabel(key) {
 }
 
 const GROUP_SAYS_IT = new Set(["Go to", "Action"]);
-
-function clientItems(data) {
-  if (!data?.unlocked) return [];
-  return data.clients
-    .filter((client) => !client.archived)
-    .map((client) => ({
-      id: `client-${client.host}`,
-      label: client.name || client.host,
-      hint: [
-        "Client",
-        typeof client.lastScore === "number" ? `score ${client.lastScore}` : "",
-        client.awaitingApproval ? "awaiting approval" : ""
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      keywords: `${client.host} client`,
-      host: client.host,
-      path: `/beta/agency?client=${encodeURIComponent(client.host)}`
-    }));
-}
-
-function jumpItems(account, tabs, clients, look, onSignOut) {
-  const items = tabs.map(({ key, label }) => ({
-    id: `tab-${key}`,
-    label,
-    hint: "This report",
-    keywords: key,
-    tab: key
-  }));
-  items.push({ id: "new-audit", label: "New audit", hint: "Action", path: "/beta#new-audit", keywords: "run check" });
-  for (const section of APP_SECTIONS)
-    items.push({
-      id: `section-${section.key}`,
-      label: section.label,
-      hint: "Go to",
-      keywords: section.keywords,
-      path: section.path
-    });
-  items.push(...clientItems(clients));
-  const reports = account?.recentReports || [];
-  const latestByHost = new Map();
-  for (const report of reports) {
-    const host = report.targetHost || safeHostnameLabel(report.url);
-    if (!latestByHost.has(host)) latestByHost.set(host, report);
-    items.push({
-      id: `report-${report.id}`,
-      label: host,
-      hint: `Report · ${Number.isFinite(Number(report.score)) ? `score ${report.score} · ` : ""}${look ? shortDate(report.createdAt) : formatDate(report.createdAt)}`,
-      keywords: report.url,
-      host,
-      path: report.reportPath || `/beta/reports/${report.id}`
-    });
-  }
-  if (look) {
-    const hosts = new Set([...(account?.sites || []).map((site) => site.host).filter(Boolean), ...latestByHost.keys()]);
-    for (const host of hosts) {
-      if (!host) continue;
-      const latest = latestByHost.get(host);
-      const score = Number.isFinite(Number(latest?.score)) ? ` · score ${latest.score}` : "";
-      items.push({
-        id: `site-${host}`,
-        label: host,
-        hint: `Site${score}`,
-        keywords: "site domain",
-        host,
-        path: `/beta/sites/${encodeURIComponent(host)}`
-      });
-    }
-  }
-  for (const site of look ? [] : account?.sites || []) {
-    if (!site.host) continue;
-    const latest = latestByHost.get(site.host);
-    items.push({
-      id: `site-${site.id || site.host}`,
-      label: site.host,
-      hint: latest ? "Site · latest report" : "Site",
-      keywords: "site domain",
-      path: latest ? latest.reportPath || `/beta/reports/${latest.id}` : "/beta/sites"
-    });
-  }
-  const agency = Boolean(clients?.unlocked);
-  items.push(...tabJumpItems({ look, agency }));
-  items.push(...deepJumpItems({ look, agency, sites: account?.sites, reports, onSignOut }));
-  items.push({ id: "shortcuts", label: "Keyboard shortcuts", hint: "Help", mode: "help", keywords: "keys hotkeys" });
-  items.push({ id: "docs", label: "Help centre", hint: "Help", href: "/docs", keywords: "docs support center" });
-  return items;
-}
 
 const SEARCH_KEYS = {
   title: "In search",
@@ -216,8 +126,16 @@ export default function CommandMenu({ mode, early, onClose, onMode, onSignOut })
   const look = useNewLook();
   const tabs = useSyncExternalStore(subscribeReportTabs, openReportTabs);
   const all = useMemo(
-    () => jumpItems(account.data, tabs, clients.data, look, onSignOut),
-    [account.data, tabs, clients.data, look, onSignOut]
+    () =>
+      jumpItems({
+        account: account.data,
+        tabs,
+        clients: clients.data,
+        look,
+        onSignOut,
+        reportOnScreen: onReport ? location.pathname : ""
+      }),
+    [account.data, tabs, clients.data, look, onSignOut, onReport, location.pathname]
   );
   const [recent] = useState(readRecent);
   const [typed, setTyped] = useState("");

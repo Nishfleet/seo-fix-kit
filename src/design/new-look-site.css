@@ -441,6 +441,13 @@
   }
 }
 
+/* The wider API reference leaves that margin only from 1480px. */
+@media (max-width: 1479px) {
+  :root[data-look="new"] body[data-site-header][data-wide] #sfk-chat .sfk-chat-toggle {
+    display: none;
+  }
+}
+
 /* The open phone menu is the whole screen; the chat pill must not sit on top of it. */
 :root[data-look="new"] body:has(#site-nav[data-open]) #sfk-chat {
   display: none;
@@ -5488,6 +5495,25 @@
   padding-top: 0;
 }
 
+@media (max-width: 360px) {
+  :root[data-look="new"] body[data-site-header] main .help-jump > summary {
+    column-gap: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .help-jump > summary span {
+    grid-column: 1;
+    margin-left: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .help-jump > summary::after {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
 /* API reference: below the sidebar's width the endpoint list folds into a closed "All endpoints" menu at the top, the
    way help articles fold theirs, so the reference starts on the first screen. Wider screens show the list beside the
    page whether the fold is open or not, and hide the toggle. */
@@ -8823,8 +8849,32 @@
   }
 
   :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] {
+    display: flex;
+    flex-direction: column;
     max-height: calc(100dvh - var(--header-height) - 24px);
     overflow-y: auto;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open]::details-content {
+    display: contents;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] > * {
+    flex-shrink: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] > .api-groups {
+    flex-shrink: 1;
+    min-height: 88px;
+    overflow-y: auto;
+    scroll-padding-top: 40px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-groups details[open] > summary {
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 1;
   }
 
   :root[data-look="new"] body[data-site-header] main .side-api .api-jump > summary {
@@ -8878,8 +8928,44 @@
   }
 }
 
+/* Where the whole menu is taller than a very short window, its search stays under the toggle as it scrolls. */
+@media (max-width: 1000px) {
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] .list-filter {
+    background: var(--bg);
+    position: sticky;
+    top: 52px;
+    z-index: 2;
+  }
+}
+
+/* A short window (a phone on its side) puts the two fixed links on one row and closes the gaps, so the endpoint list
+   keeps its room. */
+@media (max-width: 1000px) and (max-height: 500px) {
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] {
+    padding-bottom: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] > :is(summary, .list-filter, ul) {
+    margin-block: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] > .list-filter {
+    top: 44px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] > ul {
+    display: flex;
+    gap: 8px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] > ul > li {
+    flex: 1;
+  }
+}
+
 :root[data-look="new"] body[data-site-header] main .side-api .list-filter input,
-:root[data-look="new"] body[data-site-header] main .side-api .api-jump > ul > li {
+:root[data-look="new"] body[data-site-header] main .side-api .api-jump > ul > li,
+:root[data-look="new"] body[data-site-header] main .side-api .api-groups li {
   max-width: none;
 }
 

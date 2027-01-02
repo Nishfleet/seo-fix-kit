@@ -179,6 +179,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort, waiting, listStart
       ref={listStart}
       role="group"
       aria-label="Current page"
+      data-paged-list=""
       tabIndex={-1}
     >
       <table aria-label="Reports" className="nl-table rl-table">
@@ -344,6 +345,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const [query, setQuery] = useUrlState("q", "", { resets: ["page"] });
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const listStart = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const searchRow = useRef(/** @type {HTMLLabelElement | null} */ (null));
   const [sort, setSort] = useUrlSort(SORT_FIRST, SORT_KEYS);
   const [page, setPage] = useUrlPage();
   const onSort = (key) => {
@@ -456,7 +458,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
             ) : (
               <>
                 {current === "all" && (
-                  <label className="rl-search">
+                  <label className="rl-search" ref={searchRow}>
                     <Icon name="search" size={16} />
                     <span className="nl-visually-hidden">Search reports</span>
                     <input
@@ -530,6 +532,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                             className="rl-pager"
                             drawn={rowsFrom}
                             listStart={listStart}
+                            blockStart={searchRow}
                             onNext={paged.next}
                             onPrevious={paged.previous}
                           />

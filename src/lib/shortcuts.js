@@ -89,8 +89,8 @@ export function filterJumpItems(items, query, limit = 12) {
         scored.push({ item, rank: 0, index });
       continue;
     }
-    const haystack = `${item.label} ${item.hint || ""} ${item.keywords || ""}`.toLowerCase();
-    if (!words.every((word) => holdsTerm(haystack, word))) continue;
+    const holds = (text) => words.every((word) => holdsTerm(text.toLowerCase(), word));
+    if (!holds(`${item.label} ${item.hint || ""} ${item.keywords || ""}`) && !item.names?.some(holds)) continue;
     const label = item.label.toLowerCase();
     const about = (item.keywords || "").toLowerCase().startsWith(words[0]) ? 2 : 3;
     const rank = !words.length ? 3 : label.startsWith(words[0]) ? 0 : holdsTerm(label, words[0]) ? 1 : about;

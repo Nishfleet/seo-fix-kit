@@ -1858,11 +1858,11 @@ export const OPENAPI = {
         operationId: "compareAudits",
         summary: "Compare two kept reports of a site",
         description:
-          "Without with, lists the site's other kept reports (newest first, up to 100) as options. With with, also returns delta: what was fixed, what is new and how the score moved between the older and the newer report, with ignored issues left out, as in the app's Compare. Needs a paid plan.",
+          "Without `with`, lists the site's other kept reports (newest first, up to 100) as options. With `with`, also returns delta: what was fixed, what is new and how the score moved between the older and the newer report, with ignored issues left out, as in the app's Compare. Needs a paid plan.",
         tags: ["Audits"],
         responses: {
           200: {
-            description: "The kept reports to compare with, and the delta when with is given.",
+            description: "The kept reports to compare with, and the delta when `with` is given.",
             content: {
               "application/json": {
                 schema: {
