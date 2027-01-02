@@ -2,7 +2,7 @@ const TOOLS = {
   "meta-tags":
     "meta tags, meta description, title tag, head tags, html tags, seo tags, og tags, open graph, twitter card, social",
   "serp-preview":
-    "serp snippet, snippet preview, search result preview, meta description, title length, pixel width, google preview",
+    "serp snippet, snippet preview, search result preview, meta description, title length, pixel width, google preview, what my title looks like, how my page looks on google",
   "open-graph":
     "og, og tags, og:image, open graph, meta tags, twitter card, x card, social media, social share preview, link preview",
   schema: "json-ld, structured data, rich results, rich snippets, schema.org",
@@ -17,9 +17,11 @@ const TOOLS = {
   "keyword-density": "keyword frequency, keyword stuffing, word frequency, seo content",
   disavow: "bad backlinks, toxic links, spam links, link removal",
   "seo-checklist": "to do list, audit checklist, guide, generative engine optimisation, geo",
-  "redirect-checker": "301, 302, redirect chain, redirect loop, status code, url tracer",
-  "http-header-checker": "status code, 404, 301, http status, response headers, x-robots-tag, cache control",
-  "indexability-checker": "noindex, index status, canonical tag, crawlable, google index",
+  "redirect-checker": "301, 302, redirect chain, redirect loop, status code, url tracer, broken links, check links",
+  "http-header-checker":
+    "status code, 404, 301, http status, response headers, x-robots-tag, cache control, broken links",
+  "indexability-checker":
+    "noindex, index status, canonical tag, crawlable, google index, can google see my page, is my page on google, page not on google, not indexed",
   "ai-crawler-checker": "blocked, gptbot, claudebot, perplexitybot, robots.txt, ai bots, llm",
   "structured-data-validator":
     "schema checker, json-ld, schema markup, schema validator, rich results test, schema.org",
@@ -29,7 +31,7 @@ const TOOLS = {
 const ADS = "ads, ppc, sem, paid search, ad cost, ad spend, cost per click, ad budget";
 const HEADLESS = "headless cms, blog";
 const TASKS = "send issues, tickets, tasks, project management, issue tracker";
-const CHAT = "chat, notifications, alerts, notify me, ping";
+const CHAT = "chat, notifications, alerts, notify me, ping, send, post, message";
 const ANALYTICS = "analytics, privacy, traffic";
 
 const INTEGRATIONS = {
@@ -103,7 +105,7 @@ const GLOSSARY = {
   "x-robots-tag": "x robots header",
   "xml-sitemap": "site map, sitemap.xml",
   lastmod: "last modified",
-  indexability: "indexing, indexed",
+  indexability: "indexing, indexed, is my page on google",
   "http-status-codes": "404, 301, 302, 410, 500, 503, response codes",
   "soft-404": "not found, 404 error",
   "redirect-chain": "301, redirect loop, multiple redirects",
@@ -184,7 +186,7 @@ const CHECKS = [
   [/took too long/i, "response time, timeout"],
   [/placeholder text/i, "lorem ipsum"],
   [/sign-in page/i, "login wall, password page"],
-  [/noindex|out of google|blocks search engines/i, "page not showing on google, not indexed"],
+  [/noindex|out of google|blocks search engines/i, "page not showing on google, not indexed, is my page on google"],
   [/non-https|not served over https/i, "secure site"],
   [/analytics tag|ga4/i, "google analytics, gtm, tag manager"],
   [/ad pixels/i, "tracking pixel"],

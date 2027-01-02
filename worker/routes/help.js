@@ -162,22 +162,20 @@ const searchEntry = (article) => ({
  * @param {string[]} words */
 const rankArticles = (articles, words) => helpScores(articles.map(searchEntry), words);
 
-/** @param {string} origin
- * @param {HelpArticle[]} articles
+/** @param {HelpArticle[]} articles
  * @param {string} query
- * @returns {string} links to the articles nearest a query that matches none */
-const closestArticles = (origin, articles, query) =>
-  holds
-    .closest(
-      articles.map((article) => ({
-        title: foldText(article.title),
-        name: searchText(article),
-        text: bodyText(article)
-      })),
-      query
-    )
-    .map((at) => `<a href="${origin}/docs/${articles[at].slug}">${escapeHtml(articles[at].title)}</a>`)
-    .join("");
+ * @returns {number[]} each article's rank among those holding the most of a query's words, 0 for the rest */
+const closestRanks = (articles, query) => {
+  const near = holds.closest(
+    articles.map((article) => ({
+      title: foldText(article.title),
+      name: searchText(article),
+      text: bodyText(article)
+    })),
+    query
+  );
+  return articles.map((_, at) => (near.includes(at) ? near.length - near.indexOf(at) : 0));
+};
 
 /** @param {string} origin
  * @param {HelpArticle} article */
@@ -257,6 +255,12 @@ const searchScript = (newLook) => `
           const tries = searchTries(input.value).map((term) => fold(term).split(/\\s+/).filter(Boolean));
           const words = tries.find((words) => rank(items, words).some(Boolean)) || tries[0];
           const scores = words.length ? rank(items, words) : items.map(() => 1);
+          const close =
+            words.length && !scores.some(Boolean)
+              ? holds.closest(items.map((item) => ({ title: item.title, name: item.summary, text: item.text })), input.value)
+              : [];
+          close.forEach((at, place) => (scores[at] = close.length - place));
+          const near = close.length > 0;
           let shown = 0;
           for (const [at, item] of items.entries()) {
             item.score = scores[at];
@@ -275,27 +279,20 @@ const searchScript = (newLook) => `
                 ? `
             const group = band.querySelector(".help-group");
             group.open = words.length > 0;
-            group.querySelector("summary").textContent = words.length ? plural(hits, "match", "matches") : plural(own.length, "article", "articles");`
+            group.querySelector("summary").textContent = words.length ? plural(hits, near ? "closest match" : "match", near ? "closest matches" : "matches") : plural(own.length, "article", "articles");`
                 : ""
             }
           }
           const sorted = words.length ? [...bands].sort((a, b) => best.get(b) - best.get(a)) : bands;
           for (const band of sorted) band.parentElement.insertBefore(band, tail);
-          count.textContent = words.length ? (shown ? plural(shown, "article", "articles") : ${newLook ? '"Nothing matches"' : '"No articles match. Try fewer words, or email support@seofixkit.com."'}) : "";${
+          count.textContent = words.length ? (near ? plural(shown, "closest match", "closest matches") : shown ? plural(shown, "article", "articles") : ${newLook ? '"Nothing matches"' : '"No articles match. Try fewer words, or email support@seofixkit.com."'}) : "";${
             newLook
               ? `
-          empty.hidden = !words.length || shown > 0;
-          const near = empty.querySelector(".filter-closest");
-          const links = empty.hidden
-            ? []
-            : holds
-                .closest(items.map((item) => ({ title: item.title, name: item.summary, text: item.text })), input.value)
-                .map((at) => {
-                  const link = items[at].card.querySelector("a");
-                  return Object.assign(document.createElement("a"), { href: link.href, textContent: link.textContent });
-                });
-          near.replaceChildren("Closest: ", ...links);
-          near.hidden = !links.length;
+          empty.hidden = !words.length || (shown > 0 && !near);
+          empty.querySelector("strong").textContent = near ? "Closest matches." : "Nothing matches.";
+          empty.querySelector("[data-filter-hint]").textContent = near
+            ? "None has every word. Try another word"
+            : "Try another word";
           document.querySelector(".help-sections").hidden = !shown;
           for (const link of document.querySelectorAll(".help-sections a")) {
             const hits = items.filter((item) => item.score && item.band.id === link.hash.slice(1)).length;
@@ -305,8 +302,15 @@ const searchScript = (newLook) => `
               : ""
           }
         };
+        const keep = () => {
+          const url = new URL(location.href);
+          if (input.value.trim()) url.searchParams.set("q", input.value);
+          else url.searchParams.delete("q");
+          history.replaceState(history.state, "", url);
+        };
         input.addEventListener("input", () => {
           run();
+          keep();
           load().then(run);
         });${
           newLook
@@ -316,6 +320,7 @@ const searchScript = (newLook) => `
           event.preventDefault();
           input.value = "";
           run();
+          keep();
           input.focus();
         });`
             : ""
@@ -348,18 +353,20 @@ const listedArticles = (installs = {}) =>
 /** @param {number} count */
 const articleCount = (count) => `${count} ${count === 1 ? "article" : "articles"}`;
 
-/** @param {number} count */
-const matchCount = (count) => `${count} ${count === 1 ? "match" : "matches"}`;
+/** @param {number} count
+ * @param {boolean} near */
+const matchCount = (count, near) => `${count} ${near ? "closest " : ""}${count === 1 ? "match" : "matches"}`;
 
 /** @param {string} origin
  * @param {HelpArticle[]} articles
  * @param {boolean} newLook
- * @param {boolean} open */
-const categoryCards = (articles, origin, newLook, open) => {
+ * @param {boolean} open
+ * @param {boolean} near */
+const categoryCards = (articles, origin, newLook, open, near) => {
   const cards = `<ul class="help-cards">${articles.map((article) => articleCard(article, origin)).join("")}
         </ul>`;
   return newLook
-    ? `<details class="help-group"${open ? " open" : ""}><summary>${open ? matchCount(articles.length) : articleCount(articles.length)}</summary>${cards}</details>`
+    ? `<details class="help-group"${open ? " open" : ""}><summary>${open ? matchCount(articles.length, near) : articleCount(articles.length)}</summary>${cards}</details>`
     : cards;
 };
 
@@ -435,7 +442,10 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
   const listed = listedArticles(installs);
   const tries = queryTries(q);
   const words = tries.find((words) => rankArticles(listed, words).some(Boolean)) || tries[0];
-  const ranks = words.length ? rankArticles(listed, words) : listed.map(() => 1);
+  const exact = words.length ? rankArticles(listed, words) : listed.map(() => 1);
+  const close = words.length && !exact.some(Boolean) ? closestRanks(listed, q) : [];
+  const near = close.some(Boolean);
+  const ranks = near ? close : exact;
   const scores = new Map(listed.map((article, at) => [article, ranks[at]]));
   const shown = listed
     .filter((article) => scores.get(article))
@@ -463,7 +473,7 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
       <section class="band help-category" id="${category.id}"${articles.length ? "" : " hidden"}>
         <h2>${escapeHtml(category.title)}</h2>
         <p>${escapeHtml(category.description)}</p>
-        ${categoryCards(articles, origin, newLook, words.length > 0)}
+        ${categoryCards(articles, origin, newLook, words.length > 0, near)}
       </section>`;
     })
     .join("");
@@ -485,13 +495,13 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
         ${
           newLook
             ? filterEmptyHtml({
-                shown: Boolean(q) && !shown.length,
+                shown: Boolean(q) && (!shown.length || near),
+                near,
                 also: ', or email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>',
-                clearHref: `${origin}/docs`,
-                closest: q && !shown.length ? closestArticles(origin, listed, q) : ""
+                clearHref: `${origin}/docs`
               })
             : ""
-        }<p class="help-count" id="help-count" aria-live="polite">${q ? (shown.length ? `${shown.length} ${shown.length === 1 ? "article" : "articles"}` : newLook ? "Nothing matches" : "No articles match. Try fewer words, or email support@seofixkit.com.") : ""}</p>
+        }<p class="help-count" id="help-count" aria-live="polite">${q ? (near ? matchCount(shown.length, true) : shown.length ? `${shown.length} ${shown.length === 1 ? "article" : "articles"}` : newLook ? "Nothing matches" : "No articles match. Try fewer words, or email support@seofixkit.com.") : ""}</p>
       </form>${newLook ? sectionJumps(shown) : ""}
       ${categories}
       <section class="band">

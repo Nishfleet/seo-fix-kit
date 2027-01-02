@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 import { finder } from "../shared/find-match.js";
 import { searchTries } from "../shared/quoted-value.js";
-import { matchHelpDocs } from "../src/lib/help-search.js";
+import { matchHelpDocs, searchHelpDocs } from "../src/lib/help-search.js";
 import { apiReferenceHtml } from "../worker/routes/api-reference.js";
 import { checksIndexHtml } from "../worker/routes/checks.js";
 import { glossaryIndexHtml, integrationsIndexHtml } from "../worker/routes/growth-pages.js";
@@ -144,7 +144,6 @@ test("a query that matches nothing still names the nearest entries", () => {
   const entries = PAGES.tools.map((item) => item.entry);
   for (const [query, named] of [
     ["keyword research", "keyword-density"],
-    ["broken link checker", ""],
     ["hreflnag", "hreflang"],
     ["sitemap compressor", "sitemap-generator"]
   ]) {
@@ -155,9 +154,72 @@ test("a query that matches nothing still names the nearest entries", () => {
   }
 });
 
-test("a help search that matches nothing links the nearest articles", () => {
+test("a help search that no article answers in full lists the closest articles as such", () => {
   const html = helpIndexHtml(ORIGIN, "refund zzqq", {}, { newLook: true });
-  assert.match(html, /class="filter-closest">Closest: <a href="https:\/\/seofixkit\.com\/docs\/refunds">/);
+  assert.match(html, /<strong>Closest matches\.<\/strong>/);
+  assert.equal(docHits("refund zzqq")[0], "refunds");
+  assert.match(html, /\d+ closest match(es)?<\/p>/);
+  const none = helpIndexHtml(ORIGIN, "zzqq vvxx", {}, { newLook: true });
+  assert.match(none, /<strong>Nothing matches\.<\/strong>/);
+  assert.equal(docHits("zzqq vvxx").length, 0);
+});
+
+const shownFor = (page, query) => {
+  const hits = HITS[page](query);
+  if (hits.length || page === "docs") return hits;
+  const entries = PAGES[page].map((item) => item.entry);
+  return matches.closest(entries, searchTries(query)[0]).map((at) => PAGES[page][at].name);
+};
+
+test("everyday phrases put the obvious entry among the first three on every find box", () => {
+  const wrong = [];
+  for (const [page, query, wanted] of [
+    ["integrations", "send alerts", "slack"],
+    ["integrations", "send alerts to my team", "slack"],
+    ["integrations", "send notifications", "slack"],
+    ["integrations", "post to slack", "slack"],
+    ["tools", "can google see my page", "indexability-checker"],
+    ["tools", "check if google can see my page", "indexability-checker"],
+    ["tools", "why is my page not on google", "indexability-checker"],
+    ["tools", "is my page on google", "indexability-checker"],
+    ["tools", "what does my title look like", "serp-preview"],
+    ["tools", "check broken links", "redirect-checker"],
+    ["tools", "broken links", "redirect-checker"],
+    ["tools", "checking links", "redirect-checker"],
+    ["glossary", "is my page on google", "indexability"],
+    ["docs", "invite a colleague", "teammates"],
+    ["docs", "add my coworker", "teammates"],
+    ["docs", "stop emails", "monitoring-and-alerts"],
+    ["docs", "send alerts", "monitoring-and-alerts"],
+    ["docs", "post to slack", "monitoring-and-alerts"],
+    ["docs", "is my page on google", "google-search-console"],
+    ["checks", "is my page on google", "out of google"]
+  ]) {
+    const first = shownFor(page, query).slice(0, 3);
+    if (!first.some((hit) => (page === "checks" ? hit.toLowerCase().includes(wanted) : hit === wanted)))
+      wrong.push(`${page} "${query}": [${first}], wanted ${wanted}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("a phrase that only partly matches lists the entries holding the most of its words", () => {
+  const entries = [
+    { title: "billing", name: "billing", text: "billing" },
+    { title: "invite teammates", name: "invite teammates", text: "invite teammates" },
+    { title: "invite clients", name: "invite clients , portal", text: "invite clients portal" }
+  ];
+  assert.deepEqual(matches.closest(entries, "invite a portal gremlin"), [2]);
+  assert.deepEqual(matches.closest(entries, "invite a gremlin"), [1, 2]);
+  assert.deepEqual(matches.closest(entries, "gremlin not on a page"), []);
+  const help = searchHelpDocs("invite gremlin", [
+    { title: "Invite teammates", words: "seats", path: "/docs/teammates" }
+  ]);
+  assert.equal(help.near, true);
+  assert.equal(help.docs.length, 1);
+  assert.deepEqual(searchHelpDocs("gremlin", [{ title: "Invite teammates", words: "", path: "/docs/t" }]), {
+    docs: [],
+    near: false
+  });
 });
 
 test("the find box script on server pages matches as the shared matcher does", async () => {

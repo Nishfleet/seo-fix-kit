@@ -47,14 +47,17 @@ test("a status badge is not searched while another entry holds the word", async 
   expect(shown).not.toContain("zapier");
 });
 
-test("an empty find box result offers the nearest entries and a way onward", async ({ page }) => {
+test("a find box with no full match lists the closest entries and a way onward", async ({ page }) => {
   const input = await openList(page, "/tools");
   await input.fill("sitemap compressor");
   const empty = page.locator("main .list-filter-empty");
-  await expect(empty.getByRole("link", { name: "XML sitemap generator" })).toBeVisible();
+  await expect(
+    page.locator("main [data-filter-item]").getByRole("link", { name: /XML sitemap generator/ })
+  ).toBeVisible();
   await expect(empty.getByRole("link", { name: "check your page for free" })).toBeVisible();
   await input.fill("zzqq");
-  await expect(empty.locator(".filter-closest")).toBeHidden();
+  await expect(empty).toContainText("Nothing matches.");
+  await expect(page.locator("main [data-filter-item]:not([hidden])")).toHaveCount(0);
   await expect(empty.getByRole("link", { name: "check your page for free" })).toBeVisible();
   for (const path of ["/checks", "/integrations", "/glossary", "/docs/api"]) {
     await (await openList(page, path)).fill("zzqq");
@@ -62,7 +65,7 @@ test("an empty find box result offers the nearest entries and a way onward", asy
   }
 });
 
-test("the help centre answers a typed question and offers the nearest articles when it cannot", async ({ page }) => {
+test("the help centre answers a typed question and lists the closest articles when it cannot", async ({ page }) => {
   await page.goto("/docs?look=new");
   const input = page.getByRole("searchbox", { name: "Search the help centre" });
   await input.fill("email didn’t arrive");
@@ -70,5 +73,6 @@ test("the help centre answers a typed question and offers the nearest articles w
   await input.fill("what is a fix pack");
   await expect(page.locator("[data-help-card]:visible").first()).toHaveAttribute("data-slug", "plans");
   await input.fill("refund zzqq");
-  await expect(page.locator(".help-search .filter-closest").getByRole("link", { name: "Refunds" })).toBeVisible();
+  await expect(page.locator(".help-search .filter-empty")).toContainText("Closest matches.");
+  await expect(page.locator('[data-help-card][data-slug="refunds"]')).toBeVisible();
 });

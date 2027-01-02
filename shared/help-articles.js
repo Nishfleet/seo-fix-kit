@@ -563,7 +563,17 @@ export const HELP_ARTICLES = [
     category: "connect",
     title: "Connect Search Console and Google Analytics",
     summary: "One read-only Google connection ranks every fix by your real clicks, conversions and revenue.",
-    keywords: ["google", "gsc", "search console", "ga4", "analytics", "oauth", "business profile", "merchant center"],
+    keywords: [
+      "google",
+      "gsc",
+      "search console",
+      "ga4",
+      "analytics",
+      "oauth",
+      "business profile",
+      "merchant center",
+      "is my page on google"
+    ],
     steps: [
       "On **Sites**, find **Google data** and click **Connect Google**.",
       "Approve read-only access to Search Console and Google Analytics. Sitemap submission is optional and asks for edit access to Search Console only when you turn it on.",
@@ -736,7 +746,12 @@ export const HELP_ARTICLES = [
       "google chat",
       "email",
       "language",
-      "time zone"
+      "time zone",
+      "send alerts",
+      "post to slack",
+      "stop emails",
+      "turn off emails",
+      "unsubscribe"
     ],
     body: [
       { heading: "Weekly checks" },
@@ -1338,7 +1353,9 @@ export const HELP_ARTICLES = [
       "require passkey",
       "team members",
       "users",
-      "permissions"
+      "permissions",
+      "invite a colleague",
+      "coworker"
     ],
     body: [
       "Open a report's **Repair board** and invite a teammate by email. They get an email, and once they sign in with that address and choose **Join**, they can open your workspace with your reports, sites and connections. Until then they show as **Invited, not joined yet**, and you can cancel the invite.",
