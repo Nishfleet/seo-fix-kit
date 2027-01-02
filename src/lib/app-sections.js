@@ -1,10 +1,30 @@
 import { SOCIAL_LEADS_ENABLED } from "../../shared/feature-switches.js";
 
 export const APP_SECTIONS = [
-  { key: "overview", icon: "home", label: "Home", path: "/beta", tab: true, keywords: "overview dashboard" },
-  { key: "reports", icon: "file", label: "Reports", path: "/beta/reports", tab: true },
-  { key: "sites", icon: "browser", label: "Sites", path: "/beta/sites", tab: true },
-  { key: "aiVisibility", icon: "sparkle", label: "AI visibility", path: "/beta/ai-visibility" },
+  { key: "overview", icon: "home", label: "Home", path: "/beta", tab: true, keywords: "overview dashboard fix next" },
+  {
+    key: "reports",
+    icon: "file",
+    label: "Reports",
+    path: "/beta/reports",
+    tab: true,
+    keywords: "saved audits fix packs"
+  },
+  {
+    key: "sites",
+    icon: "browser",
+    label: "Sites",
+    path: "/beta/sites",
+    tab: true,
+    keywords: "domains verify ownership weekly checks large crawl connected accounts"
+  },
+  {
+    key: "aiVisibility",
+    icon: "sparkle",
+    label: "AI visibility",
+    path: "/beta/ai-visibility",
+    keywords: "ai answers questions mentions citations brand name competitors perplexity chatgpt gemini track a site"
+  },
   ...(SOCIAL_LEADS_ENABLED
     ? [
         {
@@ -16,7 +36,14 @@ export const APP_SECTIONS = [
         }
       ]
     : []),
-  { key: "agency", icon: "queue", newLookIcon: "people", label: "Clients", path: "/beta/agency" },
+  {
+    key: "agency",
+    icon: "queue",
+    newLookIcon: "people",
+    label: "Clients",
+    path: "/beta/agency",
+    keywords: "agency client portal link archived"
+  },
   {
     key: "developers",
     icon: "code",

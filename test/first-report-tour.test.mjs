@@ -94,3 +94,15 @@ test("a coach card that asks to sit above its target goes above when there is ro
   assert.equal(placeCard(nearTop, card, viewport, "above").side, "below");
   assert.equal(TOUR_STEPS.find((step) => step.title === "Problems, worst first").placement, "above");
 });
+
+test("a coach card stays inside the window while its target is scrolled out of view", () => {
+  const viewport = { width: 900, height: 800 };
+  const card = { width: 320, height: 180 };
+  for (const targetTop of [1030, 2400, -900]) {
+    const target = { top: targetTop, bottom: targetTop + 40, left: 100, width: 120 };
+    for (const placement of /** @type {const} */ (["below", "above"])) {
+      const placed = placeCard(target, card, viewport, placement);
+      assert.ok(placed.top >= 16 && placed.top + card.height <= viewport.height - 16, `${targetTop} ${placement}`);
+    }
+  }
+});
