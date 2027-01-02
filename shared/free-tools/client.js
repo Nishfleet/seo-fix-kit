@@ -37,20 +37,6 @@ function readValues(form, tool) {
   return values;
 }
 
-function loadImages(root) {
-  for (const holder of root.querySelectorAll(".og-image[data-src]")) {
-    const image = new Image();
-    image.alt = "";
-    image.referrerPolicy = "no-referrer";
-    image.addEventListener("load", () => {
-      holder.replaceChildren(image);
-      holder.classList.add("has-image");
-    });
-    image.addEventListener("error", () => holder.classList.add("og-image-missing"));
-    image.src = holder.dataset.src;
-  }
-}
-
 function copyBySelection(text) {
   const area = document.createElement("textarea");
   area.value = text;
