@@ -181,8 +181,8 @@ export const FEATURE_PAGES = [
       src: "/features/link-outreach.webp",
       width: 743,
       height: 561,
-      small: { width: 592, height: 1563 },
-      phone: { width: 780, height: 1423 },
+      small: { width: 592, height: 1549 },
+      phone: { width: 780, height: 1411 },
       alt: "Who to ask for a link next, in SEO Fix Kit for fernwaysupply.example: sites to ask, with each score and why it is on the list",
       caption: EXAMPLE
     },

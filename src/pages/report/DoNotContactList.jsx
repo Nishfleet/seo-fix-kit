@@ -8,7 +8,7 @@ import { handOnFocus } from "../../lib/focus-revealed.js";
 import { settleText } from "../../lib/settle-field.js";
 import { refusalText } from "../../lib/load-error.js";
 import { isNewLook } from "../../lib/new-look.js";
-import { searchTerm } from "../../../shared/quoted-value.js";
+import { holdsTerm, searchTerm } from "../../../shared/quoted-value.js";
 
 const REASON_TONES = { opted_out: "bad", refused: "warn", manual: "neutral", imported: "neutral" };
 const SHOWN = 50;
@@ -93,7 +93,7 @@ export function DoNotContactList({ site, refreshKey = 0, onChange }) {
   }
 
   const query = searchTerm(filter).toLowerCase();
-  const shown = list.entries.filter((row) => !query || row.entry.includes(query));
+  const shown = list.entries.filter((row) => !query || holdsTerm(row.entry, query));
 
   return (
     <details className="dnc-list">

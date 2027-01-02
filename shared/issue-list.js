@@ -1,6 +1,6 @@
 import { issuePatternKey } from "./fix-patterns.js";
 import { tableCsv } from "./table-csv.js";
-import { searchTerm } from "./quoted-value.js";
+import { holdsTerm, searchTerm } from "./quoted-value.js";
 
 const CATEGORY_RULES = [
   {
@@ -128,7 +128,7 @@ export function visibleIssueList(
     if (!issueInArea(issue, category)) return false;
     if (!words.length) return true;
     const haystack = [issue.title, issue.evidence, issue.fix, issue.pageLabel, pageOf(issue)].join(" ").toLowerCase();
-    return words.every((word) => haystack.includes(word));
+    return words.every((word) => holdsTerm(haystack, word));
   };
   const filtered = issues.filter(matches);
   if (sort === "priority") return filtered;

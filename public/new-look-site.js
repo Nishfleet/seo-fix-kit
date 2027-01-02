@@ -33,6 +33,35 @@
     return [tidy, unwrapped(text), bare];
   };
 
+  const holdsSingular = (text, term) => {
+    const odd = {
+      indices: "index",
+      analyses: "analysis",
+      criteria: "criterion",
+      statuses: "status",
+      aliases: "alias",
+      menus: "menu",
+      skus: "sku"
+    };
+    let plural = false;
+    const parts = term.split(" ").map((word) => {
+      const escape = (part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const end = /[a-z]*$/.exec(word)?.[0] || "";
+      let ones = [];
+      if (Object.hasOwn(odd, end)) ones = [odd[end]];
+      else if (/^(?:news|https|analytics|this|its|was|has|does|yes|axis|cms|sms|aws|dns|ios)$|sis$/.test(end)) ones = [];
+      else if (end.length > 4 && end.endsWith("ies")) ones = [`${end.slice(0, -3)}y`, end.slice(0, -1)];
+      else if (end.length > 4 && /(?:ss|x|z|ch|sh)es$/.test(end)) ones = [end.slice(0, -2), end.slice(0, -1)];
+      else if (end.length > 2 && /[^su]s$/.test(end)) ones = [end.slice(0, -1)];
+      if (!ones.length) return escape(word);
+      plural = true;
+      return `(?<![a-z0-9])${escape(word.slice(0, -end.length))}(?:${[end, ...ones].join("|")})(?![a-z0-9])`;
+    });
+    return plural && new RegExp(parts.join("\\s+")).test(text);
+  };
+
+  const holdsTerm = (text, term) => text.includes(term) || holdsSingular(text, term);
+
   const make = (tag, props = {}, text = "") => {
     const el = Object.assign(document.createElement(tag), props);
     if (text) el.textContent = text;
@@ -71,12 +100,15 @@
     };
     input.addEventListener("input", () => {
       if (chips) pick("");
-      const texts = items.map((item) => folded(`${item.textContent} ${item.dataset.filterItem}`));
+      const texts = items.map((item) => {
+        const apart = Array.from(item.querySelectorAll("*"), (node) => node.textContent).join(" ");
+        return folded(`${item.textContent} ${apart} ${item.dataset.filterItem}`);
+      });
       const tries = searchTries(folded(input.value.trim()));
-      const query = tries.find((term) => texts.some((text) => text.includes(term))) ?? tries[0];
+      const query = tries.find((term) => texts.some((text) => holdsTerm(text, term))) ?? tries[0];
       let shown = 0;
       for (const [at, item] of items.entries()) {
-        const hit = !query || texts[at].includes(query);
+        const hit = !query || holdsTerm(texts[at], query);
         item.hidden = !hit;
         if (hit) shown += 1;
       }
@@ -225,9 +257,12 @@
         error.textContent = "";
         const land = () => {
           const box = checkForm.getBoundingClientRect();
-          if (box.top >= 72 && box.bottom + 80 <= window.innerHeight) return;
-          const top = box.top + window.scrollY - 96;
-          if (Math.abs(checkForm.getBoundingClientRect().top - 96) > 4) window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
+          const above = input.getBoundingClientRect().top < 72;
+          const button = checkForm.querySelector("button");
+          const end = Math.max(note.getBoundingClientRect().bottom, button.getBoundingClientRect().bottom);
+          if (!above && end <= window.innerHeight) return;
+          const by = above ? box.top - 96 : Math.min(end + 16 - window.innerHeight, box.top - 96);
+          window.scrollBy({ top: by, behavior: "instant" });
         };
         const keep = () => {
           const at = document.activeElement;
@@ -327,6 +362,11 @@
     }
   };
 
+  const endpointMenu = () => {
+    const menu = document.querySelector("main .side-api .api-jump");
+    menu?.addEventListener("toggle", () => menu.open && menu.closest(".side-api").scrollIntoView());
+  };
+
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     planPicker();
@@ -336,6 +376,7 @@
     roundFour();
     roundFive();
     roundSix();
+    endpointMenu();
   };
 
   const markOnScreen = () => {

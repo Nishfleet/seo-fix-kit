@@ -1,3 +1,4 @@
+import { holdsTerm } from "../../shared/quoted-value.js";
 import {
   PAGE_SEARCH_LIMIT,
   PAGE_SEARCH_MIN,
@@ -21,7 +22,7 @@ function latestPerSite(rows, words) {
     if (host && !latest.has(host)) latest.set(host, row.id);
   }
   const sites = [...latest.entries()].map(([host, id]) => ({ host, id }));
-  const named = sites.filter((site) => words.some((word) => site.host.includes(word)));
+  const named = sites.filter((site) => words.some((word) => holdsTerm(site.host, word)));
   return [...named, ...sites.filter((site) => !named.includes(site))].slice(0, PAGE_SEARCH_SITES);
 }
 

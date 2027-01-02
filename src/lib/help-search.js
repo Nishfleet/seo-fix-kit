@@ -1,4 +1,4 @@
-import { searchTries } from "../../shared/quoted-value.js";
+import { holdsTerm, searchTries } from "../../shared/quoted-value.js";
 
 /** @typedef {{ title: string, path: string, words: string }} HelpEntry */
 
@@ -69,13 +69,13 @@ function matching(phrase, entries) {
   const rank = (entry) => {
     const title = folded(entry.title);
     if (title.startsWith(phrase)) return 0;
-    if (words.every((word) => title.includes(word))) return 1;
+    if (words.every((word) => holdsTerm(title, word))) return 1;
     return 2;
   };
   return entries
     .filter((entry) => {
       const text = folded(`${entry.title} ${entry.words} ${entry.path}`);
-      return words.every((word) => text.includes(word));
+      return words.every((word) => holdsTerm(text, word));
     })
     .map((entry, index) => ({ entry, index, rank: rank(entry) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
