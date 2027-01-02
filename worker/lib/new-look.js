@@ -104,12 +104,12 @@ export function withServerLook(
     .replace(`${NEW_LOOK_HEAD_SCRIPT}</script>`, () => `${SERVER_LOOK_SCRIPT}</script>${head}`);
 }
 
-/** @param {{ href: string, name: string, line: string, label?: string }[]} rows */
+/** @param {{ href: string, name: string, line: string, label?: string, keywords?: string }[]} rows */
 export const rowListHtml = (rows) =>
   `<ul class="row-list">${rows
     .map(
-      ({ href, name, line, label }) =>
-        `<li data-filter-item><a href="${href}"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(line)}</span>${label ? `<em>${escapeHtml(label)}</em>` : ""}</a></li>`
+      ({ href, name, line, label, keywords }) =>
+        `<li data-filter-item${keywords ? `="${escapeHtml(keywords)}"` : ""}><a href="${href}"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(line)}</span>${label ? `<em>${escapeHtml(label)}</em>` : ""}</a></li>`
     )
     .join("")}</ul>`;
 

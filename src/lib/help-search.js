@@ -1,4 +1,5 @@
-import { holdsTerm, searchTries } from "../../shared/quoted-value.js";
+import { searchTries } from "../../shared/quoted-value.js";
+import { finder } from "../../shared/find-match.js";
 
 /** @typedef {{ title: string, path: string, words: string }} HelpEntry */
 
@@ -13,6 +14,7 @@ export const POPULAR = [
   }
 ];
 const SHOWN = 6;
+const holds = finder();
 
 /** @type {Promise<HelpEntry[] | null> | null} */
 let helpIndex = null;
@@ -65,18 +67,13 @@ export function matchHelpDocs(query, entries) {
 /** @param {string} phrase
  * @param {HelpEntry[]} entries */
 function matching(phrase, entries) {
-  const words = phrase.split(/\s+/).filter(Boolean);
   const rank = (entry) => {
     const title = folded(entry.title);
     if (title.startsWith(phrase)) return 0;
-    if (words.every((word) => holdsTerm(title, word))) return 1;
-    return 2;
+    return holds(title, phrase) ? 1 : 2;
   };
   return entries
-    .filter((entry) => {
-      const text = folded(`${entry.title} ${entry.words} ${entry.path}`);
-      return words.every((word) => holdsTerm(text, word));
-    })
+    .filter((entry) => holds(folded(`${entry.title} , ${entry.words} , ${entry.path}`), phrase))
     .map((entry, index) => ({ entry, index, rank: rank(entry) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .slice(0, SHOWN)

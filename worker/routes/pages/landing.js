@@ -500,6 +500,7 @@ export function shopifySeoAuditHtml(origin, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
     withHeroActions: newLook,
+    ...(newLook ? { withContents: /** @type {const} */ ("below-hero") } : {}),
     afterHero: chart,
     path: "/shopify-seo-audit",
     title: "SEO audit for Shopify stores",

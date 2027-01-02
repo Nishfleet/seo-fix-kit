@@ -1,6 +1,7 @@
 import { escapeHtml } from "../../shared/html.js";
 import { CHECK_AREAS, CHECK_CATALOGUE, checkCatalogueSummary, checkName } from "../../shared/check-catalogue.js";
 import { filterBoxHtml } from "../lib/new-look.js";
+import { checkKeywords } from "../lib/find-keywords.js";
 import { publicProductPageHtml } from "./pages.js";
 
 const STYLE = `
@@ -23,11 +24,12 @@ const STYLE = `
 const item = (
   /** @type {{ title: string; severity: string; area: string; source: string; issue: string; }} */ check,
   /** @type {string} */ origin,
-  /** @type {boolean} */ newLook
+  /** @type {boolean} */ newLook,
+  /** @type {string} */ areaTitle
 ) => {
   const name = escapeHtml(checkName(check.title));
   return `
-            <li${newLook ? `${check.issue ? ' class="row-link"' : ""} data-filter-item` : ""}><span class="check-sev ${check.severity}">${check.severity}</span>${
+            <li${newLook ? `${check.issue ? ' class="row-link"' : ""} data-filter-item="${escapeHtml(checkKeywords(check.title, areaTitle))}"` : ""}><span class="check-sev ${check.severity}">${check.severity}</span>${
               check.issue ? `<a href="${origin}/issues/${check.issue}">${name}</a>` : `<span>${name}</span>`
             }</li>`;
 };
@@ -63,7 +65,7 @@ export function checksIndexHtml(/** @type {string} */ origin, { newLook = false 
         <details class="check-area" id="${area.id}"${newLook ? " data-filter-group" : ""}>
           <summary><h2>${escapeHtml(area.title)}</h2><span${newLook ? ` class="group-count" data-total="${area.count}"` : ""}>${area.count} checks</span></summary>
           <ul class="check-list">${CHECK_CATALOGUE.filter((check) => check.area === area.id)
-            .map((check) => item(check, origin, newLook))
+            .map((check) => item(check, origin, newLook, area.title))
             .join("")}
           </ul>
         </details>`

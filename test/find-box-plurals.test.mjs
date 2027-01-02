@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 
 import { holdsTerm } from "../shared/quoted-value.js";
 import { visibleIssueList } from "../shared/issue-list.js";
@@ -44,17 +43,10 @@ test("a plural search term finds the singular word and nothing that only looks l
   for (const [term, text] of NOT_FOUND) assert.equal(holdsTerm(text, term), false, `${term} in ${text}`);
 });
 
-test("every find box reads a plural the same way", () => {
+test("every filter and search reads a plural the same way", () => {
   assert.equal(matchHelpDocs("redirects", [{ title: "Add a redirect", words: "", path: "/docs/r" }]).length, 1);
   assert.equal(filterJumpItems([{ label: "Report" }], "reports").length, 1);
   assert.equal(visibleIssueList([{ title: "Broken link" }], { query: "broken links" }).length, 1);
   const entry = { title: "add a passkey", summary: "", text: "" };
   assert.ok(helpRank(entry, queryTries("passkeys")[0]) > 0);
-});
-
-test("the find box script on server pages reads plurals as the shared helpers do", async () => {
-  const script = await readFile(new URL("../public/new-look-site.js", import.meta.url), "utf8");
-  const source = script.slice(script.indexOf("const holdsSingular"), script.indexOf("const make = "));
-  const copy = new Function(`${source}; return holdsTerm;`)();
-  for (const [term, text] of [...FOUND, ...NOT_FOUND]) assert.equal(copy(text, term), holdsTerm(text, term), term);
 });

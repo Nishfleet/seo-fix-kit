@@ -11,7 +11,8 @@ import { liveCmsNames } from "../lib/integration-ready.js";
 import { metaAdsOn, tiktokAdsOn } from "../lib/ad-libraries.js";
 import { reportDomainsOn } from "../lib/report-domain-claims.js";
 import { filterEmptyHtml } from "../lib/new-look.js";
-import { holdsSingular, searchTerm, searchTries } from "../../shared/quoted-value.js";
+import { searchTerm, searchTries } from "../../shared/quoted-value.js";
+import { finder } from "../../shared/find-match.js";
 
 /** @typedef {NonNullable<ReturnType<typeof helpArticle>> & { video?: { youtubeId?: string, title?: string, uploaded?: string } }} HelpArticle */
 /** @typedef {import("../../shared/help-articles.js").HelpBlock & { id?: string, anchors?: boolean }} HelpBlock */
@@ -94,6 +95,8 @@ const bodyWords = (article) =>
 /** @param {unknown} query */
 export const queryTries = (query) => searchTries(query).map((term) => foldText(term).split(/\s+/).filter(Boolean));
 
+const holds = finder();
+
 /** @param {{ title: string, summary: string, text: string }} entry lowercase title, summary with keywords, and body
  * @param {string[]} words lowercase query words
  * @returns {number} 0 unless every word starts a word somewhere in the entry; otherwise higher for title hits, then
@@ -101,27 +104,14 @@ export const queryTries = (query) => searchTries(query).map((term) => foldText(t
  * text, in the help center's own search script, so both rank the same way.
  */
 export function helpRank(entry, words) {
-  /** @param {string} text
-   * @param {string} word */
-  const startsWord = (text, word) => {
-    let at = text.indexOf(word);
-    while (at > -1) {
-      if (at === 0 || !/[a-z0-9]/.test(text[at - 1])) return true;
-      at = text.indexOf(word, at + 1);
-    }
-    return false;
-  };
+  const phrase = words.join(" ");
+  if (!holds(`${entry.title} , ${entry.summary} , ${entry.text}`, phrase)) return 0;
   let score = 0;
   for (const word of words) {
-    if (startsWord(entry.title, word)) score += 100;
-    else if (startsWord(entry.summary, word)) score += 10;
-    else if (startsWord(entry.text, word)) score += 1;
-    else if (holdsSingular(entry.title, word)) score += 100;
-    else if (holdsSingular(entry.summary, word)) score += 10;
-    else if (holdsSingular(entry.text, word)) score += 1;
-    else return 0;
+    if (holds(entry.title, word)) score += 100;
+    else if (holds(entry.summary, word)) score += 10;
+    else score += 1;
   }
-  const phrase = words.join(" ");
   if (entry.title.startsWith(phrase)) return score + 2000;
   return words.length > 1 && entry.title.includes(phrase) ? score + 1000 : score;
 }
@@ -174,7 +164,7 @@ const ARTICLE_STYLE = `
 const searchScript = (newLook) => `
     <script nonce="__SFK_NONCE__">
       (() => {
-        const holdsSingular = ${holdsSingular.toString()};
+        const holds = (${finder.toString()})();
         const rank = ${helpRank.toString()};
         const fold = ${foldText.toString()};
         const searchTerm = ${searchTerm.toString()};
