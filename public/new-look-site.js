@@ -407,10 +407,7 @@
         lists.get(parent).push(node);
       }
       for (const own of lists.values()) {
-        if (own[0].closest(".side-api")) {
-          for (const node of own) node.style.order = String(-rank(node));
-          continue;
-        }
+        if (own[0].closest(".side-api")) continue;
         const ranked = [...own].sort((a, b) => rank(b) - rank(a));
         const seen = ranked.filter((node) => !node.hidden);
         if (seen.every((node, at) => !at || seen[at - 1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING))

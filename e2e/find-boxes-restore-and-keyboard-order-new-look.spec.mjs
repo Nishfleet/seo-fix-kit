@@ -67,3 +67,13 @@ test("an empty find box result is tabbed through in the order it is drawn", asyn
     expect(order.dom, path).toEqual(order.drawn);
   }
 });
+
+test("filtered endpoints are tabbed through in the order they are drawn", async ({ page }) => {
+  for (const query of ["run audit", "report", "site"]) {
+    const input = await openList(page, "/docs/api");
+    await input.fill(query);
+    const order = await topToBottom(page.locator("main [data-filter-item]:not([hidden]) a"));
+    expect(order.dom.length, query).toBeGreaterThan(0);
+    expect(order.dom, query).toEqual(order.drawn);
+  }
+});
