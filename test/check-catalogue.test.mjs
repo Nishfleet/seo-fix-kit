@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { scanChecks } from "../server/check-catalogue.js";
 import { ROOT_PUBLIC_PATHS } from "../shared/audit-engine.js";
-import { CHECK_AREAS, CHECK_CATALOGUE } from "../shared/check-catalogue.js";
+import { CHECK_AREAS, CHECK_CATALOGUE, RAISED_CHECKS } from "../shared/check-catalogue.js";
 import { ISSUE_SLUGS } from "../shared/issue-match.js";
 import { structuredDataProblems } from "../shared/site-audit-rules.js";
 import { app } from "../worker/index.js";
@@ -13,7 +13,7 @@ const get = (path) => app.fetch(new Request(`https://seofixkit.com${path}`), { W
 
 test("the published check catalogue is exactly what the audit code can raise", async () => {
   assert.deepEqual(
-    CHECK_CATALOGUE,
+    RAISED_CHECKS,
     await scanChecks(),
     "shared/check-catalogue.json is stale: run `node server/check-catalogue.js`"
   );

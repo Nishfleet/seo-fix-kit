@@ -1,3 +1,4 @@
+import { copyAndAnnounce } from "../copy-text.js";
 import { unquoted } from "../quoted-value.js";
 import { checkHandoffHref } from "./check-handoff.js";
 import { publicUrlError } from "./url.js";
@@ -52,15 +53,7 @@ function copyButton(text, { label = "Copy", ariaLabel = "Copy markup", className
   button.type = "button";
   button.setAttribute("aria-label", ariaLabel);
   button.addEventListener("click", async () => {
-    let state;
-    try {
-      await navigator.clipboard.writeText(text);
-      state = "Copied";
-      announce(`${ariaLabel}: copied to the clipboard.`);
-    } catch {
-      state = "Select and copy";
-      announce("Couldn’t copy automatically. Select the text and copy it.");
-    }
+    const state = (await copyAndAnnounce(text)) ? "Copied" : "Select and copy";
     button.textContent = state;
     button.setAttribute("aria-label", `${ariaLabel}: ${state.toLowerCase()}`);
     setTimeout(() => {

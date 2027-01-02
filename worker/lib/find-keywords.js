@@ -219,12 +219,39 @@ const CHECKS = [
   [/\bh1\b|heading/i, "h1, headings"],
   [/low-inbound|no internal links/i, "orphan pages"],
   [/thin rendered content/i, "word count"],
-  [/llms\.txt/i, "llm"]
+  [/llms\.txt/i, "llm"],
+  [/\bslow|rendered load|largest contentful|took too long/i, "slow site, slow website, slow pages, slow loading"],
+  [/\b404\b|not found|broken (?:internal |external )?links?|answers with (?:an )?http/i, "404 error, 404 errors"]
 ];
+
+const AREAS = {
+  content: "titles headings and content, on page seo, on-page",
+  conversion: "conversion and trust, conversion, conversion rate, cro, cta, call to action",
+  quality: "content quality, quality, e-e-a-t, eeat, helpful content",
+  indexing: "crawling and indexing, crawling, indexing, crawl, crawlability, indexability, indexation",
+  links: "links, linking, internal linking",
+  structured: "structured data, schema, schema markup, json-ld, rich results, rich snippets",
+  speed:
+    "speed, performance, page speed, site speed, slow site, slow website, slow pages, core web vitals, web vitals, cwv, pagespeed, loading speed",
+  images: "images, image, pictures, photos, image seo",
+  accessibility: "accessibility, a11y, wcag, ada, accessible, screen reader",
+  security: "security, secure, hacked, hack, malware, vulnerabilities",
+  privacy:
+    "privacy and consent, privacy, consent, gdpr, ccpa, cpra, cookie consent, cookie banner, data protection, tracking consent",
+  analytics: "analytics and tracking, analytics, tracking, ga4, google analytics, measurement",
+  ai: "ai search and agents, ai, ai search, ai agents, geo, aeo, llm, ai seo, generative engine optimization, answer engine optimisation",
+  search: "rankings and search data, rankings, ranking, search data, search console, gsc",
+  brand: "social video and brand, brand",
+  local: "local search, local, local seo, google business profile, gbp, gmb, google maps, maps",
+  stores: "stores and platforms, stores, platforms, ecommerce, e-commerce, shop, online store",
+  industry: "industry checks, industry, vertical",
+  ads: "paid ads, ads, advertising, ppc, google ads, adwords, paid search"
+};
 
 const of = (/** @type {Record<string, string>} */ map) => (/** @type {string} */ slug) =>
   Object.hasOwn(map, slug) ? map[slug] : "";
 
+export const areaTopics = of(AREAS);
 export const toolKeywords = of(TOOLS);
 export const integrationKeywords = of(INTEGRATIONS);
 export const glossaryKeywords = of(GLOSSARY);
