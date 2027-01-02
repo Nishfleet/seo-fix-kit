@@ -126,10 +126,16 @@ const pressAll = async (page, answer) => {
     .toEqual(buttons.map(() => answer));
 };
 
-for (const path of COPY_PAGES) {
-  test(`pressing Copy moves nothing on ${path}, whether it works or not`, async ({ page }) => {
+const STILL = COPY_PAGES.flatMap((path) =>
+  path === "/docs/api"
+    ? WIDTHS.map((width) => ({ path, widths: [width], at: ` at ${width}px` }))
+    : [{ path, widths: WIDTHS, at: "" }]
+);
+
+for (const { path, widths, at } of STILL) {
+  test(`pressing Copy moves nothing on ${path}${at}, whether it works or not`, async ({ page }) => {
     test.slow();
-    for (const width of WIDTHS) {
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       await page.clock.install();
       await open(page, path);
