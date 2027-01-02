@@ -437,7 +437,7 @@ const blankValues = (tool) =>
     ])
   );
 
-test("a tool with nothing typed in shows a neutral prompt, never a pass, and turns off Copy and Download", () => {
+test("a tool with nothing typed in shows a neutral prompt, never a pass, and offers nothing to copy or download", () => {
   for (const tool of FREE_TOOLS.filter((item) => item.generate && !item.live && !CHOICES_ONLY.has(item.slug))) {
     const html = renderOutput(tool.generate(blankValues(tool)));
     const status = /<p class="tool-status[^"]*">([^<]*)<\/p>/.exec(html)[1];
@@ -454,9 +454,8 @@ test("a tool with nothing typed in shows a neutral prompt, never a pass, and tur
     assert.match(html, /<p class="tool-status is-waiting">Waiting for input<\/p>/, slug);
     assert.match(html, /class="note-info"/, slug);
   }
-  const sitemap = renderOutput(sitemapXml({ urls: "" }));
-  assert.match(sitemap, /data-copy disabled>Copy</);
-  assert.match(sitemap, /data-download="sitemap\.xml" disabled>Download</);
+  for (const empty of [sitemapXml({ urls: "" }), redirects({ rules: "" }), disavow({ entries: "" })])
+    assert.doesNotMatch(renderOutput(empty), /data-copy|data-download|data-code/);
 });
 
 test("once something is typed in, the generators drop the waiting prompt and turn Download back on", () => {

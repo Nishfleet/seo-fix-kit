@@ -41,7 +41,7 @@ const TOOLS_STYLE = `
       .tool-textarea { font-family: var(--font-mono); font-size: 14px; line-height: 1.55; min-height: 0; padding: 12px 14px; resize: vertical; }
       .tool-textarea.is-prose { field-sizing: content; font-family: inherit; font-size: 16px; max-height: 32em; min-height: calc(var(--rows, 5) * 1.55em + 26px); width: 100%; }
       @media (pointer: coarse) { .tool-textarea { font-size: 16px; } }
-      .tool-textarea.is-lines { overflow-x: auto; overflow-wrap: normal; white-space: pre; }
+      .tool-textarea.is-lines { background: linear-gradient(to left, var(--surface-field) 60%, transparent) right / 40px 100% no-repeat local, linear-gradient(to left, color-mix(in srgb, var(--ink) 20%, transparent), transparent) right / 24px 100% no-repeat, var(--surface-field); overflow-x: auto; overflow-wrap: normal; white-space: pre; }
       :root:not(.js) :is(.tool-panel-head .actions, .tool-code-actions, [data-reset-checklist]) { display: none; }
       :root:not(.js) .tool-run [data-tool-run] { display: none !important; }
       .tool-help { color: var(--ink-muted); font-size: 13px; line-height: 1.45; }

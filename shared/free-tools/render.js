@@ -233,10 +233,11 @@ function renderNotes(notes, empty) {
  * @param {{ measure?: Measure, countTips?: boolean }} [options] */
 export function renderOutput(result, { measure = estimateTextWidth, countTips = false } = {}) {
   const empty = Boolean(result.empty);
-  const off = empty || result.unusable ? " disabled" : "";
+  const off = result.unusable ? " disabled" : "";
   const errors = result.notes.filter((note) => note.level === "error").length;
-  const code = result.code
-    ? `<div class="tool-code">
+  const code =
+    result.code && !empty
+      ? `<div class="tool-code">
 <div class="tool-code-bar">
 <span>${esc(result.filename || "Result")}</span>
 <span class="tool-code-actions">
@@ -246,7 +247,7 @@ ${result.filename ? `<button class="btn btn-ghost btn-sm" type="button" data-dow
 </div>
 <pre class="code-block" data-code data-language="${esc(result.language)}" tabindex="0" aria-label="Generated code">${esc(result.code)}</pre>
 </div>`
-    : "";
+      : "";
   const warnings = result.notes.filter((note) => note.level === "warn").length;
   const tips = countTips && result.countsTips ? result.notes.length - errors - warnings : 0;
   const waiting = result.checked === false;
