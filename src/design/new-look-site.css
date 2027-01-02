@@ -5475,6 +5475,36 @@
     display: none;
   }
 
+  :root[data-look="new"] body[data-site-header] main .side-api,
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-groups {
+    background: var(--bg);
+    min-height: 96px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-top: 40px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-groups details[open] > summary {
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api .api-groups details[open][data-current] > summary {
+    background: var(--surface-well);
+  }
+
+  :root[data-look="new"] body[data-site-header] main .side-api + .side-body > section:last-child > article:last-child {
+    min-height: calc(100vh - var(--header-height) - 104px);
+  }
+
   :root[data-look="new"] body[data-site-header] main .side-api .api-jump::details-content {
     content-visibility: visible;
     display: contents;

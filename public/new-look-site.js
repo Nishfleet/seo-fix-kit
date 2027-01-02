@@ -555,6 +555,7 @@ if (scores.some(Boolean)) return scores;
     input.addEventListener("input", () => filter(true));
     const showGroup = (chip) => {
       pick(chip.dataset.target);
+      main.classList.add("is-filtering");
       if (!chip.dataset.target) return;
       const shown = items.filter((item) => !item.hidden && !item.closest(".is-off")).length;
       empty.hidden = shown > 0 && !near;
@@ -586,6 +587,7 @@ if (scores.some(Boolean)) return scores;
       if (!chip) return;
       keepGroup(chip.dataset.target);
       showGroup(chip);
+      showResults(true);
     });
   };
 
@@ -805,15 +807,15 @@ if (scores.some(Boolean)) return scores;
   const endpointMenu = () => {
     const menu = document.querySelector("main .side-api .api-jump");
     menu?.addEventListener("toggle", () => menu.open && menu.closest(".side-api").scrollIntoView());
-    const nav = menu?.closest(".side-api");
-    nav?.addEventListener("click", ({ target }) => {
+    const list = menu?.querySelector(".api-groups");
+    list?.addEventListener("click", ({ target }) => {
       const group = target.closest("summary")?.parentElement;
       if (!group?.matches("details[data-filter-group]") || menu.querySelector(":scope > summary").getClientRects().length)
         return;
       requestAnimationFrame(() => {
         if (!group.open) return;
-        const over = group.getBoundingClientRect().bottom - nav.getBoundingClientRect().bottom;
-        if (over > 0) nav.scrollTop += over;
+        const over = group.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
+        if (over > 0) list.scrollTop += over;
       });
     });
   };
