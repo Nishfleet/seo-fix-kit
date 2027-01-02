@@ -474,6 +474,32 @@
     });
   };
 
+  const currentSection = () => {
+    const marks = [...document.querySelectorAll('main .legal-toc a[href^="#"]')]
+      .map((link) => [link, document.getElementById(link.getAttribute("href").slice(1))])
+      .filter(([, heading]) => heading);
+    if (!marks.length) return;
+    let queued = false;
+    const mark = () => {
+      queued = false;
+      const end = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+      const line = end ? innerHeight : (document.querySelector(".site-header")?.getBoundingClientRect().bottom || 0) + 48;
+      const current = marks.findLast(([, heading]) => heading.getBoundingClientRect().top <= line)?.[0];
+      for (const [link] of marks) {
+        if (link === current) link.setAttribute("aria-current", "location");
+        else link.removeAttribute("aria-current");
+      }
+    };
+    const queue = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(mark);
+    };
+    addEventListener("scroll", queue, { passive: true });
+    addEventListener("resize", queue);
+    mark();
+  };
+
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     planPicker();
@@ -484,6 +510,7 @@
     roundFive();
     roundSix();
     endpointMenu();
+    currentSection();
   };
 
   const markOnScreen = () => {

@@ -1642,6 +1642,19 @@
   }
 }
 
+:root[data-look="new"] body[data-site-header] main .legal-toc a[aria-current] {
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+/* SEO myths: where the side contents list shows, it names the same myths as the panel under the headline, so the
+   panel steps aside. */
+@media (min-width: 901px) {
+  :root[data-look="new"] body[data-site-header] main > .hero-split > .hero-panel-wide {
+    display: none;
+  }
+}
+
 /* Support: contact first, then the four things people come for. */
 :root[data-look="new"] body[data-site-header] main .support-top {
   display: grid;
