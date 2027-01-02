@@ -433,8 +433,41 @@ const foldedOperationHtml = (operation, origin, common) => {
 };
 
 const START_WORDS =
-  "auth, authentication, authorization, api key, bearer token, base url, sdk, install, openapi, pagination";
-const ERROR_WORDS = "401, 403, 404, 429, rate limit, unauthorized, forbidden, plan required, status codes, auth";
+  "docs, getting started, openapi spec, python, javascript, auth, authentication, authorization, api key, bearer token, base url, sdk, install, openapi, pagination";
+const OPERATION_WORDS = /** @type {Record<string, string>} */ ({
+  createAudit: "run, new, trigger, run audit, new audit, scan a website, create report",
+  getAudit: "audit results, get results",
+  getAuditReport: "download report, create report",
+  getAuditIssues: "list problems",
+  getUsage: "quota, credits left",
+  updateRepairQueue: "mark as fixed",
+  rollbackCmsFix: "undo a change",
+  undoGbpEdit: "undo a change",
+  undoAutoReply: "undo a change",
+  traceRedirect: "redirect checker",
+  redeliverWebhookEvent: "retry webhook",
+  createLargeCrawl: "crawl a big site",
+  verifyProject: "verify domain",
+  getAiReferrals: "chatgpt traffic",
+  listSiteNotes: "annotations",
+  createSiteNote: "annotations",
+  getLinkOpportunities: "link building",
+  keywordMetrics: "search volume",
+  nudgePostStackIndexing: "reindex",
+  addToDoNotContact: "unsubscribe",
+  inspectUrls: "index status, check a url, reindex",
+  getRankDepth: "keyword positions",
+  createAiVisibilitySite: "track my brand",
+  createClientLink: "share report",
+  createIntakeLink: "intake form",
+  getLargeCrawlIssueCsv: "export, export csv, download csv",
+  getAiVisibilityAnswersCsv: "export, export csv, download csv",
+  createGbpPost: "google posts",
+  listGbpPosts: "google posts",
+  listSearchConsoleProperties: "gsc"
+});
+const ERROR_WORDS =
+  "errors, 401, 403, 404, 429, rate limit, unauthorized, forbidden, plan required, status codes, auth";
 
 /** @param {Operation} operation */
 const namedProducts = ({ summary, description }) => [
@@ -448,11 +481,11 @@ export function apiSideNavHtml(groups) {
     `<details data-filter-group data-group="${slug}"><summary>${escapeHtml(name)}<span class="side-count">${operations.length}</span></summary><ul>${operations
       .map(
         (operation) =>
-          `<li data-filter-item="${[operation.method, escapeHtml(operation.path), ...sdkCalls(operation), ...namedProducts(operation)].join(" ")}"><a href="#${operation.operationId}"><span>${operation.method.toUpperCase()}</span>${text(operation.summary)}</a></li>`
+          `<li data-filter-item="${[operation.method, escapeHtml(operation.path), ...sdkCalls(operation), ...namedProducts(operation)].join(" ")}${OPERATION_WORDS[operation.operationId] ? ` , ${OPERATION_WORDS[operation.operationId]}` : ""}"><a href="#${operation.operationId}"><span>${operation.method.toUpperCase()}</span>${text(operation.summary)}</a></li>`
       )
       .join("")}</ul></details>`;
   const total = groups.reduce((sum, { operations }) => sum + operations.length, 0);
-  return `<nav class="side-nav side-api" aria-label="API sections"><details class="api-jump"><summary>All endpoints<span class="api-jump-here"></span><span class="side-count">${total}</span></summary><p class="side-title">Endpoints</p>${filterBoxHtml("Find an endpoint")}<ul data-filter-group><li data-filter-item="${START_WORDS}"><a href="#start">Start here</a></li><li data-filter-item="${ERROR_WORDS}"><a href="#errors">Common errors</a></li></ul>${groups.map(group).join("")}</details></nav>`;
+  return `<nav class="side-nav side-api" aria-label="API sections"><details class="api-jump"><summary>All endpoints<span class="api-jump-here"></span><span class="side-count">${total}</span></summary><p class="side-title">Endpoints</p>${filterBoxHtml("Find an endpoint", ["/docs/api-keys", "read how API keys work"])}<div class="api-groups"><ul data-filter-group><li data-filter-item="${START_WORDS}"><a href="#start">Start here</a></li><li data-filter-item="${ERROR_WORDS}"><a href="#errors">Common errors</a></li></ul>${groups.map(group).join("")}</div></details></nav>`;
 }
 
 const STYLE = `

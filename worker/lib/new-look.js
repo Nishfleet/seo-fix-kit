@@ -113,16 +113,17 @@ export const rowListHtml = (rows) =>
     )
     .join("")}</ul>`;
 
-export const filterEmptyHtml = ({ shown = false, also = "", clearHref = "" } = {}) =>
+export const filterEmptyHtml = ({ shown = false, also = "", clearHref = "", closest = "" } = {}) =>
   `<div class="filter-empty list-filter-empty"${shown ? "" : " hidden"}><p><strong>Nothing matches.</strong> Try another word${also}.</p>${
     clearHref
       ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(clearHref)}" data-filter-clear>Clear search</a>`
       : '<button type="button" class="btn btn-secondary btn-sm" data-filter-clear>Clear search</button>'
-  }</div>`;
+  }<div class="filter-closest"${closest ? "" : " hidden"}>${closest ? `Closest: ${closest}` : ""}</div></div>`;
 
-/** @param {string} label */
-export const filterBoxHtml = (label) =>
-  `<div class="list-filter"><input type="search" placeholder="${escapeHtml(label)}" class="field" aria-label="${escapeHtml(label)}">${filterEmptyHtml()}<p class="sr-only" role="status"></p></div>`;
+/** @param {string} label
+ * @param {[string, string]} onward the link an empty result offers, as its address and its words */
+export const filterBoxHtml = (label, [href, words]) =>
+  `<div class="list-filter"><input type="search" placeholder="${escapeHtml(label)}" class="field" aria-label="${escapeHtml(label)}">${filterEmptyHtml({ also: `, or <a href="${escapeHtml(href)}">${escapeHtml(words)}</a>` })}<p class="sr-only" role="status"></p></div>`;
 
 const NEW_HOME_BOOT_HEAD = `<noscript><style>#root>.landing{visibility:visible!important}</style></noscript><script nonce="__SFK_NONCE__">addEventListener("load",function(){setTimeout(function(){var d=document.documentElement;if(d.getAttribute("data-boot")==="new"&&!d.hasAttribute("data-home")&&!document.querySelector(".nh"))d.setAttribute("data-boot","old")},${NEW_HOME_MOUNT_GRACE_MS})})</script>`;
 

@@ -1,13 +1,19 @@
 import { Fragment } from "react";
 import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { formatCount, viewMetaLine } from "../lib/format.js";
-import { rememberedOpenedOffer, rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
+import {
+  expectsLockedReport,
+  rememberedOpenedOffer,
+  rememberedReportShape,
+  reportHeightsKey
+} from "../lib/report-shape.js";
 import { heldAt, rememberedHeights } from "../lib/remembered-height.js";
 import { useNewLook } from "../lib/new-look.js";
 import { useLocation } from "../lib/router-hooks.js";
-import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath } from "../pages/billing/settings-tabs.js";
+import { settingsSkeletonCards, settingsTabFromPath, settingsTabs } from "../pages/billing/settings-tabs.js";
 import { PageHeader } from "./AppShell.jsx";
 import { SkeletonRows } from "./AppStates.jsx";
+import { TeaserShape } from "./TeaserShape.jsx";
 import { Unseen } from "./Unseen.jsx";
 import { forCount } from "../../shared/for-count.js";
 
@@ -109,10 +115,13 @@ const ReportHeadShape = () => (
   </>
 );
 
+const UNSEEN_SQUARES = [60, 36, 28, 20, 10, 6];
+
 const UNSEEN_KEY = ["Critical 00", "Warning 000", "Notices only 00", "No problems 000"];
 
 /** @description The "Pages by section" map while the report loads: its title, key, rows and, past the three a phone
- * shows, the link to the rest, so each wraps as the map's own does.
+ * shows, the link to the rest, so each wraps as the map's own does. Where the card sits beside the side column its rows
+ * draw the squares of a full map, so they wrap onto more lines as the card narrows.
  * @param {{ rows: number }} props */
 const MapShape = ({ rows }) => (
   <div aria-hidden="true" className="nl-skel-map nl-unseen" inert>
@@ -134,7 +143,19 @@ const MapShape = ({ rows }) => (
         </ul>
       </div>
     </div>
-    <div>{bars(rows, "nl-skel-map-row")}</div>
+    <div>
+      {Array.from({ length: rows }, (_, index) => (
+        <span className="nl-loading-bar nl-skel-map-row" key={index}>
+          <i />
+          <span>
+            {Array.from({ length: UNSEEN_SQUARES[index % 6] }, (_, square) => (
+              <i key={square} />
+            ))}
+          </span>
+          <i />
+        </span>
+      ))}
+    </div>
     {rows > 3 && (
       <span className="nl-skel-map-all">
         <Unseen>
@@ -369,7 +390,7 @@ export function TabStrip({ labels, current = "", className = "", counted = [] })
 /** @param {{ label: string }} props */
 function SettingsSkeleton({ label }) {
   const tab = settingsTabFromPath(useLocation().pathname);
-  const tabs = SETTINGS_TABS.filter(([key]) => key !== "appearance");
+  const tabs = settingsTabs(true);
   return (
     <div aria-busy="true" aria-label={label} className="app-page nl-page settings-page" role="status">
       <PageHeader title="Settings" />
@@ -515,6 +536,8 @@ function FirstSiteSkeleton({ label, title }) {
 export function LoadingAuditState({ message, page = false, shape }) {
   const newLook = useNewLook();
   const label = String(message || "Loading").replace(/…$/, "");
+  if (page && newLook && (shape?.shape === "report" || shape?.shape === "view") && expectsLockedReport(shape.id))
+    return <TeaserShape id={shape.id} label={label} view={shape.shape === "view" ? shape.title : ""} />;
   if (page && newLook && shape?.shape === "report") return <ReportSkeleton label={label} id={shape.id} />;
   if (page && newLook && shape?.shape === "first-site") return <FirstSiteSkeleton label={label} title={shape.title} />;
   if (page && newLook && shape?.shape === "view") return <ViewSkeleton label={label} {...shape} />;

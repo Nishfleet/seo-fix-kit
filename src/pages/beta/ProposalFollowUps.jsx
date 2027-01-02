@@ -10,7 +10,7 @@ export default function ProposalFollowUps({ followUps }) {
         {followUps.count === 1
           ? `Your proposal for ${followUps.name} passed its next-step date with no answer.`
           : `${followUps.count} proposals passed their next-step date with no answer.`}{" "}
-        <Link className="text-button" to="/beta/agency?tab=proposals">
+        <Link className="text-button sentence-link" to="/beta/agency?tab=proposals">
           Follow up
         </Link>
       </p>

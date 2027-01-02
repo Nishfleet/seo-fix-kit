@@ -7,16 +7,8 @@ import { Icon } from "../../components/Icon.jsx";
 import "./reports-new.css";
 import "./agency.css";
 import { useNewLook } from "../../lib/new-look.js";
-import {
-  get,
-  KEYS,
-  TABS,
-  CLIENT_SORTS,
-  plural,
-  sortByAttention,
-  sortClients,
-  focusClientRow
-} from "./agency/helpers.js";
+import { get, KEYS, CLIENT_SORTS, plural, sortByAttention, sortClients, focusClientRow } from "./agency/helpers.js";
+import { CLIENT_TABS } from "../../lib/client-tabs.js";
 import { useUrlState } from "../../lib/use-url-state.js";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
@@ -30,7 +22,7 @@ import { WidgetTab, WidgetNew } from "./agency/Widget.jsx";
 import { SettingsTab } from "./agency/SettingsTab.jsx";
 import { holdsTerm, searchTerm } from "../../../shared/quoted-value.js";
 
-const TAB_KEYS = [...TABS.map(([key]) => key), "settings"];
+const TAB_KEYS = [...CLIENT_TABS.map(([key]) => key), "settings"];
 const CLIENT_SORT_KEYS = Object.keys(CLIENT_SORTS);
 
 export default function AgencyPage() {
@@ -138,7 +130,7 @@ export default function AgencyPage() {
             </button>
           ) : (
             <div aria-label="Agency tools" className="report-tabs agency-tabs" ref={tabList} role="tablist">
-              {TABS.map(([key, label]) => (
+              {CLIENT_TABS.map(([key, label]) => (
                 <button aria-selected={tab === key} key={key} onClick={() => setTab(key)} role="tab" type="button">
                   {label}
                   {key === "clients" && (look || active.length > 0) && (

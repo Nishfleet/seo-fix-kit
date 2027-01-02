@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { apiFetch } from "../api.js";
 import { APP_SECTIONS } from "../lib/app-sections.js";
+import { tabJumpItems } from "../lib/tab-jump-items.js";
 import { formatDate, safeHostnameLabel } from "../lib/format.js";
 import { queryKeys } from "../lib/queries.js";
 import { fetchAccountSummary } from "../lib/requests.js";
@@ -66,7 +67,7 @@ function clientItems(data) {
     }));
 }
 
-function jumpItems(account, tabs, clients, look = false) {
+function jumpItems(account, tabs, clients, look) {
   const items = tabs.map(({ key, label }) => ({
     id: `tab-${key}`,
     label,
@@ -125,6 +126,7 @@ function jumpItems(account, tabs, clients, look = false) {
       path: latest ? latest.reportPath || `/beta/reports/${latest.id}` : "/beta/sites"
     });
   }
+  items.push(...tabJumpItems({ look, agency: Boolean(clients?.unlocked) }));
   items.push({ id: "shortcuts", label: "Keyboard shortcuts", hint: "Help", mode: "help", keywords: "keys hotkeys" });
   items.push({ id: "docs", label: "Help centre", hint: "Help", href: "/docs", keywords: "docs support center" });
   return items;
@@ -190,14 +192,15 @@ function backToSearch() {
   });
 }
 
-export default function CommandMenu({ mode, onClose, onMode }) {
+export default function CommandMenu({ mode, early, onClose, onMode }) {
   const dialogRef = useRef(null);
   useRestoreFocus();
   const inputRef = useRef(null);
   const listId = useId();
   const navigate = useNavigate();
   const location = useLocation();
-  const [query, setQuery] = useState("");
+  const [edited, setQuery] = useState(/** @type {string | null} */ (null));
+  const query = edited ?? early;
   const [active, setActive] = useState(0);
   const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary });
   const clients = useQuery({

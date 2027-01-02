@@ -30,11 +30,11 @@ export default function IntegrationsTab() {
           </div>
           <p className="app-card-text">
             Search Console, Analytics, Bing Webmaster Tools and your CMS connect from each site on the{" "}
-            <Link className="inline-link" to="/beta/sites">
+            <Link className="inline-link sentence-link" to="/beta/sites">
               Sites
             </Link>{" "}
             page. GitHub pull requests connect from a report’s fixes.{" "}
-            <a className="inline-link" href="/integrations">
+            <a className="inline-link sentence-link" href="/integrations">
               See every integration
             </a>
           </p>

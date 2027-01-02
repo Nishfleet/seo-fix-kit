@@ -259,8 +259,8 @@
 :root[data-look="new"]
   .app-shell
   :is(
-    .text-button:not(:is(nav, [role="menu"]) > *),
-    .inline-link,
+    .text-button:not(:is(nav, [role="menu"]) > *, .sentence-link),
+    .inline-link:not(.sentence-link),
     .app-breadcrumb a,
     .site-crumbs a,
     .nl-card-action a,
@@ -287,6 +287,22 @@
   ) {
   margin-block: calc(-1 * var(--target-reach)) !important;
   padding-block: var(--target-reach) !important;
+}
+
+/* A link inside a sentence (.sentence-link) keeps its own box, so its focus ring hugs its words and stays off the line
+   above. Its reach is an unseen area above and below it. */
+:root[data-look="new"] .app-shell .sentence-link {
+  position: relative;
+}
+
+:root[data-look="new"] .app-shell .sentence-link:focus-visible {
+  outline-offset: 0 !important;
+}
+
+:root[data-look="new"] .app-shell .sentence-link::after {
+  content: "";
+  inset: calc(-1 * var(--target-reach)) 0;
+  position: absolute;
 }
 
 /* A short crumb ("Sites") is narrower than the phone target; it reaches into the gap after it, so neither its text
@@ -390,7 +406,8 @@
       .agency-nl-rowactions summary,
       .nl-help-all,
       .help-link,
-      .agency-nl-sort
+      .agency-nl-sort,
+      .nl-sites-verify
     ) {
     position: relative;
   }
@@ -411,11 +428,23 @@
       .agency-nl-rowactions summary,
       .nl-help-all,
       .help-link,
-      .agency-nl-sort
+      .agency-nl-sort,
+      .nl-sites-verify
     )::after {
     content: "";
     inset: min(0px, 50% - 20px);
     position: absolute;
+  }
+
+  :root[data-look="new"] .app-shell .sentence-link::after {
+    inset: min(0px, 50% - 20px) 0;
+  }
+
+  /* A Verify link can start its line at the page's edge and sits at the foot of its row, so it reaches to the free side
+     and upwards, never past the row. */
+  :root[data-look="new"] .app-shell .nl-sites-table td .nl-sites-verify::after {
+    height: 40px;
+    inset: auto min(0px, 100% - 40px) -10px 0;
   }
 }
 
@@ -3827,9 +3856,16 @@
   max-width: 280px;
 }
 
+/* As the report's side column does: it is as tall as the first card beside it, and its last card takes the rest. */
 :root[data-look="new"] .nl-skel-side {
-  display: grid;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
+}
+
+:root[data-look="new"] .nl-skel-side > :last-child {
+  flex: 1;
 }
 
 :root[data-look="new"] .nl-skel-card.nl-skel-offer {
@@ -3880,7 +3916,8 @@
 }
 
 /* A view drawn as its own loading shape: its text and controls turn into bars of the same size. */
-:root[data-look="new"] .nl-ghost * {
+/* A table's column names are known before its rows, so the head row draws as it will stay. */
+:root[data-look="new"] .nl-ghost *:not(thead *) {
   border-color: transparent !important;
   color: transparent !important;
   text-decoration: none;
@@ -3905,9 +3942,8 @@
     select,
     .app-switch,
     td > span,
-    .agency-nl-muted,
-    th
-  ) {
+    .agency-nl-muted
+  ):not(thead *) {
   background: var(--surface-strong) !important;
   border-radius: 4px;
   box-shadow: none;
@@ -4102,6 +4138,13 @@
   :root[data-look="new"] .nl-skel-board-counts {
     column-gap: 8px;
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* The narrowest phones draw the counts in two rows of three. */
+@media (max-width: 360px) {
+  :root[data-look="new"] .nl-skel-board-counts:not([data-empty]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -4911,6 +4954,58 @@
 
 :root[data-look="new"] .nl-skel-side .nl-skel-card:first-child {
   min-height: 242px;
+}
+
+/* Beside the side column the map's squares wrap onto more lines as the card narrows, so each stand-in row draws a
+   full map's squares in the drawn row's own columns. Elsewhere a row is one bar. */
+:root[data-look="new"] .nl-skel-map-row * {
+  display: none;
+}
+
+@media (min-width: 1101px) {
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row {
+    animation: none;
+    background: none;
+    display: grid;
+    gap: 12px;
+    grid-template-columns: 96px minmax(0, 1fr) 84px;
+    height: auto;
+    min-height: 24px;
+    padding: 1px 6px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > * {
+    display: block;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > i {
+    background: var(--surface-strong);
+    border-radius: 4px;
+    height: 10px;
+    margin-top: 5px;
+    width: 64px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > i:last-child {
+    justify-self: end;
+    width: 56px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > span {
+    align-content: start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding-block: 4px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > span i {
+    background: var(--surface-strong);
+    border-radius: 1.5px;
+    display: block;
+    height: 8px;
+    width: 8px;
+  }
 }
 
 @media (min-width: 721px) and (max-width: 860px) {

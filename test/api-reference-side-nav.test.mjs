@@ -55,7 +55,7 @@ test("endpoint groups start closed, carry a filter box, and each item can be fou
   assert.doesNotMatch(nav, /<details[^>]* open/);
   assert.match(
     nav,
-    /<li data-filter-item="get \/v1\/audits\/\{id\} seo\.getAudit\(…\) seo\.get_audit\(…\)"><a href="#getAudit"><span>GET<\/span>Read an &lt;audit&gt;<\/a><\/li>/
+    /<li data-filter-item="get \/v1\/audits\/\{id\} seo\.getAudit\(…\) seo\.get_audit\(…\) , audit results, get results"><a href="#getAudit"><span>GET<\/span>Read an &lt;audit&gt;<\/a><\/li>/
   );
   assert.match(nav, /<a href="#start">Start here<\/a>.*<a href="#errors">Common errors<\/a>/);
 });

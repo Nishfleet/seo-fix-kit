@@ -11,7 +11,13 @@ import { newLookOn, useNewLook, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
-import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath, settingsTabPath } from "./settings-tabs.js";
+import {
+  SETTINGS_TABS,
+  settingsSkeletonCards,
+  settingsTabFromPath,
+  settingsTabPath,
+  settingsTabs
+} from "./settings-tabs.js";
 import { EmailUpdatesCard } from "../beta/EmailUpdatesCard.jsx";
 import "./settings.css";
 import { apiErrorMessage, apiRequest } from "../../api.js";
@@ -520,7 +526,7 @@ function YearlyToggle({ checked, onChange, annual }) {
 function SettingsTabs({ tab }) {
   const navigate = useNavigate();
   const newLook = useNewLook();
-  const tabs = newLook ? SETTINGS_TABS.filter(([key]) => key !== "appearance") : SETTINGS_TABS;
+  const tabs = settingsTabs(newLook);
   return (
     <div className="report-tabs settings-tabs" role="tablist" aria-label="Settings">
       {tabs.map(([key, label]) => (

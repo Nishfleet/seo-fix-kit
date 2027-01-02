@@ -4,10 +4,10 @@ const TOOLS = {
   "serp-preview":
     "serp snippet, snippet preview, search result preview, meta description, title length, pixel width, google preview",
   "open-graph":
-    "og tags, og:image, open graph, meta tags, twitter card, x card, social media, social share preview, link preview",
+    "og, og tags, og:image, open graph, meta tags, twitter card, x card, social media, social share preview, link preview",
   schema: "json-ld, structured data, rich results, rich snippets, schema.org",
   "robots-txt": "robots file, block ai bots, gptbot, disallow, crawlers",
-  "robots-txt-tester": "robots file, validator, check robots, blocked url, disallow",
+  "robots-txt-tester": "robots txt checker, robots file, validator, check robots, blocked url, disallow",
   "llms-txt": "llm, ai, llms file, chatgpt",
   hreflang: "international seo, multilingual, language alternates, x-default, localisation",
   redirects: "301 redirect, 302, htaccess, redirect map, migration",
@@ -20,15 +20,16 @@ const TOOLS = {
   "redirect-checker": "301, 302, redirect chain, redirect loop, status code, url tracer",
   "http-header-checker": "status code, 404, 301, http status, response headers, x-robots-tag, cache control",
   "indexability-checker": "noindex, index status, canonical tag, crawlable, google index",
-  "ai-crawler-checker": "gptbot, claudebot, perplexitybot, robots.txt, ai bots, llm",
-  "structured-data-validator": "json-ld, schema markup, schema validator, rich results test, schema.org",
+  "ai-crawler-checker": "blocked, gptbot, claudebot, perplexitybot, robots.txt, ai bots, llm",
+  "structured-data-validator":
+    "schema checker, json-ld, schema markup, schema validator, rich results test, schema.org",
   "core-web-vitals": "page speed, site speed, pagespeed, performance, cwv, crux, lighthouse, loading"
 };
 
-const ADS = "ads, ppc, sem, paid search";
+const ADS = "ads, ppc, sem, paid search, ad cost, ad spend, cost per click, ad budget";
 const HEADLESS = "headless cms, blog";
 const TASKS = "send issues, tickets, tasks, project management, issue tracker";
-const CHAT = "chat, notifications, alerts";
+const CHAT = "chat, notifications, alerts, notify me, ping";
 const ANALYTICS = "analytics, privacy, traffic";
 
 const INTEGRATIONS = {
@@ -37,7 +38,7 @@ const INTEGRATIONS = {
   "bing-webmaster-tools": "bing, webmaster, search console",
   "google-sheets-looker-studio": "spreadsheet, data studio, csv, export, dashboard",
   github: "git, pr, pull request, code",
-  wordpress: "wp, cms, plugin, og tags",
+  wordpress: "wp, cms, plugin, og tags, yoast, rank math",
   shopify: "ecommerce, e-commerce, online store, cms",
   webflow: "cms, website builder, og tags",
   slack: CHAT,
@@ -71,7 +72,7 @@ const INTEGRATIONS = {
   wix: "website builder, cms",
   "hubspot-cms": "cms hub, content hub",
   indexnow: "index now, instant indexing, yandex",
-  "google-business-profile": "gbp, gmb, google my business, google maps, local seo, listing",
+  "google-business-profile": "reviews, google reviews, gbp, gmb, google my business, google maps, local seo, listing",
   "google-merchant-center": "gmc, google shopping, product feed, ecommerce",
   plausible: ANALYTICS,
   matomo: `piwik, ${ANALYTICS}`,
@@ -91,14 +92,14 @@ const INTEGRATIONS = {
   "google-docs": "writing, content editor",
   "github-action": "ci, cd, cicd, pipeline, continuous integration",
   "gitlab-ci": "ci, cd, cicd, pipeline, continuous integration",
-  zapier: "automation, no-code, webhooks",
+  zapier: "automation, no-code, webhooks, make.com",
   n8n: "automation, workflow, no-code"
 };
 
 const GLOSSARY = {
   "canonical-tag": "rel canonical, canonical url, duplicate",
   noindex: "no index, meta robots, robots meta tag",
-  "robots-txt": "robots file, disallow, crawl rules",
+  "robots-txt": "robots file, disallow, crawl rules, block a bot, block crawlers, stop bots, block search engines",
   "x-robots-tag": "x robots header",
   "xml-sitemap": "site map, sitemap.xml",
   lastmod: "last modified",
@@ -140,13 +141,14 @@ const GLOSSARY = {
   "anchor-text": "link text",
   backlinks: "inbound links, incoming links, off-page",
   "link-gap": "backlink gap, competitor links",
+  "referring-domains": "domain authority",
   nofollow: "rel nofollow, paid links",
   disavow: "toxic links",
   "broken-links": "404, dead links",
   hreflang: "international seo, language tags, multilingual",
   "ai-overviews": "sge, ai mode, ai answers",
   "generative-engine-optimization": "aeo, answer engine optimisation, ai seo, llm seo",
-  "ai-crawlers": "ai bots, llm",
+  "ai-crawlers": "ai bots, llm, block a bot, block bots, stop ai bots, allow bots",
   "llms-txt": "llm",
   "share-of-voice": "sov, ai visibility",
   ctr: "click rate",
@@ -166,9 +168,33 @@ const CHECKS = [
   [/title tag|missing title|long title|short title|generic title/i, "serp snippet, page title, meta title"],
   [/json-ld|structured data|schema/i, "json-ld, schema markup, rich results"],
   [/robots\.txt/i, "robots file, disallow"],
-  [/canonical/i, "duplicate"],
-  [/404|broken/i, "404, dead links"],
+  [/canonical/i, "duplicate, canonical tag"],
+  [/broken (?:internal |external )?links?|broken target/i, "404, dead links, broken links"],
+  [/\b404\b|not found/i, "404"],
+  [/answers with (?:an )?http/i, "500 error, server error, 404"],
+  [/long title/i, "title too long"],
+  [/heading levels|heading hierarchy/i, "heading order"],
+  [/countdown|limited time|scarcity|deadline/i, "fake urgency, dark patterns"],
+  [/pre-ticked|auto-renewal|mandatory fees/i, "dark patterns, hidden fees"],
+  [/character encoding/i, "charset"],
+  [/(?:needs|only in|by) javascript/i, "js rendering, javascript rendering"],
+  [/dmarc|\bspf\b/i, "email spoofing"],
+  [/your cdn/i, "cdn cache"],
+  [/hard to read or share/i, "url structure, long urls"],
+  [/took too long/i, "response time, timeout"],
+  [/placeholder text/i, "lorem ipsum"],
+  [/sign-in page/i, "login wall, password page"],
+  [/noindex|out of google|blocks search engines/i, "page not showing on google, not indexed"],
+  [/non-https|not served over https/i, "secure site"],
+  [/analytics tag|ga4/i, "google analytics, gtm, tag manager"],
+  [/ad pixels/i, "tracking pixel"],
+  [/ai answer crawlers|ai crawlers/i, "ai crawler, ai bots, gptbot, claudebot, perplexitybot"],
   [/\balt\b|alternative text/i, "image alt text, alt tags"],
+  [
+    /large image files|larger than they display|heavy image payload/i,
+    "image size, file size, picture size, too big, too large, too heavy, oversized, huge, compress images, resize images"
+  ],
+  [/large total page payload|large html response/i, "page size, page weight, too big, too heavy, oversized, huge"],
   [/largest contentful/i, "lcp"],
   [/layout shift/i, "cls"],
   [/contrast/i, "color contrast"],
