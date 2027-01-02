@@ -2,6 +2,7 @@ import { ApiError, apiErrorMessage, apiFetch } from "../api.js";
 import { storageGet, storageRemove, storageSet } from "../storage.js";
 import { BETA_SESSION_KEY } from "./constants.js";
 import { queryClient, queryKeys } from "./queries.js";
+import { rememberListedReports } from "./report-shape.js";
 
 const CACHE_KEY = "seofixkit_account_summary";
 const CACHE_MAX_AGE_MS = 3 * 86_400_000;
@@ -95,6 +96,8 @@ export function keepAccountSummary(cache = queryClient.getQueryCache()) {
     if (event.query.queryHash !== hash) return;
     if (event.type !== "updated" || event.action?.type !== "success") return;
     const data = event.query.state.data;
-    if (data?.ok) storageSet(CACHE_KEY, JSON.stringify({ savedAt: event.query.state.dataUpdatedAt, data }), "local");
+    if (!data?.ok) return;
+    storageSet(CACHE_KEY, JSON.stringify({ savedAt: event.query.state.dataUpdatedAt, data }), "local");
+    rememberListedReports(data.recentReports);
   });
 }

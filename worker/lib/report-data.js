@@ -6,6 +6,7 @@ import { peerFields } from "../../shared/peer-benchmark.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { servedErrorMarker } from "../../shared/served-error.js";
 import { canSeeHost } from "../../shared/team-access.js";
+import { reportFacts } from "../../src/lib/report-facts.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { cleanText, isSafeReportId, isoDaysFromNow, parseJson } from "./text.js";
 import { logServerError } from "./server-errors.js";
@@ -293,7 +294,7 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     saved.url,
     saved.origin,
     saved.score,
-    JSON.stringify(saved.summary || {}),
+    JSON.stringify({ ...saved.summary, facts: reportFacts(storageReport) }),
     storedReportJson,
     now,
     now,

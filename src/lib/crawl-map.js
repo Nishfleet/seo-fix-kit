@@ -1,4 +1,6 @@
 import { compareSections } from "../../shared/page-segments.js";
+import { sitePagesPerSquare } from "./crawl-band.js";
+import { BAND_MIN_PAGES } from "./foreseen-report.js";
 import { summarizePages } from "./page-scoring.js";
 
 const MAX_SECTIONS = 7;
@@ -132,8 +134,15 @@ export function sectionSummary(section) {
   return `${section.label}: ${section.pages.length} page${section.pages.length === 1 ? "" : "s"}, ${parts.join(", ")}`;
 }
 
-const BAND_MIN_PAGES = 10;
+/** @param {any[]} pages
+ * @returns {number[]} the squares in each row "Pages by section" draws for them, empty when the report has no such
+ *   map */
+export function sectionSquares(pages) {
+  if (pages.length < BAND_MIN_PAGES) return [];
+  const per = sitePagesPerSquare(pages.length);
+  return crawlMapSections(pages).map((section) => Math.ceil(section.pages.length / per));
+}
 
 /** @param {any[]} pages
  * @returns {number} how many rows "Pages by section" draws for them, 0 when the report has no such map */
-export const sectionRows = (pages) => (pages.length >= BAND_MIN_PAGES ? crawlMapSections(pages).length : 0);
+export const sectionRows = (pages) => sectionSquares(pages).length;

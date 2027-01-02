@@ -3,7 +3,9 @@ import { BETA_EMAIL_KEY } from "./constants.js";
 
 /** @typedef {{ title: string, share: boolean, change: string, fixes: string, problems: string, rest: string, path: boolean, empty: boolean, why: string }} HeroWords the words of the report's score card */
 
-/** @typedef {{ hero: HeroWords, rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, moving: boolean, tiles: string[][][], meta: string, shareLink: boolean, listed: [string?, string?], teaser: boolean }} ReportShape */
+/** @typedef {{ hero: HeroWords, mapSquares: number[], areas: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, moving: boolean, tiles: string[][][], meta: string, shareLink: boolean, listed: [string?, string?], pages: number, teaser: boolean }} ReportShape */
+
+/** @typedef {{ id: string, url?: string, createdAt?: string, pagesScanned?: number, facts?: { mapSquares?: number[], areas?: number }, paid?: boolean, fixFiles?: boolean, locked?: boolean }} ListedReport what a report list or the account summary says of a report */
 
 const shapeKey = (/** @type {string} */ id) => `sfk-report-shape:${id}`;
 
@@ -28,6 +30,20 @@ export const rememberedReportShape = (id) => remembered(shapeKey(id));
 /** @param {string} id a report id @param {Partial<ReportShape>} shape the blocks to remember, the rest are kept */
 export function rememberReportShape(id, shape) {
   storageSet(shapeKey(id), JSON.stringify({ ...rememberedReportShape(id), ...shape }), "local");
+}
+
+/** @param {ListedReport[]} [reports] listed reports, remembered so one not opened here yet loads with its own header
+ *   and in the shape its page count, saved facts, lock and payment give it */
+export function rememberListedReports(reports = []) {
+  for (const { id, url, createdAt, pagesScanned, facts, paid, fixFiles, locked } of reports)
+    rememberReportShape(id, {
+      listed: [url, createdAt],
+      pages: pagesScanned,
+      ...facts,
+      ...(typeof locked === "boolean" ? { teaser: locked } : {}),
+      ...(fixFiles ? { offer: false } : {}),
+      ...(paid ? { strip: "paid", offer: false, teaser: false } : {})
+    });
 }
 
 const offerKey = () => `sfk-report-offer:${storageGet(BETA_EMAIL_KEY) || ""}`;
