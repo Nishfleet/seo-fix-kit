@@ -163,9 +163,12 @@ function followSections() {
     let low = 0;
     let high = pairs.length - 1;
     let at = 0;
+    const reached = scrollY + innerHeight < document.documentElement.scrollHeight - 2 ? line : innerHeight;
     while (low <= high) {
       const mid = (low + high) >> 1;
-      if (pairs[mid][1].getBoundingClientRect().top <= line) low = (at = mid) + 1;
+      const target = pairs[mid][1];
+      const edge = target.matches("article:first-of-type") ? target.parentElement : target;
+      if (edge.getBoundingClientRect().top <= reached) low = (at = mid) + 1;
       else high = mid - 1;
     }
     const link = pairs[at][0];

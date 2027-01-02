@@ -113,7 +113,7 @@ for (const [look, path] of LOOKS) {
       await expect(page.locator(".result-card")).toBeVisible();
       expect(await outside(page)).toEqual([]);
       await page.locator("button.copy").first().click();
-      await expect(page.locator("button.copy").first()).toHaveText("Select and copy");
+      await expect(page.locator("button.copy").first()).toHaveText("Couldn't copy");
       expect(await outside(page)).toEqual([]);
       await page.getByLabel("Competitor page URL").fill(LONG_URL);
       await page.getByRole("button", { name: "Compare", exact: true }).click();
