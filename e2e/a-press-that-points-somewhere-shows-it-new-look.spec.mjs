@@ -19,6 +19,7 @@ test("History in the score card brings the History tab into view", async ({ page
   await expect
     .poll(async () => (await tab.boundingBox())?.y, { message: "the tabs are scrolled to the top" })
     .toBeLessThan(240);
+  await expect(tab, "focus follows to the tab, not left on the link above the window").toBeFocused();
 });
 
 test("Get the fix files pressed on another tab brings the Fix Pack card into view", async ({

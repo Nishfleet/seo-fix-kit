@@ -244,6 +244,10 @@ export default function CommandMenu({ mode, onClose, onMode }) {
     if (mode === "jump") inputRef.current?.focus();
   }, [mode, look]);
 
+  useEffect(() => {
+    dialogRef.current?.querySelector(`[id="${listId}-option-${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active, listId]);
+
   const dismiss = () => {
     onClose();
     if (look) backToSearch();
