@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { LocationStoreContext, RouterContext, locationStore, useNavigate } from "./router-hooks.js";
 import { isNewLook } from "./new-look.js";
+import { rememberOffset } from "./page-offsets.js";
 import { afterOverlayLeaves, overlayStep, takeOverlayPop } from "./overlay-history.js";
 
 /** @param {string} type
@@ -34,6 +35,7 @@ export function BrowserRouter({ children }) {
     const follow = () => setLocation(currentLocation("POP", store.location()));
     const onPop = () => {
       const { pathname, search, hash } = store.location();
+      rememberOffset(pathname);
       if (!takeOverlayPop(`${pathname}${search}${hash}`)) follow();
     };
     window.addEventListener("popstate", onPop);
@@ -50,6 +52,7 @@ export function BrowserRouter({ children }) {
       const same = href === `${window.location.pathname}${window.location.search}${window.location.hash}`;
       const push = !replace && !same;
       if (same && !replace && !target.hash && isNewLook()) window.scrollTo(0, 0);
+      rememberOffset(window.location.pathname);
       const step = overlayStep({ push, samePage: target.pathname === window.location.pathname });
       if (push && !step.replace)
         window.history.replaceState({ ...window.history.state, left: { to: href, y: window.scrollY } }, "");
