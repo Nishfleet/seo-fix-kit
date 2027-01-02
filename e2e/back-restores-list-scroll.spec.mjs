@@ -54,3 +54,30 @@ test("Back to a list left by the app nav focuses a control in view, so Tab stays
   await page.keyboard.press("Tab");
   expect(await page.evaluate(() => window.scrollY), "Tab goes on from there").toBeGreaterThan(300);
 });
+
+test("Back and Forward return to where the page was left, even before that scroll is reported", async ({
+  page,
+  request
+}, testInfo) => {
+  test.slow();
+  await scrolledReports(page, request, testInfo, "back-unreported");
+  await page
+    .locator('a[href="/beta/sites"]')
+    .filter({ visible: true })
+    .first()
+    .evaluate((element) => {
+      window.scrollTo(0, 300);
+      /** @type {HTMLElement} */ (element).click();
+    });
+  await expect(page).toHaveURL(/\/beta\/sites/);
+  await expect(page.getByRole("heading", { level: 1, name: "Sites" })).toBeVisible();
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => window.scrollY), "Back after a nav press").toBe(300);
+  await page.evaluate(() => {
+    window.scrollTo(0, 200);
+    window.history.forward();
+  });
+  await expect(page.getByRole("heading", { level: 1, name: "Sites" })).toBeVisible();
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => window.scrollY), "Back after Forward").toBe(200);
+});

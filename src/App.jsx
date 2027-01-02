@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { leftOffset } from "./lib/page-offsets.js";
 import { useLocation, useNavigationType } from "./lib/router-hooks.js";
 import { keepPlaced } from "./lib/keep-placed.js";
 import { controlToReturnTo } from "./lib/control-to-return-to.js";
@@ -118,16 +119,12 @@ function PageScroll() {
   const listPage = new URLSearchParams(search).get("page") || "1";
   const lastPage = useRef(listPage);
   const navigationType = useNavigationType();
-  const offsets = useRef(/** @type {Map<string, number>} */ (new Map()));
   const lastPath = useRef(pathname);
   const viewPlaces = useRef(false);
   const newLook = useNewLook();
   const query = newLook ? search : "";
   useEffect(() => {
     window.history.scrollRestoration = "manual";
-    const remember = () => offsets.current.set(window.location.pathname, window.scrollY);
-    window.addEventListener("scroll", remember, { passive: true });
-    return () => window.removeEventListener("scroll", remember);
   }, []);
   useLayoutEffect(() => {
     const moved = lastPath.current !== pathname;
@@ -136,7 +133,7 @@ function PageScroll() {
     lastPage.current = listPage;
     viewPlaces.current = newLook && !moved && Boolean(window.location.hash);
     if (navigationType !== "POP") return undefined;
-    if (moved) return scrollBackTo(offsets.current.get(pathname) ?? 0);
+    if (moved) return scrollBackTo(leftOffset(pathname));
     const left = window.history.state?.left;
     if (turned && left && document.documentElement.dataset.look === "new") return returnToTurnedPage(left);
     return undefined;
