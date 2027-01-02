@@ -3767,7 +3767,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  :root[data-look="new"] .nl-skel-card + .nl-skel-card {
+  :root[data-look="new"] .nl-skel-page .nl-skel-card + .nl-skel-card {
     display: none;
   }
 
@@ -3775,7 +3775,7 @@
     min-height: 220px;
   }
 
-  :root[data-look="new"] .nl-skel-map-row:nth-child(n + 4) {
+  :root[data-look="new"] .nl-skel-page .nl-skel-map-row:nth-child(n + 4) {
     display: none;
   }
 
@@ -3801,24 +3801,39 @@
   }
 }
 
-/* On a phone the report's first card is as tall as its words wrap, so its loading shape lays out those words unseen
-   in place of bars. */
-:root[data-look="new"] .nl-skel-words {
+/* The report's first card is as tall as its words wrap, so its loading shape lays out those words unseen in place
+   of bars. */
+:root[data-look="new"] .nl-skel-hero > .nl-loading-bar {
   display: none;
 }
 
-@media (max-width: 720px) {
-  :root[data-look="new"] .nl-skel-hero > .nl-loading-bar {
-    display: none;
-  }
+:root[data-look="new"] .nl-skel-card.nl-skel-hero {
+  min-height: 0;
+}
 
-  :root[data-look="new"] .nl-skel-card.nl-skel-hero {
-    min-height: 0;
-  }
+:root[data-look="new"] .nl-skel-words {
+  display: contents;
+}
 
-  :root[data-look="new"] .nl-skel-words {
-    display: contents;
-  }
+/* The score bar and the key under it. */
+:root[data-look="new"] .nl-skel-score-bar {
+  height: 8px;
+  margin-top: 0;
+}
+
+:root[data-look="new"] .nl-skel-score-steps {
+  height: 16px;
+  margin-top: 8px;
+  max-width: 280px;
+}
+
+:root[data-look="new"] .nl-skel-side {
+  display: grid;
+  gap: 16px;
+}
+
+:root[data-look="new"] .nl-skel-card.nl-skel-offer {
+  min-height: 160px;
 }
 
 /* The one way a placeholder takes the room of the view it stands for: typical words laid out unseen, in boxes that take
@@ -4878,4 +4893,58 @@
 /* A hostname breaks at its dots; a short hyphenated label moves down whole. */
 :root[data-look="new"] .nl-host-part {
   white-space: nowrap;
+}
+
+/* A phone draws the report's side cards below its list, so the loading shape leaves them out there too. */
+@media (max-width: 720px) {
+  :root[data-look="new"] .nl-skel-side {
+    display: none;
+  }
+}
+
+/* The report's sections sit inside its first card, as far under the score as drawn there. Narrow windows give each a
+   row tall enough to touch, and only a phone shows the first three with a link to the rest. */
+:root[data-look="new"] .nl-skel-report .nl-skel-card > .nl-skel-map {
+  margin-top: 12px;
+  padding-top: 11px;
+}
+
+:root[data-look="new"] .nl-skel-side .nl-skel-card:first-child {
+  min-height: 242px;
+}
+
+@media (min-width: 721px) and (max-width: 860px) {
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row {
+    height: 40px;
+    padding-block: 15px;
+  }
+
+  :root[data-look="new"] .nl-skel-side .nl-skel-card:first-child {
+    min-height: 226px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-all {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row {
+    height: 40px;
+    padding-block: 15px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-all {
+    height: 40px;
+  }
+
+  /* A phone draws the score without its bar and key. */
+  :root[data-look="new"] .nl-skel-score-bar,
+  :root[data-look="new"] .nl-skel-score-steps {
+    display: none;
+  }
+
+  :root[data-look="new"] .nl-skel-report .nl-skel-map-row:nth-child(n + 4) {
+    display: none;
+  }
 }

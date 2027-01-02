@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { formatCount, viewMetaLine } from "../lib/format.js";
-import { rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
+import { rememberedOpenedOffer, rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
 import { heldAt, rememberedHeights } from "../lib/remembered-height.js";
 import { useNewLook } from "../lib/new-look.js";
 import { useLocation } from "../lib/router-hooks.js";
@@ -67,6 +67,8 @@ const ScoreWords = ({ words }) => (
         </Unseen>
       </span>
     </p>
+    <div className="nl-loading-bar nl-skel-score-bar" />
+    <div className="nl-loading-bar nl-skel-score-steps" />
     {words.empty && (
       <p className="nl-skel-score-empty">
         <Unseen>None of the open problems moves the score on its own. Work down the list below.</Unseen>
@@ -147,7 +149,7 @@ const MapShape = ({ rows }) => (
  * strip when this report showed one before.
  * @param {{ label: string, id?: string }} props */
 function ReportSkeleton({ label, id = "" }) {
-  const { rows = 6, offer = false, strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
+  const { rows = 6, offer = rememberedOpenedOffer(), strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
   const heights = rememberedHeights(reportHeightsKey(id));
   const map = rows > 0 && <MapShape rows={rows} />;
   return (
@@ -156,20 +158,25 @@ function ReportSkeleton({ label, id = "" }) {
         <ReportHeadShape />
       </div>
       <div className="nl-cols nl-skel-cols">
-        <div
-          className={`nl-card nl-skel-card ${offer ? "" : "nl-skel-hero"}`}
-          data-offer={offer || undefined}
-          style={heldAt(heights.hero)}
-        >
+        <div className="nl-card nl-skel-card nl-skel-hero" data-offer={offer || undefined} style={heldAt(heights.hero)}>
           {bar("nl-skel-head")}
           {bar("nl-skel-big")}
           {bar("nl-skel-meter")}
           {bars(3, "nl-skel-line")}
-          {offer ? map : <ScoreWords words={hero} />}
+          <ScoreWords words={hero} />
+          {offer && map}
         </div>
-        <div className="nl-card nl-skel-card">
-          {bar("nl-skel-head")}
-          {bars(5, "nl-skel-line")}
+        <div className="nl-skel-side">
+          <div className="nl-card nl-skel-card">
+            {bar("nl-skel-head")}
+            {bars(5, "nl-skel-line")}
+          </div>
+          {offer && (
+            <div className="nl-card nl-skel-card nl-skel-offer">
+              {bar("nl-skel-head")}
+              {bars(2, "nl-skel-line")}
+            </div>
+          )}
         </div>
       </div>
       {!offer && map && (
