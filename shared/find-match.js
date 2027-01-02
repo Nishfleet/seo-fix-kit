@@ -11,12 +11,14 @@ export function finder() {
   const small = new Set(
     "a an and are as at be by can for from in is it its no not of on or so the to use we with you".split(" ")
   );
-  const filler = new Set("a an and can do for free get how i me my of the to tool tools".split(" "));
+  const filler = new Set("a an and for free get i me my of the to tool tools".split(" "));
   const asking = new Set(
     (
-      "am any are arent be by cannot cant could did didnt does doesnt dont had has hasnt have hows im is isnt it its ive " +
-      "our please shall should some that theres this was wasnt we were what whats when where which who why will wont would " +
-      "you your"
+      "actually also although am any anyway are arent be because been being but by can cannot cant could did didnt " +
+      "do does doesnt dont even ever had happen happens has hasnt have hows how if im is isnt it its ive " +
+      "just may might must or our please really shall should so some still than that their them then there " +
+      "theres these they this those though unless very was wasnt we were what whats when where whether " +
+      "which while who why will wont would you your"
     ).split(" ")
   );
   const generic = new Set(
@@ -45,8 +47,12 @@ export function finder() {
       "log in": ["signin"],
       login: ["signin"],
       "log into": ["signin"],
+      "message team": ["alerts"],
+      "tell team": ["alerts"],
+      "alert team": ["alerts"],
       make: ["create", "generator"],
       malware: ["injected", "hacked"],
+      "notify team": ["alerts"],
       new: ["start", "create", "add"],
       perplexitybot: ["ai crawler"],
       photos: ["images"],
@@ -236,6 +242,25 @@ export function finder() {
     return literal ? holds(text, typed, whole) : level(text, typed, whole) > 0;
   };
 
+  const making = /^(?:creat(?:e|ing)|mak(?:e|ing)|generat(?:e|ing)|build(?:ing)?)$/;
+
+  const lacking = (/** @type {{ title?: string, name: string }[]} */ entries, /** @type {string[]} */ typed) => {
+    const none = entries.map(() => 0);
+    const no = typed.indexOf("no");
+    if (no < 0 || no === typed.length - 1) return none;
+    const joined = `no${typed[no + 1]}`;
+    if (entries.some((entry) => split(entry.name).words.includes(joined))) return none;
+    const subject = typed.filter((word) => word !== "no" && !generic.has(word));
+    if (!subject.length) return none;
+    return entries.map((entry) => {
+      const title = entry.title ?? entry.name;
+      if (level(title, ["missing", ...subject], false)) return 210;
+      if (/ not found$/.test(fold(title)) && level(title, subject, false)) return 210;
+      if (/^no /.test(fold(title)) && level(title, subject, false)) return 200;
+      return level(entry.name, ["missing", ...subject], false) ? 100 : 0;
+    });
+  };
+
   const pick = (
     /** @type {{ title?: string, name: string, text: string, group?: string }[]} */ entries,
     /** @type {string} */ term
@@ -259,6 +284,15 @@ export function finder() {
       return entries.map((entry) => (holds(`${entry.text} , ${entry.group || ""}`, words, false) ? 1 : 0));
     };
     const scores = scored(typed);
+    const thing = typed.filter((word) => !making.test(word));
+    if (thing.length && thing.length < typed.length && !entries.some((entry) => holds(entry.name, typed, false)))
+      for (const [at, entry] of entries.entries()) {
+        const title = entry.title ?? entry.name;
+        if (!level(entry.name, thing, false)) continue;
+        const made = (level(title, thing, false) ? 60 : 20) + (/generator|builder/.test(fold(title)) ? 5 : 0);
+        scores[at] = Math.max(scores[at], made);
+      }
+    for (const [at, score] of lacking(entries, typed).entries()) if (score) scores[at] += score;
     if (scores.some(Boolean)) return scores;
     const rest = typed.filter((word) => !generic.has(word));
     if (rest.length === typed.length) return scores;

@@ -256,6 +256,14 @@ export const HELP_ARTICLES = [
       "false positive",
       "severity levels",
       "what does the score mean",
+      "why is my score low",
+      "low score",
+      "bad score",
+      "poor score",
+      "score dropped",
+      "score went down",
+      "score go down",
+      "improve my score",
       "seo score",
       "this issue is wrong",
       "score",
@@ -714,6 +722,8 @@ export const HELP_ARTICLES = [
     summary:
       "Re-audit verified sites every week, watch uptime, and get alerts by email, Slack, Teams, Discord or Google Chat.",
     keywords: [
+      "notify my team",
+      "team notifications",
       "monitor",
       "weekly",
       "schedule",

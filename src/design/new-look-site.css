@@ -1802,7 +1802,6 @@
   flex-basis: 100%;
   flex-wrap: wrap;
   gap: 4px 12px;
-  order: 1;
 }
 
 :root[data-look="new"] body[data-site-header] main .filter-closest[hidden] {
