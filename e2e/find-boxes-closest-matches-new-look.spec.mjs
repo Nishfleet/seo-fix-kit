@@ -88,6 +88,7 @@ for (const width of [390, 1440])
     await search.pressSequentially("refund");
     await expect.poll(() => cards.count()).toBeLessThan(all);
     const slugs = () => cards.evaluateAll((found) => found.map((card) => card.dataset.slug).sort());
+    await expect.poll(slugs).toContain("billing");
     const filtered = await slugs();
     await cards.first().locator("a").click();
     await expect(page).toHaveURL(/\/docs\/[\w-]+/);

@@ -135,6 +135,9 @@ export function ReportOverview({
 }) {
   const heroRef = useRememberedHeight(reportHeightsKey(reportId), "hero");
   const mapRef = useRememberedHeight(reportHeightsKey(reportId), "map");
+  const areasRef = useRememberedHeight(reportHeightsKey(reportId), "areas");
+  const offerRef = useRememberedHeight(reportHeightsKey(reportId), "offer");
+  const areaCount = areas.length;
   const ready = delta?.status === "ready";
   const change = ready ? Number(delta.summary?.scoreDelta || 0) : 0;
   const since = ready ? shortDate(delta.previous?.scannedAt) : "";
@@ -172,8 +175,8 @@ export function ReportOverview({
     why: whyText
   });
   useEffect(() => {
-    if (reportId) rememberReportShape(reportId, { hero: JSON.parse(words) });
-  }, [reportId, words]);
+    if (reportId) rememberReportShape(reportId, { hero: JSON.parse(words), areas: areaCount });
+  }, [reportId, words, areaCount]);
 
   const bands = sectionRows(pages) > 0 && (
     <SectionBands
@@ -283,7 +286,7 @@ export function ReportOverview({
             keep
           ) : (
             <>
-              <Card fill={!offer} title="Where the problems are">
+              <Card fill={!offer} ref={areasRef} title="Where the problems are">
                 {areas.length ? (
                   <>
                     <p className="nl-caption">
@@ -305,7 +308,11 @@ export function ReportOverview({
                   <p className="nl-caption">No open problems on the pages checked.</p>
                 )}
               </Card>
-              {offer && <Card fill>{offer}</Card>}
+              {offer && (
+                <Card fill ref={offerRef}>
+                  {offer}
+                </Card>
+              )}
             </>
           )
         }

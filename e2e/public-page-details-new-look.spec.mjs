@@ -137,6 +137,33 @@ test("each change in an opened changelog week starts with a New, Changed or Fixe
   await context.close();
 });
 
+for (const width of [1440, 320]) {
+  test(`changes behind a week's fold look like the ones above it under one date, ${width}px wide`, async ({
+    browser,
+    baseURL
+  }) => {
+    const { context, page } = await newLook(browser, baseURL, { viewport: { width, height: 900 } });
+    await page.goto("/changelog");
+    for (const at of [0, 1]) {
+      const week = page.locator("main .changelog-week").nth(at);
+      await week.locator("details.fold > summary").click();
+      const { looks, dates } = await week.evaluate((node) => ({
+        looks: [...node.querySelectorAll("li")].map((item) => {
+          const style = getComputedStyle(item);
+          const marker = getComputedStyle(item, "::before");
+          const left = Math.round(item.getBoundingClientRect().left);
+          return [left, style.color, style.borderTopWidth, marker.content, marker.width, marker.backgroundColor].join();
+        }),
+        dates: [...node.querySelectorAll("h3")].map((heading) => heading.textContent)
+      }));
+      expect(looks.length).toBeGreaterThan(3);
+      expect([...new Set(looks)]).toHaveLength(1);
+      expect(dates).toEqual([...new Set(dates)]);
+    }
+    await context.close();
+  });
+}
+
 test("on a phone a shortened address in a redirect result leaves no ellipsis alone on a line", async ({
   browser,
   baseURL

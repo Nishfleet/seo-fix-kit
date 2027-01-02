@@ -99,8 +99,7 @@ function ReportDate({ value }) {
   );
 }
 
-function ReportTable({ reports, jobs, navigate, sort, onSort, waiting }) {
-  const scope = useRef(/** @type {HTMLDivElement | null} */ (null));
+function ReportTable({ reports, jobs, navigate, sort, onSort, waiting, listStart }) {
   const [why, setWhy] = useState(/** @type {string[]} */ ([]));
   const toggleWhy = (id) => setWhy((open) => (open.includes(id) ? open.filter((item) => item !== id) : [...open, id]));
   const jobsLast = sort.key !== "date" || sort.dir === "asc";
@@ -172,12 +171,15 @@ function ReportTable({ reports, jobs, navigate, sort, onSort, waiting }) {
     ];
   });
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       aria-busy={waiting || undefined}
       className="rl-scroll"
-      onKeyDown={(event) => moveFocus(event, scope)}
-      ref={scope}
+      onKeyDown={(event) => moveFocus(event, listStart)}
+      ref={listStart}
+      role="group"
+      aria-label="Current page"
+      tabIndex={-1}
     >
       <table aria-label="Reports" className="nl-table rl-table">
         <thead>
@@ -341,6 +343,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const [tab, setTab] = useUrlState("tab", "all", { push: true, resets: ["page"] });
   const [query, setQuery] = useUrlState("q", "", { resets: ["page"] });
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const listStart = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [sort, setSort] = useUrlSort(SORT_FIRST, SORT_KEYS);
   const [page, setPage] = useUrlPage();
   const onSort = (key) => {
@@ -500,6 +503,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                     onSort={onSort}
                     reports={current === "running" ? [] : pageRows}
                     sort={sort}
+                    listStart={listStart}
                     waiting={fetching}
                   />
                 )}
@@ -524,6 +528,8 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                             canNext={failed || (first + PAGE_SIZE < listed && !fetching)}
                             canPrevious={first > 0}
                             className="rl-pager"
+                            drawn={rowsFrom}
+                            listStart={listStart}
                             onNext={paged.next}
                             onPrevious={paged.previous}
                           />

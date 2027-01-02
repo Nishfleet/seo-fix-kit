@@ -22,7 +22,10 @@ test("a link to another app page opens it without reloading the app and puts foc
   expect(await page.evaluate(() => Boolean(Reflect.get(window, "appStayedLoaded")))).toBe(true);
 });
 
-test("turning to the last page of the Reports list keeps focus on the pager", async ({ page, request }, testInfo) => {
+test("paging the Reports list keeps focus on the pager while it shows, and on the list once it scrolls away", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "reports-pager-focus");
   await signIn(page, request, email, { look: "new" });
   for (let index = 0; index < 26; index += 1) {
@@ -49,7 +52,10 @@ test("turning to the last page of the Reports list keeps focus on the pager", as
   await page.keyboard.press("Enter");
   await expect(page.getByText("1 – 25 of 26 reports")).toBeVisible();
   await expect(previous).toBeDisabled();
-  await expect(previous).toBeFocused();
+  await expect(previous, "the longer first page pushes the pager off screen").not.toBeInViewport();
+  const list = page.getByRole("group", { name: "Current page", exact: true });
+  await expect(list).toBeFocused();
+  await expect(list).toBeInViewport();
 });
 
 test("turning to the last page of the Clients list keeps focus on the pager", async ({ page, request }, testInfo) => {

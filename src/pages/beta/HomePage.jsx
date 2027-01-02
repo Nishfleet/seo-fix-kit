@@ -12,6 +12,7 @@ import "./home.css";
 import { Sparkline } from "../../components/Sparkline.jsx";
 import { newLookOn, useNewLook } from "../../lib/new-look.js";
 import { fetchWorkspaces } from "../../lib/requests.js";
+import { heardAboutQuery } from "../../lib/heard-about-query.js";
 import ProposalFollowUps from "./ProposalFollowUps.jsx";
 import { LoadingAuditState } from "../../components/AuditStates.jsx";
 
@@ -27,7 +28,9 @@ const HOME_SITES = 4;
 
 function NudgeUnlessGated() {
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: fetchWorkspaces });
-  if (!workspaces.isSuccess || workspaces.data?.workspaces?.some((item) => item.needsPasskey)) return null;
+  const question = useQuery(heardAboutQuery);
+  if (question.isPending || !workspaces.isSuccess || workspaces.data?.workspaces?.some((item) => item.needsPasskey))
+    return null;
   return <PasskeyNudge />;
 }
 

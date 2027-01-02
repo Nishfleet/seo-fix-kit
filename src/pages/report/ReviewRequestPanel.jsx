@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
 import { reviewPolicyProblems, reviewRequestTemplates } from "../../../shared/review-requests.js";
-import { copyText } from "../../lib/browser.js";
+import { CopyButton } from "../../components/CopyButton.jsx";
 import { reviewRequestsQuery } from "./report-view-queries.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 
@@ -43,7 +43,6 @@ function downloadCard(svg, card, name) {
 
 function Template({ id, label, value, onChange, rows }) {
   const problems = reviewPolicyProblems(value);
-  const [copied, setCopied] = useState(false);
   return (
     <div className="review-template">
       <label htmlFor={id}>{label}</label>
@@ -53,9 +52,7 @@ function Template({ id, label, value, onChange, rows }) {
           {problem.message}
         </p>
       ))}
-      <button className="app-button-secondary" onClick={async () => setCopied(await copyText(value))} type="button">
-        {copied ? "Copied" : <>Copy {label.toLowerCase()}</>}
-      </button>
+      <CopyButton className="app-button-secondary" label={`Copy ${label.toLowerCase()}`} value={value} />
     </div>
   );
 }
@@ -107,7 +104,6 @@ export default function ReviewRequestPanel({ kit, reportId = "" }) {
   );
   const qr = useMemo(() => (link ? qrMatrix(link) : null), [link]);
   const [edits, setEdits] = useState({});
-  const [linkCopied, setLinkCopied] = useState(false);
   const email = edits[link]?.email ?? templates?.emailBody ?? "";
   const sms = edits[link]?.sms ?? templates?.sms ?? "";
   const edit = (key) => (value) => setEdits((current) => ({ ...current, [link]: { ...current[link], [key]: value } }));
@@ -156,9 +152,7 @@ export default function ReviewRequestPanel({ kit, reportId = "" }) {
         <div className="review-request-copy">
           <div className="review-link-row">
             <input aria-label={`${site} review link`} readOnly translate="no" value={link} />
-            <button className="app-button" onClick={async () => setLinkCopied(await copyText(link))} type="button">
-              {linkCopied ? "Copied" : "Copy link"}
-            </button>
+            <CopyButton className="app-button" label="Copy link" value={link} />
           </div>
           <Template id="review-email" label="Email" onChange={edit("email")} rows={8} value={email} />
           <Template id="review-sms" label="Text message" onChange={edit("sms")} rows={3} value={sms} />

@@ -303,6 +303,7 @@ export function ProspectsNew({ ghost = false }) {
   const done = rows.filter((row) => row.status === "done").length;
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const listStart = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [page, setPage] = useUrlPage();
   const words = searchTerm(query).toLowerCase();
   const found = rows.filter((row) => !words || holdsTerm(String(row.host || "").toLowerCase(), words));
@@ -367,7 +368,14 @@ export function ProspectsNew({ ghost = false }) {
               title={`No prospects match “${query.trim()}”.`}
             />
           )}
-          <div className="agency-nl-scroll" hidden={!found.length}>
+          <div
+            className="agency-nl-scroll"
+            hidden={!found.length}
+            ref={listStart}
+            role="group"
+            aria-label="Current page"
+            tabIndex={-1}
+          >
             <table aria-label="Prospects ranked by need" className="nl-table agency-nl-table agency-nl-prospects">
               <thead>
                 <tr>
@@ -426,6 +434,7 @@ export function ProspectsNew({ ghost = false }) {
           </div>
           <ListPager
             first={first}
+            listStart={listStart}
             noun="prospects"
             onPage={setPage}
             shown={Math.min(PAGE_SIZE, found.length - first)}

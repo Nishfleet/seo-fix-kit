@@ -5,6 +5,7 @@ import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
 import { scoreBreakdown } from "../shared/fix-patterns.js";
 import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
 import { buildHomeDigest } from "../shared/home-digest.js";
+import { reportFacts } from "../src/lib/report-facts.js";
 import { backfillReportCounts } from "../worker/lib/report-counts.js";
 import { applyIgnoredIssues } from "../shared/ignored-issues.js";
 import { buildBusyReport } from "./fixtures/busy-report.mjs";
@@ -202,7 +203,7 @@ async function seedReport(db, ownerEmail, options) {
     url: report.url,
     origin: report.origin,
     score: report.score,
-    summary_json: JSON.stringify(report.summary),
+    summary_json: JSON.stringify({ ...report.summary, facts: reportFacts(report) }),
     report_json: JSON.stringify(report),
     created_at: now,
     updated_at: now,

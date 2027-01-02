@@ -23,6 +23,7 @@ import { APP_MODES, ENGINE_LABELS } from "../../../shared/engine-keywords.js";
 import { trafficEstimateLines } from "../../../shared/traffic-estimate.js";
 import { researchQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { CopyButton } from "../../components/CopyButton.jsx";
 import { forCount } from "../../../shared/for-count.js";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
@@ -64,7 +65,6 @@ function KeywordTable({
   });
   const [sort, setSort] = useState({ key: "", direction: "desc" });
   const [showAll, setShowAll] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [picked, setPicked] = useState(() => new Set());
   const [trackState, setTrackState] = useState({ busy: false, tone: "", message: "" });
   if (!rows.length) return <p className="field-note">No keywords came back for that.</p>;
@@ -119,14 +119,6 @@ function KeywordTable({
         ? { key, direction: current.direction === "asc" ? "desc" : "asc" }
         : { key, direction: defaultDirection(key) }
     );
-  async function copyKeywords() {
-    try {
-      await navigator.clipboard.writeText(shown.map((row) => row.keyword).join("\n"));
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
   return (
     <>
       <div className="keyword-filters" role="group" aria-label="Filter keywords">
@@ -186,9 +178,11 @@ function KeywordTable({
         {shown.length > 0 && (
           <>
             {" · "}
-            <button className="text-button" onClick={copyKeywords} type="button">
-              {copied ? "Copied" : "Copy keywords"}
-            </button>
+            <CopyButton
+              className="text-button"
+              label="Copy keywords"
+              value={shown.map((row) => row.keyword).join("\n")}
+            />
           </>
         )}
         {canTrack && (

@@ -18,6 +18,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { postStacksQuery, publishAccountsQuery } from "./report-view-queries.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { CopyButton } from "../../components/CopyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
 
@@ -46,11 +47,6 @@ function PostCard({ post, busy, onRecord, account, onPublish }) {
   const checks = useFieldErrors();
   const urlId = useId();
   const [url, setUrl] = useState(post.postUrl || "");
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    await navigator.clipboard?.writeText(post.body).catch(() => {});
-    setCopied(true);
-  };
   return (
     <article className={`keyword-rank-row ${post.next === "done" ? "is-live" : ""}`}>
       <div>
@@ -77,9 +73,7 @@ function PostCard({ post, busy, onRecord, account, onPublish }) {
       {post.warnings.length > 0 && <StatusMessage>{post.warnings.join(" ")}</StatusMessage>}
       {post.status !== "skipped" && (
         <div className="link-engine-actions">
-          <button type="button" className="app-button-secondary" onClick={copy}>
-            {copied ? "Copied" : "Copy text"}
-          </button>
+          <CopyButton className="app-button-secondary" label="Copy text" value={post.body} />
           <a className="app-button-secondary" href={post.composeUrl} target="_blank" rel="noreferrer">
             Open {OPEN_LABELS[post.channel] || post.label}
           </a>

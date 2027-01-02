@@ -43,6 +43,7 @@ import { PaymentHistory, wholeDollars } from "./PaymentHistory.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 import { chosenPlan } from "../../../shared/public-check/check-handoff.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { CopyButton } from "../../components/CopyButton.jsx";
 import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 import { focusIfLost } from "../../lib/focus-revealed.js";
 
@@ -396,15 +397,6 @@ function PrivacyTab({ ownerEmail = "", onDeleted = () => {}, ghost = false }) {
 
 function ReferralCard({ referral }) {
   const newLook = useNewLook();
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(referral.url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
   return (
     <section className="app-card" aria-labelledby="referral-title">
       <div className="app-card-head">
@@ -419,9 +411,7 @@ function ReferralCard({ referral }) {
       </p>
       <div className="referral-link">
         <code>{referral.url}</code>
-        <button className="app-button-secondary" onClick={copy} type="button">
-          {copied ? "Copied" : "Copy link"}
-        </button>
+        <CopyButton className="app-button-secondary" label="Copy link" value={referral.url} />
       </div>
     </section>
   );

@@ -60,6 +60,7 @@ test("Reports and Sites open from Home without waiting for their code", async ({
   const fetched = [];
   page.on("requestfinished", (finished) => fetched.push(finished.url()));
   await owner(page, request, testInfo, "preloaded");
+  await page.goto("/api/health");
   fetched.length = 0;
   await page.goto("/beta");
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toContainText("first check");

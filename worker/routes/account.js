@@ -1,4 +1,5 @@
 import { fixPackPaidForReportSql, hasAgencyExtras } from "../lib/paid-features.js";
+import { FIX_REQUEST_PAID_LIKE } from "../../shared/billing-states.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { cleanLocale, cleanTimeZone } from "../../shared/client-locale.js";
 import { isUiLanguage } from "../../shared/ui-language.js";
@@ -30,6 +31,7 @@ import {
 } from "../lib/serializers.js";
 import { reportJsonForRow } from "../lib/report-data.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
+import { hasFixFileSubscription } from "../../shared/offers.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { repairAccountSummaryFromItems } from "../../shared/account-repair-summary.js";
 import {
@@ -200,6 +202,12 @@ async function getAccountSummary(request, env) {
     response: reportListItem(row)
   }));
   const recentReports = reportContexts.map((context) => context.response);
+  const filesIncluded = access.accessMode === "founder-override" || hasFixFileSubscription(entitlements);
+  const paidFor = new Set(
+    fixRequests.results
+      .filter((row) => FIX_REQUEST_PAID_LIKE.includes(String(row.status)))
+      .flatMap((row) => [row.report_id, row.final_report_id])
+  );
   const requests = fixRequests.results.map((row) => billingFixRequestResponse(row));
   const recentAuditJobs = auditJobs.results.map(auditJobResponse);
   const sites = siteClaims.results.map(siteClaimResponse);
@@ -239,7 +247,11 @@ async function getAccountSummary(request, env) {
       appliedRepairs: repairAgent.counts.appliedAwaitingRerun,
       regressedRepairs: repairAgent.counts.regressed + repairAgent.counts.monitorRegressions
     },
-    recentReports,
+    recentReports: recentReports.map((report, index) => ({
+      ...report,
+      locked: !unlocked[index],
+      ...(filesIncluded || paidFor.has(report.id) ? { fixFiles: true } : {})
+    })),
     progress: withoutPausedDates(progress, checks),
     recentAuditJobs,
     sites,
@@ -477,6 +489,7 @@ function reportListItem(row) {
     score: row.score,
     ...(row.served_error ? { notScored: true } : {}),
     ...(row.paid ? { paid: true } : {}),
+    ...(summary.facts ? { facts: summary.facts } : {}),
     scoreChange:
       row.served_error || row.score == null || row.previous_score == null
         ? null

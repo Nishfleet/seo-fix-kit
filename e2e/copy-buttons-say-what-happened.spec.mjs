@@ -5,9 +5,9 @@ const BUTTONS = [
   { path: "/ai-prompts?look=new", button: "main .prompt-copy", failed: "Couldn't copy" },
   { path: "/docs/mcp?look=new", button: "main .code-copy", failed: "Couldn't copy" },
   { path: "/docs/api?look=new", button: "main .code-copy", failed: "Couldn't copy" },
-  { path: "/demo?look=new", button: "main [data-copy]", failed: "Copy failed" },
+  { path: "/demo?look=new", button: "main [data-copy]", failed: "Couldn't copy" },
   { path: "/tools/meta-tags?look=new", button: "[data-tool-output] [data-copy]", failed: "Couldn't copy" },
-  { path: "/broken-for-copy", button: "main [data-copy-ref]", failed: "Select and copy" }
+  { path: "/broken-for-copy", button: "main [data-copy-ref]", failed: "Couldn't copy" }
 ];
 
 const open = async (page, path) => {

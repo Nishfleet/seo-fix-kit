@@ -126,6 +126,14 @@ function followSections() {
     .filter(([, target]) => target);
   if (!pairs.length) return;
   const filter = nav.querySelector(".list-filter input");
+  const list = nav.querySelector(".api-groups");
+  const show = (element) => {
+    const box = element.getBoundingClientRect();
+    const frame = list.getBoundingClientRect();
+    const top = box.top - frame.top;
+    if (top < 40 || box.bottom > frame.bottom) list.scrollTop += top - 64;
+  };
+  if (filter) filter.oninput = () => (list.scrollTop = 0);
   const summary = nav.querySelector("summary");
   const here = summary.querySelector(".api-jump-here");
   const beside = () => !summary.getClientRects().length;
@@ -152,9 +160,7 @@ function followSections() {
     if (opened && opened !== group) opened.open = false;
     opened = group.open ? undefined : group;
     group.open = true;
-    const box = link.getBoundingClientRect();
-    const frame = nav.getBoundingClientRect();
-    if (box.top < frame.top || box.bottom > frame.bottom) nav.scrollTop += box.top - frame.top - frame.height / 3;
+    show(link);
   };
   let active;
   let current;
@@ -163,9 +169,12 @@ function followSections() {
     let low = 0;
     let high = pairs.length - 1;
     let at = 0;
+    const reached = scrollY + innerHeight < document.documentElement.scrollHeight - 2 ? line : innerHeight;
     while (low <= high) {
       const mid = (low + high) >> 1;
-      if (pairs[mid][1].getBoundingClientRect().top <= line) low = (at = mid) + 1;
+      const target = pairs[mid][1];
+      const edge = target.matches("article:first-of-type") ? target.parentElement : target;
+      if (edge.getBoundingClientRect().top <= reached) low = (at = mid) + 1;
       else high = mid - 1;
     }
     const link = pairs[at][0];
@@ -181,10 +190,7 @@ function followSections() {
       here.textContent = group?.firstChild.firstChild.textContent ?? "";
     }
     if (!beside() || filter?.value) return;
-    const shown = group && !group.open ? group.querySelector(":scope > summary") : link;
-    const box = shown.getBoundingClientRect();
-    const frame = nav.getBoundingClientRect();
-    if (box.top < frame.top || box.bottom > frame.bottom) nav.scrollTop += box.top - frame.top - frame.height / 3;
+    show(group && !group.open ? group.firstChild : link);
   };
   let queued = false;
   addEventListener(

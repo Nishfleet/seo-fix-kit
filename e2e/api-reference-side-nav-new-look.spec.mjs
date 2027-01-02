@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures.mjs";
+import { swipeMovesPage, wheelMovesPage } from "./support/scroll-over.mjs";
 
 const openEndpointList = async (nav) => {
   const toggle = nav.locator("details.api-jump > summary");
@@ -92,5 +93,93 @@ test.describe("API reference endpoint list in the new look", () => {
     await page.keyboard.press("End");
     await expect(tabs.getByRole("tab", { name: "Python" })).toBeFocused();
     await expect(endpoint.getByRole("tabpanel")).toContainText("import requests");
+  });
+});
+
+const openReference = async (page, width, height) => {
+  await page.setViewportSize({ width, height });
+  await page.goto("/docs/api?look=new");
+  await expect(page.locator("main .side-api .list-filter")).toHaveClass(/is-wired/);
+};
+
+test.describe("API reference sidebar and the page around it", () => {
+  test.beforeEach(({ isMobile }) => test.skip(isMobile, "the widths are set here"));
+
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768]
+  ]) {
+    test(`the page scrolls with the wheel over the endpoint sidebar, ${width}px wide`, async ({ page }) => {
+      await openReference(page, width, height);
+      await wheelMovesPage(page, "main .side-api");
+      await wheelMovesPage(page, "main .side-api .api-groups");
+      await page.getByRole("searchbox", { name: "Find an endpoint" }).fill("chart note");
+      await wheelMovesPage(page, "main .side-api .api-groups");
+    });
+
+    test(`opening a sidebar group shows its first endpoints, ${width}px wide`, async ({ page }) => {
+      for (const slug of ["tag-audits", "tag-sites", "tag-links"]) {
+        await openReference(page, width, height);
+        const group = page.locator(`main .side-api details[data-group='${slug}']`);
+        await group.locator("> summary").click();
+        await expect(group.locator("li a").first()).toBeInViewport({ ratio: 1 });
+        await expect(group.locator("li a").nth(1)).toBeInViewport({ ratio: 1 });
+        await expect(group.locator("> summary")).toBeInViewport({ ratio: 1 });
+      }
+    });
+  }
+
+  test("the page scrolls with the wheel over a short open endpoint menu", async ({ page }) => {
+    await openReference(page, 820, 900);
+    await page.locator("main .side-api .api-jump > summary").click();
+    await page.getByRole("searchbox", { name: "Find an endpoint" }).fill("chart note");
+    await wheelMovesPage(page, "main .side-api .api-jump");
+  });
+
+  for (const width of [820, 960]) {
+    test(`the open endpoint menu has one right edge, ${width}px wide`, async ({ page }) => {
+      await openReference(page, width, 900);
+      await page.locator("main .side-api .api-jump > summary").click();
+      const edges = await page
+        .locator("main .side-api")
+        .evaluate((nav) =>
+          [".list-filter input", "a[href='#start']", "a[href='#errors']", ".api-groups summary"].map((selector) =>
+            Math.round(nav.querySelector(selector).getBoundingClientRect().right)
+          )
+        );
+      expect(new Set(edges).size, String(edges)).toBe(1);
+    });
+  }
+
+  test("rows fade out under Common errors once the endpoint list has scrolled", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/docs/api?look=new#checkAmazonSearch");
+    await expect(page.locator("main .side-api a[href='#checkAmazonSearch']")).toHaveAttribute("aria-current", "true");
+    const list = page.locator("main .side-api .api-groups");
+    await list.evaluate((box) => {
+      for (const group of [...box.querySelectorAll("details")].slice(6)) group.open = true;
+    });
+    const edge = async (row) => {
+      await list.evaluate((box, index) => {
+        const summary = box.querySelectorAll("summary")[index];
+        const from = summary.getBoundingClientRect().top - box.getBoundingClientRect().top;
+        box.scrollTop += from + summary.offsetHeight / 2;
+      }, row);
+      await expect(list).toHaveAttribute("data-more", /top/);
+      const box = await list.boundingBox();
+      return page.screenshot({ clip: { x: box.x, y: box.y + 1, width: box.width - 20, height: 6 } });
+    };
+    const first = await edge(2);
+    expect((await edge(5)).equals(first)).toBe(true);
+  });
+});
+
+test.describe("API reference sidebar under a finger", () => {
+  test.use({ hasTouch: true });
+
+  test("the page scrolls with a swipe over the endpoint sidebar", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the width is set here");
+    await openReference(page, 1024, 768);
+    await swipeMovesPage(page, "main .side-api .api-groups");
   });
 });
