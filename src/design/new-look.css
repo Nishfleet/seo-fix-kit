@@ -103,6 +103,23 @@
 }
 
 /* A heading takes focus without a ring, except when a keyboard shortcut sent focus there. */
+:root[data-look="new"] .app-shell [data-paged-list]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A turned page scrolls to the top of its list's block, the search box where there is one. It lands just under the top
+   bar, not as low as the scroll padding, so nothing above it shows cut in half. */
+:root[data-look="new"] .app-shell .app-main :is(.rl-search, [data-paged-list]) {
+  scroll-margin-top: -16px;
+}
+
+@media (min-width: 861px) {
+  :root[data-look="new"] .app-shell .app-main :is(.rl-search, [data-paged-list]) {
+    scroll-margin-top: -32px;
+  }
+}
+
 :root[data-look="new"] .app-shell h1[data-shortcut-focus]:focus {
   border-radius: 4px;
   outline: 2px solid var(--accent) !important;

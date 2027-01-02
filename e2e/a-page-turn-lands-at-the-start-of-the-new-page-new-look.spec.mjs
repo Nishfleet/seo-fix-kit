@@ -7,7 +7,18 @@ const LISTS = [
   { name: "the Reports list", path: "/beta/reports", seed: "reports" },
   { name: "one site’s reports", path: "/beta/sites/paged.example#reports", seed: "site-reports" },
   { name: "the Sites list", path: "/beta/sites", seed: "sites", rows: 40 },
-  { name: "the Clients list", path: "/beta/agency", seed: "clients" }
+  { name: "the Clients list", path: "/beta/agency", seed: "clients" },
+  {
+    name: "a report’s Pages tab",
+    path: "/beta/reports",
+    seed: "report-pages",
+    range: ".page-table-footer > span:first-child",
+    first: /^1–25 of/,
+    second: /^26–50 of/,
+    rows: 55,
+    row: "[role=row]:not(.page-table-head), article",
+    head: "[role=columnheader]"
+  }
 ];
 
 /** @param {import("@playwright/test").Page} page gives the site's latest report enough pages for three pages of them */
@@ -35,7 +46,7 @@ async function openList(page, request, testInfo, list) {
   if (list.seed === "clients")
     await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   const rows = list.rows ?? ROWS;
-  const count = list.seed === "pages" ? 1 : rows;
+  const count = list.seed === "pages" || list.seed === "report-pages" ? 1 : rows;
   for (let index = 0; index < count; index += 1) {
     const host = `site${index}.example`;
     if (list.seed === "sites" || list.seed === "pages")
@@ -52,9 +63,22 @@ async function openList(page, request, testInfo, list) {
         }
       });
   }
-  if (list.seed === "pages") await manyPages(page);
-  await page.goto(list.path);
-  await expect(page.locator(".rl-range")).toContainText(`of ${rows}`);
+  if (list.seed === "pages" || list.seed === "report-pages") await manyPages(page);
+  if (list.seed === "report-pages") {
+    const { reports } = await (await page.request.get("/api/reports")).json();
+    await page.goto(`/beta/reports/${reports[0].id}#pages`);
+  } else await page.goto(list.path);
+  await expect(page.locator(list.range ?? ".rl-range")).toContainText(`of ${rows}`);
+}
+
+/** @param {import("@playwright/test").Page} page the list's block, from its search box where it has one, lands just
+ *   under the top bar, so nothing above it is left showing in part */
+async function expectBlockUnderTopBar(page) {
+  const search = page.locator(".rl-search").filter({ visible: true });
+  const block = (await search.count()) ? search : listStart(page);
+  const top = await block.evaluate((node) => node.getBoundingClientRect().top);
+  expect(top, "the block starts below the top bar").toBeGreaterThanOrEqual(60);
+  expect(top, "the block starts right under the top bar").toBeLessThanOrEqual(72);
 }
 
 for (const list of LISTS) {
@@ -64,15 +88,18 @@ for (const list of LISTS) {
   }, testInfo) => {
     test.slow();
     await openList(page, request, testInfo, list);
-    const range = page.locator(".rl-range");
+    const range = page.locator(list.range ?? ".rl-range");
     const next = page.getByRole("button", { name: "Next", exact: true });
     await next.click();
-    await expect(range).toContainText(/^26 – /);
-    await expectAtListStart(page);
-    await expect(listStart(page).locator("thead")).toBeInViewport();
+    await expect(range).toContainText(list.second ?? /^26 – /);
+    await expectAtListStart(page, list.row);
+    await expectBlockUnderTopBar(page);
+    await expect(listStart(page), "a pressed pointer leaves no ring").toHaveCSS("outline-style", "none");
+    const head = listStart(page).locator(list.head ?? "thead");
+    if (!list.head || page.viewportSize().width > 720) await expect(head.first()).toBeInViewport();
     await page.getByRole("button", { name: "Previous", exact: true }).click();
-    await expect(range).toContainText(/^1 – 25/);
-    await expectAtListStart(page);
+    await expect(range).toContainText(list.first ?? /^1 – 25/);
+    await expectAtListStart(page, list.row);
   });
 }
 
@@ -89,6 +116,7 @@ test("a page turned from the keyboard moves focus to the new page, and Next is s
   await expect(range).toContainText(/^26 – 50/);
   await expectAtListStart(page);
   await expect(listStart(page)).toBeFocused();
+  await expect(listStart(page), "a turn from the keyboard shows where focus went").toHaveCSS("outline-style", "solid");
   const onNext = () => next.evaluate((node) => node === document.activeElement);
   for (let presses = 0; presses < 80 && !(await onNext()); presses += 1) await page.keyboard.press("Tab");
   await expect(next).toBeFocused();

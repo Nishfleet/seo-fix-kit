@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useLocation, useNavigationType } from "./lib/router-hooks.js";
+import { keepPlaced } from "./lib/keep-placed.js";
 import { controlToReturnTo } from "./lib/control-to-return-to.js";
 import { reportIdFromPath } from "./lib/browser.js";
 import { NEW_LOOK_ENABLED, useNewLook } from "./lib/new-look.js";
@@ -80,25 +81,13 @@ function BetaRoute() {
   );
 }
 
-const READER_MOVES = ["wheel", "touchstart", "pointerdown", "keydown"];
-
 /** @param {number} top where the reader left the page @returns {(() => void) | undefined} stops waiting
- * @description Scrolls back there. The arriving page can still be shorter than that while the page being left, or its
- *   own loading shape, is drawn, so the scroll is made again as the page grows, until the reader moves it. */
+ * @description Scrolls back there. */
 function scrollBackTo(top) {
-  window.scrollTo(0, top);
-  if (window.scrollY >= top - 1) return undefined;
-  const stop = () => {
-    sizes.disconnect();
-    for (const type of READER_MOVES) window.removeEventListener(type, stop);
-  };
-  const sizes = new ResizeObserver(() => {
+  return keepPlaced(() => {
     window.scrollTo(0, top);
-    if (window.scrollY >= top - 1) stop();
+    return window.scrollY >= top - 1;
   });
-  sizes.observe(document.body);
-  for (const type of READER_MOVES) window.addEventListener(type, stop, { passive: true });
-  return stop;
 }
 
 /** @param {{ to: string, y: number }} left where this history entry was when its list's page was turned

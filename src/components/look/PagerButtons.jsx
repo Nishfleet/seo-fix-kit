@@ -27,12 +27,14 @@ function inView(node) {
 /** @typedef {{ button: HTMLElement, from: number, step: 1 | -1 }} PageTurn a press waiting for its rows */
 
 /** @param {{ className: string, drawn: number, listStart: import("react").RefObject<HTMLElement | null>,
- *   canPrevious: boolean, canNext: boolean, onPrevious: () => void, onNext: () => void }}
+ *   canPrevious: boolean, canNext: boolean, onPrevious: () => void, onNext: () => void,
+ *   blockStart?: import("react").RefObject<HTMLElement | null> }}
  *   props @returns Previous and Next for a paged list; a button that can't go anywhere is marked aria-disabled
  *   instead of disabled, so turning to the first or last page leaves focus on the button that was pressed. drawn is the
- *   first row on screen and listStart the top of the list. Once a press has drawn its rows, a list that starts above
- *   the screen is scrolled to its start, and if that leaves the pressed button off screen, focus moves to the list */
-export function PagerButtons({ className, drawn, listStart, canPrevious, canNext, onPrevious, onNext }) {
+ *   first row on screen and listStart the list; blockStart is whatever tops the list's block, such as its search box,
+ *   when that isn't the list itself. Once a press has drawn its rows, a block that starts above the screen is scrolled
+ *   to its start, and if that leaves the pressed button off screen, focus moves to the list */
+export function PagerButtons({ className, drawn, listStart, blockStart, canPrevious, canNext, onPrevious, onNext }) {
   const turn = useRef(/** @type {PageTurn | null} */ (null));
   useLayoutEffect(() => {
     const asked = turn.current;
@@ -42,7 +44,9 @@ export function PagerButtons({ className, drawn, listStart, canPrevious, canNext
     const focused = document.activeElement;
     const list = listStart.current;
     if (!list || (focused !== button && focused !== document.body)) return;
-    if (list.getBoundingClientRect().top < TOP_BAR_HEIGHT) list.scrollIntoView({ behavior: "instant", block: "start" });
+    const block = blockStart?.current ?? list;
+    if (block.getBoundingClientRect().top < TOP_BAR_HEIGHT)
+      block.scrollIntoView({ behavior: "instant", block: "start" });
     if (focused === button && !inView(button)) list.focus({ preventScroll: true });
   });
   const ask = (/** @type {1 | -1} */ step, /** @type {HTMLElement} */ button) => {

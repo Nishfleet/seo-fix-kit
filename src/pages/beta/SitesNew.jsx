@@ -45,10 +45,11 @@ const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` 
 const PAGE_SIZE = 25;
 const count = (value) => Number(value || 0).toLocaleString("en-GB");
 
-/** @param {{ label: string, placeholder: string, value: string, onChange: (value: string) => void, ref?: import("react").Ref<HTMLInputElement> }} props */
-function ListSearch({ label, placeholder, value, onChange, ref = undefined }) {
+/** @param {{ label: string, placeholder: string, value: string, onChange: (value: string) => void, ref?: import("react").Ref<HTMLInputElement>,
+ *   rowRef?: import("react").Ref<HTMLLabelElement> }} props */
+function ListSearch({ label, placeholder, value, onChange, ref = undefined, rowRef = undefined }) {
   return (
-    <label className="rl-search nl-list-search">
+    <label className="rl-search nl-list-search" ref={rowRef}>
       <Icon name="search" size={16} />
       <span className="nl-visually-hidden">{label}</span>
       <input
@@ -132,9 +133,10 @@ export function SiteTableLoading({ view }) {
 const firstOnPage = (page, total) => Math.min(page, Math.max(0, Math.ceil(total / PAGE_SIZE) - 1)) * PAGE_SIZE;
 
 /** @param {{ first: number, shown: number, total: number, noun: string, onPage?: (page: number) => void, more?: boolean,
- *   paged?: ReturnType<typeof useBatchedPage>, listStart: import("react").RefObject<HTMLDivElement | null> }} props
+ *   paged?: ReturnType<typeof useBatchedPage>, listStart: import("react").RefObject<HTMLDivElement | null>,
+ *   blockStart?: import("react").RefObject<HTMLLabelElement | null> }} props
  *   paged drives the pager of a list fetched in batches */
-function ListPager({ first, shown, total, noun, onPage, more = false, paged, listStart }) {
+function ListPager({ first, shown, total, noun, onPage, more = false, paged, listStart, blockStart = undefined }) {
   if (total <= PAGE_SIZE && !more) return null;
   return (
     <footer className="rl-foot nl-list-foot">
@@ -151,6 +153,7 @@ function ListPager({ first, shown, total, noun, onPage, more = false, paged, lis
         className="nl-list-pager"
         drawn={paged?.rowsFrom ?? first}
         listStart={listStart}
+        blockStart={blockStart}
         onNext={paged?.next ?? (() => onPage(first / PAGE_SIZE + 1))}
         onPrevious={paged?.previous ?? (() => onPage(first / PAGE_SIZE - 1))}
       />
@@ -232,6 +235,7 @@ export function SitesListNew({
   weeklyOver = []
 }) {
   const listStart = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const searchRow = useRef(/** @type {HTMLLabelElement | null} */ (null));
   const statusFor = (entry) => shortStatus(entry, monitoringLocked);
   const navigate = useNavigate();
   const heading = useArrivalHeading();
@@ -324,6 +328,7 @@ export function SitesListNew({
           {entries.length > PAGE_SIZE && (
             <ListSearch
               ref={searchBox}
+              rowRef={searchRow}
               label="Search sites"
               onChange={onQuery}
               placeholder="Search by domain"
@@ -347,7 +352,14 @@ export function SitesListNew({
               title={`No sites match “${query.trim()}”.`}
             />
           ) : (
-            <div className="nl-table-wrap" ref={listStart} role="group" aria-label="Current page" tabIndex={-1}>
+            <div
+              className="nl-table-wrap"
+              ref={listStart}
+              role="group"
+              aria-label="Current page"
+              data-paged-list=""
+              tabIndex={-1}
+            >
               <table aria-label="Sites" className="nl-table nl-sites-table">
                 <colgroup>
                   <col />
@@ -426,6 +438,7 @@ export function SitesListNew({
           )}
           {weeklyUsed && !weeklyOver.length && <p className="nl-caption nl-sites-used">{weeklyUsed}</p>}
           <ListPager
+            blockStart={searchRow}
             listStart={listStart}
             first={first}
             noun="sites"
@@ -717,6 +730,7 @@ export function SiteReportsNew({ reports }) {
         ref={listStart}
         role="group"
         aria-label="Current page"
+        data-paged-list=""
         tabIndex={-1}
         hidden={unfetched}
       >
@@ -813,6 +827,7 @@ function pageOrder(rows, sort) {
 /** @param {{ pages: any[], latestPath: string }} props */
 export function SitePagesNew({ pages, latestPath }) {
   const listStart = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const searchRow = useRef(/** @type {HTMLLabelElement | null} */ (null));
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [page, setPage] = useUrlPage();
@@ -837,6 +852,7 @@ export function SitePagesNew({ pages, latestPath }) {
     <>
       <ListSearch
         ref={searchBox}
+        rowRef={searchRow}
         label="Search pages"
         onChange={onQuery}
         placeholder="Search by path or H1"
@@ -859,7 +875,14 @@ export function SitePagesNew({ pages, latestPath }) {
           title={`No pages match “${query.trim()}”.`}
         />
       ) : (
-        <div className="nl-table-wrap" ref={listStart} role="group" aria-label="Current page" tabIndex={-1}>
+        <div
+          className="nl-table-wrap"
+          ref={listStart}
+          role="group"
+          aria-label="Current page"
+          data-paged-list=""
+          tabIndex={-1}
+        >
           <table className="nl-table nl-site-pages" aria-label="Pages in the latest audit">
             <colgroup>
               <col />
@@ -900,6 +923,7 @@ export function SitePagesNew({ pages, latestPath }) {
         </div>
       )}
       <ListPager
+        blockStart={searchRow}
         listStart={listStart}
         first={first}
         noun="pages"
