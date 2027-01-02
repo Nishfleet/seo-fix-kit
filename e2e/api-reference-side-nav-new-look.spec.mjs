@@ -193,6 +193,7 @@ for (const width of [820, 390]) {
     await expect(current).toHaveAttribute("aria-current", /./);
     await openEndpointList(nav);
     await expect(current).toBeInViewport();
+    await expect(nav.getByRole("searchbox", { name: "Find an endpoint" })).toBeInViewport({ ratio: 1 });
   });
 }
 

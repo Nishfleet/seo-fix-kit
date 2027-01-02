@@ -2034,18 +2034,6 @@
   margin: 0 0 8px;
 }
 
-/* A week that holds only its first day already names that date in its heading. */
-:root[data-look="new"] body[data-site-header] main .changelog-week[data-band] h3.week-first-day {
-  clip-path: inset(50%);
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  position: absolute;
-  scroll-margin-top: 160px;
-  white-space: nowrap;
-  width: 1px;
-}
-
 /* On its tinted band the highlights and the folded rest are one white card with room above and below the text. */
 :root[data-look="new"] body[data-site-header] main .changelog-week[data-band] .week-top {
   border-radius: 8px;
@@ -8873,6 +8861,16 @@
   :root[data-look="new"] body[data-site-header] main .side-api .api-jump > summary {
     gap: 8px;
     padding-inline: 10px;
+  }
+}
+
+/* The menu opens scrolled to the endpoint being read, so its search stays under the toggle. */
+@media (max-width: 1000px) {
+  :root[data-look="new"] body[data-site-header] main .side-api .api-jump[open] .list-filter {
+    background: var(--bg);
+    position: sticky;
+    top: 52px;
+    z-index: 2;
   }
 }
 

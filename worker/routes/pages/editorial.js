@@ -126,7 +126,7 @@ const changelogFold = (week) => {
   );
   const count = more.reduce((sum, entry) => sum + entry.items.length, 0);
   return `
-        <h3 id="${first.date}"${first.date === weekStart(first.date) ? ' class="week-first-day"' : ""}><time datetime="${first.date}">${longDate(first.date)}</time></h3>
+        <h3 id="${first.date}"><time datetime="${first.date}">${longDate(first.date)}</time></h3>
         <ul class="week-top">${taggedItems(first.items.slice(0, WEEK_TOP_ITEMS))}</ul>${
           count
             ? `

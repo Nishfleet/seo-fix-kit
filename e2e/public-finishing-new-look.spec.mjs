@@ -184,16 +184,3 @@ test("the narrow-phone screenshot of AI answers shows the owner's whole brand na
   expect(inked.src).toContain("-small.webp");
   expect(inked.dark, "the second line of the owner's name is drawn").toBeGreaterThan(100);
 });
-
-test("a week whose first entry is its Monday shows that date once", async ({ page }) => {
-  await open(page, "/changelog", 1440);
-  const repeated = await page.locator("main .changelog-week").evaluateAll((weeks) =>
-    weeks.flatMap((week) => {
-      const [heading, day] = [week.querySelector("h2 time"), week.querySelector("h2 + h3")];
-      const same = day && heading.dateTime === day.querySelector("time").dateTime;
-      return same && day.getBoundingClientRect().height > 1 ? [heading.dateTime] : [];
-    })
-  );
-  expect(repeated).toEqual([]);
-  await expect(page.locator("main .changelog-week h3.week-first-day").first()).toBeAttached();
-});
