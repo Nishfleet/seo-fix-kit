@@ -772,7 +772,13 @@
 /* Where the sidebar leaves the Pages table little room, a path wraps too, so one page can be told from the next. */
 @media (max-width: 1100px) {
   :root[data-look="new"] .nl-site-pages .nl-site-col-h1 {
-    width: 22%;
+    width: 26%;
+  }
+
+  /* The narrower H1 column wraps its words, so a short heading is never cut. */
+  :root[data-look="new"] .nl-site-pages td.nl-sites-name > span {
+    overflow-wrap: break-word;
+    white-space: normal;
   }
 
   :root[data-look="new"] .nl-site-pages .nl-sites-name > .nl-site-page-path {
