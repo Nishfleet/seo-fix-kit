@@ -627,14 +627,10 @@
     display: block !important;
   }
 
-  /* The Verify link is the last line of its row and needs room under it for its touch reach. */
-  :root[data-look="new"] .nl-sites-table td.nl-sites-name:has(.nl-sites-verify) {
-    padding-block: 10px;
-  }
-
-  :root[data-look="new"] .nl-sites-table td,
-  :root[data-look="new"] .nl-site-reports td {
-    height: auto;
+  /* Two classes on the table outrank the shared `.nl-table td` padding whichever stylesheet loads last. The room
+     under a row's last line also holds the Verify link's touch reach. The shared 44px row height stays, so a
+     one-line row is no shorter than a finger. */
+  :root[data-look="new"] .nl-table:is(.nl-sites-table, .nl-site-reports) td {
     padding-block: 10px;
   }
 
