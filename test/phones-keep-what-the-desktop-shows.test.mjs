@@ -9,6 +9,12 @@ const PUBLIC_SITE = /^(design\/new-look-site\.css|design\/site\.css|pages\/landi
 /** @description Every rule that hides something in the signed-in app below some width, with how a phone still gets what
  * it hides. A column or button that is only on the desktop does not belong here: stack it instead. */
 const STILL_REACHABLE = {
+  "design/teaser-shape.css": {
+    ':root[data-look="new"] .rnl-teaser-table tr > :is(th, td).rnl-teaser-col':
+      ".rnl-row-meta repeats them under the title",
+    ':root[data-look="new"] .rnl-teaser-table th:nth-child(3), :root[data-look="new"] .rnl-teaser-table td:nth-child(3)':
+      ".rnl-row-meta repeats the area"
+  },
   "components/command-menu-new.css": {
     ':root[data-look="new"] .command-nl .command-menu-foot .key-hint':
       "All shortcuts, beside it, lists the same keys under In search"
@@ -102,10 +108,6 @@ const STILL_REACHABLE = {
     ':root[data-look="new"] .rnl-list-head': "column headings, hidden from screen readers too",
     ':root[data-look="new"] .rnl-row-sev, :root[data-look="new"] .rnl-row-area, :root[data-look="new"] .rnl-row-pages':
       ".rnl-row-meta repeats them under the title",
-    ':root[data-look="new"] .rnl-teaser-table tr > :is(th, td).rnl-teaser-col':
-      ".rnl-row-meta repeats them under the title",
-    ':root[data-look="new"] .rnl-teaser-table th:nth-child(3), :root[data-look="new"] .rnl-teaser-table td:nth-child(3)':
-      ".rnl-row-meta repeats the area",
     ':root[data-look="new"] .rnl-issue-table .rnl-issue-page': "the problem's cell draws it underneath from data-label",
     ':root[data-look="new"] .rnl-checks .rnl-check-this': "the row's date matches the report's header",
     ':root[data-look="new"] .rnl-band-extra': "the All sections button",

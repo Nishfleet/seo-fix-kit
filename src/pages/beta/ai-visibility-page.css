@@ -1471,7 +1471,36 @@
   width: fit-content;
 }
 
-:root[data-look="new"] .aiv-nl-loading-lede .aiv-lede-status {
+/* The site has its own line, cut short when it is longer than the line, so the header takes the same lines whatever
+   the site is called. */
+:root[data-look="new"] .aiv-lede-host {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: fit-content;
+}
+
+/* Where the header's buttons sit never depends on how long its words are: beside them in their own column, or under
+   them on a phone and just past the width where the sidebar appears, which leaves the words a narrow column. */
+:root[data-look="new"] .aiv-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@media (max-width: 720px), (min-width: 861px) and (max-width: 960px) {
+  :root[data-look="new"] .aiv-head {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  :root[data-look="new"] .aiv-head-text {
+    justify-self: stretch;
+  }
+}
+
+:root[data-look="new"] .aiv-nl-loading-lede :is(.aiv-lede-host, .aiv-lede-status) {
   background: var(--surface-strong);
   border-radius: 4px;
 }
@@ -1484,18 +1513,18 @@
   user-select: none;
 }
 
-/* The header line holds three lines on a phone, drawn or not: its date and host decide whether it wraps to two or
-   three, and its stand-in can't know them on a first visit. */
+/* The header line holds four lines on a phone, drawn or not: the site, the count of questions on one line or two, as
+   the engines' names need, and the check date. */
 @media (max-width: 480px) {
-  :root[data-look="new"] .aiv-head p {
-    min-height: 4.5em;
+  :root[data-look="new"] .aiv-nl .aiv-head p {
+    min-height: 80px;
   }
 }
 
 :root[data-look="new"] .aiv-head-actions :is(.aiv-nl-loading-menu, .aiv-nl-loading-primary) {
   border-radius: 6px;
   height: var(--control-h);
-  width: 40px;
+  width: 32px;
 }
 
 :root[data-look="new"] .aiv-head-actions .aiv-nl-loading-primary {

@@ -1,4 +1,4 @@
-import { rememberIntegrationRows, rememberReportShape } from "./report-shape.js";
+import { rememberIntegrationRows, rememberReportShape, rememberReportsLocked } from "./report-shape.js";
 import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { ApiError, apiFetch, apiRequest, downloadFile, isAbortError } from "../api.js";
 import { storageRemove, storageSet } from "../storage.js";
@@ -20,7 +20,10 @@ export const STARTUP_TIMEOUT_MS = 15_000;
  *   one not opened here yet loads with its own header */
 function rememberListed(reports = []) {
   for (const { id, url, createdAt, paid } of reports)
-    rememberReportShape(id, { listed: [url, createdAt], ...(paid ? { strip: "paid", offer: false } : {}) });
+    rememberReportShape(id, {
+      listed: [url, createdAt],
+      ...(paid ? { strip: "paid", offer: false, teaser: false } : {})
+    });
 }
 
 export async function fetchSession() {
@@ -40,6 +43,7 @@ export async function fetchSession() {
   storageSet(BETA_SESSION_KEY, "1");
   storageSet(BETA_EMAIL_KEY, payload.ownerEmail || "");
   if (payload.integrations) rememberIntegrationRows(payload.integrations);
+  if (typeof payload.reportsLocked === "boolean") rememberReportsLocked(payload.reportsLocked);
   return {
     ownerEmail: payload.ownerEmail || "",
     userEmail: payload.userEmail || payload.ownerEmail || "",
@@ -233,8 +237,14 @@ export const loadMyFixes = async () => apiFetch("/api/team/my-fixes", { fallback
 export const revokeTeamMember = async (memberId) =>
   send("DELETE", `/api/team/members/${enc(memberId)}`, undefined, "The teammate wasn’t removed. Try again.");
 
-export const fetchReport = async (id) =>
-  apiFetch(`/api/reports/${enc(id)}`, { requireOkFlag: false, fallbackError: "This report didn’t load." });
+export const fetchReport = async (id) => {
+  const report = await apiFetch(`/api/reports/${enc(id)}`, {
+    requireOkFlag: false,
+    fallbackError: "This report didn’t load."
+  });
+  rememberReportShape(id, { teaser: Boolean(report?.teaser) });
+  return report;
+};
 
 export const POLL_TRANSIENT_FAILURES = 4;
 

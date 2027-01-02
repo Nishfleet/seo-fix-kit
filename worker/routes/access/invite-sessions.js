@@ -1,4 +1,5 @@
 import { aiVisibilityPlan } from "../../lib/ai-visibility.js";
+import { hasFullReportAccess } from "../../lib/plan-access.js";
 import { bingConfigured } from "../../lib/bing-webmaster.js";
 import { ghlConfigured } from "../../lib/gohighlevel.js";
 import { googleConfigured } from "../../lib/google-config.js";
@@ -108,6 +109,10 @@ export async function betaSession(request, env) {
     accessMode: access.accessMode,
     expiresAt: access.expiresAt,
     integrations: offeredIntegrations(env),
+    reportsLocked: await hasFullReportAccess(env, access).then(
+      (full) => !full,
+      () => undefined
+    ),
     aiSites: await tracksAiSites(env, access.ownerEmail),
     aiIncluded: await aiVisibilityPlan(env, access).then(
       (plan) => plan.included,

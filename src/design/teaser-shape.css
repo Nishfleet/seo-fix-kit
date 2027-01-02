@@ -1,0 +1,124 @@
+/* The locked report, and its loading shape, which lays out typical words unseen. Both take their layout from these
+   rules, loaded with the app, so the words already wrap as the report's do before the report's code arrives. */
+:root[data-look="new"] .report-layout.rnl-teaser {
+  gap: 20px;
+}
+
+:root[data-look="new"] .nl-skel-teaser {
+  display: contents;
+}
+
+:root[data-look="new"] .nl-skel-teaser :is(.rnl-teaser-buy, .rnl-teaser-table i) {
+  background: var(--surface-strong);
+  border-color: transparent;
+}
+
+:root[data-look="new"] .rnl-teaser-lock {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+:root[data-look="new"] .rnl-teaser-table .rnl-row-sev {
+  width: 120px;
+}
+
+:root[data-look="new"] .rnl-teaser-table td.rnl-row-sev i {
+  background: var(--sev, var(--ink-3));
+  border-radius: 2px;
+  display: inline-block;
+  height: 8px;
+  margin-inline-end: 8px;
+  width: 8px;
+}
+
+:root[data-look="new"] .nl-skel-teaser .rnl-teaser-table td.rnl-row-sev i {
+  background: var(--surface-strong);
+}
+
+:root[data-look="new"] .rnl-teaser-table td.rnl-row-sev {
+  display: table-cell;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .rnl-teaser-table .rnl-row-meta {
+  display: none;
+}
+
+:root[data-look="new"] .rnl-teaser-table td:first-child {
+  width: 1%;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .rnl-teaser-stakes {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:root[data-look="new"] .rnl-teaser-stakes p {
+  line-height: 1.5;
+}
+
+:root[data-look="new"] .rnl-teaser-price {
+  margin: 0 0 12px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+:root[data-look="new"] .rnl-teaser-price strong {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] .rnl-teaser-buy {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: 4px 0 12px;
+}
+
+/* The problem table takes the narrow layout of the report's problem rows: the title wraps with its severity, area and
+   pages in one line under it (.rnl-row-meta), and only the gain keeps a column. */
+@media (max-width: 1100px) {
+  :root[data-look="new"] .rnl-teaser-table tr > :is(th, td).rnl-teaser-col {
+    display: none;
+  }
+
+  :root[data-look="new"] .rnl-teaser-table tbody td:first-child {
+    padding-block: 10px;
+    white-space: normal;
+    width: auto;
+  }
+
+  :root[data-look="new"] .rnl-teaser-table .rnl-row-meta {
+    color: var(--ink-3);
+    display: block;
+    font-size: 12px;
+    margin-top: 2px;
+  }
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .rnl-teaser .nl-cols {
+    display: contents;
+  }
+
+  :root[data-look="new"] .rnl-teaser .nl-side {
+    order: 1;
+  }
+
+  :root[data-look="new"] .rnl-teaser-table th:nth-child(3),
+  :root[data-look="new"] .rnl-teaser-table td:nth-child(3) {
+    display: none;
+  }
+}

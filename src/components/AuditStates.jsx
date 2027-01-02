@@ -1,13 +1,19 @@
 import { Fragment } from "react";
 import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { formatCount, viewMetaLine } from "../lib/format.js";
-import { rememberedOpenedOffer, rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
+import {
+  expectsLockedReport,
+  rememberedOpenedOffer,
+  rememberedReportShape,
+  reportHeightsKey
+} from "../lib/report-shape.js";
 import { heldAt, rememberedHeights } from "../lib/remembered-height.js";
 import { useNewLook } from "../lib/new-look.js";
 import { useLocation } from "../lib/router-hooks.js";
 import { settingsSkeletonCards, settingsTabFromPath, settingsTabs } from "../pages/billing/settings-tabs.js";
 import { PageHeader } from "./AppShell.jsx";
 import { SkeletonRows } from "./AppStates.jsx";
+import { TeaserShape } from "./TeaserShape.jsx";
 import { Unseen } from "./Unseen.jsx";
 import { forCount } from "../../shared/for-count.js";
 
@@ -515,6 +521,8 @@ function FirstSiteSkeleton({ label, title }) {
 export function LoadingAuditState({ message, page = false, shape }) {
   const newLook = useNewLook();
   const label = String(message || "Loading").replace(/…$/, "");
+  if (page && newLook && (shape?.shape === "report" || shape?.shape === "view") && expectsLockedReport(shape.id))
+    return <TeaserShape id={shape.id} label={label} view={shape.shape === "view" ? shape.title : ""} />;
   if (page && newLook && shape?.shape === "report") return <ReportSkeleton label={label} id={shape.id} />;
   if (page && newLook && shape?.shape === "first-site") return <FirstSiteSkeleton label={label} title={shape.title} />;
   if (page && newLook && shape?.shape === "view") return <ViewSkeleton label={label} {...shape} />;
