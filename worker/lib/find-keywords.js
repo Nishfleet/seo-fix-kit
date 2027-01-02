@@ -25,7 +25,8 @@ const TOOLS = {
   "ai-crawler-checker": "blocked, gptbot, claudebot, perplexitybot, robots.txt, ai bots, llm",
   "structured-data-validator":
     "schema checker, json-ld, schema markup, schema validator, rich results test, schema.org",
-  "core-web-vitals": "page speed, site speed, pagespeed, performance, cwv, crux, lighthouse, loading"
+  "core-web-vitals":
+    "page speed, site speed, pagespeed, performance, cwv, crux, lighthouse, loading, slow site, slow website, slow pages, slow loading, loads slowly, page load time, fast site, faster site, speed up, website too slow"
 };
 
 const ADS = "ads, ppc, sem, paid search, ad cost, ad spend, cost per click, ad budget";
@@ -119,12 +120,15 @@ const GLOSSARY = {
   h1: "h1 tag, headline, header",
   "heading-hierarchy": "h2, h3, headings, heading structure",
   "alt-text": "image alt tag, alt attribute",
+  "duplicate-content":
+    "duplicate pages, same content, two pages with the same content, same text on two pages, copied content, copied pages, copy content, identical pages, repeated content, scraped content, plagiarism",
   "thin-content": "low quality",
   "keyword-cannibalization": "cannibalization, competing pages",
   "search-intent": "user intent",
   "helpful-content": "helpful content update, hcu",
   "e-e-a-t": "eeat, eat",
-  "core-web-vitals": "cwv, page speed",
+  "core-web-vitals":
+    "cwv, page speed, slow site, slow website, slow pages, website too slow, loading slowly, faster site, fast site, speed up",
   lcp: "loading speed, page speed, core web vitals",
   inp: "first input delay, fid, interactivity, core web vitals",
   cls: "layout shift, core web vitals",
@@ -168,6 +172,7 @@ const CHECKS = [
   [/open graph|og:|social share/i, "og, open graph, social, twitter card, x card, link preview"],
   [/meta description/i, "serp snippet"],
   [/title tag|missing title|long title|short title|generic title/i, "serp snippet, page title, meta title"],
+  [/missing or weak title/i, "serp snippet, page title, meta title, title tag, no title, title too short"],
   [/json-ld|structured data|schema/i, "json-ld, schema markup, rich results"],
   [/robots\.txt/i, "robots file, disallow"],
   [/canonical/i, "duplicate, canonical tag"],

@@ -97,7 +97,8 @@ function HeldKeys({ onType, onClose }) {
   return null;
 }
 
-export function KeyboardShortcuts() {
+/** @param {{ onSignOut?: () => void }} props */
+export function KeyboardShortcuts({ onSignOut }) {
   const navigate = useNavigate();
   const [menu, setMenu] = useState("");
   const pending = useRef({ key: "", at: 0 });
@@ -183,7 +184,7 @@ export function KeyboardShortcuts() {
       </button>
       {menu && (
         <Suspense fallback={<HeldKeys onClose={close} onType={menu === "jump" ? setEarly : null} />}>
-          <CommandMenu mode={menu} onClose={close} onMode={setMenu} early={early} />
+          <CommandMenu mode={menu} onClose={close} onMode={setMenu} early={early} onSignOut={onSignOut} />
         </Suspense>
       )}
     </>

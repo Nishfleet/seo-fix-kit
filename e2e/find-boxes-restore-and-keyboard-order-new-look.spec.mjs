@@ -77,3 +77,31 @@ test("filtered endpoints are tabbed through in the order they are drawn", async 
     expect(order.dom, query).toEqual(order.drawn);
   }
 });
+
+test("going back without the back/forward cache keeps the chosen integration group", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.addEventListener("pageshow", (event) => {
+      window.cameFromCache = event.persisted;
+    });
+  });
+  const input = await openList(page, "/integrations");
+  const chip = page.locator("main .group-chips button").nth(2);
+  const rows = page.locator("main .growth-section:not(.is-off) [data-filter-item]:not([hidden])");
+  const all = await rows.count();
+  for (const query of ["", "a"]) {
+    await input.fill(query);
+    await chip.click();
+    const chosen = await rows.count();
+    expect(chosen).toBeLessThan(all);
+    await page.goto("/about?look=new");
+    await page.goBack();
+    await expect(chip, query).toHaveAttribute("aria-pressed", "true");
+    await expect(input, query).toHaveValue(query);
+    await expect(rows, query).toHaveCount(chosen);
+    expect(await page.evaluate(() => window.cameFromCache), query).toBe(false);
+  }
+  await input.fill("slack");
+  await page.goto("/about?look=new");
+  await page.goBack();
+  await expect(page.locator('main .group-chips button[data-target=""]')).toHaveAttribute("aria-pressed", "true");
+});

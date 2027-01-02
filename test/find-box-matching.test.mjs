@@ -376,3 +376,38 @@ test('"no index" and "no follow" are still read as the single words', () => {
     assert.ok(HITS[page](query)[0].toLowerCase().includes(joined), `${query}: ${HITS[page](query)[0]}`);
   }
 });
+
+test("slow-site wording finds the Core Web Vitals checker", () => {
+  for (const query of [
+    "slow site",
+    "my site is slow",
+    "why is my site slow",
+    "why is my website so slow",
+    "my website is too slow",
+    "slow loading",
+    "pages load slowly",
+    "make my site faster",
+    "speed up my site"
+  ])
+    assert.equal(HITS.tools(query)[0], "core-web-vitals", query);
+});
+
+test("wording about the same text on several pages finds duplicate content", () => {
+  for (const query of [
+    "duplicate pages",
+    "same content on two pages",
+    "same text on two pages",
+    "two pages with the same content",
+    "copied content",
+    "copied pages",
+    "identical pages",
+    "repeated content",
+    "scraped content"
+  ])
+    assert.equal(HITS.glossary(query)[0], "duplicate-content", query);
+});
+
+test("asking for a missing title lists the missing title check first", () => {
+  for (const query of ["missing title", "no title", "no title tag", "missing page title", "title too short"])
+    assert.equal(HITS.checks(query)[0], "Missing or weak title", query);
+});
