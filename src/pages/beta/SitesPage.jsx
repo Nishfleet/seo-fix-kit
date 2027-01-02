@@ -846,7 +846,7 @@ function SitePage({ host, ...props }) {
                 {hostParts(entry?.host || host).map((part, index) => (
                   <Fragment key={index}>
                     {index > 0 && <wbr />}
-                    <span>{part}</span>
+                    <span className={part.length > 24 ? "is-long" : undefined}>{part}</span>
                   </Fragment>
                 ))}
               </span>

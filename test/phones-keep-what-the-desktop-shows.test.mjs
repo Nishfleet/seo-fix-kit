@@ -43,6 +43,8 @@ const STILL_REACHABLE = {
     ':root[data-look="new"] .rnl-hero .rnl-fixes-wide': "the Fixed tab lists the fixes"
   },
   "pages/billing/settings.css": {
+    ':root[data-look="new"] .settings-panel .app-table-headrow.app-table-row-security':
+      "column headings; each row names the device and repeats the other two under it",
     ".app-table-row-security > :nth-child(2), .app-table-row-security > :nth-child(3)":
       ".security-phone-facts repeats both under the name",
     ':root[data-look="new"] .settings-panel .app-table-row-security > :nth-child(2), :root[data-look="new"] .settings-panel .app-table-row-security > :nth-child(3)':
@@ -83,6 +85,8 @@ const STILL_REACHABLE = {
       ".rl-sub and .rl-job-sub repeat change, to fix and progress; page counts are on the report"
   },
   "pages/beta/sites-new.css": {
+    ':root[data-look="new"] .nl-site-pages :is(col, th, td).nl-wide-only':
+      "the H1 and words columns phones already leave to the report (.nl-wide-only), dropped a little wider",
     ':root[data-look="new"] .nl-sites-table .nl-sites-trend': "the site's page draws the history",
     ':root[data-look="new"] .app-site .site-connection-chevron': "decoration",
     ':root[data-look="new"] .app-site .site-setting > .nl-site-verify-art': "decoration"

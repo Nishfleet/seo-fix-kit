@@ -215,7 +215,7 @@
 
 :root[data-look="new"] .nl-sites .sites-accounts .app-card p a:not([class*="button"]) {
   color: var(--accent);
-  text-decoration: none;
+  text-decoration: underline;
 }
 
 @media (max-width: 720px) {
@@ -787,6 +787,14 @@
   }
 }
 
+/* Beside the sidebar on a narrow window there is no room for H1 and Words without breaking paths mid-word, so they
+   go, as they do on a phone. */
+@media (max-width: 999px) {
+  :root[data-look="new"] .nl-site-pages :is(col, th, td).nl-wide-only {
+    display: none;
+  }
+}
+
 /* Round 6. Phone Pages: the path wraps instead of being cut, and the Problems head keeps room for its sort arrow. */
 @media (max-width: 860px) {
   :root[data-look="new"] .nl-site-pages col:nth-child(2) {
@@ -803,6 +811,12 @@
 :root[data-look="new"] .nl-site-host > [aria-hidden="true"] > span {
   display: inline-block;
   max-width: 100%;
+}
+
+/* A part too long to hold on one line flows inline, so the next part starts after it rather than below it. */
+:root[data-look="new"] .nl-site-host > [aria-hidden="true"] > span.is-long {
+  display: inline;
+  overflow-wrap: anywhere;
 }
 
 /* Beside the sidebar on a narrower window the actions drop below, so a long host has the whole row. */
