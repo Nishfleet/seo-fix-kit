@@ -183,3 +183,37 @@ test.describe("API reference sidebar under a finger", () => {
     await swipeMovesPage(page, "main .side-api .api-groups");
   });
 });
+
+for (const width of [820, 390]) {
+  test(`the endpoint menu opens on the group of the endpoint on screen, ${width}px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/docs/api?look=new#listAiVisibilitySites");
+    const nav = page.getByRole("navigation", { name: "API sections" });
+    const current = nav.locator(".api-groups a[href='#listAiVisibilitySites']");
+    await expect(current).toHaveAttribute("aria-current", /./);
+    await openEndpointList(nav);
+    await expect(current).toBeInViewport();
+  });
+}
+
+for (const width of [761, 820, 899]) {
+  test(`every row of the endpoint menu reaches the same right edge, ${width}px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/docs/api?look=new#listAiVisibilitySites");
+    const nav = page.getByRole("navigation", { name: "API sections" });
+    await openEndpointList(nav);
+    const row = nav.locator(".api-groups li[data-filter-item]:visible").first();
+    const group = nav.locator(".api-groups details[open] > summary").first();
+    await expect(row).toBeVisible();
+    const [a, b] = await Promise.all([row.boundingBox(), group.boundingBox()]);
+    expect(Math.abs(a.x + a.width - (b.x + b.width))).toBeLessThanOrEqual(1);
+  });
+}
+
+test("the compare endpoint marks its parameter name apart from the sentence", async ({ page }) => {
+  await page.goto("/docs/api?look=new");
+  for (const sentence of ["Without with, lists", "With with, also returns"]) {
+    const paragraph = page.locator("#compareAudits p", { hasText: sentence });
+    await expect(paragraph.locator("code", { hasText: /^with$/ })).toHaveCount(1);
+  }
+});

@@ -2034,6 +2034,18 @@
   margin: 0 0 8px;
 }
 
+/* A week that holds only its first day already names that date in its heading. */
+:root[data-look="new"] body[data-site-header] main .changelog-week[data-band] h3.week-first-day {
+  clip-path: inset(50%);
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  position: absolute;
+  scroll-margin-top: 160px;
+  white-space: nowrap;
+  width: 1px;
+}
+
 /* On its tinted band the highlights and the folded rest are one white card with room above and below the text. */
 :root[data-look="new"] body[data-site-header] main .changelog-week[data-band] .week-top {
   border-radius: 8px;
@@ -8865,7 +8877,8 @@
 }
 
 :root[data-look="new"] body[data-site-header] main .side-api .list-filter input,
-:root[data-look="new"] body[data-site-header] main .side-api .api-jump > ul > li {
+:root[data-look="new"] body[data-site-header] main .side-api .api-jump > ul > li,
+:root[data-look="new"] body[data-site-header] main .side-api .api-groups li {
   max-width: none;
 }
 

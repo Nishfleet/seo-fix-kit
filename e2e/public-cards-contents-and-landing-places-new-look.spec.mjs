@@ -16,8 +16,11 @@ test("a roadmap release lands on the changelog under that release's own date", a
     await card.getByRole("link", { name: "Read the changelog" }).click();
     const heading = page.locator(`main h3[id="${new URL(page.url()).hash.slice(1)}"]`);
     await expect(heading, `at ${width}`).toHaveText(date);
-    await expect(heading).toBeInViewport();
-    expect((await heading.boundingBox()).y).toBeGreaterThanOrEqual(await headerBottom(page));
+    const named = (await heading.getAttribute("class")) === "week-first-day";
+    const shown = named ? heading.locator("xpath=preceding-sibling::h2[1]") : heading;
+    await expect(shown).toContainText(date);
+    await expect(shown).toBeInViewport();
+    expect((await shown.boundingBox()).y).toBeGreaterThanOrEqual(await headerBottom(page));
   }
 });
 
