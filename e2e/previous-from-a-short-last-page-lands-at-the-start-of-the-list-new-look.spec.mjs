@@ -1,4 +1,5 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+import { expectAtListStart } from "./support/list-start.mjs";
 
 const LISTS = [
   { name: "the Reports list", path: "/beta/reports", seed: "reports" },
@@ -8,7 +9,7 @@ const LISTS = [
 ];
 
 for (const list of LISTS) {
-  test(`Previous from a short last page of ${list.name} keeps the button in view`, async ({
+  test(`Previous from a short last page of ${list.name} shows the start of the list, with focus on screen`, async ({
     page,
     request
   }, testInfo) => {
@@ -39,7 +40,6 @@ for (const list of LISTS) {
     await previous.focus();
     await page.keyboard.press("Enter");
     await expect(range).toContainText(/^1 – 25/);
-    await expect(previous).toBeFocused();
-    await expect(previous).toBeInViewport({ ratio: 0.99 });
+    await expectAtListStart(page);
   });
 }

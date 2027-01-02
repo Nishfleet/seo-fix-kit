@@ -1,4 +1,5 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+import { expectAtListStart } from "./support/list-start.mjs";
 
 const LISTS = [
   { name: "Sites", path: "/beta/sites", seed: "sites" },
@@ -26,12 +27,12 @@ async function seedRows(request, email, seed) {
 }
 
 for (const list of LISTS) {
-  test(`Next on ${list.name}, opened by its address, leaves the page where the reader pressed`, async ({
+  test(`Next on ${list.name}, opened by its address, goes to the start of the list, not the top of the document`, async ({
     page,
     request
   }, testInfo) => {
     test.slow();
-    const email = uniqueEmail(testInfo, `stays-${list.seed}`);
+    const email = uniqueEmail(testInfo, `reload-${list.seed}`);
     await signIn(page, request, email, { look: "new" });
     await seedRows(request, email, list.seed);
     await page.goto(list.path);
@@ -40,18 +41,12 @@ for (const list of LISTS) {
     await expect(range).toContainText("of 50");
     await page.reload();
     await expect(range).toContainText("of 50");
-    await next.scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await next.focus();
     expect(await page.evaluate(() => window.scrollY), "the pager sits below the first screen").toBeGreaterThan(200);
-    const at = async () => (await next.boundingBox()).y;
-    const before = await at();
     await page.keyboard.press("Enter");
     await expect(range).toContainText(/^26 – 50/);
-    await expect(next).toBeFocused();
-    await expect(next).toBeInViewport();
-    await expect
-      .poll(async () => Math.abs((await at()) - before), "the pager stays where it was pressed")
-      .toBeLessThanOrEqual(24);
+    await expectAtListStart(page);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 }

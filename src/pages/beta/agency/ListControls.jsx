@@ -18,7 +18,7 @@ export function ListSearch({ label, placeholder, value, onChange, ref = undefine
   );
 }
 
-export function ListPager({ first, shown, total, noun, onPage }) {
+export function ListPager({ first, shown, total, noun, onPage, listStart }) {
   if (total <= PAGE_SIZE) return null;
   const count = (value) => value.toLocaleString("en-US");
   return (
@@ -30,6 +30,8 @@ export function ListPager({ first, shown, total, noun, onPage }) {
         canNext={first + PAGE_SIZE < total}
         canPrevious={first > 0}
         className="agency-nl-pager"
+        drawn={first}
+        listStart={listStart}
         onNext={() => onPage(first / PAGE_SIZE + 1)}
         onPrevious={() => onPage(first / PAGE_SIZE - 1)}
       />

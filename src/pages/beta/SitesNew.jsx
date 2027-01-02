@@ -132,8 +132,9 @@ export function SiteTableLoading({ view }) {
 const firstOnPage = (page, total) => Math.min(page, Math.max(0, Math.ceil(total / PAGE_SIZE) - 1)) * PAGE_SIZE;
 
 /** @param {{ first: number, shown: number, total: number, noun: string, onPage?: (page: number) => void, more?: boolean,
- *   paged?: ReturnType<typeof useBatchedPage> }} props paged drives the pager of a list fetched in batches */
-function ListPager({ first, shown, total, noun, onPage, more = false, paged }) {
+ *   paged?: ReturnType<typeof useBatchedPage>, listStart: import("react").RefObject<HTMLDivElement | null> }} props
+ *   paged drives the pager of a list fetched in batches */
+function ListPager({ first, shown, total, noun, onPage, more = false, paged, listStart }) {
   if (total <= PAGE_SIZE && !more) return null;
   return (
     <footer className="rl-foot nl-list-foot">
@@ -148,6 +149,8 @@ function ListPager({ first, shown, total, noun, onPage, more = false, paged }) {
         canNext={paged?.failed || (!paged?.fetching && (first + PAGE_SIZE < total || more))}
         canPrevious={first > 0}
         className="nl-list-pager"
+        drawn={paged?.rowsFrom ?? first}
+        listStart={listStart}
         onNext={paged?.next ?? (() => onPage(first / PAGE_SIZE + 1))}
         onPrevious={paged?.previous ?? (() => onPage(first / PAGE_SIZE - 1))}
       />
@@ -228,6 +231,7 @@ export function SitesListNew({
   weeklyUsed,
   weeklyOver = []
 }) {
+  const listStart = useRef(/** @type {HTMLDivElement | null} */ (null));
   const statusFor = (entry) => shortStatus(entry, monitoringLocked);
   const navigate = useNavigate();
   const heading = useArrivalHeading();
@@ -343,7 +347,7 @@ export function SitesListNew({
               title={`No sites match “${query.trim()}”.`}
             />
           ) : (
-            <div className="nl-table-wrap">
+            <div className="nl-table-wrap" ref={listStart} role="group" aria-label="Current page" tabIndex={-1}>
               <table aria-label="Sites" className="nl-table nl-sites-table">
                 <colgroup>
                   <col />
@@ -422,6 +426,7 @@ export function SitesListNew({
           )}
           {weeklyUsed && !weeklyOver.length && <p className="nl-caption nl-sites-used">{weeklyUsed}</p>}
           <ListPager
+            listStart={listStart}
             first={first}
             noun="sites"
             onPage={setPage}
@@ -666,6 +671,7 @@ function reportOrder(items, sort) {
 
 /** @param {{ reports: import("@tanstack/react-query").UseInfiniteQueryResult<any, any> }} props */
 export function SiteReportsNew({ reports }) {
+  const listStart = useRef(/** @type {HTMLDivElement | null} */ (null));
   const navigate = useNavigate();
   const [page, setPage] = useUrlPage();
   const [sort, setSort] = useUrlSort(REPORT_SORT_FIRST, REPORT_SORT_KEYS);
@@ -705,7 +711,15 @@ export function SiteReportsNew({ reports }) {
         />
       )}
       {unfetched && !failed && <LoadingState label="Loading older reports" rows={4} />}
-      <div aria-busy={fetching || undefined} className="nl-table-wrap" hidden={unfetched}>
+      <div
+        aria-busy={fetching || undefined}
+        className="nl-table-wrap"
+        ref={listStart}
+        role="group"
+        aria-label="Current page"
+        tabIndex={-1}
+        hidden={unfetched}
+      >
         <table className="nl-table nl-site-reports" aria-label="Reports for this site">
           <colgroup>
             <col />
@@ -752,6 +766,7 @@ export function SiteReportsNew({ reports }) {
         </table>
       </div>
       <ListPager
+        listStart={listStart}
         first={first}
         more={Boolean(reports.hasNextPage)}
         noun="reports"
@@ -797,6 +812,7 @@ function pageOrder(rows, sort) {
 
 /** @param {{ pages: any[], latestPath: string }} props */
 export function SitePagesNew({ pages, latestPath }) {
+  const listStart = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [page, setPage] = useUrlPage();
@@ -843,7 +859,7 @@ export function SitePagesNew({ pages, latestPath }) {
           title={`No pages match “${query.trim()}”.`}
         />
       ) : (
-        <div className="nl-table-wrap">
+        <div className="nl-table-wrap" ref={listStart} role="group" aria-label="Current page" tabIndex={-1}>
           <table className="nl-table nl-site-pages" aria-label="Pages in the latest audit">
             <colgroup>
               <col />
@@ -884,6 +900,7 @@ export function SitePagesNew({ pages, latestPath }) {
         </div>
       )}
       <ListPager
+        listStart={listStart}
         first={first}
         noun="pages"
         onPage={setPage}

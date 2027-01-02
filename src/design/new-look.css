@@ -1215,15 +1215,15 @@
   }
 }
 
-/* A destructive step, such as an armed confirm ("Ignore 3 problems"), keeps the secondary shape in the error colour
-   so it never reads like the buttons around it. */
-:root[data-look="new"] .app-shell .menu-button-item.danger-text {
-  color: var(--bad);
+/* A destructive step, such as an armed confirm ("Ignore 3 problems"), is in the error colour wherever it sits, so it
+   never reads like the buttons around it. Sections colour their own text buttons as links with selectors more specific
+   than any state class, which is why this one is important. A bordered one keeps the secondary shape. */
+:root[data-look="new"] .danger-text {
+  color: var(--bad) !important;
 }
 
 :root[data-look="new"] .app-shell .app-button-secondary.danger-text {
   border-color: color-mix(in srgb, var(--bad) 45%, var(--line-1));
-  color: var(--bad);
 }
 
 @media (hover: hover) {
@@ -1434,8 +1434,9 @@
 
 /* Flow columns (Home, a site's overview): no hole under a short left card. The left column fills to the side
    column's height (its last card grows), while the side keeps its own height, so a short Fix next never stretches
-   into an empty block. With a next section (after), that section moves up under the main cards instead, so
-   neither column's card stretches. */
+   into an empty block. With a place for a next section (after), that section moves up under the main cards instead,
+   so neither column's card stretches, whether or not it has anything yet: a card stretched until the section
+   arrived would shrink when it did. */
 @media (min-width: 1101px) {
   :root[data-look="new"] .nl-cols-flow {
     align-items: start;
@@ -1452,15 +1453,15 @@
     grid-row: 1;
   }
 
-  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after:not(:empty)) {
+  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after) {
     grid-template-rows: auto 1fr;
   }
 
-  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after:not(:empty)) > .nl-cols-main {
+  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after) > .nl-cols-main {
     align-self: start;
   }
 
-  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after:not(:empty)) > .nl-side {
+  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after) > .nl-side {
     grid-row: 1 / span 2;
   }
 

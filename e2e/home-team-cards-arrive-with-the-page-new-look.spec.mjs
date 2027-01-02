@@ -1,5 +1,7 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
+test.use({ serviceWorkers: "block" });
+
 async function addTeammate(page, request, owner, mate) {
   await signIn(page, request, owner, { look: "new" });
   await request.post("/__e2e/plan", { data: { ownerEmail: owner, offerKey: "agency_workspace", subscription: true } });
