@@ -60,6 +60,10 @@ export const HELP_ARTICLES = [
     summary:
       "Sign in with the email link, the 6-digit code or a passkey, sign out other devices and change your sign-in email.",
     keywords: [
+      "reset password",
+      "change password",
+      "forgot password",
+      "two factor",
       "sign in",
       "log in",
       "login",
@@ -71,7 +75,9 @@ export const HELP_ARTICLES = [
       "sign out",
       "sessions",
       "change email",
-      "password"
+      "password",
+      "2fa",
+      "authentication"
     ],
     steps: [
       "Open [sign in](/beta), type your email and click **Email me a sign-in link**. New emails get a free account.",
@@ -100,7 +106,7 @@ export const HELP_ARTICLES = [
     title: "Verify that you own a site",
     summary:
       "Prove ownership with a meta tag, a DNS record or a file, or automatically by connecting Search Console or your CMS.",
-    keywords: ["verification", "ownership", "dns", "txt", "meta tag", "claim", "domain"],
+    keywords: ["verification", "ownership", "dns", "txt", "meta tag", "claim", "domain", "dns txt"],
     steps: [
       "Open **Sites** in the app and add the domain under **Add a site**.",
       "Under **Your sites**, open the site's verification steps and pick one method.",
@@ -244,7 +250,18 @@ export const HELP_ARTICLES = [
     category: "report",
     title: "How long reports are kept, and compare two reports",
     summary: "Reports are kept 30 days, 12 months on Pro and Agency Workspace, and Fix Pack reports for good.",
-    keywords: ["keep", "kept", "retention", "expire", "delete", "history", "compare", "old report", "12 months"],
+    keywords: [
+      "comparison",
+      "keep",
+      "kept",
+      "retention",
+      "expire",
+      "delete",
+      "history",
+      "compare",
+      "old report",
+      "12 months"
+    ],
     body: [
       {
         list: [
@@ -267,7 +284,7 @@ export const HELP_ARTICLES = [
     category: "report",
     title: "Share a report, download a PDF or export CSV",
     summary: "Client links with an optional password and expiry, PDFs, and CSV exports of problems.",
-    keywords: ["share", "link", "pdf", "csv", "export", "client", "password", "expire", "download"],
+    keywords: ["share", "link", "pdf", "csv", "export", "client", "password", "expire", "download", "download pdf"],
     steps: [
       "Open the report's **Share** tab.",
       "Under **Client link**, enter the client's name and, if you like, a password (10 characters or more) with a hint and an expiry in days.",
@@ -565,7 +582,8 @@ export const HELP_ARTICLES = [
       "ppc",
       "paid ads",
       "negative keywords",
-      "adwords"
+      "adwords",
+      "bing ads"
     ],
     body: [
       "Add Google Ads from the **Google data** card on Sites, or click **Connect Microsoft Advertising** on its own card. For ChatGPT ads, paste an OpenAI Ads API key (Ads Manager, Settings) on the **ChatGPT ads** card.",
@@ -1059,7 +1077,7 @@ export const HELP_ARTICLES = [
     category: "agency",
     title: "White label your reports",
     summary: "Put your agency's name, logo, colours and domain on client links and PDFs.",
-    keywords: ["white label", "branding", "logo", "agency", "client", "colours", "colors"],
+    keywords: ["white label", "branding", "logo", "agency", "client", "colours", "colors", "whitelabel"],
     steps: [
       "Open any report's **Share** tab.",
       "Fill in your agency name, logo URL, brand and accent colours, display domain and footer text.",
@@ -1205,7 +1223,10 @@ export const HELP_ARTICLES = [
       "workspace",
       "2fa",
       "two-factor",
-      "require passkey"
+      "require passkey",
+      "team members",
+      "users",
+      "permissions"
     ],
     body: [
       "Open a report's **Repair board** and invite a teammate by email. They get an email, and once they sign in with that address and choose **Join**, they can open your workspace with your reports, sites and connections. Until then they show as **Invited, not joined yet**, and you can cancel the invite.",
@@ -1229,7 +1250,18 @@ export const HELP_ARTICLES = [
     category: "connect",
     title: "Install the app and get push alerts",
     summary: "Add SEO Fix Kit to your phone or desktop and get an alert when something needs you.",
-    keywords: ["app", "install", "mobile", "iphone", "android", "push", "notifications", "pwa", "home screen"],
+    keywords: [
+      "app",
+      "install",
+      "mobile",
+      "iphone",
+      "android",
+      "push",
+      "notifications",
+      "pwa",
+      "home screen",
+      "mobile app"
+    ],
     body: [
       {
         list: [
@@ -1250,7 +1282,21 @@ export const HELP_ARTICLES = [
     category: "plans",
     title: "Plans and what they unlock",
     summary: "The free audit, a one-time Fix Pack for one report, and the Pro and Agency Workspace plans.",
-    keywords: ["pricing", "plan", "fix pack", "pro", "agency", "free", "upgrade", "teaser", "unlock", "trial"],
+    keywords: [
+      "pricing",
+      "plan",
+      "fix pack",
+      "pro",
+      "agency",
+      "free",
+      "upgrade",
+      "teaser",
+      "unlock",
+      "trial",
+      "price",
+      "cost",
+      "subscription"
+    ],
     body: [
       {
         list: [
@@ -1478,7 +1524,8 @@ export const HELP_ARTICLES = [
       "new domain",
       "staging",
       "htaccess",
-      "nginx"
+      "nginx",
+      "domain move"
     ],
     steps: [
       "Audit the new or staging site as well as the old one.",
@@ -1558,7 +1605,9 @@ export const HELP_ARTICLES = [
       "entra",
       "azure ad",
       "company domain",
-      "work account"
+      "work account",
+      "saml",
+      "okta"
     ],
     body: [
       {
@@ -1685,7 +1734,13 @@ export const HELP_ARTICLES = [
       "failed payment",
       "renewal",
       "data allowance",
-      "paid data"
+      "paid data",
+      "cancellation",
+      "cancel subscription",
+      "unsubscribe",
+      "invoicing",
+      "invoices",
+      "upgrade"
     ],
     body: [
       "Open **Billing** in the app. It shows your plan, when it renews and your payment history. Click **Manage billing** to update your card, change your billing details or download invoices.",
@@ -1711,7 +1766,7 @@ export const HELP_ARTICLES = [
     category: "plans",
     title: "Refunds",
     summary: "When a Fix Pack or a Pro or Agency plan payment can be refunded, and how to ask for one.",
-    keywords: ["refund", "money back", "chargeback", "guarantee"],
+    keywords: ["refund", "money back", "chargeback", "guarantee", "reimbursement"],
     body: [
       {
         list: [
@@ -1729,7 +1784,7 @@ export const HELP_ARTICLES = [
     category: "plans",
     title: "Give 20%, get 20%",
     summary: "Share your referral link: friends get 20% off their first Fix Pack, and you get 20% off your next one.",
-    keywords: ["referral", "refer", "affiliate", "commission", "partner", "discount", "invite friend"],
+    keywords: ["referral", "refer", "affiliate", "commission", "partner", "discount", "invite friend", "coupon"],
     body: [
       {
         whenOff: "referrals",
@@ -1746,7 +1801,7 @@ export const HELP_ARTICLES = [
     category: "plans",
     title: "Export your data or delete your account",
     summary: "Download everything stored under your email as JSON, or delete your account and its data.",
-    keywords: ["delete", "export", "gdpr", "data", "privacy", "close account", "download my data"],
+    keywords: ["delete", "export", "gdpr", "data", "privacy", "close account", "download my data", "remove account"],
     body: [
       "On **Billing**, **Download my data** gives one JSON file with every record stored under your email, including your content briefs, drafts and recent draft versions. API keys, share links and secrets are left out.",
       "**Delete account** asks you to type your email to confirm. It takes effect at once and removes reports, sites, checks, alerts, API keys, team, widget and settings. Payment records are kept, with personal details removed.",
@@ -1799,7 +1854,8 @@ export const HELP_ARTICLES = [
       "callback",
       "audit.completed",
       "redeliver",
-      "test event"
+      "test event",
+      "web hook"
     ],
     body: [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",

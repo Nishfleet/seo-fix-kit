@@ -33,8 +33,10 @@
     return [tidy, unwrapped(text), bare];
   };
 
-  const holdsSingular = (text, term) => {
-    const odd = {
+  function finder() {
+    const small = new Set("a an and are as at be by can for from in is it its no not of on or so the to use we with you".split(" "));
+    const filler = new Set("a an and can do for free get how i me my of the to tool tools".split(" "));
+    const odd = ({
       indices: "index",
       analyses: "analysis",
       criteria: "criterion",
@@ -42,25 +44,117 @@
       aliases: "alias",
       menus: "menu",
       skus: "sku"
-    };
-    let plural = false;
-    const parts = term.split(" ").map((word) => {
-      const escape = (part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    });
+    const fold = (value) =>
+      value
+        .toLowerCase()
+        .replace(/['‘’‚‛ʼ′]/g, "")
+        .replace(/colour/g, "color")
+        .replace(/(optim|local|canonical|personal|organ|custom|priorit|summar|categor)is/g, "$1iz");
+
+    const singulars = (word) => {
+      if (/\d(?:xx)?s$/.test(word)) return [word, word.slice(0, -1)];
       const end = /[a-z]*$/.exec(word)?.[0] || "";
-      let ones = [];
+      let ones = ([]);
       if (Object.hasOwn(odd, end)) ones = [odd[end]];
       else if (/^(?:news|https|analytics|this|its|was|has|does|yes|axis|cms|sms|aws|dns|ios)$|sis$/.test(end)) ones = [];
       else if (end.length > 4 && end.endsWith("ies")) ones = [`${end.slice(0, -3)}y`, end.slice(0, -1)];
       else if (end.length > 4 && /(?:ss|x|z|ch|sh)es$/.test(end)) ones = [end.slice(0, -2), end.slice(0, -1)];
       else if (end.length > 2 && /[^su]s$/.test(end)) ones = [end.slice(0, -1)];
-      if (!ones.length) return escape(word);
-      plural = true;
-      return `(?<![a-z0-9])${escape(word.slice(0, -end.length))}(?:${[end, ...ones].join("|")})(?![a-z0-9])`;
-    });
-    return plural && new RegExp(parts.join("\\s+")).test(text);
-  };
+      return [word, ...ones.map((one) => word.slice(0, word.length - end.length) + one)];
+    };
 
-  const holdsTerm = (text, term) => text.includes(term) || holdsSingular(text, term);
+    const known = (new Map());
+    const forms = (word) => {
+      let all = known.get(word);
+      if (all) return all;
+      all = new Set(singulars(word));
+      for (const one of [...all]) {
+        for (const ending of [/izations?$/, /ations?$/, /(?<=[st])ions?$/, /(?<=at)ors?$/, /ings?$/, /ed$/]) {
+          const base = one.replace(ending, "");
+          if (base === one || base.length < 3) continue;
+          all.add(base).add(`${base}e`);
+          if (/([b-df-hj-np-tv-z])\1$/.test(base)) all.add(base.slice(0, -1));
+        }
+      }
+      known.set(word, all);
+      return all;
+    };
+    const alike = (a, b) => {
+      const other = forms(b);
+      for (const form of forms(a)) if (other.has(form)) return true;
+      return false;
+    };
+
+    const ending = (typed, word) =>
+      word.length > 3 &&
+      [word, word.replace(/e$/, "")].some((base) => {
+        if (!typed.startsWith(base) || typed === base) return false;
+        let rest = typed.slice(base.length);
+        if (rest[0] === base.at(-1) && !/[aeiou]/.test(rest[0])) rest = rest.slice(1);
+        return "ation".startsWith(rest) || "ing".startsWith(rest);
+      });
+
+    const read = (new Map());
+    const split = (text) => {
+      let page = read.get(text);
+      if (page) return page;
+      const parts = fold(text).split(/([^\p{L}\p{N}]+)/u);
+      page = { words: [], tight: [] };
+      for (let at = 0; at < parts.length; at += 2) {
+        if (!parts[at]) continue;
+        page.words.push(parts[at]);
+        page.tight.push(/^[-_./]+$/.test(parts[at + 1] || ""));
+      }
+      read.set(text, page);
+      return page;
+    };
+
+    const startsAt = (
+      page,
+      at,
+      typed,
+      last
+    ) => {
+      const first = page.words[at];
+      if (typed.length === 1 && !last) return first === typed;
+      if (first.startsWith(typed) || alike(typed, first) || (last && singulars(first).some((one) => ending(typed, one)))) return true;
+      let joined = first;
+      for (let next = at + 1; next < page.words.length && next < at + 4; next++) {
+        const tight = page.tight[next - 1];
+        if (!tight && (first.length < 3 || small.has(first))) return false;
+        const over = typed.length - joined.length;
+        joined += page.words[next];
+        if (joined.startsWith(typed) && over >= (tight || last ? 1 : 2)) return true;
+        if (alike(typed, joined)) return true;
+        if (!typed.startsWith(joined)) return false;
+      }
+      return false;
+    };
+
+    return (text, term) => {
+      const all = fold(term)
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean);
+      const asked = all.filter((word, at) => !filler.has(word) || (at === all.length - 1 && !/^tools?$/.test(word)));
+      const typed = asked.length ? asked : all;
+      if (!typed.length) return fold(text).includes(fold(term).trim());
+      const page = split(text);
+      const from = (index) => {
+        if (index === typed.length) return true;
+        let chunk = "";
+        for (let end = index; end < typed.length && end < index + 4; end++) {
+          chunk += typed[end];
+          const last = end === typed.length - 1;
+          if (page.words.some((_, at) => startsAt(page, at, chunk, last)) && from(end + 1)) return true;
+        }
+        return false;
+      };
+      return from(0);
+    };
+  }
+
+  const matches = finder();
 
   const make = (tag, props = {}, text = "") => {
     const el = Object.assign(document.createElement(tag), props);
@@ -101,14 +195,16 @@
     input.addEventListener("input", () => {
       if (chips) pick("");
       const texts = items.map((item) => {
-        const apart = Array.from(item.querySelectorAll("*"), (node) => node.textContent).join(" ");
-        return folded(`${item.textContent} ${apart} ${item.dataset.filterItem}`);
+        const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+        const apart = [];
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) apart.push(node.data);
+        return folded(`${apart.join(" ")} , ${item.dataset.filterItem}`);
       });
       const tries = searchTries(folded(input.value.trim()));
-      const query = tries.find((term) => texts.some((text) => holdsTerm(text, term))) ?? tries[0];
+      const query = tries.find((term) => texts.some((text) => matches(text, term))) ?? tries[0];
       let shown = 0;
       for (const [at, item] of items.entries()) {
-        const hit = !query || holdsTerm(texts[at], query);
+        const hit = !query || matches(texts[at], query);
         item.hidden = !hit;
         if (hit) shown += 1;
       }
@@ -365,6 +461,17 @@
   const endpointMenu = () => {
     const menu = document.querySelector("main .side-api .api-jump");
     menu?.addEventListener("toggle", () => menu.open && menu.closest(".side-api").scrollIntoView());
+    const nav = menu?.closest(".side-api");
+    nav?.addEventListener("click", ({ target }) => {
+      const group = target.closest("summary")?.parentElement;
+      if (!group?.matches("details[data-filter-group]") || menu.querySelector(":scope > summary").getClientRects().length)
+        return;
+      requestAnimationFrame(() => {
+        if (!group.open) return;
+        const over = group.getBoundingClientRect().bottom - nav.getBoundingClientRect().bottom;
+        if (over > 0) nav.scrollTop += over;
+      });
+    });
   };
 
   const run = () => {

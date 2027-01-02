@@ -56,6 +56,7 @@ export function seoMythsHtml(origin, { newLook = false } = {}) {
     heading: "SEO myths we don't flag",
     lead: "Plenty of SEO tools still warn about things Google has said don't matter. Each one costs you time and buries the problems that do. Here is what our audit leaves out on purpose, why, and what it checks instead.",
     extraStyle: STYLE,
+    ...(newLook ? { withContents: /** @type {const} */ ("below-hero") } : {}),
     heroAside: newLook
       ? `<nav class="hero-panel hero-panel-wide" aria-labelledby="myth-index-title"><div class="hero-panel-card"><p class="hero-panel-head" id="myth-index-title">The ${SEO_MYTHS.length} myths on this page</p>${index}</div></nav>`
       : "",

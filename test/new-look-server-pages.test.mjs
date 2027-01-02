@@ -496,7 +496,7 @@ test("the preview tools index arrives as a filterable list that opens on Find a 
     TOOL_CATEGORIES.length
   );
   for (const tool of FREE_TOOLS)
-    assert.ok(html.includes(`<li data-filter-item><a href="${ORIGIN}/tools/${tool.slug}"><strong>`), tool.slug);
+    assert.match(html, new RegExp(`<li data-filter-item="[^"]+"><a href="${ORIGIN}/tools/${tool.slug}"><strong>`));
   assert.ok(!html.includes('class="tool-grid tools-start"') && !html.includes('<a class="card'));
   assert.ok(!toolsIndexHtml(ORIGIN).includes("row-list"));
 });
@@ -524,7 +524,7 @@ test("the preview integrations index arrives with a search box, group chips and 
       category.id
     )
   );
-  assert.equal(count(html, /<li data-filter-item>/g), INTEGRATIONS.length);
+  assert.equal(count(html, /<li data-filter-item="[^"]+">/g), INTEGRATIONS.length);
   assert.match(html, /<em>Coming soon<\/em>/);
   assert.match(
     html,
@@ -538,7 +538,7 @@ test("a preview integration page lists the other integrations in its group as ro
   const more = between(html, "<h2>More ", "</section>");
   assert.match(
     more,
-    /<ul class="row-list"><li data-filter-item><a href="https:\/\/seofixkit\.com\/integrations\/wordpress"><strong>WordPress<\/strong><span>/
+    /<ul class="row-list"><li data-filter-item="[^"]+"><a href="https:\/\/seofixkit\.com\/integrations\/wordpress"><strong>WordPress<\/strong><span>/
   );
   assert.ok(!more.includes('<div class="growth-grid">'));
   assert.match(html, /<div class="hero-actions">/);
@@ -634,7 +634,7 @@ test(
       const html = await preview(path);
       assert.ok(html.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);
       assert.match(html, group, path);
-      assert.ok(count(html, /<li data-filter-item>/g) > 50, path);
+      assert.ok(count(html, /<li (?:class="row-link" )?data-filter-item(?:="[^"]*")?>/g) > 50, path);
       const plain = await forOthers(path);
       if (NEW_LOOK_ON)
         assert.ok(plain.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);
