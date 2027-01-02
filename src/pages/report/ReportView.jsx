@@ -337,13 +337,17 @@ function ReportPage({
       }),
     [issues, issueQuery, issueCategoryFilter, severityFilter, issueSort, pointsOf]
   );
-  const [section, setSection] = useState(/** @type {string | null} */ (null));
+  const [wantedSection, setSection] = useUrlState("section");
   const mapPages = useMemo(() => pagesOf(report), [report]);
-  const sectionPaths = useMemo(() => {
-    if (!section) return null;
-    const picked = crawlMapSections(mapPages).find((item) => item.label === section);
-    return new Set((picked?.pages || []).map((page) => page.path));
-  }, [mapPages, section]);
+  const pickedSection = useMemo(
+    () => (wantedSection ? crawlMapSections(mapPages).find((item) => item.label === wantedSection) : undefined),
+    [mapPages, wantedSection]
+  );
+  const section = pickedSection?.label || "";
+  const sectionPaths = useMemo(
+    () => (pickedSection ? new Set(pickedSection.pages.map((page) => page.path)) : null),
+    [pickedSection]
+  );
   const shownIssues = useMemo(
     () =>
       sectionPaths
@@ -798,7 +802,7 @@ function ReportPage({
     count: problemGroups(issues.filter((issue) => issueInArea(issue, item.key))).length
   }));
   const clearProblemFilters = () => {
-    setSection(null);
+    setSection("");
     setProblemFilters({ q: "", category: "all", severity: "all" });
   };
   const newFilters = newLook && issues.length > 3 && (
@@ -820,7 +824,7 @@ function ReportPage({
             value={issueCategoryFilter}
           />
         )}
-        {section && <FilterPill label="Section" onClear={() => setSection(null)} value={section} />}
+        {section && <FilterPill label="Section" onClear={() => setSection("")} value={section} />}
         <PillMenu
           clearable={false}
           label="Sort"
@@ -1905,7 +1909,7 @@ function ReportTabs({
     const hash = key === keys[0] ? "" : `#${key}`;
     const opensView = isView(key) && !isView(active);
     if (newLook && key !== active && !isView(key) && !isView(active)) heldAt.current = window.scrollY;
-    navigate(`${location.pathname}${location.search}${hash}`, {
+    navigate(`${window.location.pathname}${window.location.search}${hash}`, {
       replace: !opensView,
       state: opensView ? { ...location.state, reportView: true } : location.state
     });
