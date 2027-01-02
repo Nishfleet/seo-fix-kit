@@ -32,9 +32,16 @@ for (const look of ["new", "old"]) {
     await page.locator("#tool-rules").fill("Alpha,Beta\n/old,/new\n/gone,/here");
     const jump = page.getByRole("link", { name: "Choose your columns below" });
     await expect(jump).toBeVisible();
-    const paste = await page.locator("#tool-rules").boundingBox();
+    const field = await page.locator('[data-field="rules"]').evaluate((node) => {
+      const [hint, link] = [node.querySelector(".tool-help"), node.querySelector(".column-picker-jump")];
+      return {
+        last: node.lastElementChild === link,
+        gap: link.getBoundingClientRect().top - hint.getBoundingClientRect().bottom
+      };
+    });
+    expect(field.last, "after the paste box and its hint").toBe(true);
+    expect(field.gap, "right under the hint").toBeLessThanOrEqual(16);
     const link = await jump.boundingBox();
-    expect(link.y - (paste.y + paste.height), "right under the paste box").toBeLessThanOrEqual(16);
     expect(link.height).toBeGreaterThanOrEqual(44);
     await jump.evaluate((node) => (window.firstJump = node));
     await page.locator("#tool-rules").fill("Alpha,Beta\n/old,/new\n/gone,/there");

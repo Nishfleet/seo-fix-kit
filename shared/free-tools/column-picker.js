@@ -81,7 +81,7 @@ function pointDown(box, tables) {
     if (!links.some((link) => link.getAttribute("href") === href))
       form
         .querySelector(`#tool-${href.slice("#columns-".length)}`)
-        ?.after(make("a", { class: "column-picker-jump", href }, "Choose your columns below"));
+        ?.parentElement?.append(make("a", { class: "column-picker-jump", href }, "Choose your columns below"));
 }
 
 /** @param {HTMLElement} box @param {PickerTable[]} tables @param {HTMLFormElement} form @param {Choose} choose */
