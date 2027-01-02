@@ -858,3 +858,17 @@
     padding-block: 10px;
   }
 }
+
+/* Beside the sidebar up to 1279px the side column leaves Home's main card narrower than its site rows need, so Home
+   stays in one column there, loading and loaded. */
+@media (min-width: 1101px) and (max-width: 1279px) {
+  :root[data-look="new"] .nl-home .nl-cols.nl-cols {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  :root[data-look="new"] .nl-home .nl-cols.nl-cols > :is(.nl-cols-main, .nl-side, .nl-cols-after):is(*, .nl-side) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
