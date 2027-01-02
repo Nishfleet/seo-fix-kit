@@ -4,7 +4,7 @@ import { FREE_TOOLS, defaultValues } from "../shared/free-tools/catalog.js";
 import { LIVE_TOOL_SLUGS } from "../shared/free-tools/live-slugs.js";
 import { renderFields, renderOutput } from "../shared/free-tools/render.js";
 import { isBotWall, wallFingerprint } from "../shared/bot-walls.js";
-import { aiCrawlerCheck, vitalsCheck } from "../shared/free-tools/live.js";
+import { aiCrawlerCheck, structuredDataCheck, vitalsCheck } from "../shared/free-tools/live.js";
 import { inspectUrl, readPage } from "../worker/routes/live-tools.js";
 
 const PAGE = `<!doctype html><html><head><title>Shoes</title>
@@ -484,4 +484,19 @@ test("one-entry-per-line fields keep each entry on one line instead of wrapping 
   }
   const meta = FREE_TOOLS.find((item) => item.slug === "meta-tags");
   assert.doesNotMatch(renderFields(meta, defaultValues(meta)), /wrap="off"/);
+});
+
+test("the AI crawler and structured data checkers say when the checked address answers 404", () => {
+  const data = { finalUrl: "https://shop.example/gone", status: 404, robotsTxt: "", page: { rawWords: 3 } };
+  const crawlers = aiCrawlerCheck({}, null, data);
+  assert.ok(crawlers.notes.some((note) => note.level === "error" && /returns 404/.test(note.text)));
+  assert.ok(
+    !crawlers.notes.some((note) => /raw HTML has only/.test(note.text)),
+    "the error page's words are not counted"
+  );
+  assert.equal(crawlers.preview.ok, false);
+  assert.equal(crawlers.preview.headline, "The URL returns 404");
+  const markup = structuredDataCheck({}, null, data);
+  assert.ok(markup.notes.some((note) => note.level === "error" && /returns 404/.test(note.text)));
+  assert.ok(!markup.notes.some((note) => /Add schema\.org markup/.test(note.text)));
 });

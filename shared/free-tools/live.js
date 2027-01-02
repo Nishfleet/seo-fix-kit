@@ -20,12 +20,13 @@ const info = (text) => ({ level: "info", text });
 const didNotRun = (text) => ({ level: "fail", text });
 /** @param {string} text @returns {LiveNote} */
 const limitReached = (text) => ({ level: "fail", text, retry: false });
-/** @template [P=null] @param {{ notes?: LiveNote[], preview?: P, code?: string, filename?: string, language?: string, checked?: boolean, unreached?: boolean }} input */
+/** @template [P=null] @param {{ notes?: LiveNote[], preview?: P, code?: string, codeLabel?: string, filename?: string, language?: string, checked?: boolean, unreached?: boolean }} input */
 const result = ({
   notes = [],
   preview,
   code = "",
   filename = "",
+  codeLabel,
   language = "text",
   checked = true,
   unreached = false
@@ -35,6 +36,7 @@ const result = ({
   code,
   language,
   filename,
+  ...(codeLabel ? { codeLabel } : {}),
   notes,
   preview: preview ?? null
 });
@@ -280,6 +282,8 @@ export function aiCrawlerCheck(_values, _measure, data) {
   const fw = data.aiFirewall || {};
   const blocked = rows.filter((row) => !row.allowed);
   const notes = data.botWall ? failed(data).notes : [];
+  const failing = !data.botWall && data.status >= 400;
+  if (failing) notes.push(error(`The URL returns ${data.status}, so there is no page here for crawlers to read.`));
   const search = blocked.filter((row) => /search|asks|Bing|Google Search/.test(row.label));
   if (search.length)
     notes.push(
@@ -299,7 +303,7 @@ export function aiCrawlerCheck(_values, _measure, data) {
       )
     );
   const words = data.page?.rawWords ?? 0;
-  if (words < 120 && !data.botWall)
+  if (words < 120 && !data.botWall && !failing)
     notes.push(
       warn(
         `${words ? `The raw HTML has only ${words} word${words === 1 ? "" : "s"}.` : "The raw HTML has no words."} Most AI crawlers skip JavaScript, so content added by scripts is invisible to them.`
@@ -311,10 +315,10 @@ export function aiCrawlerCheck(_values, _measure, data) {
     notes,
     preview: {
       kind: "verdict",
-      ok: !search.length && !data.aiWalled,
+      ok: !search.length && !data.aiWalled && !failing,
       headline: search.length
         ? `${search.length} search or answer crawler${search.length === 1 ? "" : "s"} blocked`
-        : data.aiWalled || "AI search crawlers may read this page",
+        : data.aiWalled || (failing ? `The URL returns ${data.status}` : "AI search crawlers may read this page"),
       details: rows.map((row) => ({
         label: `${row.agent} (${row.label})`,
         value:
@@ -333,12 +337,15 @@ export function structuredDataCheck(_values, _measure, data) {
   if (data.error || data.botWall) return failed(data);
   const blocks = data.page?.jsonLd || [];
   const notes = (data.page?.jsonLdProblems || []).map((text) => error(text));
-  if (!blocks.length)
+  if (data.status >= 400)
+    notes.push(error(`The URL returns ${data.status}, so this checks the error page, not the page you meant.`));
+  else if (!blocks.length)
     notes.push(warn("No JSON-LD found in the raw HTML. Add schema.org markup that matches the page."));
   if (data.page?.microdata) notes.push(info("The page also uses microdata. JSON-LD is easier to keep correct."));
   return result({
     notes,
     code: blocks.map((block) => block.text).join("\n\n"),
+    codeLabel: "JSON-LD found",
     language: "json",
     preview: {
       kind: "stats",

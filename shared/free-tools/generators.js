@@ -184,11 +184,12 @@ export function isAbsoluteUrl(value) {
   }
 }
 
-/** @template [P=null] @param {{ code?: string, language?: string, filename?: string, notes?: ToolNote[], preview?: P, empty?: boolean, unusable?: boolean }} input */
+/** @template [P=null] @param {{ code?: string, language?: string, filename?: string, codeLabel?: string, notes?: ToolNote[], preview?: P, empty?: boolean, unusable?: boolean }} input */
 const result = ({
   code = "",
   language = "text",
   filename = "",
+  codeLabel,
   notes = [],
   preview,
   empty = false,
@@ -197,6 +198,7 @@ const result = ({
   code,
   language,
   filename,
+  ...(codeLabel ? { codeLabel } : {}),
   notes,
   preview: preview ?? null,
   ...(empty ? { empty } : {}),
@@ -940,7 +942,8 @@ export function robotsTest(values) {
         `No group names ${agent}, so it follows the User-agent: ${TRAINING_USAGE_TOKEN} group, which Anthropic honours for training. Other training crawlers ignore that group so far.`
       )
     );
-  if (!groups.length)
+  if (!clean(values.robots)) notes.push(info("Paste your robots.txt to test it."));
+  else if (!groups.length)
     notes.push(info("No rules found, so everything is allowed. Paste the contents of your robots.txt."));
   if (!matchedAgent && groups.length) notes.push(info(`No group applies to ${agent}, so it may crawl everything.`));
   return result({
@@ -1629,7 +1632,7 @@ export function utmLink(values) {
       "Use UTM links only on links from other sites, ads and emails. Tagging your own internal links splits your traffic data."
     )
   );
-  return result({ code: url.toString(), language: "text", filename: "", notes });
+  return result({ code: url.toString(), language: "text", codeLabel: "Tagged link", notes });
 }
 
 const STOP_WORDS = new Set(

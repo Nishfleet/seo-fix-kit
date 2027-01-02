@@ -48,6 +48,20 @@ test.describe("help articles on a narrow screen", () => {
   });
 });
 
+test("the help article menu keeps its label on one line on the narrowest phones", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/docs/first-audit?look=new");
+  const summary = page.locator("main details.help-jump > summary");
+  await expect(summary).toBeVisible();
+  const lines = await summary.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node.firstChild);
+    const hint = node.querySelector("span").getBoundingClientRect();
+    return { label: range.getClientRects().length, under: hint.top >= range.getBoundingClientRect().bottom - 1 };
+  });
+  expect(lines).toEqual({ label: 1, under: true });
+});
+
 test.describe("help center index in the new look", () => {
   test("a phone shows each group folded with its article count, and a tap or a search opens it", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

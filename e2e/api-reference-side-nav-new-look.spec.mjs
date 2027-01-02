@@ -197,6 +197,39 @@ for (const width of [820, 390]) {
   });
 }
 
+for (const [width, height, endpoint] of [
+  [320, 640, "listAiVisibilitySites"],
+  [390, 844, "compareAudits"],
+  [820, 1180, "listAiVisibilitySites"],
+  [844, 390, "listAiVisibilitySites"],
+  [667, 320, "compareAudits"]
+]) {
+  test(`the open endpoint menu keeps its search and fixed links above the current endpoint, ${width}px by ${height}px`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/docs/api?look=new#${endpoint}`);
+    const nav = page.getByRole("navigation", { name: "API sections" });
+    const current = nav.locator(`.api-groups a[href='#${endpoint}']`);
+    await expect(current).toHaveAttribute("aria-current", /./);
+    await openEndpointList(nav);
+    await expect(current).toBeInViewport({ ratio: 1 });
+    await expect(nav.getByRole("searchbox", { name: "Find an endpoint" })).toBeInViewport({ ratio: 1 });
+    await expect(nav.getByRole("link", { name: "Start here" })).toBeInViewport({ ratio: 1 });
+    await expect(nav.getByRole("link", { name: "Common errors" })).toBeInViewport({ ratio: 1 });
+    const groupName = nav.locator(".api-groups details[data-current] > summary");
+    await expect(groupName).toBeInViewport({ ratio: 1 });
+    expect(await nav.locator(".api-jump").evaluate((menu) => menu.scrollTop)).toBe(0);
+    const covered = await nav.evaluate((menu) => {
+      const end = menu.querySelector(".list-filter").getBoundingClientRect().bottom;
+      return [...menu.querySelectorAll("a[href='#start'], a[href='#errors']")].filter(
+        (link) => link.getBoundingClientRect().top < end - 1
+      ).length;
+    });
+    expect(covered, "fixed links under the search box").toBe(0);
+  });
+}
+
 for (const width of [761, 820, 899]) {
   test(`every row of the endpoint menu reaches the same right edge, ${width}px wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

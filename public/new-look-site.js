@@ -813,16 +813,14 @@ if (scores.some(Boolean)) return scores;
       const group = current?.closest("details");
       if (!group || !menu.querySelector(":scope > summary").getClientRects().length) return;
       group.open = true;
-      let box = current.parentElement;
-      while (box !== menu && (box.scrollHeight <= box.clientHeight || getComputedStyle(box).overflowY === "visible"))
-        box = box.parentElement;
-      box.scrollTop += current.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2;
+      const box = current.closest(".api-groups");
+      const room = box.clientHeight + group.firstElementChild.offsetHeight - current.offsetHeight;
+      box.scrollTop += current.getBoundingClientRect().top - box.getBoundingClientRect().top - room / 2;
     });
     const list = menu?.querySelector(".api-groups");
     list?.addEventListener("click", ({ target }) => {
       const group = target.closest("summary")?.parentElement;
-      if (!group?.matches("details[data-filter-group]") || menu.querySelector(":scope > summary").getClientRects().length)
-        return;
+      if (!group?.matches("details[data-filter-group]")) return;
       requestAnimationFrame(() => {
         if (!group.open) return;
         const frame = list.getBoundingClientRect();
