@@ -56,9 +56,9 @@ const TOOLS_STYLE = `
       .tool-status.is-failed::before { background: var(--ink-muted); }
       .tool-field-error { color: var(--error); font-size: 13px; line-height: 1.45; margin: 0; }
       .tool-code { border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 16px; overflow: hidden; }
-      .tool-code-bar { align-items: center; background: var(--surface-sunken); border-bottom: 1px solid var(--line); display: flex; gap: 8px; justify-content: space-between; padding: 6px 6px 6px 14px; }
+      .tool-code-bar { align-items: center; background: var(--surface-sunken); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; padding: 6px 6px 6px 14px; }
       .tool-code-bar > span:first-child { color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .tool-code-actions { display: flex; flex: none; gap: 6px; }
+      .tool-code-actions { display: flex; flex-wrap: wrap; gap: 6px; }
       .tool-code .code-block { border: 0; border-radius: 0; margin: 0; overflow: auto; }
       .tool-notes { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
       .tool-notes li { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius); display: flex; font-size: 14px; gap: 10px; line-height: 1.5; padding: 10px 12px; }
