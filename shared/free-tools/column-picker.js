@@ -72,14 +72,16 @@ function fill(set, table) {
 /** @param {HTMLElement} box @param {PickerTable[]} tables */
 function pointDown(box, tables) {
   const form = /** @type {Element} */ (box.closest("[data-tool]"));
-  for (const link of form.querySelectorAll(".column-picker-jump")) link.remove();
-  for (const table of tables)
-    if (table.roles.some(({ optional }, i) => !optional && !(table.picks[i] >= 0)))
+  const wanted = tables
+    .filter((table) => table.roles.some(({ optional }, i) => !optional && !(table.picks[i] >= 0)))
+    .map((table) => `#columns-${table.field}`);
+  const links = [...form.querySelectorAll(".column-picker-jump")];
+  for (const link of links) if (!wanted.includes(String(link.getAttribute("href")))) link.remove();
+  for (const href of wanted)
+    if (!links.some((link) => link.getAttribute("href") === href))
       form
-        .querySelector(`#tool-${table.field}`)
-        ?.after(
-          make("a", { class: "column-picker-jump", href: `#columns-${table.field}` }, "Choose your columns below")
-        );
+        .querySelector(`#tool-${href.slice("#columns-".length)}`)
+        ?.after(make("a", { class: "column-picker-jump", href }, "Choose your columns below"));
 }
 
 /** @param {HTMLElement} box @param {PickerTable[]} tables @param {HTMLFormElement} form @param {Choose} choose */

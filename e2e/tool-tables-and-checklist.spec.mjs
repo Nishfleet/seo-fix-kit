@@ -36,6 +36,9 @@ for (const look of ["new", "old"]) {
     const link = await jump.boundingBox();
     expect(link.y - (paste.y + paste.height), "right under the paste box").toBeLessThanOrEqual(16);
     expect(link.height).toBeGreaterThanOrEqual(44);
+    await jump.evaluate((node) => (window.firstJump = node));
+    await page.locator("#tool-rules").fill("Alpha,Beta\n/old,/new\n/gone,/there");
+    expect(await jump.evaluate((node) => node === window.firstJump), "the same link after another edit").toBe(true);
     await jump.click();
     await expect(picker(page)).toBeInViewport();
     await picker(page).getByLabel("Old address").selectOption({ index: 1 });
