@@ -173,6 +173,18 @@ serp tool | serp-preview | disavow | 2
 schema generator tool | schema | disavow | 2
 meta tags for twitter | meta-tags; open-graph | disavow | 3
 zzqq | |  | 0
+if my page is blocked | ai-crawler-checker | | 1
+check if google can index my page | indexability-checker | | 1
+when my page is blocked | ai-crawler-checker | | 1
+create meta tags | meta-tags | | 2
+create robots.txt | robots-txt | | 3
+create utm link | utm-builder | | 1
+create schema | schema | | 2
+create hreflang | hreflang | | 1
+create disavow file | disavow | | 1
+create llms.txt | llms-txt | | 2
+create open graph tags | open-graph | | 2
+create redirect | redirects | | 2
 `;
 
 const integrations = `
@@ -370,6 +382,18 @@ send to jira | jira | slack | 2
 og | wordpress | callrail | 3
 open graph | wordpress; webflow | jira | 3
 zzqq | |  | 0
+notify my team | slack; microsoft-teams; discord; google-chat | | 4
+how do i notify my team | slack; microsoft-teams | | 4
+notify team | slack; microsoft-teams | | 4
+message my team | slack; microsoft-teams | | 4
+tell my team | slack; microsoft-teams | | 4
+alert my team | slack; microsoft-teams | | 4
+notify me | slack; microsoft-teams | | 4
+ping me | slack; microsoft-teams | | 4
+cost | google-ads; microsoft-advertising; openai-ads | slack | 3
+ad cost | google-ads; microsoft-advertising; openai-ads | | 3
+ad spend | google-ads; microsoft-advertising; openai-ads | | 3
+cost per click | google-ads; microsoft-advertising; openai-ads | | 3
 `;
 
 const glossary = `
@@ -585,6 +609,15 @@ security | https | lcp | 2
 zzqq | |  | 0
 thin | thin-content | entity | 2
 alt | alt-text | hreflang | 2
+block a bot | ai-crawlers; robots-txt | | 2
+how do i block a bot | ai-crawlers; robots-txt | | 2
+block bots | ai-crawlers; robots-txt | | 2
+block crawlers | ai-crawlers; robots-txt | | 2
+stop bots | ai-crawlers; robots-txt | | 2
+stop ai bots | ai-crawlers | | 2
+allow bots | ai-crawlers | | 2
+block search engines | robots-txt | | 2
+if canonical is wrong | canonical-tag | | 2
 `;
 
 const checks = `
@@ -759,6 +792,27 @@ orphan | Low-inbound pages; have no internal links | | 3
 orphan pages | Low-inbound pages | | 3
 word count | Thin rendered content | | 2
 forms | Forms send data | | 8
+images too big | Images are much larger than they display; Large image files | Image alt text is too long | 3
+my images are too big | Images are much larger than they display; Large image files | Image alt text is too long | 3
+my images are too large | Images are much larger than they display; Large image files | Image alt text is too long | 3
+oversized image | Images are much larger than they display; Large image files | Image alt text is too long | 3
+oversized images | Images are much larger than they display; Large image files | Image alt text is too long | 3
+image size | Images are much larger than they display; Large image files | Image alt text is too long | 3
+file size | Images are much larger than they display; Large image files | Image alt text is too long | 3
+picture size | Images are much larger than they display; Large image files | Image alt text is too long | 3
+pictures too big | Images are much larger than they display; Large image files | Image alt text is too long | 3
+photos are too big | Images are much larger than they display; Large image files | Image alt text is too long | 3
+huge images | Images are much larger than they display; Large image files | Image alt text is too long | 3
+pictures are huge | Images are much larger than they display; Large image files | Image alt text is too long | 3
+images too heavy | Images are much larger than they display; Large image files | Image alt text is too long | 3
+compress images | Images are much larger than they display; Large image files | Image alt text is too long | 3
+resize images | Images are much larger than they display; Large image files | Image alt text is too long | 3
+big images | Images are much larger than they display; Large image files | Image alt text is too long | 3
+page too big | Large total page payload; Large HTML response | | 2
+page size | Large total page payload; Large HTML response | | 2
+page weight | Large total page payload | | 2
+if i have no h1 | Missing H1 | | 10
+what if i have no h1 | Missing H1 | | 100
 `;
 
 const docs = `
@@ -994,6 +1048,17 @@ codex | mcp | | 6
 zzqq | |  | 0
 core web vitals | read-report | | 2
 web vitals | read-report | | 2
+why is my score low | read-report | | 3
+low score | read-report | | 3
+bad score | read-report | | 3
+poor score | read-report | | 3
+my score is low | read-report | | 3
+score dropped | read-report | | 6
+why did my score go down | read-report | | 6
+improve my score | read-report | | 6
+notify my team | monitoring-and-alerts | | 9
+if my audit fails | monitoring-and-alerts | | 12
+what happens if i cancel | billing | | 12
 `;
 
 const api = `
@@ -1045,6 +1110,11 @@ export const TABLES = { tools, integrations, glossary, checks, docs, api };
 
 export const FIRST_THREE = {
   docs: `
+why is my score low | read-report
+low score | read-report
+score dropped | read-report
+notify my team | monitoring-and-alerts
+what happens if i cancel | billing
 what is a fix pack | plans
 what is fix pack | plans
 fix pack price | plans

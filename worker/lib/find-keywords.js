@@ -26,10 +26,10 @@ const TOOLS = {
   "core-web-vitals": "page speed, site speed, pagespeed, performance, cwv, crux, lighthouse, loading"
 };
 
-const ADS = "ads, ppc, sem, paid search";
+const ADS = "ads, ppc, sem, paid search, ad cost, ad spend, cost per click, ad budget";
 const HEADLESS = "headless cms, blog";
 const TASKS = "send issues, tickets, tasks, project management, issue tracker";
-const CHAT = "chat, notifications, alerts";
+const CHAT = "chat, notifications, alerts, notify me, ping";
 const ANALYTICS = "analytics, privacy, traffic";
 
 const INTEGRATIONS = {
@@ -99,7 +99,7 @@ const INTEGRATIONS = {
 const GLOSSARY = {
   "canonical-tag": "rel canonical, canonical url, duplicate",
   noindex: "no index, meta robots, robots meta tag",
-  "robots-txt": "robots file, disallow, crawl rules",
+  "robots-txt": "robots file, disallow, crawl rules, block a bot, block crawlers, stop bots, block search engines",
   "x-robots-tag": "x robots header",
   "xml-sitemap": "site map, sitemap.xml",
   lastmod: "last modified",
@@ -148,7 +148,7 @@ const GLOSSARY = {
   hreflang: "international seo, language tags, multilingual",
   "ai-overviews": "sge, ai mode, ai answers",
   "generative-engine-optimization": "aeo, answer engine optimisation, ai seo, llm seo",
-  "ai-crawlers": "ai bots, llm",
+  "ai-crawlers": "ai bots, llm, block a bot, block bots, stop ai bots, allow bots",
   "llms-txt": "llm",
   "share-of-voice": "sov, ai visibility",
   ctr: "click rate",
@@ -190,6 +190,11 @@ const CHECKS = [
   [/ad pixels/i, "tracking pixel"],
   [/ai answer crawlers|ai crawlers/i, "ai crawler, ai bots, gptbot, claudebot, perplexitybot"],
   [/\balt\b|alternative text/i, "image alt text, alt tags"],
+  [
+    /large image files|larger than they display|heavy image payload/i,
+    "image size, file size, picture size, too big, too large, too heavy, oversized, huge, compress images, resize images"
+  ],
+  [/large total page payload|large html response/i, "page size, page weight, too big, too heavy, oversized, huge"],
   [/largest contentful/i, "lcp"],
   [/layout shift/i, "cls"],
   [/contrast/i, "color contrast"],

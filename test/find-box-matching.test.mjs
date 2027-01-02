@@ -214,3 +214,103 @@ test("filler words in a typed question do not empty the list", () => {
   assert.equal(matches("word counter", "free word counter tool"), true);
   assert.equal(matches("open graph generator share tags for x", "a generator for my share tags"), true);
 });
+
+const IDLE_WORDS = (
+  "am any are be been being can could did do does had has have how if is may might must should was were will would " +
+  "what when where whether which who why while unless because although though then than also just really actually " +
+  "still even ever please anyway so but or that this these those they them their there it its my i me we our you your " +
+  "the a an to of for and get happens"
+).split(" ");
+
+test("question, condition and filler words never change what a find box shows", () => {
+  const asked = {
+    tools: ["page blocked", "google index page"],
+    integrations: ["notify team", "shopify"],
+    glossary: ["canonical wrong", "block bot"],
+    checks: ["no h1", "images too big"],
+    docs: ["audit fails", "cancel", "low score"]
+  };
+  const wrong = [];
+  for (const [page, queries] of Object.entries(asked))
+    for (const query of queries) {
+      const plainly = [...HITS[page](query)].sort();
+      assert.ok(plainly.length, `${page} ${query}`);
+      for (const word of IDLE_WORDS) {
+        const padded = [...HITS[page](`${word} ${query}`)].sort();
+        if (String(padded) !== String(plainly)) wrong.push(`${page} "${word} ${query}": [${padded}]`);
+      }
+    }
+  assert.deepEqual(wrong, []);
+});
+
+test("every tool is found by create, make, generate or build and its name", () => {
+  const short = {
+    "meta-tags": "meta tags",
+    "open-graph": "open graph tags",
+    schema: "schema",
+    "robots-txt": "robots.txt",
+    "robots-txt-tester": "robots.txt test",
+    "llms-txt": "llms.txt",
+    hreflang: "hreflang",
+    redirects: "redirect",
+    "sitemap-generator": "sitemap",
+    "utm-builder": "utm link",
+    "word-counter": "word count",
+    "keyword-density": "keyword density",
+    disavow: "disavow file",
+    "serp-preview": "serp preview",
+    "seo-checklist": "seo checklist",
+    "redirect-checker": "redirect check",
+    "http-header-checker": "header check",
+    "indexability-checker": "indexability check",
+    "ai-crawler-checker": "ai crawler check",
+    "structured-data-validator": "structured data validation",
+    "core-web-vitals": "core web vitals"
+  };
+  const tools = PAGES.tools.map((item) => [item.name, item.entry.title]);
+  assert.deepEqual(tools.map(([slug]) => slug).sort(), Object.keys(short).sort());
+  const wrong = [];
+  for (const [slug, title] of tools)
+    for (const verb of ["create", "make", "generate", "build", "how do i create a"])
+      for (const name of [title, short[slug]]) {
+        const first = HITS.tools(`${verb} ${name}`).slice(0, 3);
+        if (!first.includes(slug)) wrong.push(`${verb} ${name}: [${first}]`);
+      }
+  assert.deepEqual(wrong, []);
+});
+
+test('a "no" query lists the check for the missing thing first', () => {
+  const wrong = [];
+  for (const [query, check] of [
+    ["no h1", "Missing H1"],
+    ["i have no h1", "Missing H1"],
+    ["my page has no h1", "Missing H1"],
+    ["what if there is no h1", "Missing H1"],
+    ["no meta description", "Missing meta description"],
+    ["no canonical", "Missing canonical URL"],
+    ["no canonical url", "Missing canonical URL"],
+    ["no alt text", "Images missing alt attributes"],
+    ["no favicon", "No favicon"],
+    ["no viewport", "Viewport meta tag missing"],
+    ["no doctype", "HTML doctype missing"],
+    ["no character encoding", "Character encoding missing"],
+    ["no hsts", "HSTS security header missing"],
+    ["no sitemap", "Sitemap not found"],
+    ["no robots.txt", "Robots.txt not found"],
+    ["no security headers", "Basic security headers missing"]
+  ]) {
+    const first = HITS.checks(query)[0];
+    if (first !== check) wrong.push(`${query}: ${first}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('"no index" and "no follow" are still read as the single words', () => {
+  for (const [query, joined] of [
+    ["no index", "noindex"],
+    ["no follow", "nofollow"]
+  ]) {
+    const page = joined === "nofollow" ? "glossary" : "checks";
+    assert.ok(HITS[page](query)[0].toLowerCase().includes(joined), `${query}: ${HITS[page](query)[0]}`);
+  }
+});

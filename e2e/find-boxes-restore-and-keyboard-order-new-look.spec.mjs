@@ -1,0 +1,69 @@
+import { expect, test } from "./fixtures.mjs";
+
+const openList = async (page, path) => {
+  await page.goto(`${path}?look=new`);
+  await expect(page.locator("main .list-filter")).toHaveClass(/is-wired/);
+  const toggle = page.locator("details.api-jump > summary");
+  if (await toggle.isVisible()) await toggle.click();
+  return page.locator("main .list-filter input");
+};
+
+const listed = (page) =>
+  page
+    .locator("main [data-filter-item]:not([hidden]) a")
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+
+const topToBottom = (locator) =>
+  locator.evaluateAll((all) => {
+    const shown = all.filter((node) => node.getClientRects().length);
+    const drawn = [...shown].sort((a, b) => {
+      const one = a.getBoundingClientRect();
+      const other = b.getBoundingClientRect();
+      return Math.abs(one.top - other.top) > 8 ? one.top - other.top : one.left - other.left;
+    });
+    return { dom: shown.map((node) => node.textContent), drawn: drawn.map((node) => node.textContent) };
+  });
+
+test("going back without the back/forward cache filters the list by the word still in the box", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.addEventListener("pageshow", (event) => {
+      window.cameFromCache = event.persisted;
+    });
+  });
+  for (const [path, query] of [
+    ["/tools", "sitemap"],
+    ["/glossary", "sitemap"],
+    ["/integrations", "slack"],
+    ["/checks", "sitemap"],
+    ["/docs/api", "run audit"]
+  ]) {
+    const input = await openList(page, path);
+    const all = (await listed(page)).length;
+    await input.fill(query);
+    const filtered = await listed(page);
+    expect(filtered.length, path).toBeLessThan(all);
+    await page.goto("/about?look=new");
+    await page.goBack();
+    await expect(input, path).toHaveValue(query);
+    await expect.poll(() => listed(page), { message: path }).toEqual(filtered);
+    expect(await page.evaluate(() => window.cameFromCache), path).toBe(false);
+  }
+});
+
+test("an empty find box result is tabbed through in the order it is drawn", async ({ page }) => {
+  for (const [path, box, query] of [
+    ["/tools", "Find a tool", "sitemap compressor"],
+    ["/checks", "Find a check", "sitemap compressor"],
+    ["/docs", "Search the help centre", "refund zzqq"]
+  ]) {
+    await page.goto(`${path}?look=new`);
+    const input = page.getByRole("searchbox", { name: box });
+    if (path !== "/docs") await expect(page.locator("main .list-filter")).toHaveClass(/is-wired/);
+    await input.fill(query);
+    const empty = page.locator("main .filter-empty");
+    await expect(empty.locator(".filter-closest a").first()).toBeVisible();
+    const order = await topToBottom(empty.locator("a, button"));
+    expect(order.dom.length, path).toBeGreaterThan(2);
+    expect(order.dom, path).toEqual(order.drawn);
+  }
+});
