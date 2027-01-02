@@ -63,6 +63,52 @@
   background: var(--surface-hover);
 }
 
+/* The page's menu hangs below its button, and its longer items wrap rather than run off a phone. */
+.aiv-head-actions .menu-button-menu {
+  bottom: auto;
+  max-width: min(320px, calc(100vw - 32px));
+  min-width: 248px;
+  top: calc(100% + 6px);
+  z-index: 20;
+}
+
+.aiv-head-actions .menu-button-item {
+  white-space: normal;
+}
+
+.aiv-head-actions .menu-button-item.danger-text {
+  color: var(--danger, #b42318);
+}
+
+.aiv-head-actions .menu-button-menu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+  width: 100%;
+}
+
+.aiv-head-actions .menu-button-trigger {
+  height: 36px;
+  padding: 0;
+  width: 36px;
+}
+
+.aiv-waiting-view {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A waiting question is plain text, so it wraps where a loaded one is a button that cuts short. */
+:root[data-look="new"] .aiv-waiting-view .aiv-nl-table th[scope="row"] {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.aiv-waiting-state {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
 .aiv-site-switch {
   display: flex;
   flex-wrap: wrap;
@@ -85,43 +131,6 @@
   background: var(--ink);
   border-color: var(--ink);
   color: var(--bg);
-}
-
-.aiv-menu-wrap {
-  position: relative;
-}
-
-.aiv-menu {
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow-md);
-  display: grid;
-  min-width: 248px;
-  padding: 6px;
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  z-index: 20;
-}
-
-.aiv-menu button {
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  color: var(--ink);
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  padding: 8px 10px;
-  text-align: left;
-}
-
-.aiv-menu small {
-  color: var(--ink-muted);
-  display: block;
-  font-size: 12px;
-  margin-top: 2px;
 }
 
 .aiv-key {
@@ -186,26 +195,6 @@
 .aiv-insights span {
   color: var(--ink-muted);
   font-size: 14px;
-}
-
-.aiv-menu button:hover:not(:disabled, [aria-disabled="true"]),
-.aiv-menu button:focus-visible {
-  background: var(--surface-hover);
-}
-
-.aiv-menu button:is(:disabled, [aria-disabled="true"]) {
-  color: var(--ink-muted);
-  cursor: default;
-}
-
-.aiv-menu button[data-danger] {
-  color: var(--danger, #b42318);
-}
-
-.aiv-menu hr {
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: 6px 0;
 }
 
 .aiv-body {
@@ -515,9 +504,8 @@
 }
 
 @media (max-width: 720px) {
-  .aiv-menu {
-    left: 0;
-    right: auto;
+  .aiv-head-actions .menu-button-menu {
+    inset-inline: 0 auto;
   }
 
   .aiv-head-actions {
@@ -677,13 +665,16 @@
   gap: 4px;
 }
 
-/* The line about silent engines is one line or two; a narrow card keeps room for two either way. */
+/* The line about silent engines is one line or two; a narrow card keeps room for two either way. The room comes out of
+   the space above the divider and one line sits in its middle, so no blank band opens under the words. */
 :root[data-look="new"] .aiv-nl-figure {
   container-type: inline-size;
 }
 
 @container (max-width: 600px) {
   :root[data-look="new"] .aiv-nl-figure > .nl-caption {
+    align-content: center;
+    margin-block-end: -16px;
     min-height: 2lh;
   }
 }
@@ -717,13 +708,33 @@
     min-height: 159px;
   }
 
-  :root[data-look="new"] .aiv-nl-named:has(> .app-empty-state) {
+  :root[data-look="new"] .aiv-nl-named:has(> .aiv-nl-named-body > .app-empty-state) {
     display: flex;
     flex-direction: column;
   }
 
-  :root[data-look="new"] .aiv-nl-named > .app-empty-state {
+  :root[data-look="new"] .aiv-nl-named-body:has(> .app-empty-state) {
     margin-block: auto;
+  }
+
+  :root[data-look="new"] .aiv-nl-named-room {
+    display: none;
+  }
+}
+
+/* A narrower screen wraps both bodies by its width, so no one height fits: both share one cell and the taller sizes it. */
+@media (max-width: 720px) {
+  :root[data-look="new"] .aiv-nl-named-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .aiv-nl-named-body > * {
+    grid-area: 1 / 1;
+  }
+
+  :root[data-look="new"] .aiv-nl-named-room {
+    visibility: hidden;
   }
 }
 
@@ -822,14 +833,14 @@
   opacity: 1;
 }
 
-:root[data-look="new"] .aiv-nl .aiv-head-actions .aiv-icon-button {
+:root[data-look="new"] .aiv-nl .aiv-head-actions .menu-button-trigger {
   border-color: var(--line-1);
   border-radius: 6px;
   height: 32px;
   width: 32px;
 }
 
-:root[data-look="new"] .aiv-nl .aiv-head-actions .aiv-icon-button svg {
+:root[data-look="new"] .aiv-nl .aiv-head-actions .menu-button-trigger svg {
   height: 16px;
   width: 16px;
 }
@@ -870,6 +881,18 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Beside the sidebar a narrow window leaves the question little room: it wraps whole rather than being cut. */
+@media (min-width: 721px) and (max-width: 1099px) {
+  :root[data-look="new"] .aiv-nl-table .aiv-question {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  :root[data-look="new"] .aiv-nl-table .aiv-instead {
+    min-width: 0;
+  }
 }
 
 :root[data-look="new"] .aiv-nl-table .aiv-dot-col {
@@ -1437,6 +1460,51 @@
   margin-bottom: 24px;
 }
 
+/* The header line's date gets its own line, so a first visit's stand-in and the drawn line take the same two lines
+   whatever the site and the date. */
+:root[data-look="new"] .aiv-lede-sep {
+  display: none;
+}
+
+:root[data-look="new"] .aiv-lede-status {
+  display: block;
+  width: fit-content;
+}
+
+/* The site has its own line, cut short when it is longer than the line, so the header takes the same lines whatever
+   the site is called. */
+:root[data-look="new"] .aiv-lede-host {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: fit-content;
+}
+
+/* Where the header's buttons sit never depends on how long its words are: beside them in their own column, or under
+   them on a phone and just past the width where the sidebar appears, which leaves the words a narrow column. */
+:root[data-look="new"] .aiv-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@media (max-width: 720px), (min-width: 861px) and (max-width: 960px) {
+  :root[data-look="new"] .aiv-head {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  :root[data-look="new"] .aiv-head-text {
+    justify-self: stretch;
+  }
+}
+
+:root[data-look="new"] .aiv-nl-loading-lede :is(.aiv-lede-host, .aiv-lede-status) {
+  background: var(--surface-strong);
+  border-radius: 4px;
+}
+
 :root[data-look="new"] .aiv-nl-loading-lede {
   background: var(--surface-strong);
   border-radius: 4px;
@@ -1445,10 +1513,18 @@
   user-select: none;
 }
 
+/* The header line holds four lines on a phone, drawn or not: the site, the count of questions on one line or two, as
+   the engines' names need, and the check date. */
+@media (max-width: 480px) {
+  :root[data-look="new"] .aiv-nl .aiv-head p {
+    min-height: 80px;
+  }
+}
+
 :root[data-look="new"] .aiv-head-actions :is(.aiv-nl-loading-menu, .aiv-nl-loading-primary) {
   border-radius: 6px;
   height: var(--control-h);
-  width: 40px;
+  width: 32px;
 }
 
 :root[data-look="new"] .aiv-head-actions .aiv-nl-loading-primary {
@@ -1575,10 +1651,4 @@
 
 :root[data-look="new"] .aiv-ask-room::before {
   content: attr(data-words);
-}
-
-@media (max-width: 359px) {
-  .severity-filter[aria-label="Intent"] {
-    flex-wrap: wrap;
-  }
 }

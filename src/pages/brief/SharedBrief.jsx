@@ -2,6 +2,7 @@ import "../../app.css";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { draftCopy, saveInTurn } from "../../lib/draft-copy.js";
 import "./shared-brief-editor-new.css";
 import { shortDate } from "../../lib/look-date.js";
 import { scoreDraft } from "../../../shared/content-score.js";
@@ -11,6 +12,7 @@ import { formatDay } from "../../lib/format.js";
 import { useNewLook } from "../../lib/new-look.js";
 import "./brief-new.css";
 import { languageDirection } from "../../../shared/report-language.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const SAVE_DELAY_MS = 1500;
 
@@ -53,9 +55,7 @@ export default function SharedBrief({ pathname }) {
   });
   const [draft, setDraft] = useState({ title: "", body: "" });
   const [saved, setSaved] = useState("");
-  const lastSaved = useRef("");
-  const serverAt = useRef(null);
-  const keepPrevious = useRef(false);
+  const copy = useRef(draftCopy(null));
   const [conflict, setConflict] = useState(null);
   const deferred = useDeferredValue(draft);
   const data = state.data;
@@ -73,8 +73,7 @@ export default function SharedBrief({ pathname }) {
         return;
       }
       const start = { title: payload.draft?.title || "", body: payload.draft?.body || "" };
-      lastSaved.current = JSON.stringify(start);
-      serverAt.current = payload.draft?.updatedAt ?? null;
+      copy.current = draftCopy(payload.draft, start);
       setDraft(start);
       setState((current) => ({ ...current, status: "ready", error: "", data: payload }));
     });
@@ -82,29 +81,23 @@ export default function SharedBrief({ pathname }) {
 
   useEffect(() => {
     if (!editable || conflict) return undefined;
-    const text = JSON.stringify(draft);
-    if (text === lastSaved.current) return undefined;
-    const timer = setTimeout(async () => {
+    const opened = copy.current;
+    if (JSON.stringify(draft) === opened.sent) return undefined;
+    const timer = setTimeout(() => {
       setSaved("Saving…");
-      const body = {
-        ...draft,
-        baseUpdatedAt: serverAt.current,
-        ...(keepPrevious.current ? { keepPrevious: true } : {})
-      };
-      const { ok, status, payload } = await apiRequest(`${base}/draft`, { method: "PUT", body });
-      if (status === 409 && payload.draft) {
-        setConflict(payload.draft);
-        setSaved("");
-        return;
-      }
-      if (!ok || !payload.ok) {
-        setSaved(apiErrorMessage(payload, "Not saved. Keep this tab open and we’ll retry when you type."));
-        return;
-      }
-      lastSaved.current = text;
-      keepPrevious.current = false;
-      if (payload.updatedAt) serverAt.current = payload.updatedAt;
-      setSaved("Saved. The person who shared this sees it too.");
+      const put = (body) => apiRequest(`${base}/draft`, { method: "PUT", body });
+      saveInTurn(opened, draft, put, ({ ok, status, payload }, latest) => {
+        if (copy.current !== opened) return;
+        if (status === 409 && payload.draft) {
+          setConflict(payload.draft);
+          setSaved("");
+          return;
+        }
+        if (!latest) return;
+        if (!ok || !payload.ok)
+          setSaved(apiErrorMessage(payload, "Not saved. Keep this tab open and we’ll retry when you type."));
+        else setSaved("Saved. The person who shared this sees it too.");
+      });
     }, SAVE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [base, conflict, draft, editable]);
@@ -120,21 +113,18 @@ export default function SharedBrief({ pathname }) {
 
   function takeTheirs() {
     const theirs = { title: conflict.title || "", body: conflict.body || "" };
-    serverAt.current = conflict.updatedAt;
-    lastSaved.current = JSON.stringify(theirs);
+    Object.assign(copy.current, { at: conflict.updatedAt, sent: JSON.stringify(theirs), stopped: false });
     setDraft(theirs);
     setConflict(null);
   }
 
   function keepMine() {
-    serverAt.current = conflict.updatedAt;
-    keepPrevious.current = true;
-    lastSaved.current = "";
+    Object.assign(copy.current, { at: conflict.updatedAt, sent: "", keepPrevious: true, stopped: false });
     setConflict(null);
   }
 
   function restoreVersion(version) {
-    keepPrevious.current = true;
+    copy.current.keepPrevious = true;
     setDraft({ title: version.title || "", body: version.body || "" });
   }
 
@@ -180,7 +170,7 @@ export default function SharedBrief({ pathname }) {
               {editable
                 ? "Write the page here. The score updates as you type against the pages that rank for this search term, and your draft saves for the person who shared it."
                 : "The brief and the current draft, scored against the pages that rank for this search term."}{" "}
-              {`Compared with ${data.brief.benchmark.competitors.length} pages, read ${
+              {`Compared with ${data.brief.benchmark.competitors.length} ${forCount(data.brief.benchmark.competitors.length, "page", "pages")}, read ${
                 newLook ? shortDate(data.brief.checkedAt) : formatDay(data.brief.checkedAt)
               }.`}
             </p>

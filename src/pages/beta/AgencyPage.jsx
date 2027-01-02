@@ -7,16 +7,8 @@ import { Icon } from "../../components/Icon.jsx";
 import "./reports-new.css";
 import "./agency.css";
 import { useNewLook } from "../../lib/new-look.js";
-import {
-  get,
-  KEYS,
-  TABS,
-  CLIENT_SORTS,
-  plural,
-  sortByAttention,
-  sortClients,
-  focusClientRow
-} from "./agency/helpers.js";
+import { get, KEYS, CLIENT_SORTS, plural, sortByAttention, sortClients, focusClientRow } from "./agency/helpers.js";
+import { CLIENT_TABS } from "../../lib/client-tabs.js";
 import { useUrlState } from "../../lib/use-url-state.js";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
@@ -28,8 +20,9 @@ import { ProspectsTab, ProspectsNew } from "./agency/Prospects.jsx";
 import { ProposalsTab, ProposalsNew } from "./agency/Proposals.jsx";
 import { WidgetTab, WidgetNew } from "./agency/Widget.jsx";
 import { SettingsTab } from "./agency/SettingsTab.jsx";
+import { holdsTerm, searchTerm } from "../../../shared/quoted-value.js";
 
-const TAB_KEYS = [...TABS.map(([key]) => key), "settings"];
+const TAB_KEYS = [...CLIENT_TABS.map(([key]) => key), "settings"];
 const CLIENT_SORT_KEYS = Object.keys(CLIENT_SORTS);
 
 export default function AgencyPage() {
@@ -63,14 +56,9 @@ export default function AgencyPage() {
   const average = scored.length
     ? Math.round(scored.reduce((sum, client) => sum + client.lastScore, 0) / scored.length)
     : null;
-  const words = look ? clientQuery.trim().toLowerCase() : "";
+  const words = look ? searchTerm(clientQuery).toLowerCase() : "";
   const found = (client) =>
-    !words ||
-    [client.name, client.host].some((text) =>
-      String(text || "")
-        .toLowerCase()
-        .includes(words)
-    );
+    !words || [client.name, client.host].some((text) => holdsTerm(String(text || "").toLowerCase(), words));
   const shown = (look && clientSort ? sortClients(active, clientSort) : active).filter(found);
   const archivedShown = archived.filter(found);
   const openClient = data?.clients.find((client) => client.host === openHost) || null;
@@ -90,6 +78,15 @@ export default function AgencyPage() {
     setTab("clients");
     setShowArchived(true);
   };
+  const attention = data && (
+    <Attention
+      awaiting={active.filter((client) => client.awaitingApproval)}
+      emailFailures={data.clientEmailFailures}
+      newIntake={data.newIntake}
+      onAdd={() => setAdding(true)}
+      onOpen={setOpenHost}
+    />
+  );
   return (
     <div className={`app-page agency-page${look ? " nl-page" : ""}`}>
       <PageHeader
@@ -126,25 +123,24 @@ export default function AgencyPage() {
       {clients.data && !clients.data.unlocked && <LockedCard />}
       {data && (
         <>
-          <Attention
-            awaiting={active.filter((client) => client.awaitingApproval)}
-            emailFailures={data.clientEmailFailures}
-            newIntake={data.newIntake}
-            onAdd={() => setAdding(true)}
-            onOpen={setOpenHost}
-          />
+          {!look && attention}
           {tab === "settings" ? (
             <button className="text-button agency-back" onClick={() => setTab("clients")} type="button">
               ‹ Clients
             </button>
           ) : (
             <div aria-label="Agency tools" className="report-tabs agency-tabs" ref={tabList} role="tablist">
-              {TABS.map(([key, label]) => (
+              {CLIENT_TABS.map(([key, label]) => (
                 <button aria-selected={tab === key} key={key} onClick={() => setTab(key)} role="tab" type="button">
                   {label}
-                  {key === "clients" && active.length > 0 && <span className="agency-tab-count">{active.length}</span>}
+                  {key === "clients" && (look || active.length > 0) && (
+                    <span className={`agency-tab-count${look ? " nl-tab-count" : ""}`}>{active.length || null}</span>
+                  )}
                   {key === "proposals" && followUps > 0 && (
-                    <span aria-label={`${followUps} to follow up`} className="agency-tab-count agency-tab-due">
+                    <span
+                      aria-label={`${followUps} to follow up`}
+                      className={`agency-tab-count agency-tab-due${look ? " nl-tab-count" : ""}`}
+                    >
                       {followUps}
                     </span>
                   )}
@@ -152,6 +148,7 @@ export default function AgencyPage() {
               ))}
             </div>
           )}
+          {look && attention}
           {tab === "clients" && (
             <ClientsTab
               active={shown}

@@ -1,5 +1,6 @@
 import "../../design/signed-in-base.css";
 import "../../design/audit-form-new.css";
+import { CLIENT_TABS } from "../../lib/client-tabs.js";
 import { EMPTY_CRAWL_FORM, crawlFormChanged, crawlSettingsPayload } from "../../lib/crawl-form.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, use, useEffect, useRef, useState } from "react";
@@ -19,7 +20,8 @@ import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { AuditFormShape, LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
 import { SkeletonRows } from "../../components/AppStates.jsx";
-import { loadErrorText } from "../../lib/load-error.js";
+import { DeveloperShape } from "./DeveloperShape.jsx";
+import { loadErrorText, refusalText } from "../../lib/load-error.js";
 import { pageStartedAt, reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY, CHECK_URL_KEY, FUNNEL_KEY } from "../../lib/constants.js";
@@ -55,6 +57,8 @@ import {
 import { ReportsPage } from "./CustomerDashboard.jsx";
 import { Overview } from "./HomePage.jsx";
 import { SitesPage } from "./SitesPage.jsx";
+import { preloadListPages } from "../../lib/list-pages.js";
+import { settleField } from "../../lib/settle-field.js";
 import { siteHostFromPath, sitePath, wantsNewAccount } from "../../lib/site-paths.js";
 import { SignIn } from "./SignIn.jsx";
 import "../../design/app-ledger.css";
@@ -62,6 +66,7 @@ import "../../design/new-look.css";
 import "../../design/new-look-print.css";
 import "../../design/new-look-feel.css";
 import "../../design/score-card-shape.css";
+import "../../design/teaser-shape.css";
 import "../../design/report-head-shape.css";
 import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
@@ -71,6 +76,7 @@ import { isFieldError } from "../../lib/use-field-errors.jsx";
 import { ProblemBoundary } from "../../components/look/ProblemBoundary.jsx";
 import { StartupFallback } from "../../components/StartupGuard.jsx";
 import { retryKeepingFocus, takeRetryFocus } from "../../lib/focus-revealed.js";
+import { aiShape, aiShapeKey } from "../../lib/ai-visibility-shape.js";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
@@ -125,7 +131,7 @@ function AwaitingData() {
 const REPORT_VIEW_TITLES = { repair: "Repair board", insights: "Insights", share: "Share and white-label" };
 /** @param {string} hash @returns {string} the report view an address opens: its own key, or Insights for one tool's #insight-<key> */
 const reportViewOf = (hash) => (hash.startsWith("#insight-") ? "insights" : hash.slice(1));
-const CLIENT_TABS = ["Clients", "Prospects", "Proposals", "Lead widget"];
+const CLIENT_TAB_LABELS = CLIENT_TABS.map(([, label]) => label);
 
 const SECTION_TITLES = {
   overview: "Home",
@@ -290,6 +296,7 @@ export function BetaApp() {
   const [localCitations, setLocalCitations] = useState("");
   const [auditStatus, setAuditStatus] = useState("idle");
   const [auditMessage, setAuditMessage] = useState("");
+  const [auditRefusal, setAuditRefusal] = useState("");
   const [auditJob, setAuditJob] = useState(null);
   const auditFormRef = useRef(/** @type {HTMLFormElement | null} */ (null));
   const newLook = useNewLook();
@@ -412,8 +419,12 @@ export function BetaApp() {
 
   useEffect(() => {
     if (!isAuthed) return;
-    if (window.requestIdleCallback) window.requestIdleCallback(preloadDeveloperPanel);
-    else preloadDeveloperPanel();
+    const preload = () => {
+      preloadDeveloperPanel();
+      if (newLookOn()) preloadListPages();
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(preload);
+    else preload();
   }, [isAuthed]);
 
   useEffect(() => {
@@ -507,7 +518,7 @@ export function BetaApp() {
       const host = payload.site?.host || siteHost;
       setSiteStatus("idle");
       setSiteMessage("");
-      setSiteHost("");
+      settleField(setSiteHost, siteHost, "");
       await refreshAccount();
       navigate(sitePath(host), { state: { focusHeading: true } });
       toast(payload.created === false ? `${host} is already in your sites.` : `${host} added.`);
@@ -678,8 +689,8 @@ export function BetaApp() {
     setWebhookSecret("");
     try {
       const payload = await postDeveloperWebhook(webhookUrl, webhookSites);
-      setWebhookUrl("");
-      setWebhookSites([]);
+      settleField(setWebhookUrl, webhookUrl, "");
+      settleField(setWebhookSites, webhookSites, []);
       setWebhookSecret(payload.signingSecret || "");
       setDeveloperStatus("success");
       setDeveloperMessage(
@@ -771,6 +782,8 @@ export function BetaApp() {
     const auditPoll = new AbortController();
     auditPollRef.current = auditPoll;
 
+    let started = false;
+
     try {
       const payload = await apiFetch("/api/audit", {
         method: "POST",
@@ -789,6 +802,7 @@ export function BetaApp() {
         requireOkFlag: false,
         fallbackError: "The audit didn’t finish. Try again."
       });
+      started = true;
       storageRemove(CHECK_URL_KEY);
       let nextPath = payload.reportPath;
       if (payload.mode === "queued" && (payload.jobId || payload.job?.id)) {
@@ -829,6 +843,7 @@ export function BetaApp() {
     } catch (error) {
       if (isAbortError(error) || auditPoll.signal.aborted) return;
       setAuditStatus("error");
+      setAuditRefusal(error.status === undefined ? "" : started ? "untracked" : "unstarted");
       setAuditMessage(error.message || "The audit didn’t finish. Check the URL and run it again.");
     }
   }
@@ -980,9 +995,9 @@ export function BetaApp() {
           </nav>
         )}
         <BreadcrumbSlot.Provider value={crumbSlot}>
-          <section className="audit-stage">
+          <section className="audit-stage" key={reportQuery.isError && newLookOn() ? "problem" : "report"}>
             {reportQuery.isError && newLookOn() && (
-              <Suspense fallback={null}>
+              <Suspense fallback={<LoadingAuditState page message="Loading…" />}>
                 <ProblemPage
                   back={{ to: "/beta/reports", label: "Back to reports" }}
                   detail={reportQuery.error?.message || ""}
@@ -991,7 +1006,9 @@ export function BetaApp() {
                       ? "noAccess"
                       : reportQuery.error?.status === 404
                         ? "reportMissing"
-                        : "error"
+                        : refusalText(reportQuery.error)
+                          ? "refused"
+                          : "error"
                   }
                   onRetry={[403, 404].includes(reportQuery.error?.status) ? null : () => reportQuery.refetch()}
                 />
@@ -1099,7 +1116,14 @@ export function BetaApp() {
     return shell(
       <Suspense
         fallback={
-          <LoadingAuditState page message="Loading AI visibility…" shape={{ shape: "cards", title: "AI visibility" }} />
+          <LoadingAuditState
+            page
+            message="Loading AI visibility…"
+            shape={{
+              shape: aiShape(storageGet(aiShapeKey(), "local"), sessionQuery.data) === "first" ? "first-site" : "cards",
+              title: "AI visibility"
+            }}
+          />
         }
       >
         <AiVisibilityPage />
@@ -1120,7 +1144,7 @@ export function BetaApp() {
 
   if (section === "look") {
     return shell(
-      <Suspense fallback={null}>
+      <Suspense fallback={<LoadingAuditState page message="Loading…" />}>
         <LookGallery />
       </Suspense>
     );
@@ -1133,7 +1157,15 @@ export function BetaApp() {
           <LoadingAuditState
             page
             message="Loading clients…"
-            shape={{ shape: "table", title: "Clients", described: true, tabs: CLIENT_TABS, tools: true }}
+            shape={{
+              shape: "table",
+              title: "Clients",
+              described: true,
+              tabs: CLIENT_TAB_LABELS,
+              counted: [CLIENT_TAB_LABELS[0]],
+              tabsClass: "agency-tabs",
+              tools: true
+            }}
           />
         }
       >
@@ -1146,7 +1178,15 @@ export function BetaApp() {
     return shell(
       <div className={newLookOn() ? "app-page nl-page settings-page" : "app-page settings-page"}>
         <PageHeader title="Developers" />
-        <Suspense fallback={<SkeletonRows rows={2} label="Loading developer settings" />}>
+        <Suspense
+          fallback={
+            newLookOn() ? (
+              <DeveloperShape label="Loading developer settings" pathname={location.pathname} />
+            ) : (
+              <SkeletonRows rows={2} label="Loading developer settings" />
+            )
+          }
+        >
           <DeveloperApiPanel
             apiTokenSecret={apiTokenSecret}
             developerData={developerData}
@@ -1176,7 +1216,7 @@ export function BetaApp() {
 
   if (newLookOn() && section === "overview" && !HOME_PATHS.has(location.pathname)) {
     return shell(
-      <Suspense fallback={null}>
+      <Suspense fallback={<LoadingAuditState page message="Loading…" />}>
         <ProblemPage kind="notFound" />
       </Suspense>,
       "notFound"
@@ -1237,6 +1277,7 @@ export function BetaApp() {
             <AuditRunNew
               job={auditJob}
               message={auditMessage}
+              refusal={auditRefusal}
               onEdit={() => {
                 const input = /** @type {HTMLInputElement | null} */ (document.getElementById("audit-url"));
                 input?.focus();

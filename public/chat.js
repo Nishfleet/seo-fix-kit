@@ -33,10 +33,10 @@
     panel.setAttribute("aria-labelledby", "sfk-chat-title");
     panel.hidden = true;
     panel.innerHTML = `
-      <header>
+      <div class="sfk-chat-head">
         <h2 id="sfk-chat-title">Ask us anything</h2>
         <button class="sfk-chat-close" type="button" aria-label="Close chat">\u00d7</button>
-      </header>
+      </div>
       <form novalidate>
         <div class="sfk-chat-thread">
           <label for="sfk-chat-message">Your question</label>
@@ -65,6 +65,7 @@
       <p class="sfk-chat-announce" role="status"></p>`;
     root.append(panel);
     form = panel.querySelector("form");
+    import("/quoted-fields.js").catch(() => {});
     message = form.elements.message;
     status = panel.querySelector(".sfk-chat-status");
     suggestions = panel.querySelector(".sfk-chat-answers");
@@ -290,6 +291,7 @@
     const send = form.querySelector(".sfk-chat-send");
     if (send.getAttribute("aria-disabled") === "true") return;
     send.setAttribute("aria-disabled", "true");
+    const sentText = message.value;
     status.classList.remove("is-error");
     status.textContent = "Sending\u2026";
     try {
@@ -298,7 +300,7 @@
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           email: form.elements.email.value,
-          message: message.value,
+          message: sentText,
           company: form.elements.company.value,
           pagePath: location.pathname,
           chatSession: session,
@@ -314,7 +316,7 @@
         return;
       }
       if (!response.ok) throw new Error(payload.error || "That didn\u2019t send. Email support@seofixkit.com instead.");
-      message.value = "";
+      if (message.value.startsWith(sentText)) message.value = message.value.slice(sentText.length).trimStart();
       suggestions.replaceChildren();
       status.textContent = "";
       showSent(payload.replyTo);

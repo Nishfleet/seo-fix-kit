@@ -1,6 +1,7 @@
 import { Metric } from "../../components/Metric.jsx";
 import { metricDisplay, performanceOpportunityLabel, formatBytes, formatMs } from "../../lib/format.js";
 import { TableExport } from "../../components/TableExport.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 export function PerformancePanel({ performance }) {
   const metrics = performance.labMetrics || {};
@@ -140,7 +141,8 @@ export function ResourceWaterfallPanel({ waterfall }) {
               <div className="resource-row" key={host.host}>
                 <span>{host.host}</span>
                 <small>
-                  {host.requests} requests · {formatBytes(host.transferBytes || 0)}
+                  {host.requests} {forCount(host.requests, "request", "requests")} ·{" "}
+                  {formatBytes(host.transferBytes || 0)}
                 </small>
               </div>
             ))

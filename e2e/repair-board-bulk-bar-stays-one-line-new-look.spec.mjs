@@ -42,6 +42,30 @@ const crowdedControls = (bar) =>
     );
   });
 
+/** @description The pairs of the bar's visible controls that overlap each other on any row, by their text.
+ * @param {import("@playwright/test").Locator} bar */
+const crowdedRows = (bar) =>
+  bar.evaluate((root) => {
+    const boxes = [...root.querySelectorAll("select, input, button")]
+      .filter((control) => control.checkVisibility() && !control.closest("[role='menu']"))
+      .map((control) => ({
+        name: control.getAttribute("aria-label") || control.textContent?.trim() || control.tagName,
+        box: control.getBoundingClientRect()
+      }));
+    return boxes.flatMap((item, at) =>
+      boxes
+        .slice(at + 1)
+        .filter(
+          (other) =>
+            item.box.left < other.box.right - 1 &&
+            other.box.left < item.box.right - 1 &&
+            item.box.top < other.box.bottom - 1 &&
+            other.box.top < item.box.bottom - 1
+        )
+        .map((other) => `${item.name} / ${other.name}`)
+    );
+  });
+
 /** @param {import("@playwright/test").Locator} a @param {import("@playwright/test").Locator} b */
 async function overlaps(a, b) {
   const [one, two] = [await a.boundingBox(), await b.boundingBox()];
@@ -51,12 +75,12 @@ async function overlaps(a, b) {
   );
 }
 
-test("the desktop bulk bar keeps its controls on one line at every desktop width, with a count, an error or an armed Ignore", async ({
+test("the desktop bulk bar keeps its controls on one line wherever they fit whole, with a count, an error or an armed Ignore", async ({
   page
 }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "the phone bar opens its fields below on purpose");
   const { bar } = await pickRows(page, testInfo, "bulk-one-line", 2);
-  for (const width of [1440, 1366, 1280, 1024, 900, 820, 721]) {
+  for (const width of [1440, 1366, 1280, 1060, 820]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await controlRowSpread(bar), `one line of controls at ${width}`).toBeLessThanOrEqual(2);
     expect(await crowdedControls(bar), `no control sits on another at ${width}`).toEqual([]);
@@ -66,7 +90,38 @@ test("the desktop bulk bar keeps its controls on one line at every desktop width
     expect(word?.width, `the count says what it counts at ${width}`).toBeGreaterThan(30);
   }
 
-  await page.setViewportSize({ width: 1024, height: 900 });
+  for (const width of [1059, 1024, 1023, 960, 901]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await controlRowSpread(bar), `one line of controls at ${width}`).toBeLessThanOrEqual(2);
+    expect((await bar.boundingBox())?.height, `one control high at ${width}`).toBeLessThanOrEqual(56);
+    await expect(bar.getByRole("button", { name: "Actions", exact: true })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Clear", exact: true })).toBeVisible();
+  }
+  await bar.getByRole("button", { name: "Actions", exact: true }).click();
+  await expect(bar.getByLabel("Due date")).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Set due" })).toBeVisible();
+  await bar.getByRole("button", { name: "Hide actions" }).click();
+  await expect(bar.getByLabel("Due date")).toBeHidden();
+
+  await page.setViewportSize({ width: 721, height: 900 });
+  const date = await bar.getByLabel("Due date").evaluate((input) => {
+    const whole = /** @type {HTMLInputElement} */ (input.cloneNode());
+    whole.style.cssText = "position:absolute;width:auto;min-width:0";
+    input.parentElement.append(whole);
+    const short = whole.getBoundingClientRect().width - input.getBoundingClientRect().width;
+    whole.remove();
+    return short;
+  });
+  expect(date, "the date field is as wide as a whole date at 721").toBeLessThanOrEqual(1);
+
+  for (const width of [900, 721]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await crowdedRows(bar), `no control sits on another at ${width}`).toEqual([]);
+    const box = await bar.boundingBox();
+    expect(box?.height, `two controls high at most at ${width}`).toBeLessThanOrEqual(108);
+  }
+
+  await page.setViewportSize({ width: 1060, height: 900 });
   await bar.getByRole("button", { name: "Set due" }).click();
   await expect(bar.getByText("Pick a due date first.")).toBeVisible();
   expect(await controlRowSpread(bar), "the due error sits on its own line under the controls").toBeLessThanOrEqual(2);

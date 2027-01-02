@@ -19,6 +19,7 @@ import { postStacksQuery, publishAccountsQuery } from "./report-view-queries.js"
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const NEXT_LABELS = {
   post: "Ready to post",
@@ -382,7 +383,12 @@ export function PostStackPanel({ reportId }) {
                 run(
                   "check",
                   () => checkPostStackLinks(reportId),
-                  (result) => `Checked ${formatCount(result.checks?.length || 0)} posts.`
+                  (result) =>
+                    forCount(
+                      result.checks?.length,
+                      "Checked 1 post.",
+                      `Checked ${formatCount(result.checks?.length || 0)} posts.`
+                    )
                 )
               }
             >

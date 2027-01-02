@@ -36,6 +36,10 @@ import {
 import { issuePatternKey } from "../../../shared/fix-patterns.js";
 import "./home-new.css";
 import { Link } from "../../lib/router.jsx";
+import { forCount } from "../../../shared/for-count.js";
+import PasskeyRequiredCard from "./PasskeyRequiredCard.jsx";
+import TeamInviteCard from "./TeamInviteCard.jsx";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 
 const RANGES = [
   { value: "4", label: "4 weeks" },
@@ -207,7 +211,7 @@ function ExampleMap() {
           label: site.host,
           pages: site.pages,
           losing: site.critical,
-          name: `Example: ${site.host}, ${site.pages} pages, ${site.critical} with critical problems`,
+          name: `Example: ${site.host}, ${site.pages} ${forCount(site.pages, "page", "pages")}, ${site.critical} with critical problems`,
           cells: bandFromCounts(site, per),
           meta: (
             <span className="nl-home-rowmeta nl-home-rowmeta-two">
@@ -306,7 +310,11 @@ export function HomeNew({
   notice = null,
   auditRun
 }) {
-  const [range, setRange] = useState("12");
+  const [range, setRange] = useViewFilter(
+    "weeks",
+    "12",
+    RANGES.map((option) => option.value)
+  );
   const heading = useArrivalHeading();
   const loaded = Boolean(accountData);
   const hasReports = (accountData?.recentReports || []).length > 0;
@@ -412,7 +420,13 @@ export function HomeNew({
       )}
       {status === "error" && !loaded && <LoadError message={message} onRetry={onRetry} />}
       {status === "error" && loaded && <StaleNotice at={account.dataUpdatedAt} onRetry={onRetry} />}
-      {notice}
+      {loaded && (
+        <div className="nl-home-actions">
+          <TeamInviteCard invited={accountData.teamAsks?.invites} />
+          <PasskeyRequiredCard asked={accountData.teamAsks?.gate} />
+          {notice}
+        </div>
+      )}
 
       {loaded && showAudit && hasReports && (
         <SidePanel className="nl-audit-sheet" onClose={onCloseAudit} title="New audit">

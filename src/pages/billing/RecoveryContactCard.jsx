@@ -13,6 +13,7 @@ import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { ghostCard } from "../../lib/ghost-card.js";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const ROW_STYLE = {
   alignItems: "center",
@@ -40,14 +41,14 @@ export default function RecoveryContactCard({ ghost = false }) {
   const failed = (error) => setNotice({ tone: "error", text: error.message });
   const invite = useMutation({
     mutationFn: saveRecoveryContact,
-    onSuccess: (data) => {
+    onSuccess: (data, request) => {
       if (data.step === "code") {
         setCodeFor(String(data.contactEmail || ""));
         setNotice({ tone: "success", text: data.message });
         return;
       }
-      setEmail("");
-      setCode("");
+      setEmail((current) => (current.trim() === request.email ? "" : current));
+      setCode((current) => (current.trim() === (request.code || "") ? "" : current));
       setCodeFor("");
       settle(data, data.message);
     },
@@ -79,8 +80,8 @@ export default function RecoveryContactCard({ ghost = false }) {
             <h2 id="recovery-contact-title">Recovery contact</h2>
             <SettingsHint label="How recovery works">
               If you lose access to your email, your contact can ask to take the account over. We email you first, and
-              nothing changes for {waitDays} days, so you can cancel. If it goes ahead, the account moves to their
-              address, every device is signed out and its passkeys are removed.
+              nothing changes for {waitDays} {forCount(waitDays, "day", "days")}, so you can cancel. If it goes ahead,
+              the account moves to their address, every device is signed out and its passkeys are removed.
             </SettingsHint>
           </div>
           <p className="app-card-subtle">Someone you trust who can recover the account if you lose your email.</p>

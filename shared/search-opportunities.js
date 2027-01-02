@@ -3,6 +3,7 @@ import { hasNoindex } from "./robots-directives.js";
 import { goldenPages } from "./golden-pages.js";
 import { hostKey, pageKey } from "./search-data.js";
 import { pathOnly as path } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").RepairPlanItem} RepairPlanItem */
@@ -388,7 +389,13 @@ export function aiCitationLabel(ai) {
   if (ai.answerCitations) parts.push(`${ai.answerCitations} AI answer citation${ai.answerCitations === 1 ? "" : "s"}`);
   if (ai.bingCitations) parts.push(`${ai.bingCitations} Bing AI citation${ai.bingCitations === 1 ? "" : "s"}`);
   if (ai.googleAiImpressions)
-    parts.push(`${new Intl.NumberFormat("en-US").format(ai.googleAiImpressions)} Google AI impressions`);
+    parts.push(
+      forCount(
+        ai.googleAiImpressions,
+        "1 Google AI impression",
+        `${new Intl.NumberFormat("en-US").format(ai.googleAiImpressions)} Google AI impressions`
+      )
+    );
   return parts.join(", ");
 }
 
@@ -537,7 +544,14 @@ export function sitemapProblems(sitemaps = [], now = Date.now()) {
     if (warnings) problems.push({ path, problem: `${warnings} ${warnings === 1 ? "warning" : "warnings"}` });
     if (sitemap?.isPending) problems.push({ path, problem: "Google has not processed it yet" });
     else if (Number.isFinite(downloaded) && now - downloaded > STALE_SITEMAP_DAYS * DAY_MS) {
-      problems.push({ path, problem: `last read by Google ${Math.floor((now - downloaded) / DAY_MS)} days ago` });
+      problems.push({
+        path,
+        problem: forCount(
+          Math.floor((now - downloaded) / DAY_MS),
+          "last read by Google 1 day ago",
+          `last read by Google ${Math.floor((now - downloaded) / DAY_MS)} days ago`
+        )
+      });
     }
   }
   return problems;
@@ -680,7 +694,7 @@ export function searchOpportunityRepairs(report) {
       severity: "warning",
       title: "Pages stopped appearing in Google search",
       affectedPages: report.vanishedPages.map((page) => ({ url: page.url })),
-      proof: `${report.vanishedPages.length} ${report.vanishedPages.length === 1 ? "page" : "pages"} had impressions in the previous 28 days and none now, led by ${path(lead.url)} with ${count(lead.previousImpressions)} impressions before.`,
+      proof: `${report.vanishedPages.length} ${report.vanishedPages.length === 1 ? "page" : "pages"} had impressions in the previous 28 days and none now, led by ${path(lead.url)} with ${count(lead.previousImpressions)} ${forCount(lead.previousImpressions, "impression", "impressions")} before.`,
       fix: "Check each page still loads with a 200, is not noindexed or redirected by mistake, is in the sitemap and is linked from your site. Restore or 301 redirect pages you removed.",
       acceptance: "Fresh Search Console data shows impressions for these pages again, or they redirect on purpose.",
       workType: "technical"
@@ -710,7 +724,7 @@ export function searchOpportunityRepairs(report) {
       severity: "warning",
       title: "Top-8 results get fewer clicks than their position should",
       affectedPages: report.ctrLeaks.map((leak) => ({ url: leak.url })),
-      proof: `${report.ctrLeaks.length} non-brand searches rank in the top 8 below the expected click rate, about ${count(missed)} clicks a month short. Biggest: "${lead.query}" on ${path(lead.url)} at position ${lead.position} gets ${pct(lead.ctr)} against ${pct(lead.expectedCtr)} expected.`,
+      proof: `${report.ctrLeaks.length} non-brand ${forCount(report.ctrLeaks.length, "search ranks", "searches rank")} in the top 8 below the expected click rate, about ${count(missed)} ${forCount(missed, "click", "clicks")} a month short. Biggest: "${lead.query}" on ${path(lead.url)} at position ${lead.position} gets ${pct(lead.ctr)} against ${pct(lead.expectedCtr)} expected.`,
       fix: "Rewrite the title (40 to 55 characters, main search phrase near the front) and the meta description (135 to 155 characters) so the snippet answers the search. Check whether ads or an AI Overview push the result down first.",
       acceptance:
         "Fresh Search Console data shows these searches at or above the expected click rate for their position.",
@@ -724,7 +738,7 @@ export function searchOpportunityRepairs(report) {
       severity: "warning",
       title: "Several of your pages split the same search",
       affectedPages: report.cannibalization.flatMap((group) => group.pages.map((page) => ({ url: page.url }))),
-      proof: `${report.cannibalization.length} searches have two or more of your pages each taking at least 15% of impressions at an average position of 4 or worse, led by "${lead.query}" across ${lead.pages.map((page) => path(page.url)).join(", ")}.`,
+      proof: `${report.cannibalization.length} ${forCount(report.cannibalization.length, "search has", "searches have")} two or more of your pages each taking at least 15% of impressions at an average position of 4 or worse, led by "${lead.query}" across ${lead.pages.map((page) => path(page.url)).join(", ")}.`,
       fix: cannibalizationFix(report.cannibalization),
       acceptance: "Fresh Search Console data shows one main page for each of these searches.",
       estimatedEffort: "45-120 min"
@@ -737,7 +751,7 @@ export function searchOpportunityRepairs(report) {
       severity: "notice",
       title: "Pages ranking 5 to 20 are close to page-one clicks",
       affectedPages: report.strikingDistance.map((page) => ({ url: page.url })),
-      proof: `${report.strikingDistance.length} pages hold non-brand searches at positions 5 to 20, led by ${path(lead.url)} with ${count(lead.impressions)} impressions (top search: "${lead.queries[0]?.query}" at position ${lead.queries[0]?.position}).`,
+      proof: `${report.strikingDistance.length} ${forCount(report.strikingDistance.length, "page holds", "pages hold")} non-brand searches at positions 5 to 20, led by ${path(lead.url)} with ${count(lead.impressions)} ${forCount(lead.impressions, "impression", "impressions")} (top search: "${lead.queries[0]?.query}" at position ${lead.queries[0]?.position}).`,
       fix: "Compare each page with the current top 3 results: match the title, H1 and opening to the search, add the sections or tables it misses, and link to it from related pages.",
       acceptance: "Fresh Search Console data shows these searches in the top 5 or getting clearly more clicks."
     });
@@ -749,7 +763,7 @@ export function searchOpportunityRepairs(report) {
       severity: "notice",
       title: "New and long questions are finding pages not written for them",
       affectedPages: [...report.breakouts, ...report.fanOut].map((item) => ({ url: item.url })),
-      proof: `${report.breakouts.length} searches are new or tripled versus the previous 28 days and ${report.fanOut.length} are long natural-language questions, led by "${lead.query}" (${count(lead.impressions)} impressions on ${path(lead.url)}).`,
+      proof: `${report.breakouts.length} ${forCount(report.breakouts.length, "search is", "searches are")} new or tripled versus the previous 28 days and ${report.fanOut.length} ${forCount(report.fanOut.length, "is a long natural-language question", "are long natural-language questions")}, led by "${lead.query}" (${count(lead.impressions)} ${forCount(lead.impressions, "impression", "impressions")} on ${path(lead.url)}).`,
       fix: "If the page already covers the question, tighten its headings around it. If the answer is buried, add a question heading and a direct answer or comparison table. If the wrong page ranks, give the question its own page.",
       acceptance:
         "Fresh Search Console data shows these searches landing on a page that answers them, with more clicks."
@@ -764,7 +778,7 @@ export function searchOpportunityRepairs(report) {
       severity: "notice",
       title: "Buyers comparing options already see your site",
       affectedPages: comparisons.map((item) => ({ url: item.url })),
-      proof: `${comparisons.length} comparison and alternatives searches (vs, alternatives, compare, switch from) show your site at positions 4 to 20 or with few clicks, led by "${lead.query}" with ${count(lead.impressions)} impressions at position ${lead.position} on ${path(lead.url)}.${create.length ? ` ${create.length} land on a general page rather than a comparison page.` : ""}`,
+      proof: `${comparisons.length} comparison and alternatives ${forCount(comparisons.length, "search", "searches")} (vs, alternatives, compare, switch from) ${forCount(comparisons.length, "shows", "show")} your site at positions 4 to 20 or with few clicks, led by "${lead.query}" with ${count(lead.impressions)} ${forCount(lead.impressions, "impression", "impressions")} at position ${lead.position} on ${path(lead.url)}.${create.length ? ` ${create.length} ${forCount(create.length, "lands", "land")} on a general page rather than a comparison page.` : ""}`,
       fix: `Where a comparison page ranks, add a side-by-side table, pricing, honest pros and cons, who each option suits and how to switch. Where a general page ranks, publish a dedicated page instead${create[0] ? `, starting with ${create[0].suggestedPath} for "${create[0].query}"` : ""}: your product vs the competitor, the competitor's alternatives, or competitor A vs competitor B with you included. The growth brief has an outline for each.`,
       acceptance:
         "Fresh Search Console data shows these searches higher or with more clicks, on a page built for the comparison.",
@@ -780,7 +794,7 @@ export function searchOpportunityRepairs(report) {
       severity: "notice",
       title: "Questions you appear for go unanswered on the page",
       affectedPages: questions.map((item) => ({ url: item.url })),
-      proof: `${questions.length} question searches (who, what, how, can, does...) show your pages with few clicks across ${pages} ${pages === 1 ? "page" : "pages"}, led by "${lead.query}" with ${count(lead.impressions)} impressions and ${count(lead.clicks)} clicks on ${path(lead.url)}.`,
+      proof: `${questions.length} question ${forCount(questions.length, "search", "searches")} (who, what, how, can, does...) ${forCount(questions.length, "shows", "show")} your pages with few clicks across ${pages} ${pages === 1 ? "page" : "pages"}, led by "${lead.query}" with ${count(lead.impressions)} ${forCount(lead.impressions, "impression", "impressions")} and ${count(lead.clicks)} ${forCount(lead.clicks, "click", "clicks")} on ${path(lead.url)}.`,
       fix: "On each ranking page, add the question as an H2 or FAQ entry and answer it directly in the first 40 to 60 words underneath, then add FAQPage markup for the entries. The growth brief lists the questions per page.",
       acceptance:
         "Fresh Search Console data shows more clicks for these questions, and the page shows each question as a heading.",
@@ -793,7 +807,7 @@ export function searchOpportunityRepairs(report) {
       severity: "notice",
       title: "Crawled pages get no Google impressions at all",
       affectedPages: report.unseenCrawledPages.map((url) => ({ url })),
-      proof: `${report.unseenCrawledPages.length} pages this audit loaded had zero Search Console impressions in 28 days, including ${path(report.unseenCrawledPages[0])}.`,
+      proof: `${report.unseenCrawledPages.length} ${forCount(report.unseenCrawledPages.length, "page", "pages")} this audit loaded had zero Search Console impressions in 28 days, including ${path(report.unseenCrawledPages[0])}.`,
       fix: "Inspect each URL in Search Console. If it is not indexed, link to it from indexed pages, add it to the sitemap and make it substantial enough to be worth indexing. If it should not rank, noindex it.",
       acceptance: "The pages show impressions in Search Console, or are deliberately noindexed.",
       workType: "technical"
@@ -815,14 +829,14 @@ export function searchOpportunityBriefLines(report) {
     "Striking distance (positions 5 to 20)",
     report.strikingDistance.map(
       (page) =>
-        `- ${page.url}: ${count(page.impressions)} impressions; ${page.queries.map((query) => `"${query.query}" #${query.position}`).join(", ")}`
+        `- ${page.url}: ${count(page.impressions)} ${forCount(page.impressions, "impression", "impressions")}; ${page.queries.map((query) => `"${query.query}" #${query.position}`).join(", ")}`
     )
   );
   section(
     "CTR leaks (below the expected click rate for the position)",
     report.ctrLeaks.map(
       (leak) =>
-        `- "${leak.query}" on ${leak.url}: position ${leak.position}, CTR ${pct(leak.ctr)} vs ${pct(leak.expectedCtr)}, about ${count(leak.missedClicks)} clicks missed`
+        `- "${leak.query}" on ${leak.url}: position ${leak.position}, CTR ${pct(leak.ctr)} vs ${pct(leak.expectedCtr)}, about ${count(leak.missedClicks)} ${forCount(leak.missedClicks, "click", "clicks")} missed`
     )
   );
   section(
@@ -836,19 +850,25 @@ export function searchOpportunityBriefLines(report) {
     "Breakout searches",
     report.breakouts.map(
       (item) =>
-        `- "${item.query}" (${item.kind}): ${count(item.previousImpressions)} -> ${count(item.impressions)} impressions on ${item.url}`
+        `- "${item.query}" (${item.kind}): ${count(item.previousImpressions)} -> ${count(item.impressions)} ${forCount(item.impressions, "impression", "impressions")} on ${item.url}`
     )
   );
   section(
     "Long fan-out questions",
-    report.fanOut.map((item) => `- "${item.query}": ${count(item.impressions)} impressions on ${item.url}`)
+    report.fanOut.map((item) =>
+      forCount(
+        item.impressions,
+        `- "${item.query}": 1 impression on ${item.url}`,
+        `- "${item.query}": ${count(item.impressions)} impressions on ${item.url}`
+      )
+    )
   );
   const comparisons = report.comparisons || [];
   section(
     "Comparison and alternatives searches",
     comparisons.map(
       (item) =>
-        `- "${item.query}": ${count(item.impressions)} impressions, position ${item.position}, CTR ${pct(item.ctr)} on ${item.url}. ${item.action === "create" ? `Create a dedicated page at ${item.suggestedPath}` : "Update this comparison page"}: title "${titleCase(item.query)}", then a one-line verdict, a side-by-side table (features, pricing, limits), honest pros and cons of each, who each suits, and how to switch.`
+        `- "${item.query}": ${count(item.impressions)} ${forCount(item.impressions, "impression", "impressions")}, position ${item.position}, CTR ${pct(item.ctr)} on ${item.url}. ${item.action === "create" ? `Create a dedicated page at ${item.suggestedPath}` : "Update this comparison page"}: title "${titleCase(item.query)}", then a one-line verdict, a side-by-side table (features, pricing, limits), honest pros and cons of each, who each suits, and how to switch.`
     )
   );
   /** @type {Map<string, ReturnType<typeof questionQueries>>} */
@@ -863,13 +883,20 @@ export function searchOpportunityBriefLines(report) {
     [...byPage].flatMap(([url, items]) => [
       `- ${url}:`,
       ...items.map(
-        (item) => `  - ${item.heading} (${count(item.impressions)} impressions, ${count(item.clicks)} clicks)`
+        (item) =>
+          `  - ${item.heading} (${count(item.impressions)} ${forCount(item.impressions, "impression", "impressions")}, ${count(item.clicks)} ${forCount(item.clicks, "click", "clicks")})`
       )
     ])
   );
   section(
     "Pages that vanished from search",
-    report.vanishedPages.map((page) => `- ${page.url}: ${count(page.previousImpressions)} impressions before, none now`)
+    report.vanishedPages.map((page) =>
+      forCount(
+        page.previousImpressions,
+        `- ${page.url}: 1 impression before, none now`,
+        `- ${page.url}: ${count(page.previousImpressions)} impressions before, none now`
+      )
+    )
   );
   section(
     "URL Inspection",

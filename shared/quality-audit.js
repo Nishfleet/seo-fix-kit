@@ -4,6 +4,7 @@ import { slopHits } from "./page-content-rules.js";
 import { hostKey, pageKey } from "./search-data.js";
 import { buildQualityDepth } from "./quality-depth.js";
 import { pathOnly as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -613,28 +614,28 @@ export function buildQualityAudit({
       "original",
       "Does the content show original research, testing or first-hand experience?",
       share(firstHand.length, content.length) >= 0.25,
-      `${firstHand.length} of ${content.length} content pages describe their own testing, data or experience.`
+      `${firstHand.length} of ${content.length} content ${forCount(content.length, "page", "pages")} ${forCount(firstHand.length, "describes its", "describe their")} own testing, data or experience.`
     );
     const cited = content.filter((item) => sourceLinks(item.externalLinks).length > 0);
     ask(
       "sources",
       "Does it back up claims with links to sources?",
       share(cited.length, content.length) >= 0.4,
-      `${cited.length} of ${content.length} content pages link out to a source.`
+      `${cited.length} of ${content.length} content ${forCount(content.length, "page", "pages")} ${forCount(cited.length, "links", "link")} out to a source.`
     );
     const substantial = content.filter((item) => item.words >= THIN_WORDS);
     ask(
       "substance",
       "Is there a substantial, complete answer on each page?",
       share(substantial.length, content.length) >= 0.7,
-      `${substantial.length} of ${content.length} content pages have ${THIN_WORDS}+ words (median ${median(content.map((item) => item.words))}).`
+      `${substantial.length} of ${content.length} content ${forCount(content.length, "page", "pages")} ${forCount(substantial.length, "has", "have")} ${THIN_WORDS}+ words (median ${median(content.map((item) => item.words))}).`
     );
     const sloppy = content.filter((item) => slopHits(item.text).phrases.length >= 3);
     ask(
       "people-first",
       "Is it written for people rather than to rank?",
       share(sloppy.length, content.length) < 0.2,
-      `${sloppy.length} of ${content.length} content pages read like filler, with 3 or more stock phrases.`
+      `${sloppy.length} of ${content.length} content ${forCount(content.length, "page", "pages")} ${forCount(sloppy.length, "reads", "read")} like filler, with 3 or more stock phrases.`
     );
   }
   if (indexable.length >= TEMPLATE_MIN_PAGES)
@@ -642,35 +643,35 @@ export function buildQualityAudit({
       "unique",
       "Does each page add something the rest of the site doesn't?",
       share(templates.length, indexable.length) <= 0.2,
-      `${templates.length} of ${indexable.length} indexable pages are mostly text repeated from other pages.`
+      `${templates.length} of ${indexable.length} indexable ${forCount(indexable.length, "page", "pages")} ${forCount(templates.length, "is", "are")} mostly text repeated from other pages.`
     );
   if (articles.length) {
     ask(
       "who",
       "Is it clear who wrote it?",
       share(articles.length - authorless.length, articles.length) >= 0.7,
-      `${articles.length - authorless.length} of ${articles.length} articles name an author.`
+      `${articles.length - authorless.length} of ${articles.length} ${forCount(articles.length, "article", "articles")} ${forCount(articles.length - authorless.length, "names", "name")} an author.`
     );
     const dated = articles.filter((item) => item.dated || hasVisibleDate(item.text.slice(0, 1500)));
     ask(
       "dates",
       "Does it say when it was published or updated?",
       share(dated.length, articles.length) >= 0.7,
-      `${dated.length} of ${articles.length} articles show a date.`
+      `${dated.length} of ${articles.length} ${forCount(articles.length, "article", "articles")} ${forCount(dated.length, "shows", "show")} a date.`
     );
   }
   ask(
     "headlines",
     "Do titles avoid exaggerating or shocking to get clicks?",
     share(clickbait.length, indexable.length || 1) <= 0.1,
-    `${clickbait.length} of ${indexable.length} titles use clickbait wording or shouting capitals.`
+    `${clickbait.length} of ${indexable.length} ${forCount(indexable.length, "title", "titles")} ${forCount(clickbait.length, "uses", "use")} clickbait wording or shouting capitals.`
   );
   if (images.length >= 3)
     ask(
       "images",
       "Are the images your own rather than stock?",
       share(stock.length, images.length) <= 0.3,
-      `${stock.length} of ${images.length} content images come from stock libraries.`
+      `${stock.length} of ${images.length} content ${forCount(images.length, "image", "images")} ${forCount(stock.length, "comes", "come")} from stock libraries.`
     );
   ask(
     "trust",
@@ -722,7 +723,7 @@ export function buildQualityAudit({
           share(qualityRatio.noClicks, indexable.length) >= 0.75 ? "warning" : "notice",
           "Most indexable pages earn no search clicks",
           "Google judges quality across the whole site. A large share of pages that nobody clicks in search pulls the site's overall quality signal down and spreads crawling across pages that don't pay their way.",
-          `${qualityRatio.noClicks} of ${indexable.length} crawled indexable pages (${percent(share(qualityRatio.noClicks, indexable.length))}) had no Search Console clicks in 90 days; ${qualityRatio.noImpressions} had no impressions at all. Examples: ${listed(indexable.filter((item) => !((index?.get(item.key)?.clicks90 ?? 0) > 0)).map((item) => item.path))}.`,
+          `${qualityRatio.noClicks} of ${indexable.length} crawled indexable ${forCount(indexable.length, "page", "pages")} (${percent(share(qualityRatio.noClicks, indexable.length))}) had no Search Console clicks in 90 days; ${qualityRatio.noImpressions} had no impressions at all. Examples: ${listed(indexable.filter((item) => !((index?.get(item.key)?.clicks90 ?? 0) > 0)).map((item) => item.path))}.`,
           "Follow the prune and merge plan: fold overlapping pages into the strongest one with a 301, improve pages that get impressions but no clicks, and noindex or remove thin pages nobody sees.",
           { acceptance: "A rerun shows more than half of indexable pages earning clicks.", docs: DOCS.helpful }
         )
@@ -748,7 +749,7 @@ export function buildQualityAudit({
           .map(([action, count]) => `${count} to ${action}`)
           .join(
             ", "
-          )}${clicksAtRisk === null ? "" : `; ${clicksAtRisk} search clicks in 90 days at risk`}. First: ${listed(plan.map((item) => (item.into ? `${pathOf(item.url)} into ${pathOf(item.into)}` : pathOf(item.url))))}.`,
+          )}${clicksAtRisk === null ? "" : `; ${clicksAtRisk} search ${forCount(clicksAtRisk, "click", "clicks")} in 90 days at risk`}. First: ${listed(plan.map((item) => (item.into ? `${pathOf(item.url)} into ${pathOf(item.into)}` : pathOf(item.url))))}.`,
         "Merge each overlapping page into the stronger one and 301 it there. Add noindex to thin pages that nobody finds, or delete them with a 410 if they have no links. Rewrite the title and opening of pages that get impressions but no clicks.",
         {
           acceptance:
@@ -765,7 +766,7 @@ export function buildQualityAudit({
         "warning",
         "Template pages with little unique text",
         "Pages built from one template where only a name or place changes look like doorway pages to Google. They rarely rank, and in bulk they can drag the site down in core updates.",
-        `${plural(templates.length, "page")} are mostly text repeated across the site: ${listed(templates.map((item) => `${pathOf(item.url)} (${item.uniqueWords} unique of ${item.totalWords} words)`))}.`,
+        `${plural(templates.length, "page")} ${forCount(templates.length, "is", "are")} mostly text repeated across the site: ${listed(templates.map((item) => `${pathOf(item.url)} (${item.uniqueWords} unique of ${item.totalWords} ${forCount(item.totalWords, "word", "words")})`))}.`,
         "Give each page at least 150 words of its own: local details, prices, photos, reviews or FAQs that only apply there. Merge or noindex the ones you can't make distinct.",
         {
           acceptance: "A rerun finds no page under 120 unique words among the template pages.",
@@ -781,7 +782,7 @@ export function buildQualityAudit({
         "warning",
         "Best-of lists rank your own product first",
         "Google's reviews system and 2026 core updates demote self-serving best-of lists that rank the publisher's own product at the top without showing how it was tested. AI answers also skip them as biased.",
-        `${plural(selfPromoting.length, "list")} put your brand at number one: ${listed(selfPromoting.map((item) => `${pathOf(item.url)} ("${item.first}")`))}.`,
+        `${plural(selfPromoting.length, "list")} ${forCount(selfPromoting.length, "puts", "put")} your brand at number one: ${listed(selfPromoting.map((item) => `${pathOf(item.url)} ("${item.first}")`))}.`,
         "Disclose that it's your product at the top of the page, explain the criteria and how you tested every option, and rank by those criteria. Or reframe the page as an honest comparison of you against named alternatives.",
         {
           acceptance:
@@ -839,7 +840,7 @@ export function buildQualityAudit({
         "warning",
         "Articles don't show a verifiable author",
         "A named author with a profile that links to their other work (Person sameAs) is how Google and AI answers check expertise. Anonymous or unlinked authors give them nothing to trust.",
-        `${authorless.length} of ${articles.length} articles have no author; ${unlinkedAuthors.length} name one without a Person profile link (url or sameAs). Examples: ${listed([...authorless, ...unlinkedAuthors].map((item) => item.path))}.`,
+        `${authorless.length} of ${articles.length} ${forCount(articles.length, "article", "articles")} ${forCount(authorless.length, "has", "have")} no author; ${unlinkedAuthors.length} ${forCount(unlinkedAuthors.length, "names", "name")} one without a Person profile link (url or sameAs). Examples: ${listed([...authorless, ...unlinkedAuthors].map((item) => item.path))}.`,
         "Show a byline on every article linked to an author page. In the Article JSON-LD, set author to a Person with name, url and sameAs links to their LinkedIn, social or publication profiles.",
         {
           acceptance: "Every article names an author whose JSON-LD Person has a url and at least one sameAs link.",
@@ -886,7 +887,7 @@ export function buildQualityAudit({
         "notice",
         "Most content images are stock photos",
         "Stock photos appear on thousands of other sites, so they add nothing original. Google rewards first-hand images, and Discover and image search favour them.",
-        `${stock.length} of ${images.length} content images come from stock libraries: ${listed(stock.map((image) => `${pathOf(image.page)} (${pathOf(image.src).split("/").pop()})`))}.`,
+        `${stock.length} of ${images.length} content ${forCount(images.length, "image", "images")} ${forCount(stock.length, "comes", "come")} from stock libraries: ${listed(stock.map((image) => `${pathOf(image.page)} (${pathOf(image.src).split("/").pop()})`))}.`,
         "Replace stock photos on your most important pages with your own: product shots, screenshots, team and process photos, or charts of your own data.",
         { acceptance: "A rerun finds stock images on fewer than 30% of content images." }
       )
@@ -971,7 +972,11 @@ export function buildQualityAudit({
           decay.reduce((sum, item) => sum + item.lostClicks, 0) >= 100 ? "warning" : "notice",
           "Pages lost clicks from their peak, and why",
           "Knowing why a page fell decides the fix. A page that dropped out needs indexing checked, one that slipped needs better content than the pages now above it, and one that ranks the same with fewer clicks has lost the click to an AI Overview or a rival snippet.",
-          `${plural(decay.length, "page")} lost ${decay.reduce((sum, item) => sum + item.lostClicks, 0)} clicks against their best recent 28 days. ${byReason
+          `${plural(decay.length, "page")} lost ${decay.reduce((sum, item) => sum + item.lostClicks, 0)} ${forCount(
+            decay.reduce((sum, item) => sum + item.lostClicks, 0),
+            "click",
+            "clicks"
+          )} against their best recent 28 days. ${byReason
             .map(
               ([reason, items]) =>
                 `${items.length} ${DECAY_LABELS[reason]} (${listed(items.map((item) => `${pathOf(item.url)} ${item.peakClicks} to ${item.clicks}`))})`
@@ -999,7 +1004,7 @@ export function buildQualityAudit({
           "warning",
           "Noindexed pages still show in Google",
           "These pages tell Google not to index them, yet Search Console still records impressions. Either the noindex was added recently and Google hasn't recrawled, or the page should rank and the noindex is a mistake.",
-          `${plural(noindexedShown.length, "noindexed page")} had impressions in the last 28 days: ${listed(noindexedShown.map((item) => `${pathOf(item.url)} (${item.impressions} impressions)`))}.`,
+          `${plural(noindexedShown.length, "noindexed page")} had impressions in the last 28 days: ${listed(noindexedShown.map((item) => `${pathOf(item.url)} (${item.impressions} ${forCount(item.impressions, "impression", "impressions")})`))}.`,
           "If the page should rank, remove the noindex now. If it shouldn't, keep the noindex, make sure robots.txt doesn't block it so Google can see the tag, drop it from the sitemap, and use the Removals tool for anything urgent.",
           {
             acceptance:

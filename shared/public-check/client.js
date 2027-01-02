@@ -1,3 +1,4 @@
+import { unquoted } from "../quoted-value.js";
 import { checkHandoffHref } from "./check-handoff.js";
 import { publicUrlError } from "./url.js";
 import { runWithin } from "../deadline.js";
@@ -152,7 +153,7 @@ function crawlerBlock(crawlers) {
   const note = search.length
     ? `robots.txt blocks ${search.map((bot) => bot.agent).join(" and ")}, so this page can’t appear in that search engine.`
     : answers.length
-      ? `robots.txt blocks ${answers.map((bot) => bot.product).join(", ")}, so those AI tools can’t quote this page in answers.`
+      ? `robots.txt blocks ${answers.map((bot) => bot.product).join(", ")}, so ${answers.length > 1 ? "those AI tools" : "that AI tool"} can’t quote this page in answers.`
       : blocked.length
         ? "Only AI training bots are blocked. Search engines and AI answer tools can still read this page."
         : "Every search engine and AI tool we check can read this page.";
@@ -510,7 +511,8 @@ function compareBlock(mine) {
   };
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    run(input.value.trim());
+    input.value = unquoted(input.value);
+    run(input.value);
   });
   return section;
 }
@@ -589,8 +591,9 @@ export function mount() {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const url = urlInput.value.trim();
+    const url = unquoted(urlInput.value);
     if (!url || button.getAttribute?.("aria-disabled") === "true") return;
+    urlInput.value = url;
     button.removeAttribute?.("data-ready");
     result.classList.remove("show");
     result.replaceChildren();
@@ -633,7 +636,7 @@ export function mount() {
   const requested = new URLSearchParams(location.search).get("url");
   if (requested !== null && !requested.trim() && form.noValidate) form.requestSubmit();
   else if (requested) {
-    urlInput.value = requested.trim();
+    urlInput.value = unquoted(requested);
     if (cameFromOwnSite(document.referrer, location.origin)) form.requestSubmit();
     else button.setAttribute?.("data-ready", "");
   }

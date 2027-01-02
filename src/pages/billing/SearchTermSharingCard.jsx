@@ -85,9 +85,9 @@ export default function SearchTermSharingCard({ asRow = false, ghost = false }) 
           <label className="app-checkbox">
             <input
               checked={Boolean(setting.data.on)}
-              {...busyControl(save.isPending)}
               onChange={(event) => save.mutate(event.target.checked)}
               type="checkbox"
+              {...busyControl(save.isPending)}
             />{" "}
             Share my sites’ search terms anonymously
           </label>

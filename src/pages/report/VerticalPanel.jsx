@@ -6,6 +6,7 @@ import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 function changeText(change) {
   if (change === null || change === undefined) return "";
@@ -26,11 +27,16 @@ function SurfaceRow({ title, surface }) {
   const authors = topNames(surface.authors);
   return (
     <KeywordRankRow
-      label={<>{formatCount(surface.clicks)} clicks</>}
+      label={
+        <>
+          {formatCount(surface.clicks)} {forCount(surface.clicks, "click", "clicks")}
+        </>
+      }
       title={title}
       detail={
         <>
-          {formatCount(surface.impressions)} impressions{changeText(surface.change)}
+          {formatCount(surface.impressions)} {forCount(surface.impressions, "impression", "impressions")}
+          {changeText(surface.change)}
         </>
       }
       proof={[sections && `Sections: ${sections}`, authors && `Authors: ${authors}`].filter(Boolean).join(". ")}
@@ -54,7 +60,11 @@ function IndexingPing({ indexing, reportId }) {
         status: result.failed ? "error" : "done",
         message: result.failed
           ? `Sent ${result.sent}. Google refused ${result.failed}: ${result.errors?.[0]?.error || ""}`
-          : `Google was asked to recrawl ${result.sent} pages.`,
+          : forCount(
+              result.sent,
+              "Google was asked to recrawl 1 page.",
+              `Google was asked to recrawl ${result.sent} pages.`
+            ),
         needsScope: false
       });
     } catch (error) {
@@ -62,8 +72,9 @@ function IndexingPing({ indexing, reportId }) {
     }
   };
   const pages = [
-    indexing.jobs && `${formatCount(indexing.jobs)} job pages`,
-    indexing.livestreams && `${formatCount(indexing.livestreams)} livestream pages`
+    indexing.jobs && forCount(indexing.jobs, "1 job page", `${formatCount(indexing.jobs)} job pages`),
+    indexing.livestreams &&
+      forCount(indexing.livestreams, "1 livestream page", `${formatCount(indexing.livestreams)} livestream pages`)
   ]
     .filter(Boolean)
     .join(" and ");
@@ -72,7 +83,14 @@ function IndexingPing({ indexing, reportId }) {
       <h3>Tell Google about job and livestream changes</h3>
       <p>
         Google lets job and livestream sites ask for a recrawl within minutes through the Indexing API. Send {pages}
-        {indexing.expired ? <>, including {formatCount(indexing.expired)} expired jobs to drop</> : ""}.
+        {indexing.expired ? (
+          <>
+            , including {formatCount(indexing.expired)} expired {forCount(indexing.expired, "job", "jobs")} to drop
+          </>
+        ) : (
+          ""
+        )}
+        .
       </p>
       <div className="app-card-actions">
         {state.needsScope ? (
@@ -129,9 +147,9 @@ export default function VerticalPanel({ audit, reportId }) {
       )}
       {audit.images && (
         <p>
-          We read the files of {formatCount(audit.images.sampled)} images: {formatCount(audit.images.rights)} keep their
-          rights metadata, {formatCount(audit.images.ai)} are labelled as AI-made and {formatCount(audit.images.c2pa)}{" "}
-          carry Content Credentials.
+          We read the files of {formatCount(audit.images.sampled)} {forCount(audit.images.sampled, "image", "images")}:{" "}
+          {formatCount(audit.images.rights)} keep their rights metadata, {formatCount(audit.images.ai)} are labelled as
+          AI-made and {formatCount(audit.images.c2pa)} carry Content Credentials.
         </p>
       )}
       {feed && (

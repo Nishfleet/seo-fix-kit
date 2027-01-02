@@ -6,6 +6,8 @@ import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { keywordTrendsQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 
 const COLORS = [1, 2, 3, 4, 5].map((n) => `var(--series-${n})`);
 const WIDTH = 720;
@@ -64,7 +66,7 @@ const describe = (measure, row, index) => {
   const value = row[measure][index];
   if (value === null) return "no data";
   if (measure === "position") return `#${value}`;
-  return `${value} (${formatCount(row.volume[index])} searches)`;
+  return forCount(row.volume[index], `${value} (1 search)`, `${value} (${formatCount(row.volume[index])} searches)`);
 };
 
 function TrendChart({ trends, measure, slots }) {
@@ -248,8 +250,18 @@ function change(value) {
 }
 
 export default function KeywordTrendsPanel({ reportId }) {
-  const [query, setQuery] = useState({ keywords: [], years: 0 });
-  const [measure, setMeasure] = useState("interest");
+  const [picked, setPicked] = useViewFilter("demand-keywords", "");
+  const [years, setYears] = useViewFilter(
+    "demand-years",
+    "0",
+    TREND_RANGES.map((row) => String(row.years))
+  );
+  const [measure, setMeasure] = useViewFilter(
+    "demand-measure",
+    "interest",
+    MEASURES.map((row) => row.key)
+  );
+  const query = { keywords: picked ? picked.split("\n") : [], years: Number(years) };
   const loaded = useQuery({ ...keywordTrendsQuery(reportId, query), placeholderData: keepPreviousData });
   const [shown, setShown] = useState({ trends: null, slots: new Map() });
   if (loaded.data && loaded.data !== shown.trends)
@@ -264,7 +276,7 @@ export default function KeywordTrendsPanel({ reportId }) {
     const next = chosen.has(keyword)
       ? trends.keywords.filter((item) => item !== keyword)
       : [...trends.keywords, keyword].slice(0, TREND_MAX_KEYWORDS);
-    if (next.length) setQuery((current) => ({ ...current, keywords: next }));
+    if (next.length) setPicked(next.join("\n"));
   }
 
   const ranked = trends.series.some((row) => row.position.some((value) => value !== null));
@@ -300,7 +312,7 @@ export default function KeywordTrendsPanel({ reportId }) {
               aria-pressed={query.years === row.years}
               data-tone="all"
               key={row.years}
-              onClick={() => setQuery((current) => ({ ...current, years: row.years }))}
+              onClick={() => setYears(String(row.years))}
               type="button"
             >
               {row.label}
@@ -341,8 +353,8 @@ export default function KeywordTrendsPanel({ reportId }) {
                 <strong>{row.keyword}</strong>
                 <span>
                   {change(row.yearOverYear)}
-                  {row.peakMonth ? <>. Busiest in {row.peakMonth}</> : ""}. {formatCount(row.monthsOfData)} months
-                  stored
+                  {row.peakMonth ? <>. Busiest in {row.peakMonth}</> : ""}. {formatCount(row.monthsOfData)}{" "}
+                  {forCount(row.monthsOfData, "month", "months")} stored
                   {row.source && TREND_SOURCE_LABELS[row.source] ? <>, from {TREND_SOURCE_LABELS[row.source]}</> : ""}.
                 </span>
               </li>

@@ -55,6 +55,7 @@ test("going offline says so, keeps the app on screen and loads the page once bac
   await signInOwner(page, request, testInfo, "net-offline");
   await page.goto("/beta?look=new");
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Clients" })).toBeVisible();
   await context.setOffline(true);
   const notice = page.getByRole("status").filter({ hasText: "You’re offline" });
   await expect(notice).toBeVisible();

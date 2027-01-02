@@ -1,15 +1,12 @@
+import { holdsTerm, searchTerm } from "./quoted-value.js";
+
 export const PAGE_SEARCH_LIMIT = 8;
 export const PAGE_SEARCH_SITES = 6;
 export const PAGE_SEARCH_MIN = 2;
 
 /** @param {unknown} value */
 export function pageSearchWords(value) {
-  return String(value || "")
-    .toLowerCase()
-    .trim()
-    .slice(0, 80)
-    .split(/\s+/)
-    .filter(Boolean);
+  return searchTerm(value).toLowerCase().slice(0, 80).split(/\s+/).filter(Boolean);
 }
 
 /** @param {string} url */
@@ -37,10 +34,10 @@ export function matchReportPages(reports, query, limit = PAGE_SEARCH_LIMIT) {
       seen.add(path);
       const title = String(page.title || "").slice(0, 160);
       const own = `${path} ${title}`.toLowerCase();
-      if (!words.every((word) => own.includes(word) || host.includes(word))) continue;
+      if (!words.every((word) => holdsTerm(own, word) || holdsTerm(host, word))) continue;
       const score = Number.isFinite(Number(page.score)) && page.score !== null ? Number(page.score) : null;
       found.push({
-        rank: path.toLowerCase().includes(words[0]) ? 0 : title.toLowerCase().includes(words[0]) ? 1 : 2,
+        rank: holdsTerm(path.toLowerCase(), words[0]) ? 0 : holdsTerm(title.toLowerCase(), words[0]) ? 1 : 2,
         order,
         item: { host, path, title, score, reportId: id, reportPath: `/beta/reports/${encodeURIComponent(id)}` }
       });

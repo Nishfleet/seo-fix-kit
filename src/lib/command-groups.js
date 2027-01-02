@@ -1,4 +1,6 @@
 import { filterJumpItems } from "./shortcuts.js";
+import { forCount } from "../../shared/for-count.js";
+import { searchTerm } from "../../shared/quoted-value.js";
 
 const GROUPS = [
   ["report", "This report"],
@@ -94,14 +96,19 @@ function seeAll(items) {
   if (clients <= CAP) return [];
   return [
     {
-      item: { id: "client-all", label: `See all ${clients} clients`, hint: "Go to", path: "/beta/agency" },
+      item: {
+        id: "client-all",
+        label: forCount(clients, "See all 1 client", `See all ${clients} clients`),
+        hint: "Go to",
+        path: "/beta/agency"
+      },
       kind: "client"
     }
   ];
 }
 
 export function groupJumpResults(items, query, recent = [], pages = []) {
-  const typed = String(query || "").trim();
+  const typed = searchTerm(query);
   const known = new Map(items.map((item) => [item.id, item]));
   let picked;
   if (typed) {

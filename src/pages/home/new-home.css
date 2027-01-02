@@ -371,6 +371,13 @@
   padding: 0;
 }
 
+/* Where the card is too narrow for all five keys on one line, they break three and two, never four and a lone one. */
+@media not all and (min-width: 844px) and (max-width: 1179px) {
+  .nh .crawl-demo-legend {
+    max-width: 500px;
+  }
+}
+
 .nh .crawl-demo-legend li {
   align-items: center;
   display: inline-flex;
@@ -1452,6 +1459,29 @@
   margin: 8px 0 0;
 }
 
+/* The error follows the field in the row: under the field when the row stacks, on its own line below otherwise. */
+
+.nh .landing-form-row {
+  flex-wrap: wrap;
+}
+
+.nh .landing-form-row .field-error {
+  flex-basis: 100%;
+  margin: 0;
+  order: 1;
+}
+
+@media (max-width: 720px) {
+  .nh .landing-form-row {
+    flex-wrap: nowrap;
+  }
+
+  .nh .landing-form-row .field-error {
+    flex-basis: auto;
+    order: 0;
+  }
+}
+
 .nh .landing-form input[aria-invalid="true"],
 .nh .landing-form input[aria-invalid="true"]:focus {
   border-color: var(--bad);
@@ -1481,13 +1511,6 @@
 }
 
 /* Round 15. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .nh .reveal {
-      animation-range: entry 0px entry 160px;
-    }
-  }
-}
 
 .nh .crawl-demo-card {
   grid-template-columns: minmax(0, 1fr);

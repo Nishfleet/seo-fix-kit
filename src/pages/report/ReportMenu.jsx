@@ -1,11 +1,50 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "../../components/Icon.jsx";
-import { firstPickable, focusOpenedMenu, pickableItem, returnToTrigger } from "../../lib/menu-focus.js";
+import { firstPickable, focusOpenedMenu, focusTrigger, pickableItem, returnToTrigger } from "../../lib/menu-focus.js";
+import { placeMenu } from "../../lib/place-menu.js";
+import { isNewLook } from "../../lib/new-look.js";
 
 const ITEMS = "a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]):not([type='hidden'])";
 const TYPED = /^(text|search|email|url|tel|number|password|date)$/;
 const EDGE = 8;
 const FIRST = "a[href], button";
+
+/** @param {HTMLDetailsElement} menu */
+function dismiss(menu) {
+  menu.open = false;
+  returnToTrigger(menu, menu.querySelector("summary"));
+}
+
+/** @description The menu is the layer above whatever it sits in, so its Escape is used up here, after anything open
+ * inside it and before the drawer or dialog around it.
+ * @param {import("react").KeyboardEvent<HTMLDetailsElement>} event */
+function closeOnEscape(event) {
+  const menu = event.currentTarget;
+  if (event.key !== "Escape" || event.defaultPrevented || !menu.open || !isNewLook()) return;
+  event.preventDefault();
+  event.stopPropagation();
+  dismiss(menu);
+}
+
+/** @description Closes the menu when focus moves on from it, unless it moves into a dialog opened over the menu.
+ * @param {import("react").FocusEvent<HTMLDetailsElement>} event */
+function closeOnLeave(event) {
+  const menu = event.currentTarget;
+  const next = event.relatedTarget;
+  if (!(next instanceof Element) || menu.contains(next) || !isNewLook()) return;
+  const dialog = next.closest("dialog");
+  if (!dialog || dialog.contains(menu)) menu.open = false;
+}
+
+/** @param {HTMLElement} panel @param {HTMLElement} summary @returns {() => void} */
+function holdInPlace(panel, summary) {
+  if (isNewLook()) return placeMenu(panel, summary);
+  const sizes = new ResizeObserver(() => fitPanel(panel, summary));
+  fitPanel(panel, summary);
+  sizes.observe(panel);
+  sizes.observe(document.documentElement);
+  return () => sizes.disconnect();
+}
 
 /** @param {HTMLElement} panel @param {HTMLElement} summary */
 function fitPanel(panel, summary) {
@@ -53,6 +92,7 @@ export function ReportMenu({
 }) {
   const ref = useRef(null);
   const panelRef = useRef(null);
+  const syncRef = useRef(() => {});
 
   useEffect(() => {
     function close(event) {
@@ -60,25 +100,27 @@ export function ReportMenu({
       if (!menu?.open) return;
       if (event.type === "keydown") {
         if (event.key !== "Escape") return;
-        menu.open = false;
-        returnToTrigger(menu, menu.querySelector("summary"));
+        if (isNewLook()) {
+          if (event.defaultPrevented || !event.target.contains?.(menu)) return;
+          event.preventDefault();
+        }
+        dismiss(menu);
         return;
       }
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest(".report-menu-scrim") && menu.contains(target)) {
         event.preventDefault();
-        menu.open = false;
-        returnToTrigger(menu, menu.querySelector("summary"));
+        dismiss(menu);
         return;
       }
       if (!menu.contains(event.target)) menu.open = false;
     }
     function picked(event) {
       const menu = ref.current;
-      const target = event.target instanceof Element ? event.target : null;
-      if (!menu?.open || !target?.closest("[data-menu-close]") || !menu.contains(target)) return;
-      menu.open = false;
-      returnToTrigger(menu, menu.querySelector("summary"));
+      const path = event.composedPath();
+      const chosen = path.some((node) => node instanceof Element && node.matches("[data-menu-close]"));
+      if (!menu?.open || !chosen || !path.includes(menu)) return;
+      dismiss(menu);
     }
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
@@ -94,30 +136,33 @@ export function ReportMenu({
     const menu = ref.current;
     const panel = panelRef.current;
     if (!menu || !panel) return;
-    const fit = () => {
+    let release = null;
+    const sync = () => {
       const head = menu.querySelector("summary");
-      if (menu.open && head) fitPanel(panel, head);
+      if (menu.open && head) release ||= holdInPlace(panel, head);
+      else {
+        release?.();
+        release = null;
+      }
     };
-    const sizes = new ResizeObserver(fit);
-    const opened = new MutationObserver(() => {
-      sizes.disconnect();
-      if (!menu.open) return;
-      fit();
-      sizes.observe(panel);
-      sizes.observe(document.documentElement);
-    });
+    syncRef.current = sync;
+    const opened = new MutationObserver(sync);
     opened.observe(menu, { attributes: true, attributeFilter: ["open"] });
     return () => {
       opened.disconnect();
-      sizes.disconnect();
+      release?.();
     };
   }, []);
 
   function onToggle() {
     const menu = ref.current;
     const panel = panelRef.current;
-    if (!menu?.open || !panel) return;
-    if (className !== "report-menu" || document.documentElement.dataset.look !== "new") return;
+    if (!menu?.open || !panel || !isNewLook()) return;
+    panel.tabIndex = -1;
+    if (className !== "report-menu") {
+      if (!menu.contains(document.activeElement)) focusTrigger(menu.querySelector("summary"));
+      return;
+    }
     if (panel.contains(document.activeElement)) return;
     const items = panel.querySelectorAll(FIRST);
     focusOpenedMenu(panel, items.length ? items[firstPickable(items, pickableItem)] : null);
@@ -141,6 +186,7 @@ export function ReportMenu({
       if (!menu.open) {
         if (!onSummary || event.key !== "ArrowDown") return;
         menu.open = true;
+        syncRef.current();
       }
       const items = [...panel.querySelectorAll(ITEMS)].filter((item) => item.getClientRects().length > 0);
       if (!items.length) return;
@@ -167,7 +213,15 @@ export function ReportMenu({
   }, [arrows]);
 
   return (
-    <details className={className} onToggle={onToggle} ref={ref}>
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <details
+      className={className}
+      data-menu=""
+      onBlur={closeOnLeave}
+      onKeyDown={closeOnEscape}
+      onToggle={onToggle}
+      ref={ref}
+    >
       {summary || (
         <summary aria-label={label} className="app-button-secondary report-menu-button">
           <Icon name="more" />

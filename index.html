@@ -29,13 +29,27 @@
         ) {
           document.documentElement.dataset.theme = "light";
         }
-        var themeColor = document.documentElement.dataset.theme === "light" ? "#fbfaf7" : "#070908";
+        var light = document.documentElement.dataset.theme === "light";
+        var themeColor =
+          document.documentElement.dataset.look === "new"
+            ? light
+              ? "#ffffff"
+              : "#0b131e"
+            : light
+              ? "#fbfaf7"
+              : "#070908";
         var themeMetas = document.querySelectorAll('meta[name="theme-color"]');
         for (var i = 0; i < themeMetas.length; i++) themeMetas[i].setAttribute("content", themeColor);
       } catch (error) {}
       try {
         var look = new URLSearchParams(location.search).get("look");
         var boot = document.documentElement;
+        if (look === "old") {
+          document.cookie = "sfk_look=; Max-Age=0; Path=/; SameSite=Lax";
+          try {
+            localStorage.removeItem("seofixkit-look");
+          } catch (error) {}
+        }
         var lookCookie = look !== "old" && /(?:^|;\s*)sfk_look=new(?:;|$)/.test(document.cookie);
         if (lookCookie) {
           try {

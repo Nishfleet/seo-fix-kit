@@ -9,6 +9,7 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { contentScoreQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const GRADE_LABELS = { strong: "On par or ahead", close: "Close", behind: "Behind" };
 const TERM_LABELS = { missing: "Missing", thin: "Thin", covered: "Covered" };
@@ -84,7 +85,10 @@ function ScoreCard({ score }) {
           <ul>
             {score.headingGaps.map((gap) => (
               <li key={gap.heading}>
-                {gap.heading} <small>{gap.competitors} pages</small>
+                {gap.heading}{" "}
+                <small>
+                  {gap.competitors} {forCount(gap.competitors, "page", "pages")}
+                </small>
               </li>
             ))}
           </ul>
@@ -95,7 +99,10 @@ function ScoreCard({ score }) {
         <ul>
           {score.benchmark.competitors.map((rival) => (
             <li key={rival.url}>
-              {rival.url} <small>{formatCount(rival.wordCount)} words</small>
+              {rival.url}{" "}
+              <small>
+                {formatCount(rival.wordCount)} {forCount(rival.wordCount, "word", "words")}
+              </small>
             </li>
           ))}
           {score.unreadable.map((rival) => (

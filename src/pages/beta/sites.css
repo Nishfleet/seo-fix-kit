@@ -654,7 +654,7 @@
 .app-site .site-connection-panel .side-panel-body section > label.app-button-secondary:only-of-type {
   background: var(--btn-primary-bg);
   border-color: transparent;
-  color: #fff;
+  color: var(--accent-ink);
 }
 
 @media (max-width: 640px) {

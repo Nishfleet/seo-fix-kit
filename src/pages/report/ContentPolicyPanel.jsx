@@ -5,6 +5,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { contentPolicyQuery } from "./report-view-queries.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { busyControl } from "../../lib/busy-control.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const EXAMPLE = `ban: guaranteed results
 require /blog/: This post contains affiliate links
@@ -52,7 +53,7 @@ export default function ContentPolicyPanel({ reportId, lastRun }) {
         <h2 id="content-policy-title">
           {lastRun?.broken ? (
             <>
-              {lastRun.broken} of {lastRun.rules} rules broken
+              {lastRun.broken} of {lastRun.rules} {forCount(lastRun.rules, "rule", "rules")} broken
             </>
           ) : (
             "Your own content rules"
@@ -92,12 +93,12 @@ export default function ContentPolicyPanel({ reportId, lastRun }) {
         <label>
           Rules
           <textarea
-            {...busyControl(loaded.isPending)}
             onChange={(event) => setTyped(event.target.value)}
             placeholder={EXAMPLE}
             rows={5}
             spellCheck={false}
             value={rules}
+            {...busyControl(loaded.isPending)}
           />
         </label>
         <p className="quiet-note">

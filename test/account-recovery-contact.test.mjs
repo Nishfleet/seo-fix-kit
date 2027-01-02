@@ -11,6 +11,16 @@ const OWNER = "owner@acme.dev";
 const CONTACT = "backup@gmail.example";
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 
+test("the page that says to check your email has a way onward", async () => {
+  const w = world();
+  const sent = await call(w.env, "/account/recovery", {
+    method: "POST",
+    form: { account: OWNER, contact: CONTACT }
+  });
+  assert.match(sent.text, /Check your email/);
+  assert.match(sent.text, /<a class="btn btn-primary" href="[^"]*\/">Go to SEO Fix Kit<\/a>/);
+});
+
 function world() {
   const db = createTestD1();
   const sent = [];
@@ -776,28 +786,87 @@ test("one network can ask to recover 10 times an hour", async () => {
   });
   assert.equal(blocked.status, 429);
   assert.match(blocked.text, /Too many recovery requests from this network/);
+  assert.match(blocked.text, /If someone named you as their recovery contact/);
 });
 
-test("a refused recovery request keeps both addresses and marks the one that is wrong", async () => {
+const inputIn = (text, id) => text.match(new RegExp(`<input id="${id}"[^>]*>`))[0];
+const noteUnder = (text, name) =>
+  text.match(
+    new RegExp(`<input id="recovery-${name}"[^>]*>\\s*<p class="field-error" id="recovery-${name}-error">([^<]*)</p>`)
+  )?.[1];
+
+test("a refused recovery request keeps both addresses and says under the wrong one what is wrong", async () => {
   const { env } = world();
   const refused = await call(env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: "a@b" } });
   assert.equal(refused.status, 400);
-  const input = (id) => refused.text.match(new RegExp(`<input id="${id}"[^>]*>`))[0];
   assert.match(
-    input("recovery-contact"),
-    /value="a@b" aria-invalid="true" aria-describedby="recovery-error" autofocus/
+    inputIn(refused.text, "recovery-contact"),
+    /value="a@b" aria-invalid="true" aria-describedby="recovery-contact-error" autofocus/
   );
-  assert.match(input("recovery-account"), new RegExp(`value="${OWNER}"`));
-  assert.doesNotMatch(input("recovery-account"), /aria-invalid/);
-  assert.match(
-    refused.text,
-    /<p role="alert" id="recovery-error" class="field-error">Enter two full email addresses\./
-  );
+  assert.match(inputIn(refused.text, "recovery-account"), new RegExp(`value="${OWNER}"`));
+  assert.doesNotMatch(inputIn(refused.text, "recovery-account"), /aria-invalid/);
+  assert.equal(noteUnder(refused.text, "contact"), "Enter your full email address.");
+  assert.equal(noteUnder(refused.text, "account"), undefined);
 });
 
-test("a recovery request with an address left empty says both are needed", async () => {
+test("a refused recovery request names each wrong address and keeps the page's explanation", async () => {
   const { env } = world();
-  const refused = await call(env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: " " } });
+  const ask = (account, contact) => call(env, "/account/recovery", { method: "POST", form: { account, contact } });
+  const account = await ask("a@b", CONTACT);
+  assert.equal(noteUnder(account.text, "account"), "Enter the account’s full email address.");
+  assert.match(account.text, /If someone named you as their recovery contact/);
+  assert.doesNotMatch(account.text, /<p><\/p>/);
+  const both = (await ask("a@b", "c@d")).text;
+  assert.equal(noteUnder(both, "account"), "Enter the account’s full email address.");
+  assert.equal(noteUnder(both, "contact"), "Enter your full email address.");
+});
+
+test("an empty recovery request is answered by the page itself, under each empty field", async () => {
+  const { env } = world();
+  const start = await call(env, "/account/recovery");
+  assert.match(start.text, /<form [^>]*class="stacked-form" novalidate>/);
+  const refused = await call(env, "/account/recovery", { method: "POST", form: { account: "", contact: " " } });
   assert.equal(refused.status, 400);
-  assert.match(refused.text, /Enter both email addresses\./);
+  assert.equal(noteUnder(refused.text, "account"), "Enter the account’s email address.");
+  assert.equal(noteUnder(refused.text, "contact"), "Enter your email address.");
+  assert.match(inputIn(refused.text, "recovery-account"), /aria-invalid="true"[^>]* autofocus/);
+});
+
+test("a recovery request with a wrong address does not use up the network's hourly asks", async () => {
+  const { env } = world();
+  for (let ask = 0; ask < 12; ask += 1)
+    await call(env, "/account/recovery", { method: "POST", form: { account: "", contact: "" } });
+  const sent = await call(env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: CONTACT } });
+  assert.equal(sent.status, 200);
+});
+
+const postInNewLook = (env, form) =>
+  app.fetch(
+    new Request(`${ORIGIN}/account/recovery`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", cookie: "sfk_look=new" },
+      body: new URLSearchParams(form).toString()
+    }),
+    env,
+    { waitUntil() {}, passThroughOnException() {} }
+  );
+
+test("every answer to the recovery form is in the new look and is still never stored", async () => {
+  const { env } = world();
+  for (const contact of [CONTACT, "a@b"]) {
+    const answer = await postInNewLook(env, { account: OWNER, contact });
+    assert.match(await answer.text(), /<html data-look="new"[\s\S]*class="btn btn-primary btn-sm header-signup"/);
+    assert.equal(answer.headers.get("cache-control"), "no-store");
+  }
+});
+
+test("a rate-limited recovery request keeps both addresses and faults neither", async () => {
+  const { env } = world();
+  let last;
+  for (let ask = 0; ask < 11; ask += 1)
+    last = await call(env, "/account/recovery", { method: "POST", form: { account: OWNER, contact: CONTACT } });
+  assert.equal(last.status, 429);
+  assert.match(last.text, new RegExp(`name="account"[^>]* value="${OWNER}"`));
+  assert.match(last.text, new RegExp(`name="contact"[^>]* value="${CONTACT}"`));
+  assert.doesNotMatch(last.text, /aria-invalid="true" aria-describedby/);
 });

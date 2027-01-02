@@ -8,6 +8,7 @@ import {
   isThrottledResource,
   performanceOpportunityEvidence
 } from "../page-helpers.js";
+import { forCount } from "../../for-count.js";
 
 /** @typedef {import("../types").ResourceCheck} ResourceCheck */
 /** @typedef {{ value: number, display?: string }} LabMetric */
@@ -295,7 +296,7 @@ export function pageResourceFindings({
       severity: "good",
       title: "False positive guarded: external links could not be reached from the audit's network",
       why: "Nearly every link to another site failed before any answer came back, which points at the network the audit ran from rather than at the linked sites. Reporting them as broken would be a false alarm.",
-      evidence: `${externalNoAnswer} of ${externalChecks.length} external links returned no HTTP status at all.`,
+      evidence: `${externalNoAnswer} of ${externalChecks.length} external ${forCount(externalChecks.length, "link", "links")} returned no HTTP status at all.`,
       fix: "Nothing to fix on the site. Rerun the audit to check external links again.",
       source: DOCS.linkBestPractices
     });
@@ -411,7 +412,7 @@ export function pageResourceFindings({
       "warning",
       "Non-HTTPS resources",
       "Browsers block or warn about http:// files on an https:// page, so parts of the page may break.",
-      `${nonHttpsResources.length} rendered resources use http://, including ${formatResourceUrl(nonHttpsResources[0].href || nonHttpsResources[0].src)}.`,
+      `${nonHttpsResources.length} rendered ${forCount(nonHttpsResources.length, "resource uses", "resources use")} http://, including ${formatResourceUrl(nonHttpsResources[0].href || nonHttpsResources[0].src)}.`,
       "Change every http:// link, script, image and canonical URL on the page to https://."
     );
 

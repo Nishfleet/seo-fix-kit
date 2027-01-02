@@ -1,4 +1,5 @@
 import { cleanText } from "./text.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {ReturnType<typeof cleanThemeReviews>[number]} ThemeReview */
 /** @typedef {{ name: string, own?: boolean, reviews: ThemeReview[] }} ReviewGroup A business and its recent reviews */
@@ -174,7 +175,7 @@ export function reviewThemeFindings(result) {
             ? `Reviewers often complain about ${row.label.toLowerCase()}`
             : `Reviewers complain about ${row.label.toLowerCase()} more than at nearby rivals`,
         why: "What reviewers repeat is what the next customer reads first, and Google's answers about your business draw on review text. A complaint that comes up again and again costs you calls and clicks.",
-        evidence: `${row.label}: ${mine.complaints}% of your last ${you.reviews} reviews complain${
+        evidence: `${row.label}: ${mine.complaints}% of your last ${you.reviews} ${forCount(you.reviews, "review complains", "reviews complain")}${
           row.rivals.complaints === null
             ? ""
             : `, against ${row.rivals.complaints}% on average for ${rivalCount} map-pack ${rivalCount === 1 ? "rival" : "rivals"}`

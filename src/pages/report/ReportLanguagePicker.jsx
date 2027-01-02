@@ -61,10 +61,10 @@ export function ReportLanguagePicker({ reportId, onChange }) {
     <div className="report-language">
       <label htmlFor="report-language">Report language</label>
       <select
-        {...busyControl(state.busy)}
         id="report-language"
         onChange={(event) => choose(event.target.value)}
         value={language}
+        {...busyControl(state.busy)}
       >
         <option value="en">English</option>
         {Object.entries(REPORT_LANGUAGES).map(([code, name]) => (

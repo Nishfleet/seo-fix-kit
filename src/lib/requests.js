@@ -1,10 +1,11 @@
-import { rememberIntegrationRows, rememberReportShape } from "./report-shape.js";
+import { rememberIntegrationRows, rememberReportShape, rememberReportsLocked } from "./report-shape.js";
 import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { ApiError, apiFetch, apiRequest, downloadFile, isAbortError } from "../api.js";
 import { storageRemove, storageSet } from "../storage.js";
 import { fixPackCheckoutBody } from "../fix-pack-checkout.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY } from "./constants.js";
 import { currentUiLanguage } from "./ui-language.js";
+import { forCount } from "../../shared/for-count.js";
 
 export { fetchPaywallVariants, fetchPublicPlans, postAccessRequest } from "./public-requests.js";
 
@@ -19,7 +20,10 @@ export const STARTUP_TIMEOUT_MS = 15_000;
  *   one not opened here yet loads with its own header */
 function rememberListed(reports = []) {
   for (const { id, url, createdAt, paid } of reports)
-    rememberReportShape(id, { listed: [url, createdAt], ...(paid ? { strip: "paid" } : {}) });
+    rememberReportShape(id, {
+      listed: [url, createdAt],
+      ...(paid ? { strip: "paid", offer: false, teaser: false } : {})
+    });
 }
 
 export async function fetchSession() {
@@ -39,6 +43,7 @@ export async function fetchSession() {
   storageSet(BETA_SESSION_KEY, "1");
   storageSet(BETA_EMAIL_KEY, payload.ownerEmail || "");
   if (payload.integrations) rememberIntegrationRows(payload.integrations);
+  if (typeof payload.reportsLocked === "boolean") rememberReportsLocked(payload.reportsLocked);
   return {
     ownerEmail: payload.ownerEmail || "",
     userEmail: payload.userEmail || payload.ownerEmail || "",
@@ -232,8 +237,14 @@ export const loadMyFixes = async () => apiFetch("/api/team/my-fixes", { fallback
 export const revokeTeamMember = async (memberId) =>
   send("DELETE", `/api/team/members/${enc(memberId)}`, undefined, "The teammate wasn’t removed. Try again.");
 
-export const fetchReport = async (id) =>
-  apiFetch(`/api/reports/${enc(id)}`, { requireOkFlag: false, fallbackError: "This report didn’t load." });
+export const fetchReport = async (id) => {
+  const report = await apiFetch(`/api/reports/${enc(id)}`, {
+    requireOkFlag: false,
+    fallbackError: "This report didn’t load."
+  });
+  rememberReportShape(id, { teaser: Boolean(report?.teaser) });
+  return report;
+};
 
 export const POLL_TRANSIENT_FAILURES = 4;
 
@@ -293,18 +304,29 @@ export function auditProgressMessage(job = {}) {
   if (job.status === "queued") {
     if (Number(job.busyRetries) > 0) return busyRetryMessage(job, done, total);
     return done > 0 && total > 0
-      ? `Checked ${Math.min(done, total)} of up to ${total} pages. Continuing where it left off…`
+      ? forCount(
+          total,
+          `Checked ${Math.min(done, total)} of up to 1 page. Continuing where it left off…`,
+          `Checked ${Math.min(done, total)} of up to ${total} pages. Continuing where it left off…`
+        )
       : "Audit queued. Waiting to start…";
   }
   if (done > 0 && total > 0) {
-    return `Checked ${Math.min(done, total)} of up to ${total} pages in a real browser${foundSoFar(job)}…`;
+    return `Checked ${Math.min(done, total)} of up to ${total} ${forCount(total, "page", "pages")} in a real browser${foundSoFar(job)}…`;
   }
   return "Loading your pages in a browser and following links on your site…";
 }
 
 export function busyRetryMessage(job = {}, done = Number(job.pagesDone || 0), total = Number(job.maxPages || 0)) {
   const attempt = Number(job.busyRetries || 0);
-  const kept = done > 0 && total > 0 ? ` ${Math.min(done, total)} of up to ${total} pages are already checked.` : "";
+  const kept =
+    done > 0 && total > 0
+      ? forCount(
+          total,
+          ` ${Math.min(done, total)} of up to 1 page is already checked.`,
+          ` ${Math.min(done, total)} of up to ${total} pages are already checked.`
+        )
+      : "";
   return `Our audit browsers are busy. Retrying every minute (attempt ${attempt}). After 10 minutes we check the raw HTML instead.${kept}`;
 }
 

@@ -11,7 +11,13 @@ import { newLookOn, useNewLook, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
-import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath, settingsTabPath } from "./settings-tabs.js";
+import {
+  SETTINGS_TABS,
+  settingsSkeletonCards,
+  settingsTabFromPath,
+  settingsTabPath,
+  settingsTabs
+} from "./settings-tabs.js";
 import { EmailUpdatesCard } from "../beta/EmailUpdatesCard.jsx";
 import "./settings.css";
 import { apiErrorMessage, apiRequest } from "../../api.js";
@@ -281,10 +287,15 @@ function DownloadDataRow({ ghost = false }) {
 function DeleteAccountRow({ ownerEmail, onDeleted, ghost = false }) {
   const checks = useFieldErrors();
   const dialogRef = useRef(/** @type {HTMLDialogElement | null} */ (null));
+  const emailRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [confirmEmail, setConfirmEmail] = useState("");
   const remove = useMutation({ mutationFn: deleteOwnAccount, onSuccess: onDeleted });
   const typed = confirmEmail.trim().toLowerCase();
   const matches = Boolean(typed) && typed === String(ownerEmail || "").toLowerCase();
+  function open() {
+    dialogRef.current?.showModal();
+    emailRef.current?.focus();
+  }
   function close() {
     dialogRef.current?.close();
     setConfirmEmail("");
@@ -299,7 +310,7 @@ function DeleteAccountRow({ ownerEmail, onDeleted, ghost = false }) {
             Cancels any paid plan and deletes your reports, sites and settings. This can’t be undone.
           </p>
         </div>
-        <button className="danger-button" onClick={() => dialogRef.current?.showModal()} type="button">
+        <button className="danger-button" onClick={open} type="button">
           Delete account
         </button>
       </div>
@@ -334,6 +345,7 @@ function DeleteAccountRow({ ownerEmail, onDeleted, ghost = false }) {
               autoComplete="off"
               inputMode="email"
               onChange={(event) => setConfirmEmail(event.target.value)}
+              ref={emailRef}
               spellCheck={false}
               type="email"
               value={confirmEmail}
@@ -514,7 +526,7 @@ function YearlyToggle({ checked, onChange, annual }) {
 function SettingsTabs({ tab }) {
   const navigate = useNavigate();
   const newLook = useNewLook();
-  const tabs = newLook ? SETTINGS_TABS.filter(([key]) => key !== "appearance") : SETTINGS_TABS;
+  const tabs = settingsTabs(newLook);
   return (
     <div className="report-tabs settings-tabs" role="tablist" aria-label="Settings">
       {tabs.map(([key, label]) => (

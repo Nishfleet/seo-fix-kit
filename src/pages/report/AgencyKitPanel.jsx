@@ -16,9 +16,11 @@ import "../beta/agency.css";
 import "./agency-kit-new.css";
 import Sentence from "../../components/Sentence.jsx";
 import { Link } from "../../lib/router.jsx";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 import { focusRevealed } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const enc = encodeURIComponent;
 
@@ -308,6 +310,7 @@ export function SummaryCard({ reportId, nl = false }) {
             ref={focusRevealed}
             required
             {...field("headline")}
+            {...busyControl(busy)}
           />
           {checks.errorFor("summary-headline")}
           <div className="agency-fields">
@@ -318,7 +321,7 @@ export function SummaryCard({ reportId, nl = false }) {
             ].map(([name, label]) => (
               <div key={name}>
                 <label htmlFor={`summary-${name}`}>{label}</label>
-                <textarea id={`summary-${name}`} rows={4} {...field(name)} />
+                <textarea id={`summary-${name}`} rows={4} {...field(name)} {...busyControl(busy)} />
               </div>
             ))}
           </div>
@@ -330,7 +333,7 @@ export function SummaryCard({ reportId, nl = false }) {
                 {data.recentWork.map((item) => (
                   <BusyButton
                     className={secondary}
-                    disabled={draft.wins.includes(item.text)}
+                    disabled={busy || draft.wins.includes(item.text)}
                     key={`${item.kind}-${item.createdAt}-${item.text}`}
                     onClick={() => addWork(item.text)}
                     type="button"
@@ -342,7 +345,7 @@ export function SummaryCard({ reportId, nl = false }) {
             </fieldset>
           )}
           <label htmlFor="summary-note">Personal note (optional)</label>
-          <textarea id="summary-note" maxLength={2000} rows={3} {...field("note")} />
+          <textarea id="summary-note" maxLength={2000} rows={3} {...field("note")} {...busyControl(busy)} />
           <div className="agency-actions">
             <BusyButton className={main} disabled={busy} type="submit">
               {save.isPending ? "Saving…" : data.published ? "Save and keep published" : "Save draft"}
@@ -680,7 +683,7 @@ export function PeerCard({ reportId, nl = false }) {
               {peer.issuesPercentile === null ? "" : <> {`Fewer issues than ${peer.issuesPercentile}% of them.`}</>}
             </p>
             <p className="agency-source">
-              {`Source: anonymised SEO Fix Kit audits, last ${peer.windowDays} days, as of ${nl ? comparisonDay(peer.day) : peer.day}`}
+              {`Source: anonymised SEO Fix Kit audits, last ${peer.windowDays} ${forCount(peer.windowDays, "day", "days")}, as of ${nl ? comparisonDay(peer.day) : peer.day}`}
             </p>
           </>
         ) : (

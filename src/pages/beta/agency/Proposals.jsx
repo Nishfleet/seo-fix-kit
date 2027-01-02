@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { rememberEmptyList, rememberedEmptyList } from "../../../lib/report-shape.js";
 import StatusMessage from "../../../StatusMessage.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../../components/AppStates.jsx";
@@ -7,6 +7,7 @@ import { Icon } from "../../../components/Icon.jsx";
 import { CopyButton } from "../../../components/CopyButton.jsx";
 import { formatDate } from "../../../lib/format.js";
 import { shortDate } from "../../../lib/look-date.js";
+import { queryKeys } from "../../../lib/queries.js";
 import { GhostView } from "../../../components/GhostView.jsx";
 import { shownNextStepOn } from "../../../../shared/proposal-shown-day.js";
 import { ConfirmButton } from "../../../components/ConfirmButton.jsx";
@@ -14,6 +15,9 @@ import { Link } from "../../../lib/router.jsx";
 import { enc, get, send, KEYS, plural } from "./helpers.js";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 import { handOnFocus } from "../../../lib/focus-revealed.js";
+import { useRemovalFocus } from "../../../lib/use-removal-focus.js";
+import { ReportMenu } from "../../report/ReportMenu.jsx";
+import { toast } from "../../../lib/toast.js";
 
 function nextStepLine(row) {
   if (row.answer === "yes") return "Client said yes";
@@ -24,25 +28,37 @@ function nextStepLine(row) {
     : `Next step by ${shortDate(row.nextStepOn)}`;
 }
 
+/** @description A proposal's date on one line: the status wraps before it, never inside it. */
+const dayOf = (value) => <span className="agency-nl-day">{shortDate(value)}</span>;
+
 function proposalStep(row) {
   const day = shownNextStepOn(row);
-  return row.answer === "yes"
-    ? "Client said yes"
-    : row.answer === "no"
-      ? "Client said no"
-      : day
-        ? `${row.followUpDue ? "No answer by" : "Next step by"} ${shortDate(day)}`
-        : "";
+  if (row.answer === "yes") return "Client said yes";
+  if (row.answer === "no") return "Client said no";
+  if (!day) return null;
+  return (
+    <>
+      {row.followUpDue ? "No answer by" : "Next step by"} {dayOf(day)}
+    </>
+  );
+}
+
+function ProposalPill({ row }) {
+  if (row.answer === "yes") return <span className="agency-nl-pill agency-nl-pill-won">Won</span>;
+  if (row.answer === "no") return <span className="agency-nl-pill agency-nl-pill-lost">Lost</span>;
+  return row.followUpDue ? <span className="agency-nl-pill agency-nl-pill-due">Follow up</span> : null;
 }
 
 function ProposalStatus({ row, phone = false }) {
   const step = proposalStep(row);
-  const due = row.followUpDue && <span className="agency-nl-pill-due">Follow up</span>;
+  const due = <ProposalPill row={row} />;
   if (phone) {
     return (
       <span className="agency-nl-due">
         {due}
-        {[proposalSent(row), step].filter(Boolean).join(" · ")}
+        {proposalSent(row)}
+        {step && " · "}
+        {step}
       </span>
     );
   }
@@ -50,7 +66,7 @@ function ProposalStatus({ row, phone = false }) {
     <>
       <span className="agency-nl-status">
         {due}
-        {proposalSent(row)}
+        <span>{proposalSent(row)}</span>
       </span>
       {step && <span className="agency-nl-due">{step}</span>}
     </>
@@ -58,7 +74,11 @@ function ProposalStatus({ row, phone = false }) {
 }
 
 function proposalSent(row) {
-  return row.firstViewedAt ? `Opened ${shortDate(row.firstViewedAt)}` : `Sent ${shortDate(row.createdAt)}`;
+  return (
+    <>
+      {row.firstViewedAt ? "Opened" : "Sent"} {dayOf(row.firstViewedAt || row.createdAt)}
+    </>
+  );
 }
 
 function FollowUpNote({ count }) {
@@ -72,29 +92,53 @@ function FollowUpNote({ count }) {
   );
 }
 
-function useProposalActions() {
+/** @param {boolean} [confirms] the new look says each finished action in a toast, with Undo for an answer */
+function useProposalActions(confirms = false) {
   const queryClient = useQueryClient();
-  const done = () => queryClient.invalidateQueries({ queryKey: KEYS.proposals });
+  const done = () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.account });
+    return queryClient.invalidateQueries({ queryKey: KEYS.proposals });
+  };
   const revoke = useMutation({
     mutationFn: (/** @type {string} */ id) => send("DELETE", `/api/agency/proposals/${enc(id)}`),
-    onSuccess: done
+    onSuccess: () => {
+      if (confirms) toast("Proposal withdrawn.");
+      return done();
+    }
   });
   const answer = useMutation({
-    mutationFn: (/** @type {{id: string, answer: string}} */ input) =>
-      send("PUT", `/api/agency/proposals/${enc(input.id)}/answer`, { answer: input.answer }),
-    onSuccess: done
+    mutationFn: (
+      /** @type {{id: string, answer: string, title: string, previous?: string, undone?: boolean}} */ input
+    ) => send("PUT", `/api/agency/proposals/${enc(input.id)}/answer`, { answer: input.answer }),
+    onSuccess: (_, input) => {
+      if (confirms) confirmAnswer(input, (next) => answer.mutate(next));
+      return done();
+    }
   });
   return { revoke, answer };
 }
 
+const ANSWERED = { yes: "marked as won", no: "marked as lost", "": "has no answer now" };
+
+function confirmAnswer(input, change) {
+  if (input.undone) {
+    toast(`Put back the answer on “${input.title}”.`);
+    return;
+  }
+  const back = { id: input.id, title: input.title, answer: input.previous || "", undone: true };
+  toast(`“${input.title}” ${ANSWERED[input.answer]}.`, { undo: () => change(back) });
+}
+
 function AnswerButtons({ row, answer, className = undefined }) {
+  const give = (next) => answer.mutate({ id: row.id, title: row.title, answer: next, previous: row.answer });
   if (row.answer) {
     return (
       <BusyButton
         ref={handOnFocus}
         className={className}
         disabled={answer.isPending}
-        onClick={() => answer.mutate({ id: row.id, answer: "" })}
+        data-menu-close
+        onClick={() => give("")}
         type="button"
       >
         Clear answer
@@ -107,7 +151,8 @@ function AnswerButtons({ row, answer, className = undefined }) {
         ref={handOnFocus}
         className={className}
         disabled={answer.isPending}
-        onClick={() => answer.mutate({ id: row.id, answer: "yes" })}
+        data-menu-close
+        onClick={() => give("yes")}
         type="button"
       >
         Client said yes
@@ -116,7 +161,8 @@ function AnswerButtons({ row, answer, className = undefined }) {
         ref={handOnFocus}
         className={className}
         disabled={answer.isPending}
-        onClick={() => answer.mutate({ id: row.id, answer: "no" })}
+        data-menu-close
+        onClick={() => give("no")}
         type="button"
       >
         Client said no
@@ -191,7 +237,7 @@ export function ProposalsNew({ ghost = false }) {
     queryFn: () => get("/api/agency/proposals"),
     enabled: !ghost
   });
-  const { revoke, answer } = useProposalActions();
+  const { revoke, answer } = useProposalActions(true);
   const pending = ghost || proposals.isPending;
   const [wasEmpty] = useState(() => rememberedEmptyList("proposals"));
   const loaded = proposals.data?.proposals;
@@ -199,6 +245,11 @@ export function ProposalsNew({ ghost = false }) {
     if (loaded) rememberEmptyList("proposals", !loaded.length);
   }, [loaded]);
   const rows = pending ? (wasEmpty ? [] : GHOST_PROPOSALS) : loaded || [];
+  const noRowLeft = useRef(null);
+  const removal = useRemovalFocus(
+    rows.map((row) => row.id),
+    noRowLeft
+  );
   if (!pending && proposals.isError) return <LoadError error={proposals.error} onRetry={() => proposals.refetch()} />;
   if (!rows.length) {
     const empty = (
@@ -241,7 +292,7 @@ export function ProposalsNew({ ghost = false }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr ref={handOnFocus} className="agency-nl-hoverrow" key={row.id}>
+            <tr className="agency-nl-hoverrow" key={row.id}>
               <td className="agency-nl-client">
                 <a className="agency-nl-link" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
                   {row.title}
@@ -262,21 +313,27 @@ export function ProposalsNew({ ghost = false }) {
               <td className="agency-nl-actions">
                 <span className="agency-nl-rowactions">
                   <CopyButton className="text-button" label="Copy link" value={row.url} />
-                  <details className="agency-nl-more">
-                    <summary aria-label={`More for ${row.title}`}>
-                      <Icon name="more" size={16} />
-                    </summary>
-                    <div className="agency-nl-menu">
-                      <AnswerButtons answer={answer} row={row} />
-                      <ConfirmButton
-                        className=""
-                        confirmLabel="Withdraw proposal"
-                        disabled={revoke.isPending}
-                        label="Withdraw"
-                        onConfirm={() => revoke.mutate(row.id)}
-                      />
-                    </div>
-                  </details>
+                  <ReportMenu
+                    className="agency-nl-more"
+                    panelClassName="agency-nl-menu"
+                    summary={
+                      <summary aria-label={`More for ${row.title}`} ref={removal.actionRef(row.id)}>
+                        <Icon name="more" size={16} />
+                      </summary>
+                    }
+                  >
+                    <AnswerButtons answer={answer} row={row} />
+                    <ConfirmButton
+                      className="agency-nl-withdraw"
+                      confirmLabel="Withdraw proposal"
+                      disabled={revoke.isPending}
+                      label="Withdraw"
+                      onConfirm={() => {
+                        removal.removing(row.id);
+                        revoke.mutate(row.id);
+                      }}
+                    />
+                  </ReportMenu>
                 </span>
               </td>
             </tr>

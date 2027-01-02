@@ -6,6 +6,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const ARRIVALS = {
   connected: ["good", "Connected."],
@@ -100,9 +101,11 @@ function YouTubeSection({ reportId, youtube }) {
       {data?.channel && (
         <>
           <p>
-            <strong>{data.channel.title}</strong>: {number(data.uploads)} uploads checked.{" "}
-            {number(data.notEmbedded.length)} aren’t embedded on any page we crawled.{" "}
-            {number(data.missingLinkBack.length)} embedded videos don’t link back to the site in their description.
+            <strong>{data.channel.title}</strong>: {number(data.uploads)} {forCount(data.uploads, "upload", "uploads")}{" "}
+            checked. {number(data.notEmbedded.length)} {forCount(data.notEmbedded.length, "isn’t", "aren’t")} embedded
+            on any page we crawled. {number(data.missingLinkBack.length)} embedded{" "}
+            {forCount(data.missingLinkBack.length, "video doesn’t", "videos don’t")} link back to the site in{" "}
+            {forCount(data.missingLinkBack.length, "its", "their")} description.
           </p>
           {data.missingLinkBack.length > 0 && (
             <details>
@@ -180,8 +183,9 @@ function PinterestSection({ reportId, connected, available }) {
       {data && (
         <>
           <p>
-            {number(data.pages.length)} pages earned your top Pins. {number(data.offSite)} of {number(data.pinsChecked)}{" "}
-            Pins link somewhere else.
+            {number(data.pages.length)} {forCount(data.pages.length, "page", "pages")} earned your top Pins.{" "}
+            {number(data.offSite)} of {number(data.pinsChecked)} {forCount(data.pinsChecked, "Pin links", "Pins link")}{" "}
+            somewhere else.
           </p>
           {data.pages.length > 0 && (
             <div className="search-performance-scroll">
@@ -265,9 +269,9 @@ function EtsySection({ reportId, connected, available }) {
       {data && (
         <>
           <p>
-            {number(data.summary.listings)} listings, average score {data.summary.averageScore}/100.{" "}
-            {number(data.summary.missingTags)} don’t use all 13 tags, {number(data.summary.fewPhotos)} have fewer than 5
-            photos and {number(data.summary.noVideo)} have no video.
+            {number(data.summary.listings)} {forCount(data.summary.listings, "listing", "listings")}, average score{" "}
+            {data.summary.averageScore}/100. {number(data.summary.missingTags)} don’t use all 13 tags,{" "}
+            {number(data.summary.fewPhotos)} have fewer than 5 photos and {number(data.summary.noVideo)} have no video.
           </p>
           {data.listings.length > 0 && <ListingRows label="Listings, weakest first" listings={data.listings} />}
         </>
@@ -324,8 +328,9 @@ function AmazonSection({ reportId, connected, available, marketplaces }) {
       {data && (
         <>
           <p>
-            {number(data.summary.listings)} listings checked. {number(data.summary.suppressed)} suppressed,{" "}
-            {number(data.summary.titleProblems)} with title problems, {number(data.summary.clean)} clean.
+            {number(data.summary.listings)} {forCount(data.summary.listings, "listing", "listings")} checked.{" "}
+            {number(data.summary.suppressed)} suppressed, {number(data.summary.titleProblems)} with title problems,{" "}
+            {number(data.summary.clean)} clean.
           </p>
           {data.listings.length > 0 && <ListingRows label="Listings, most urgent first" listings={data.listings} />}
         </>

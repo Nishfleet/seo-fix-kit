@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { LocationStoreContext, RouterContext, locationStore, useNavigate } from "./router-hooks.js";
+import { isNewLook } from "./new-look.js";
 import { afterOverlayLeaves, overlayStep, takeOverlayPop } from "./overlay-history.js";
 
 /** @param {string} type
@@ -48,6 +49,7 @@ export function BrowserRouter({ children }) {
       const href = `${target.pathname}${target.search}${target.hash}`;
       const same = href === `${window.location.pathname}${window.location.search}${window.location.hash}`;
       const push = !replace && !same;
+      if (same && !replace && !target.hash && isNewLook()) window.scrollTo(0, 0);
       const step = overlayStep({ push, samePage: target.pathname === window.location.pathname });
       if (push && !step.replace)
         window.history.replaceState({ ...window.history.state, left: { to: href, y: window.scrollY } }, "");

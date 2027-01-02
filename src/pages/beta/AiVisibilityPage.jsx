@@ -1,5 +1,8 @@
 import { Unseen } from "../../components/Unseen.jsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MenuButton } from "../../components/MenuButton.jsx";
+import { handOnFocus } from "../../lib/focus-revealed.js";
+import { sitePrompts } from "../../../shared/ai-visibility-local.js";
 import { Fragment, lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -41,7 +44,7 @@ import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
 import { AiFollowUps } from "./AiFollowUps.jsx";
 import { Card, Columns, EmptyState, EmptyVisual, Panel, SectionHead } from "../../components/look/Look.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
-import { InlineNotice } from "../../components/look/RefreshStateNew.jsx";
+import { InlineNotice, StaleNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { longDate, shortDate as lookDate } from "../../lib/look-date.js";
@@ -55,6 +58,7 @@ import {
 } from "../../lib/ai-visibility-counts.js";
 import "./ai-visibility-page.css";
 import Sentence from "../../components/Sentence.jsx";
+import { HostName } from "../../components/look/HostName.jsx";
 import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
 import { allowanceCoverage, siteMonthlyCost } from "../../../shared/ai-visibility-allowance.js";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
@@ -62,9 +66,12 @@ import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { focusInPlace } from "../../lib/focus-in-place.js";
 import { afterOverlayLeaves } from "../../lib/overlay-history.js";
 import { toast } from "../../lib/toast.js";
-import { BETA_EMAIL_KEY } from "../../lib/constants.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { heldAt, rememberedHeights, useRememberedHeight } from "../../lib/remembered-height.js";
+import { forCount } from "../../../shared/for-count.js";
+import { settleField } from "../../lib/settle-field.js";
+import { aiShape, aiShapeKey } from "../../lib/ai-visibility-shape.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -85,6 +92,8 @@ const competitorsFromText = (value) =>
 const listText = (items) => new Intl.ListFormat("en", { type: "conjunction" }).format(items);
 const shortDate = (value) => new Intl.DateTimeFormat("en", { day: "numeric", month: "short" }).format(new Date(value));
 const ROWS_SHOWN = 8;
+const CHECK_POLL_MS = 5000;
+const SITE_TOPIC = "ai-visibility-site";
 const mentionTotal = (rows) => (rows || []).reduce((sum, row) => sum + (Number(row.mentions) || 0), 0);
 const shareText = (row, total) => (total ? `${row.share}%` : "–");
 
@@ -113,37 +122,47 @@ const VIEWS = {
   add: "Track another site"
 };
 
-const SITE_PARAMS = ["view", "questions"];
-
-const shapeKey = () => `seofixkit_aiv_shape:${storageGet(BETA_EMAIL_KEY) || ""}`;
+const DRAWER_FILTERS = ["branding", "intent", "trend"];
+const SITE_PARAMS = ["view", "questions", ...DRAWER_FILTERS];
 
 /** @returns the asks the single-run note offered when this page was last drawn here: 0 for no note; before the first
  *   look, the note with its button, as most plans draw it */
-const rememberedAsk = () => Number(storageGet(`${shapeKey()}:ask`, "local") || 2);
+const rememberedAsk = () => Number(storageGet(`${aiShapeKey()}:ask`, "local") || 2);
 
-const heightsKey = () => `${shapeKey()}:heights`;
+const heightsKey = () => `${aiShapeKey()}:heights`;
 
 const bar = (width, className = "") => (
   <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
 );
 
-/** @typedef {{ count: number, asked: string, every: string, status: string, lastAsked: string, paused: boolean }} Lede */
+/** @typedef {{ host: string, count: number, asked: string, every: string, status: string, lastAsked: string, paused: boolean }} Lede */
 
 /** @param {{ line: Lede }} props */
 const SiteLede = ({ line }) => (
   <>
+    {line.host && (
+      <>
+        <span className="aiv-lede-host" title={line.host}>
+          {line.host}
+        </span>
+        <span className="aiv-lede-sep">{" · "}</span>
+      </>
+    )}
     {line.count === 1
       ? `1 question asked to ${line.asked} ${line.every}`
       : `${line.count} questions asked to ${line.asked} ${line.every}`}
-    {" · "}
-    {line.status}
-    {line.lastAsked && ` · The last check asked ${line.lastAsked}`}
-    {line.paused && " · Paused"}
+    <span className="aiv-lede-sep">{" · "}</span>
+    <span className="aiv-lede-status">
+      {line.status}
+      {line.lastAsked && ` · The last check asked ${line.lastAsked}`}
+      {line.paused && " · Paused"}
+    </span>
   </>
 );
 
 /** @type {Lede} */
 const UNSEEN_LEDE = {
+  host: "your-site.example",
   count: 20,
   asked: "ChatGPT and Perplexity",
   every: "every week",
@@ -155,7 +174,7 @@ const UNSEEN_LEDE = {
 /** @returns {Lede} the header line as it was last drawn here, so its stand-in wraps onto the same number of lines */
 const rememberedLede = () => {
   try {
-    return JSON.parse(storageGet(`${shapeKey()}:lede`, "local")) || UNSEEN_LEDE;
+    return JSON.parse(storageGet(`${aiShapeKey()}:lede`, "local")) || UNSEEN_LEDE;
   } catch {
     return UNSEEN_LEDE;
   }
@@ -197,13 +216,9 @@ const LOADING_SHAPES = { sites: AiLoading, first: AiFirstLoading, locked: AiLock
 /** @returns {keyof typeof LOADING_SHAPES | ""} what this browser last drew here, else what the session says the account
  *   tracks; "" while neither is known */
 function useLoadingShape() {
-  const [remembered] = useState(() => storageGet(shapeKey(), "local"));
+  const [remembered] = useState(() => storageGet(aiShapeKey(), "local"));
   const session = useQuery({ queryKey: queryKeys.session, enabled: false });
-  const { aiSites, aiIncluded } = /** @type {{ aiSites?: boolean, aiIncluded?: boolean }} */ (session.data || {});
-  if (remembered) return /** @type {keyof typeof LOADING_SHAPES} */ (remembered);
-  if (aiIncluded === false) return "locked";
-  if (aiSites === undefined) return "";
-  return aiSites ? "sites" : "first";
+  return aiShape(remembered, session.data);
 }
 
 /** @description The cold-load placeholder for the first-use page: the page's own drawing and form, unseen. */
@@ -243,19 +258,25 @@ const NamedFigure = ({ label, rate, trend = null, detail, coverage }) => (
   </div>
 );
 
-/** @description The "Who gets named" section, one layout for the loaded card and its placeholder.
- * @param {{ title: import("react").ReactNode, action: import("react").ReactNode, children: import("react").ReactNode }} props */
-const NamedSection = ({ title, action, children }) => (
+/** @description The "Who gets named" section, one layout for the loaded card and its placeholder. On a phone room, the
+ * body not drawn, is laid unseen under the drawn one, so the section is as tall whichever of the two arrives.
+ * @param {{ title: import("react").ReactNode, action: import("react").ReactNode, room: import("react").ReactNode, children: import("react").ReactNode }} props */
+const NamedSection = ({ title, action, room, children }) => (
   <div className="aiv-nl-named">
     <div className="nl-card-head">
       {title}
       {action}
     </div>
-    {children}
+    <div className="aiv-nl-named-body">
+      {children}
+      <div aria-hidden="true" className="aiv-nl-named-room" inert>
+        {room}
+      </div>
+    </div>
   </div>
 );
 
-const SHARES_NOTE = "Each brand's share of all brand mentions in these answers.";
+const SHARES_NOTE = "Each brand’s share of all brand mentions in these answers.";
 const NO_BRAND_TITLE = "No brand named yet";
 const NO_BRAND_TEXT = "When an answer names you or a competitor, each brand’s share of the mentions shows here.";
 const SEE_NEXT = "See what to do";
@@ -290,6 +311,33 @@ const NoBrand = ({ word = (words) => words, action = null }) => (
   />
 );
 
+/** @description The empty state's words in its own layout, unseen. */
+const UnnamedRoom = () => (
+  <NoBrand action={<span className="text-button aiv-nl-link">{unseen(SEE_NEXT)}</span>} word={unseen} />
+);
+
+/** @description "Who gets named" for a site whose latest answers name no one but its own brand: what is missing, and for
+ * a site with no competitors the way to add them.
+ * @param {{ tracked: boolean, onAdd: () => void }} props */
+const NoRivals = ({ tracked, onAdd }) => (
+  <EmptyState
+    action={
+      tracked ? null : (
+        <button className="text-button aiv-nl-link" onClick={onAdd} type="button">
+          Add competitors
+        </button>
+      )
+    }
+    text={
+      tracked
+        ? "Their share of the mentions shows here next to yours."
+        : "Add them to see each brand’s share of the mentions."
+    }
+    title={tracked ? "Competitors show after the next check" : "No competitors yet"}
+    visual={<EmptyVisual kind="bars" />}
+  />
+);
+
 /** @description The two summary cards with typical words unseen, in the drawn cards' own boxes, so they are as tall as
  * those cards at any width before this browser has measured them.
  * @param {{ heights: Record<string, number> }} props */
@@ -309,17 +357,14 @@ const SummaryLoading = ({ heights }) => (
               <Unseen>Competitors</Unseen>
             </span>
           }
+          room={storageGet(`${aiShapeKey()}:named`, "local") === "none" ? <TypicalShares /> : <UnnamedRoom />}
           title={
             <div className="nl-card-title">
               <Unseen>Who gets named</Unseen>
             </div>
           }
         >
-          {storageGet(`${shapeKey()}:named`, "local") === "none" ? (
-            <NoBrand action={<span className="text-button aiv-nl-link">{unseen(SEE_NEXT)}</span>} word={unseen} />
-          ) : (
-            <TypicalShares />
-          )}
+          {storageGet(`${aiShapeKey()}:named`, "local") === "none" ? <UnnamedRoom /> : <TypicalShares />}
         </NamedSection>
       </div>
     </div>
@@ -378,18 +423,31 @@ function AiLoading() {
 }
 
 export function AiVisibilityPage() {
-  const query = useQuery({ queryKey: queryKeys.aiVisibility, queryFn: fetchAiVisibility });
+  const query = useQuery({
+    queryKey: queryKeys.aiVisibility,
+    queryFn: fetchAiVisibility,
+    refetchInterval: (state) =>
+      state.state.data?.sites.some((row) => row.queued || row.running || row.dailyRunning) ? CHECK_POLL_MS : false
+  });
   const newLook = useNewLook();
   const data = query.data;
   const hosts = data?.sites.map((row) => row.host) || [];
   const [siteHost, setSite] = useUrlState("site", hosts[0] || "", { push: true, resets: SITE_PARAMS, values: hosts });
-  const [view, setView] = useUrlState("view", "", { values: Object.keys(VIEWS) });
+  const [view, setView] = useUrlState("view", "", {
+    resets: DRAWER_FILTERS,
+    values: Object.keys(VIEWS)
+  });
+  const [askedSite, replaceSite] = useUrlState("site", "", { resets: SITE_PARAMS });
+  const gone = Boolean(data) && !query.isFetching && Boolean(askedSite) && !hosts.includes(askedSite);
+  useEffect(() => {
+    if (gone) replaceSite("");
+  });
   const shape = useLoadingShape();
   const Loading = LOADING_SHAPES[shape] || AiUnknownLoading;
   useEffect(() => {
     if (!data) return;
     const found = data.sites.length ? "sites" : "first";
-    storageSet(shapeKey(), data.plan.included ? found : "locked", "local");
+    storageSet(aiShapeKey(), data.plan.included ? found : "locked", "local");
   }, [data]);
   const engines = (data?.engines || []).filter((engine) => engine.on);
   const shownSite = data?.sites.find((row) => row.host === siteHost) || data?.sites[0];
@@ -399,11 +457,12 @@ export function AiVisibilityPage() {
   const [shown, setShown] = useState({ id: shownId, changes: 0 });
   if (shownId !== undefined && shown.id !== shownId)
     setShown({ id: shownId, changes: shown.id === undefined ? 0 : shown.changes + 1 });
-  const named = mentionTotal(shownSite?.latest?.summary?.shareOfVoice) ? "shares" : "none";
+  const shownShares = shownSite?.latest?.summary?.shareOfVoice;
+  const named = (shownShares?.length || 0) > 1 && mentionTotal(shownShares) ? "shares" : "none";
   useEffect(() => {
     if (!checked) return;
-    storageSet(`${shapeKey()}:ask`, String(ask), "local");
-    storageSet(`${shapeKey()}:named`, named, "local");
+    storageSet(`${aiShapeKey()}:ask`, String(ask), "local");
+    storageSet(`${aiShapeKey()}:named`, named, "local");
   }, [checked, ask, named]);
   if (!data)
     return (
@@ -428,9 +487,11 @@ export function AiVisibilityPage() {
       focusRequest={shown.changes}
       key={site.id}
       onSite={setSite}
+      onRetry={() => query.refetch()}
       onView={setView}
       site={site}
       sites={data.sites}
+      staleAt={query.isRefetchError ? query.dataUpdatedAt : 0}
       view={view}
     />
   );
@@ -505,7 +566,7 @@ const firstSiteTitle = (
   </>
 );
 const firstSiteAbout = (limit) =>
-  `We write the questions from your latest audit, and your plan tracks up to ${limit} sites.`;
+  `We write the questions from your latest audit, and your plan tracks up to ${limit} ${forCount(limit, "site", "sites")}.`;
 const CHECKS_WAITING = "Checks are not switched on yet. The first one runs as soon as they are.";
 
 /** @param {{ limit: number, ready: boolean }} props */
@@ -552,12 +613,15 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
   const [focus, setFocus] = useState("");
   const add = useMutation({
     mutationFn: addAiVisibilitySite,
-    onSuccess: async (result) => {
-      setUrl("");
-      setCompetitors("");
-      setFocus("");
+    onMutate: () => ({ url, competitors, focus }),
+    onSuccess: async (result, _variables, sent) => {
+      settleField(setUrl, sent.url, "");
+      settleField(setCompetitors, sent.competitors, "");
+      settleField(setFocus, sent.focus, "");
       await queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
-      onAdded(/** @type {{ site: { host: string } }} */ (result).site.host);
+      const { host, queued } = /** @type {{ site: { host: string, queued?: boolean } }} */ (result).site;
+      toast(queued ? `${host} added. The first check is queued.` : `${host} added.`, { topic: SITE_TOPIC });
+      onAdded(host);
     },
     onError: (error) => {
       if (isFieldError(error)) checks.setError("aiv-url", error.message);
@@ -618,13 +682,105 @@ function AddSiteForm({ full = false, onAdded = () => {} }) {
 
 /** @param {number} questions @param {number} rivals @returns {string} what a site with no check yet tracks */
 function trackingText(questions, rivals) {
-  if (questions === 1)
+  if (questions === 1) {
+    if (!rivals) return "Tracking 1 question, with no competitors yet.";
     return rivals === 1
       ? "Tracking 1 question against 1 competitor."
       : `Tracking 1 question against ${rivals} competitors.`;
+  }
+  if (!rivals) return `Tracking ${questions} ${forCount(questions, "question", "questions")}, with no competitors yet.`;
   return rivals === 1
-    ? `Tracking ${questions} questions against 1 competitor.`
-    : `Tracking ${questions} questions against ${rivals} competitors.`;
+    ? `Tracking ${questions} ${forCount(questions, "question", "questions")} against 1 competitor.`
+    : `Tracking ${questions} ${forCount(questions, "question", "questions")} against ${rivals} competitors.`;
+}
+
+/** @param {any} site @param {boolean} ready @returns {{ title: import("react").ReactNode, text: string }} why a site has no results yet */
+function waitingWords(site, ready) {
+  const name = [<HostName host={site.host} key="host" />];
+  const tracking = trackingText(sitePrompts(site).prompts.length, site.competitors.length);
+  const later = "Who gets named shows here after the first check.";
+  if (site.running || site.dailyRunning)
+    return {
+      title: <Sentence text="Checking {0} now" values={name} />,
+      text: "Who gets named shows here when the check finishes."
+    };
+  if (!ready)
+    return {
+      title: <Sentence text="Waiting for the first check of {0}" values={name} />,
+      text: `${tracking} ${CHECKS_WAITING}`
+    };
+  if (site.status === "paused")
+    return {
+      title: <Sentence text="Weekly checks are paused for {0}" values={name} />,
+      text: `${tracking} Resume them to run the first check.`
+    };
+  return { title: <Sentence text="Waiting for the first check of {0}" values={name} />, text: `${tracking} ${later}` };
+}
+
+/** @description A site with no results yet, in the new look: what it is waiting for, then the questions and engines the
+ * first check asks, in the table the results arrive in.
+ * @param {{ site: any, ready: boolean, engines: string[], onEdit: () => void, onResume: () => void }} props */
+function WaitingForCheck({ site, ready, engines, onEdit, onResume }) {
+  const { title, text } = waitingWords(site, ready);
+  const { prompts } = sitePrompts(site);
+  const editButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const resume = () => {
+    editButton.current?.focus();
+    onResume();
+  };
+  const paused = ready && site.status === "paused" && !site.running;
+  const state = site.running || site.dailyRunning ? "Checking" : paused ? "Paused" : "Waiting";
+  return (
+    <div className="aiv-waiting-view" ref={handOnFocus}>
+      <EmptyState
+        action={
+          <>
+            {paused && (
+              <button className="app-button-secondary" key="resume" onClick={resume} type="button">
+                Resume weekly checks
+              </button>
+            )}
+            <button className="app-button-secondary" key="edit" onClick={onEdit} ref={editButton} type="button">
+              Edit questions
+            </button>
+          </>
+        }
+        art="answers"
+        size="page"
+        text={text}
+        title={title}
+      />
+      <div className="aiv-nl-questions">
+        <SectionHead title="Questions in the first check" />
+        <table className="nl-table aiv-nl-table">
+          <caption className="aiv-sr">Questions waiting for the first check</caption>
+          <thead>
+            <tr>
+              <th scope="col">Question</th>
+              {engines.map((key) => (
+                <th className="aiv-dot-col" key={key} scope="col">
+                  {PROVIDER_LABELS[key] || key}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {prompts.slice(0, ROWS_SHOWN).map((prompt) => (
+              <tr key={prompt}>
+                <th scope="row">{prompt}</th>
+                {engines.map((key) => (
+                  <td className="aiv-dot-col" data-engine={PROVIDER_LABELS[key] || key} key={key}>
+                    <span className="aiv-waiting-state">{state}</span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {prompts.length > ROWS_SHOWN && <p className="aiv-more-rows">{`And ${prompts.length - ROWS_SHOWN} more.`}</p>}
+      </div>
+    </div>
+  );
 }
 
 const answered = (row) => Object.values(row.providers || {}).filter((cell) => cell && !cell.error);
@@ -645,7 +801,7 @@ function questionRows(summary) {
   });
 }
 
-function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onView }) {
+function SiteView({ data, site, sites, engines, view, staleAt, focusRequest, onSite, onView, onRetry }) {
   const currentSite = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const added = useRef("");
   useEffect(() => {
@@ -658,12 +814,47 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
-  const run = useMutation({ mutationFn: () => runAiVisibilitySite(site.id), onSuccess: refresh });
-  const toggle = useMutation({
-    mutationFn: () => updateAiVisibilitySite(site.id, { status: site.status === "paused" ? "active" : "paused" }),
-    onSuccess: refresh
+  const [, dropQuestionFilter] = useUrlState("questions", "");
+  const run = useMutation({
+    mutationFn: () => runAiVisibilitySite(site.id),
+    onMutate: () => ({ resumes: site.status === "paused" }),
+    onSuccess: async (_result, _variables, context) => {
+      await refresh();
+      toast(
+        context?.resumes
+          ? `Check queued for ${site.host}. It starts within 15 minutes. Weekly checks are on again.`
+          : `Check queued for ${site.host}. It starts within 15 minutes.`,
+        { topic: SITE_TOPIC }
+      );
+    },
+    onError: refresh
   });
-  const remove = useMutation({ mutationFn: () => removeAiVisibilitySite(site.id), onSuccess: refresh });
+  const toggle = useMutation({
+    mutationFn: (/** @type {"active" | "paused"} */ status) => updateAiVisibilitySite(site.id, { status }),
+    onSuccess: async (_result, status) => {
+      await refresh();
+      toast(`Weekly checks ${status === "paused" ? "paused" : "resumed"} for ${site.host}.`, { topic: SITE_TOPIC });
+    }
+  });
+  const remove = useMutation({
+    mutationFn: () => removeAiVisibilitySite(site.id),
+    onSuccess: async () => {
+      dropQuestionFilter("");
+      await refresh();
+      toast(`${site.host} removed.`, { topic: SITE_TOPIC });
+    }
+  });
+  /** @param {() => void} start */
+  const act = (start) => {
+    run.reset();
+    toggle.reset();
+    remove.reset();
+    start();
+  };
+  const paused = site.status === "paused";
+  const checking = Boolean(site.running || site.dailyRunning);
+  const queued = Boolean(site.queued) && !checking;
+  const flip = () => act(() => toggle.mutate(paused ? "active" : "paused"));
   const summary = site.latest?.summary;
   const newLook = useNewLook();
   const dateText = newLook ? lookDate : shortDate;
@@ -685,20 +876,25 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
       ? "Checking your top questions now"
       : site.latest?.finishedAt
         ? `Last checked ${newLook ? longDate(site.latest.finishedAt) : dateText(site.latest.finishedAt)}`
-        : data.ready
-          ? "First check starts within 15 minutes."
-          : "Waiting for checks to be switched on.";
+        : !data.ready
+          ? "Waiting for checks to be switched on."
+          : queued
+            ? "First check starts within 15 minutes."
+            : !paused && site.nextRunAt
+              ? `First check ${newLook ? longDate(site.nextRunAt) : dateText(site.nextRunAt)}`
+              : "Not checked yet";
   const lede = {
+    host: site.host,
     count,
     asked: listText(asked),
     every,
     status,
     lastAsked: lastDiffers ? listText(lastKeys.map(label)) : "",
-    paused: site.status === "paused"
+    paused
   };
   const remembered = JSON.stringify(lede);
   useEffect(() => {
-    storageSet(`${shapeKey()}:lede`, remembered, "local");
+    storageSet(`${aiShapeKey()}:lede`, remembered, "local");
   }, [remembered]);
   const [focusField, setFocusField] = useState("");
   const open = (key, field = "") => {
@@ -707,18 +903,20 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
   };
   const close = () => onView((current) => (current === view ? "" : current));
   const showAdded = (host) => {
-    toast(`${host} added.`);
     added.current = host;
     close();
   };
-  const canRun = data.ready && site.canRunNow && !run.isPending;
+  const canRun = data.ready && site.canRunNow && !queued && !run.isPending;
   const runHint = !data.ready
     ? "Checks are not switched on yet"
-    : site.running || site.dailyRunning
+    : checking
       ? "A check is running now"
-      : site.canRunNow
-        ? ""
-        : "Already checked in the last 24 hours";
+      : queued
+        ? "A check is queued"
+        : site.canRunNow
+          ? ""
+          : "Already checked in the last 24 hours";
+  /** @type {import("../../components/MenuButton.jsx").MenuItem[]} */
   const items = [
     ...(summary
       ? [
@@ -730,29 +928,31 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
           }
         ]
       : []),
-    ...(summary ? [{ divider: true, key: "site" }] : []),
     {
       key: "run",
       label: run.isPending ? "Starting…" : "Check now",
       hint: runHint,
       disabled: !canRun,
-      onSelect: () => run.mutate()
+      separated: Boolean(summary),
+      onSelect: () => act(() => run.mutate())
     },
     { key: "add", label: "Track another site", onSelect: () => open("add") },
     {
       key: "pause",
-      label: site.status === "paused" ? "Resume weekly checks" : "Pause weekly checks",
+      label: paused ? "Resume weekly checks" : "Pause weekly checks",
       disabled: toggle.isPending,
-      onSelect: () => toggle.mutate()
+      onSelect: flip
     },
     {
       key: "remove",
       label: "Stop tracking this site",
+      confirm: `Stop tracking ${site.host} and delete its history`,
       danger: true,
       disabled: remove.isPending,
-      onSelect: () => window.confirm(`Stop tracking ${site.host} and delete its history?`) && remove.mutate()
+      onSelect: () => act(() => remove.mutate())
     }
   ];
+  const queuedNotice = "Check queued. It starts within 15 minutes, and its results replace these when it finishes.";
   return (
     <div className={newLook ? "app-page nl-page aiv-page aiv-nl" : "app-page aiv-page"}>
       <Head
@@ -760,7 +960,7 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
         focusRequest={focusRequest}
         actions={
           <>
-            <MoreMenu items={items} />
+            <MenuButton items={items} label="More actions" />
             <button className="app-button aiv-primary" onClick={() => open("settings")} type="button">
               Add questions
             </button>
@@ -786,6 +986,16 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
         )}
       </Head>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {newLook && staleAt > 0 && <StaleNotice at={staleAt} onRetry={onRetry} />}
+      {summary &&
+        queued &&
+        (newLook ? (
+          <InlineNotice>{queuedNotice}</InlineNotice>
+        ) : (
+          <p className="form-message info" role="status">
+            {queuedNotice}
+          </p>
+        ))}
       <StatusMessage tone="info">{trimmedRunText(summary?.trimmed, dateText)}</StatusMessage>
       {brandNameRisk(site.brand) && (
         <p className="form-message info aiv-brand-risk" role="note">
@@ -809,21 +1019,12 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
               />
             </>
           ) : (
-            <EmptyState
-              action={
-                <button className="app-button-secondary" onClick={() => open("settings")} type="button">
-                  Edit questions
-                </button>
-              }
-              minHeight={240}
-              text={
-                <>
-                  {trackingText(count, site.competitors.length)}
-                  {" Who gets named shows here after the first check."}
-                </>
-              }
-              title="Waiting for the first check"
-              visual={<EmptyVisual kind="bars" />}
+            <WaitingForCheck
+              engines={askedKeys}
+              onEdit={() => open("settings")}
+              onResume={flip}
+              ready={data.ready}
+              site={site}
             />
           )
         ) : summary ? (
@@ -849,7 +1050,10 @@ function SiteView({ data, site, sites, engines, view, focusRequest, onSite, onVi
             engines={engines}
             focusField={focusField}
             onAdded={showAdded}
-            onDone={close}
+            onDone={() => {
+              toast("Questions and settings saved.");
+              close();
+            }}
             onOpen={open}
             site={site}
             sites={sites}
@@ -1083,6 +1287,7 @@ function NewOverview({ site, summary, onOpen }) {
   const brands = [...(summary.shareOfVoice || [])].sort((a, b) => b.share - a.share || (a.isBrand ? -1 : 1));
   const brand = brands.find((row) => row.isBrand);
   const voices = mentionTotal(brands);
+  const alone = brands.length <= 1;
   const next = (summary.recommendations || [])[0];
   return (
     <Columns
@@ -1108,53 +1313,60 @@ function NewOverview({ site, summary, onOpen }) {
                   <TrendLine
                     bad={change !== null && change < 0}
                     height={28}
-                    label={`Named in answers over the last ${trend.length} checks`}
+                    label={forCount(
+                      trend.length,
+                      "Named in answers over the last 1 check",
+                      `Named in answers over the last ${trend.length} checks`
+                    )}
                     values={trend.map((point) => point.mentionRate)}
                     width={96}
                   />
                 )
               }
             />
-            {brands.length > 1 && (
-              <NamedSection
-                action={
+            <NamedSection
+              action={
+                alone ? null : (
                   <button className="text-button aiv-nl-link" onClick={() => onOpen("competitors")} type="button">
                     Competitors
                   </button>
-                }
-                title={<h2 className="nl-card-title">Who gets named</h2>}
-              >
-                {voices ? (
-                  <>
-                    <p className="nl-caption">{SHARES_NOTE}</p>
-                    <ul aria-label="Who gets named">
-                      {brands.map((row) => (
-                        <li data-brand={row.isBrand || undefined} key={row.name}>
-                          <span className="aiv-nl-brand">
-                            {row.name}
-                            {row.isBrand ? " (you)" : ""}
-                          </span>
-                          <span aria-hidden="true" className="aiv-nl-bar">
-                            <span style={{ width: `${row.share}%` }} />
-                          </span>
-                          <span className="aiv-nl-share">{shareText(row, voices)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <NoBrand
-                    action={
-                      next ? (
-                        <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
-                          {SEE_NEXT}
-                        </button>
-                      ) : null
-                    }
-                  />
-                )}
-              </NamedSection>
-            )}
+                )
+              }
+              room={<div className="nl-unseen">{voices && !alone ? <UnnamedRoom /> : <TypicalShares />}</div>}
+              title={<h2 className="nl-card-title">Who gets named</h2>}
+            >
+              {alone ? (
+                <NoRivals onAdd={() => onOpen("settings", "competitors")} tracked={site.competitors.length > 0} />
+              ) : voices ? (
+                <>
+                  <p className="nl-caption">{SHARES_NOTE}</p>
+                  <ul aria-label="Who gets named">
+                    {brands.map((row) => (
+                      <li data-brand={row.isBrand || undefined} key={row.name}>
+                        <span className="aiv-nl-brand">
+                          {row.name}
+                          {row.isBrand ? " (you)" : ""}
+                        </span>
+                        <span aria-hidden="true" className="aiv-nl-bar">
+                          <span style={{ width: `${row.share}%` }} />
+                        </span>
+                        <span className="aiv-nl-share">{shareText(row, voices)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <NoBrand
+                  action={
+                    next ? (
+                      <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
+                        {SEE_NEXT}
+                      </button>
+                    ) : null
+                  }
+                />
+              )}
+            </NamedSection>
           </Card>
         </Panel>
       }
@@ -1319,67 +1531,6 @@ function Dot({ cell, engine }) {
   );
 }
 
-function MoreMenu({ items }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef(null);
-  const menuId = useId();
-  useEffect(() => {
-    if (!open) return undefined;
-    const away = (event) => {
-      if (!wrap.current?.contains(event.target)) setOpen(false);
-    };
-    const escape = (event) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        wrap.current?.querySelector("button")?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
-  return (
-    <div className="aiv-menu-wrap" ref={wrap}>
-      <button
-        aria-controls={menuId}
-        aria-expanded={open}
-        aria-label="More actions"
-        className="app-button-secondary aiv-icon-button"
-        onClick={() => setOpen((value) => !value)}
-        type="button"
-      >
-        <Icon name="more" />
-      </button>
-      {open && (
-        <div className="aiv-menu" id={menuId}>
-          {items.map((item) =>
-            item.divider ? (
-              <hr key={item.key} />
-            ) : (
-              <BusyButton
-                data-danger={item.danger || undefined}
-                disabled={item.disabled}
-                key={item.key}
-                onClick={() => {
-                  setOpen(false);
-                  item.onSelect();
-                }}
-                type="button"
-              >
-                {item.label}
-                {item.hint && <small>{item.hint}</small>}
-              </BusyButton>
-            )
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function Drawer({ title, onClose, children }) {
   if (useNewLook())
     return (
@@ -1433,7 +1584,7 @@ function ViewBody({ view, site, sites, data, engines, onAdded, onDone, onOpen, f
   if (view === "add")
     return (
       <>
-        <p className="app-card-subtle">{`Up to ${data.plan.siteLimit} sites on your plan.`}</p>
+        <p className="app-card-subtle">{`Up to ${data.plan.siteLimit} ${forCount(data.plan.siteLimit, "site", "sites")} on your plan.`}</p>
         <AddSiteForm full={sites.length >= data.plan.siteLimit} onAdded={onAdded} />
       </>
     );
@@ -1690,7 +1841,7 @@ function LocalAreas({ areas, directories }) {
 const MOVE_LABELS = { mentionRate: "Named", citationRate: "Cited", share: "Share of voice" };
 
 const moveText = (label, move) =>
-  `${label} ${move.change > 0 ? "+" : ""}${move.change} pts (${
+  `${label} ${move.change > 0 ? "+" : ""}${move.change} ${forCount(Math.abs(move.change), "pt", "pts")} (${
     move.withinNoise ? "within normal variation" : "beyond normal variation"
   }${move.before && move.now ? `: likely ${rangeText(move.before)}, now ${rangeText(move.now)}` : ""})`;
 
@@ -1848,8 +1999,8 @@ function ProductMentions({ products }) {
       <h3>Your products in AI answers</h3>
       <p className="quiet-note">
         {products.wrongPrices
-          ? `${products.named} of ${products.tracked} products from your last audit were named, ${products.wrongPrices} with a different price than your page.`
-          : `${products.named} of ${products.tracked} products from your last audit were named.`}
+          ? `${products.named} of ${products.tracked} ${forCount(products.tracked, "product", "products")} from your last audit ${forCount(products.named, "was", "were")} named, ${products.wrongPrices} with a different price than your page.`
+          : `${products.named} of ${products.tracked} ${forCount(products.tracked, "product", "products")} from your last audit ${forCount(products.named, "was", "were")} named.`}
       </p>
       {products.rows.length > 0 && (
         <table className="app-table">
@@ -1966,7 +2117,11 @@ function SiteDetail({ id }) {
         ]}
       />
       <p className="quiet-note">
-        <a className="inline-link" download href={`/api/ai-visibility/sites/${encodeURIComponent(id)}/answers.csv`}>
+        <a
+          className="inline-link sentence-link"
+          download
+          href={`/api/ai-visibility/sites/${encodeURIComponent(id)}/answers.csv`}
+        >
           Download every answer from the last 90 days (CSV)
         </a>{" "}
         One dated row per answer: engine, question, named or not, your position, rivals named and the links cited.
@@ -2092,6 +2247,10 @@ function EditForm({
       onSaved();
     }
   });
+  const held = busyControl(save.isPending);
+  const addPrompt = (text) => {
+    if (!save.isPending) setPrompts((value) => `${value.trim()}\n${text}`.trim());
+  };
   return (
     <form
       className="aiv-form"
@@ -2106,6 +2265,7 @@ function EditForm({
         id={`aiv-brand-${site.id}`}
         onChange={(event) => setBrand(event.target.value)}
         value={brand}
+        {...held}
       />
       {nameRisk && (
         <p className="aiv-field-note" id={`aiv-brand-risk-${site.id}`}>
@@ -2113,13 +2273,20 @@ function EditForm({
         </p>
       )}
       <label htmlFor={`aiv-aliases-${site.id}`}>Other names for it (comma separated)</label>
-      <input id={`aiv-aliases-${site.id}`} onChange={(event) => setAliases(event.target.value)} value={aliases} />
+      <input
+        id={`aiv-aliases-${site.id}`}
+        onChange={(event) => setAliases(event.target.value)}
+        value={aliases}
+        {...held}
+      />
       <label htmlFor={`aiv-rivals-${site.id}`}>Competitors (one per line, up to 5)</label>
       <textarea
+        data-autofocus={focusField === "competitors" || undefined}
         id={`aiv-rivals-${site.id}`}
         onChange={(event) => setCompetitors(event.target.value)}
         rows={4}
         value={competitors}
+        {...held}
       />
       <label htmlFor={`aiv-prompts-${site.id}`}>Questions to ask (one per line, up to 25)</label>
       <textarea
@@ -2132,27 +2299,21 @@ function EditForm({
         onPointerDown={wake}
         rows={10}
         value={prompts}
+        {...held}
       />
       <QuestionMix
         brand={{ name: brand, aliases: lines(aliases.replaceAll(",", "\n")), host: site.host }}
         rivals={lines(competitors).map((value) => value.replace(/^(https?:\/\/)?(www\.)?/i, "").split(/[./]/)[0])}
         texts={[...new Map(lines(prompts).map((text) => [text.toLowerCase(), text])).values()].slice(0, 25)}
       />
-      <PromptIdeas
-        chosen={chosen}
-        id={site.id}
-        onAdd={(text) => setPrompts((value) => `${value.trim()}\n${text}`.trim())}
-      />
-      <NotesToQuestions
-        chosen={chosen}
-        id={site.id}
-        onAdd={(text) => setPrompts((value) => `${value.trim()}\n${text}`.trim())}
-      />
+      <PromptIdeas chosen={chosen} id={site.id} onAdd={addPrompt} />
+      <NotesToQuestions chosen={chosen} id={site.id} onAdd={addPrompt} />
       {chosen.size > 25 && (
         <StatusMessage tone="error">{`${chosen.size} questions: a site can track up to 25. Remove ${chosen.size - 25} to save.`}</StatusMessage>
       )}
       <QuestionTypes
         brand={{ name: brand, aliases: lines(aliases.replaceAll(",", "\n")), host: site.host }}
+        busy={save.isPending}
         choices={tagChoices}
         id={site.id}
         onChange={setTagChoices}
@@ -2165,6 +2326,7 @@ function EditForm({
         placeholder="small agency owner"
         rows={2}
         value={personas}
+        {...held}
       />
       <label htmlFor={`aiv-places-${site.id}`}>Ask from (one city or country per line, up to 3, optional)</label>
       <textarea
@@ -2173,6 +2335,7 @@ function EditForm({
         placeholder="Austin, Texas"
         rows={2}
         value={places}
+        {...held}
       />
       <label htmlFor={`aiv-facts-${site.id}`}>Facts answers should get right (optional)</label>
       <textarea
@@ -2181,6 +2344,7 @@ function EditForm({
         placeholder="Plans start at $49 a month. Founded in 2021. Works with Shopify and WordPress."
         rows={3}
         value={facts}
+        {...held}
       />
       <fieldset className="aiv-local-form">
         <legend>Local business (optional)</legend>
@@ -2195,6 +2359,7 @@ function EditForm({
           onChange={(event) => setCategory(event.target.value)}
           placeholder="emergency plumber"
           value={category}
+          {...held}
         />
         <label htmlFor={`aiv-business-${site.id}`}>Business name on your listings, if different</label>
         <input
@@ -2202,6 +2367,7 @@ function EditForm({
           maxLength={60}
           onChange={(event) => setBusiness(event.target.value)}
           value={business}
+          {...held}
         />
         <label htmlFor={`aiv-areas-${site.id}`}>Areas you serve (one per line, up to 9)</label>
         <textarea
@@ -2210,6 +2376,7 @@ function EditForm({
           placeholder={"Leeds,England,United Kingdom\nBradford,England,United Kingdom"}
           rows={3}
           value={areas}
+          {...held}
         />
       </fieldset>
       {engines.length > 1 && (
@@ -2217,7 +2384,12 @@ function EditForm({
           <legend>AI engines to ask</legend>
           {engines.map((engine) => (
             <label key={engine.key}>
-              <input checked={picked.has(engine.key)} onChange={() => togglePicked(engine.key)} type="checkbox" />
+              <input
+                checked={picked.has(engine.key)}
+                onChange={() => togglePicked(engine.key)}
+                type="checkbox"
+                {...held}
+              />
               {PROVIDER_LABELS[engine.key] || engine.key}
               {engine.unpaid && (
                 <span className="app-card-subtle">
@@ -2250,6 +2422,7 @@ function EditForm({
             id={`aiv-repeats-${site.id}`}
             onChange={(event) => setRepeats(Number(event.target.value))}
             value={repeats}
+            {...held}
           >
             {Array.from({ length: repeatLimit }, (_, index) => index + 1).map((count) => (
               <option key={count} value={count}>
@@ -2266,6 +2439,7 @@ function EditForm({
             id={`aiv-daily-${site.id}`}
             onChange={(event) => setDailyTop(Number(event.target.value))}
             value={dailyTop}
+            {...held}
           >
             <option value={0}>Off, weekly checks only</option>
             {Array.from({ length: dailyTopLimit }, (_, index) => index + 1).map((count) => (

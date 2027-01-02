@@ -23,6 +23,8 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { useFocusWhenGone } from "../../lib/use-focus-when-gone.js";
 import { focusRevealed } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
+import { settleField } from "../../lib/settle-field.js";
 
 const PROVIDER_LABELS = { google: "Gmail", microsoft: "Outlook" };
 
@@ -177,8 +179,8 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
     setState({ busy: true, message: "", tone: "" });
     try {
       const { draft } = await runLinkOutreach(reportId, "draft", { domain: opportunity.domain });
-      setSubject(draft.subject);
-      setBody(draft.body);
+      settleField(setSubject, subject, draft.subject);
+      settleField(setBody, body, draft.body);
       setState({ busy: false, message: "", tone: "" });
     } catch (error) {
       setState({ busy: false, message: error.message, tone: "error" });
@@ -351,7 +353,7 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
             >
               {FOLLOW_UP_DAYS.map((days) => (
                 <option key={days} value={days}>
-                  {days} days later
+                  {days} {forCount(days, "day", "days")} later
                 </option>
               ))}
             </select>

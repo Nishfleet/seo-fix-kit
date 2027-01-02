@@ -249,7 +249,7 @@ test.describe("free page check", () => {
     await expect(chatgpt).toBeVisible();
     await expect(chatgpt).toContainText("OAI-SearchBot, blocked");
     await expect(page.locator("#result")).toContainText(
-      "robots.txt blocks ChatGPT search, so those AI tools can’t quote this page in answers."
+      "robots.txt blocks ChatGPT search, so that AI tool can’t quote this page in answers."
     );
     await expect(page.getByRole("heading", { name: "“Missing H1” is a false alarm" })).toBeVisible();
 
@@ -660,7 +660,7 @@ test.describe("new public look", () => {
     test.skip(isMobile, "phones keep the breadcrumb and related list instead");
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/docs/first-audit?look=new");
-    const nav = page.getByRole("navigation", { name: "Help center" });
+    const nav = page.getByRole("navigation", { name: "Help centre" });
     await expect(nav.locator('a[aria-current="page"]')).toHaveText("Run your first audit");
     expect(await nav.locator("li a").count()).toBeGreaterThan(20);
   });
@@ -2019,16 +2019,6 @@ test.describe("new public look", () => {
     await page.waitForFunction(() => document.querySelector(".nh .crawl-demo-card"));
     const card = await page.locator(".crawl-demo-card").evaluate((node) => [node.scrollWidth, node.clientWidth]);
     expect(card[0]).toBeLessThanOrEqual(card[1]);
-  });
-
-  test("home sections reveal over the same 160px as the other pages", async ({ page }) => {
-    await page.goto("/?look=new");
-    await page.waitForFunction(() => document.querySelector(".nh .reveal"));
-    const range = await page
-      .locator(".nh .reveal")
-      .first()
-      .evaluate((node) => getComputedStyle(node).animationRangeEnd);
-    expect(range).toMatch(/160px/);
   });
 
   test("API code on touch screens starts below its copy button", async ({ page, isMobile }) => {

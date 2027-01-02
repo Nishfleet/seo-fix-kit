@@ -6,6 +6,7 @@ import { SettingsHint } from "./SettingsHint.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { ghostCard } from "../../lib/ghost-card.js";
+import { PageFailed } from "../../components/look/PagerButtons.jsx";
 
 const NOTHING_YET = { pages: [{ events: [] }], pageParams: [] };
 
@@ -36,30 +37,37 @@ export default function ActivityCard({ ghost = false }) {
       </div>
       {log.isPending ? (
         <SkeletonRows rows={3} label="Loading account activity" />
-      ) : log.isError ? (
+      ) : log.isError && !log.isFetchNextPageError ? (
         <LoadError error={log.error} onRetry={() => log.refetch()} />
       ) : events.length ? (
         <>
           <div className="app-table" role="table" aria-label="Account activity">
-            <div className="app-table-row app-table-headrow app-table-row-hooks" role="row">
+            <div className="app-table-row app-table-headrow app-table-row-hooks app-table-row-stack" role="row">
               <span role="columnheader">What</span>
-              <span role="columnheader">Item</span>
-              <span role="columnheader">When</span>
+              <span role="columnheader" className="app-table-fact">
+                Item
+              </span>
+              <span role="columnheader" className="app-table-fact">
+                When
+              </span>
             </div>
             {events.map((event) => (
-              <div className="app-table-row app-table-row-hooks" role="row" key={event.id}>
+              <div className="app-table-row app-table-row-hooks app-table-row-stack" role="row" key={event.id}>
                 <span role="cell" className="app-table-primary">
                   {event.label}
                 </span>
-                <span role="cell" className="app-table-muted">
+                <span role="cell" className="app-table-muted app-table-fact">
                   {event.target || "–"}
                 </span>
-                <span role="cell" className="app-table-muted">
+                <span role="cell" className="app-table-muted app-table-fact">
                   {formatDate(event.at)}
                 </span>
               </div>
             ))}
           </div>
+          {log.isFetchNextPageError && !log.isFetchingNextPage && (
+            <PageFailed error={log.error} onRetry={() => log.fetchNextPage()} />
+          )}
           {(log.hasNextPage || log.data.pages.length > 1) && (
             <BusyButton
               busy={log.isFetchingNextPage}

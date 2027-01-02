@@ -10,6 +10,7 @@ import {
 } from "../../snippet-builders.js";
 import { displayWidth, hasWideCharacters } from "../../word-count.js";
 import { DOCS } from "../limits.js";
+import { forCount } from "../../for-count.js";
 
 /** @param {import("../types").PageHeading[]} headings */
 function headingHierarchyIssue(headings = []) {
@@ -41,8 +42,8 @@ export function pageBasicsFindings({ add, finalUrl, headingContext, issue, label
       "Long title",
       "Search results cut off long titles, so the end of this one won't show.",
       wide
-        ? `${[...rendered.title].length} characters, as wide as ${titleWidth} Latin letters: "${rendered.title}"`
-        : `${rendered.title.length} characters: "${rendered.title}"`,
+        ? `${[...rendered.title].length} ${forCount([...rendered.title].length, "character", "characters")}, as wide as ${titleWidth} Latin ${forCount(titleWidth, "letter", "letters")}: "${rendered.title}"`
+        : `${rendered.title.length} ${forCount(rendered.title.length, "character", "characters")}: "${rendered.title}"`,
       wide
         ? "Cut the title to about 30 Chinese, Japanese or Korean characters and put the main topic first."
         : "Cut the title to about 60 characters and put the main topic first.",
@@ -70,7 +71,7 @@ export function pageBasicsFindings({ add, finalUrl, headingContext, issue, label
       "notice",
       "Meta description needs tightening",
       "Search engines may rewrite your description, but they start from yours when it's clear.",
-      `${rendered.description.length} characters: "${rendered.description}"`,
+      `${rendered.description.length} ${forCount(rendered.description.length, "character", "characters")}: "${rendered.description}"`,
       "Rewrite it in 1 to 2 sentences that say what the page offers and who it's for.",
       {
         source: DOCS.snippets,
@@ -115,7 +116,7 @@ export function pageBasicsFindings({ add, finalUrl, headingContext, issue, label
       "notice",
       "Thin rendered content",
       "The page has very little text. Google has no minimum word count, so this is a prompt to review, not a ranking rule: short pages often don't answer what the searcher wanted.",
-      `${rendered.wordCount} ${rendered.source === "rendered-dom" ? "rendered" : "HTML"} words found.`,
+      `${rendered.wordCount} ${rendered.source === "rendered-dom" ? "rendered" : "HTML"} ${forCount(rendered.wordCount, "word", "words")} found.`,
       "Add the details a buyer needs: what it is, who it's for, price or process, and what to do next.",
       { confidence: "needs-review" }
     );

@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { contentInventoryQuery } from "./report-view-queries.js";
 import { Metric } from "../../components/Metric.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount } from "../../lib/format.js";
 import { Link } from "../../lib/router.jsx";
 import { sitePath } from "../../lib/site-paths.js";
+import { forCount } from "../../../shared/for-count.js";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 
 const pathOf = (url) => {
   try {
@@ -21,7 +22,7 @@ const monthLabel = (month) =>
   new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
 
 export default function ContentInventoryPanel({ reportId, host = "" }) {
-  const [month, setMonth] = useState("");
+  const [month, setMonth] = useViewFilter("inventory-month", "");
   const inventory = /** @type {any} */ (
     useQuery({ ...contentInventoryQuery(reportId, month), placeholderData: (previous) => previous }).data
   );
@@ -33,7 +34,9 @@ export default function ContentInventoryPanel({ reportId, host = "" }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Content inventory · {monthLabel(inventory.month)}</p>
         <h2 id="content-inventory-title">
-          {rows.length ? `How your ${rows.length} busiest pages grade` : "Monthly content grades"}
+          {rows.length
+            ? forCount(rows.length, "How your busiest page grades", `How your ${rows.length} busiest pages grade`)
+            : "Monthly content grades"}
         </h2>
         <p>
           Each month your {inventory.pagesPerMonth} busiest pages in Search Console are matched to the search that

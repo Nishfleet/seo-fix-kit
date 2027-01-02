@@ -7,6 +7,8 @@ import { PanelLoadError } from "../../components/AppStates.jsx";
 import { sentences } from "../../lib/sentences.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
+import { settleForm } from "../../lib/settle-field.js";
 
 const QUERY_KEY = ["bigquery-export"];
 
@@ -41,7 +43,7 @@ function ConnectForm({ host, onSaved }) {
           allSites: form.scope === "all"
         }
       });
-      setForm({ ...form, key: "" });
+      settleForm(setForm, form, { key: "" });
       setState({ busy: false, error: "" });
       onSaved();
     } catch (failure) {
@@ -130,7 +132,11 @@ export default function BigQueryPanel({ host }) {
     try {
       const result = await call("/api/bigquery/export", { method: "POST", body: {} });
       const more = result.more ? "More is on its way in the next few minutes." : "";
-      setState({ busy: false, tone: "good", message: sentences([`Sent ${result.rows} new rows.`, more]) });
+      setState({
+        busy: false,
+        tone: "good",
+        message: sentences([forCount(result.rows, "Sent 1 new row.", `Sent ${result.rows} new rows.`), more])
+      });
     } catch (failure) {
       setState({ busy: false, tone: "error", message: failure.message });
     }
@@ -172,8 +178,15 @@ export default function BigQueryPanel({ host }) {
           </p>
           <p>
             Last export: {when(connection.lastExportAt)}
-            {connection.lastExportAt ? <> ({connection.lastRows} rows)</> : ""}. Writes as{" "}
-            <code>{connection.serviceAccount}</code>.
+            {connection.lastExportAt ? (
+              <>
+                {" "}
+                ({connection.lastRows} {forCount(connection.lastRows, "row", "rows")})
+              </>
+            ) : (
+              ""
+            )}
+            . Writes as <code>{connection.serviceAccount}</code>.
           </p>
           <small>
             Tables: audits, issues, ranks, local, business_profile, review_themes, ai_visibility and ai_traffic.

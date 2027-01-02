@@ -5,10 +5,11 @@ import { queryKeys } from "../../lib/queries.js";
 import { createScoreBadge, loadScoreBadge, revokeScoreBadge } from "../../lib/requests.js";
 import { focusIfLost } from "../../lib/focus-revealed.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
+import { forCount } from "../../../shared/for-count.js";
 
 const shareText = (score, scoreDelta) =>
   scoreDelta > 0
-    ? `My site's SEO score went up ${scoreDelta} points to ${score}/100. Checked by SEO Fix Kit:`
+    ? `My site's SEO score went up ${scoreDelta} ${forCount(scoreDelta, "point", "points")} to ${score}/100. Checked by SEO Fix Kit:`
     : `My site's SEO score is ${score}/100. Checked by SEO Fix Kit:`;
 
 export function ScoreBadgePanel({ report }) {

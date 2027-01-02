@@ -1,6 +1,7 @@
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { formatDay } from "../../lib/format.js";
+import { forCount } from "../../../shared/for-count.js";
 
 function cellTone(rank) {
   if (rank === null) return "is-unknown";
@@ -14,7 +15,11 @@ function GridMap({ row, size }) {
     <table
       className={size >= 9 ? "rank-grid is-dense" : "rank-grid"}
       style={{ "--grid-size": size }}
-      aria-label={`Google Maps rank for "${row.keyword}" at ${row.cells.length} points`}
+      aria-label={forCount(
+        row.cells.length,
+        `Google Maps rank for "${row.keyword}" at 1 point`,
+        `Google Maps rank for "${row.keyword}" at ${row.cells.length} points`
+      )}
     >
       <tbody>
         {Array.from({ length: size }, (_, r) => (
@@ -50,9 +55,10 @@ export default function LocalRankGridPanel({ grid }) {
         <p className="beta-eyebrow">Google Maps rank grid · {grid.market}</p>
         <h2 id="rank-grid-title">Where {grid.business.name} shows on Google Maps nearby</h2>
         <p>
-          We searched Google Maps from {grid.size * grid.size} points in a {span} km by {span} km square around your
-          listing, {grid.spacingKm} km apart. The centre square is your business. Green is the top 3 (the local pack),
-          amber is 4 to 10, red is lower or not listed. Checked {formatDay(grid.checkedAt)}.
+          We searched Google Maps from {grid.size * grid.size} {forCount(grid.size * grid.size, "point", "points")} in a{" "}
+          {span} km by {span} km square around your listing, {grid.spacingKm} km apart. The centre square is your
+          business. Green is the top 3 (the local pack), amber is 4 to 10, red is lower or not listed. Checked{" "}
+          {formatDay(grid.checkedAt)}.
         </p>
       </div>
       <DataAllowanceMeter />
@@ -78,13 +84,19 @@ export default function LocalRankGridPanel({ grid }) {
             <h3>{row.keyword}</h3>
             <GridMap row={row} size={grid.size} />
             <p>
-              Top 3 at {row.summary.top3} of {row.summary.points} points, listed at {row.summary.found}.
+              Top 3 at {row.summary.top3} of {row.summary.points} {forCount(row.summary.points, "point", "points")},
+              listed at {row.summary.found}.
               {row.summary.averageRank !== null && <> Average rank {row.summary.averageRank}.</>}
             </p>
             {row.rivals.length > 0 && (
               <p className="quiet-note">
                 Who takes the top 3 instead:{" "}
-                {row.rivals.map((rival) => `${rival.name} (${rival.points} points)`).join(", ")}.
+                {row.rivals
+                  .map((rival) =>
+                    forCount(rival.points, `${rival.name} (1 point)`, `${rival.name} (${rival.points} points)`)
+                  )
+                  .join(", ")}
+                .
               </p>
             )}
           </article>

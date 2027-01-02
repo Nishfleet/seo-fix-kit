@@ -648,12 +648,13 @@
   padding: 14px 0;
 }
 
-/* The whole row opens the check's issue page, as rows do on /issues and /docs. */
-:root[data-look="new"] body[data-site-header] main .check-list li:has(> a) {
+/* The whole row opens its title link, as rows do on /issues and /docs. Only a row marked .row-link, whose one link is
+   its title, does this: stretched over prose or a row of sources, a link would cover the text and the other links. */
+:root[data-look="new"] body[data-site-header] main .check-list li.row-link {
   position: relative;
 }
 
-:root[data-look="new"] body[data-site-header] main .check-list li > a::after {
+:root[data-look="new"] body[data-site-header] main .check-list li.row-link > a::after {
   content: "";
   inset: 0;
   position: absolute;
@@ -1627,17 +1628,51 @@
 }
 
 :root[data-look="new"] body[data-site-header] main .legal-toc li + li {
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
 :root[data-look="new"] body[data-site-header] main .legal-toc a {
   color: var(--ink-2);
+  display: block;
+  min-height: 24px;
+  padding: 2px 0;
   text-decoration: none;
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body[data-site-header] main .legal-toc {
+    margin: -4px;
+    max-height: calc(100vh - var(--header-height) - 48px);
+    overflow-y: auto;
+    padding: 4px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .legal-toc li + li {
+    margin-top: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .legal-toc a {
+    align-content: center;
+    min-height: 44px;
+  }
 }
 
 @media (hover: hover) {
   :root[data-look="new"] body[data-site-header] main .legal-toc a:hover {
     color: var(--ink);
+  }
+}
+
+:root[data-look="new"] body[data-site-header] main .legal-toc a[aria-current] {
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+/* SEO myths: where the side contents list shows, it names the same myths as the panel under the headline, so the
+   panel steps aside. */
+@media (min-width: 901px) {
+  :root[data-look="new"] body[data-site-header] main > .hero-split > .hero-panel-wide {
+    display: none;
   }
 }
 
@@ -3888,10 +3923,6 @@
   transform: translateY(-50%);
 }
 
-:root[data-look="new"] body[data-site-header] main .tool-code .code-block.is-clipped {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
-}
-
 :root[data-look="new"]
   body[data-site-header]
   main
@@ -4067,8 +4098,8 @@
 @media (max-width: 760px) {
   :root[data-look="new"] body[data-site-header] main .growth-terms li > a {
     display: inline-block;
-    margin-block: -10px -8px;
-    padding-block: 10px 8px;
+    margin-block: -12px 0;
+    padding-block: 12px 4px;
   }
 }
 
@@ -4872,6 +4903,11 @@
   content: "−";
 }
 
+:root[data-look="new"] body[data-site-header] main .side-api :is(.api-groups, .api-groups ul) {
+  display: flex;
+  flex-direction: column;
+}
+
 :root[data-look="new"] body[data-site-header] main .side-api details ul {
   margin: 0 0 8px;
 }
@@ -5231,6 +5267,13 @@
 
 @media (min-width: 1001px) {
   :root[data-look="new"] body[data-site-header] main .help-jump {
+    display: none;
+  }
+}
+
+/* Legal and security pages: where the side contents list is hidden, the same closed menu sits under the headline. */
+@media (min-width: 901px) {
+  :root[data-look="new"] body[data-site-header] main .help-jump.toc-jump {
     display: none;
   }
 }
@@ -5679,8 +5722,13 @@
   :root[data-look="new"] body[data-site-header] main .changelog-week > h2 {
     font-size: 20px;
     grid-column: 1;
+    grid-row: 1 / span 2;
     line-height: 1.35;
     margin: 4px 0 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .changelog-week > h2 + h3 {
+    margin-top: 8px;
   }
 
   :root[data-look="new"] body[data-site-header] main .changelog-week > :not(h2) {
@@ -6061,7 +6109,8 @@
   font-size: 15px;
   line-height: 1.55;
   margin: 0 0 20px;
-  padding: 14px max(18px, 100% - 80ch - 18px) 14px 18px;
+  max-width: calc(80ch + 38px);
+  padding: 14px 18px;
 }
 
 :root[data-look="new"] body[data-site-header] main .list-disclosure strong {
@@ -6305,8 +6354,8 @@
 
   :root[data-look="new"] body[data-site-header] main .growth-terms li > a {
     display: inline-block;
-    margin-block: -11px -9px;
-    padding-block: 11px 9px;
+    margin-block: -16px 0;
+    padding-block: 16px 4px;
   }
 
   :root[data-look="new"] body[data-site-header] main a.link-arrow {
@@ -6492,10 +6541,13 @@
   :root[data-look="new"] body[data-site-header] main.aside-page > .support-top {
     grid-area: aside;
     grid-template-columns: minmax(0, 1fr);
-    margin: 0;
+    margin: -4px;
+    max-height: calc(100vh - var(--header-height) - 40px);
     max-width: none;
+    overflow-y: auto;
+    padding: 4px;
     position: sticky;
-    top: calc(var(--header-height) + 24px);
+    top: calc(var(--header-height) + 20px);
   }
 
   :root[data-look="new"] body[data-site-header] main.aside-page > .site-cta {
@@ -7208,12 +7260,22 @@
     display: none;
   }
 
+  /* With those rows gone the verdict line ends its box, so the box has the same space above and below it. */
+  :root[data-look="new"] body[data-site-header] main .art-result :is(.tool-preview.verdict, .verdict-headline) {
+    margin-bottom: 0;
+  }
+
   :root[data-look="new"] main .art-tally .art-more {
     display: grid;
   }
 
   :root[data-look="new"] main .art-tally li {
     grid-template-columns: 6.5em minmax(0, 1fr) 2em;
+  }
+
+  /* A week's whole date, year and all, stays on one line. */
+  :root[data-look="new"] main .art-tally.art-weeks li:not(.art-more) {
+    grid-template-columns: 9.25em minmax(0, 1fr) 2em;
   }
 
   :root[data-look="new"] main .art-groups li {
@@ -7313,10 +7375,10 @@
   }
 
   :root[data-look="new"] body[data-site-header] main.nl-form-first > .has-art > .hero-art {
-    align-self: center;
+    align-self: start;
     grid-column: 2;
     grid-row: 3;
-    margin-block: 40px;
+    margin-block: 56px 40px;
   }
 }
 
@@ -7511,15 +7573,29 @@
 }
 
 :root[data-look="new"] body[data-site-header] main .nl-end-row {
+  align-items: flex-start;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-:root[data-look="new"] body[data-site-header] main .nl-end-row .field {
-  background: var(--surface-card);
+/* The address and its error are one column, so the error sits under the field wherever the button lands. */
+:root[data-look="new"] body[data-site-header] main .nl-end-field {
+  display: grid;
   flex: 1 1 220px;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-field .field {
+  background: var(--surface-card);
+  min-width: 0;
+  width: 100%;
+}
+
+:root[data-look="new"] body[data-site-header] main .nl-end-field .field-error {
+  margin: 0;
 }
 
 :root[data-look="new"] body[data-site-header] main .nl-end-alt {
@@ -7740,6 +7816,8 @@
 
   :root[data-look="new"] body[data-site-header] main .csv-table tbody td {
     border: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
     padding: 2px 16px;
   }
 
@@ -8572,8 +8650,8 @@
   }
 }
 
-/* Phones: the raw HTML sample fits its pane, and wraps where it still cannot, so no tag is cut off. */
-@media (max-width: 480px) {
+/* Phones and small tablets: the raw HTML sample fits its pane, and wraps where it still cannot, so no tag is cut off. */
+@media (max-width: 900px) {
   :root[data-look="new"] body[data-site-header] main .split-pane pre {
     font-size: 13px;
     overflow-wrap: anywhere;
@@ -8639,6 +8717,11 @@
   :root[data-look="new"] body[data-site-header] .plan > .btn {
     padding-inline: 8px;
   }
+}
+
+/* A feature's lists and their dividers run the same width. */
+:root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band > .check-list > li {
+  max-width: none;
 }
 
 /* Between phone and desktop widths a feature's phone capture stays at its own size, on the desktop picture's well. */
@@ -8710,6 +8793,7 @@
     margin: 0 0 16px;
     padding: 8px 0;
     position: sticky;
+    scroll-margin-top: var(--header-height);
     top: var(--header-height);
     z-index: 3;
   }
@@ -8781,4 +8865,198 @@
     grid-row: span 4;
     grid-template-rows: subgrid;
   }
+}
+
+/* "Skip to content" lands with the top of the page clear of the sticky header. The whole column takes focus only to
+   move the keyboard past the header, so it draws no ring; the next control does. */
+:root[data-look="new"] body[data-site-header] main[tabindex="-1"] {
+  scroll-margin-top: calc(var(--header-height) + 16px);
+}
+
+:root[data-look="new"] body[data-site-header] main[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* A row that scrolls sideways keeps a focused or targeted item clear of its faded ends. */
+:root[data-look="new"] body[data-site-header] main :is(.demo-tablist, .group-chips, .help-sections ul, .tool-index ol) {
+  scroll-padding-inline: 24px 32px;
+}
+
+/* A list item split into paragraphs keeps the list item's colour, so every bullet in a document reads the same. */
+:root[data-look="new"] body[data-site-header] main.legal-page li > p {
+  color: inherit;
+}
+
+:root[data-look="new"] body[data-site-header] main.legal-page li > ul + p {
+  margin-top: 16px;
+}
+
+/* Sample report tabs on phones: two and a half tabs fit the screen, so the third is always cut through its label and
+   the row reads as "more this way". */
+@media (max-width: 600px) {
+  :root[data-look="new"] body[data-site-header] main .demo-tabs a {
+    flex: 0 0 calc((100vw - 44px) / 2.5);
+    min-width: 0;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+/* Feature pages on a wide screen: each section's heading sits in a left column and its text in the right one, so the
+   sections use the width the screenshot above them does. */
+@media (min-width: 1024px) {
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band {
+    column-gap: 48px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band > h2 {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band > :not(h2) {
+    grid-column: 2;
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band > ul > li:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band :is(li, p) {
+    max-width: 70ch;
+  }
+
+  :root[data-look="new"] body[data-site-header] main > .feature-shot ~ .band > p:first-of-type {
+    margin-top: 0;
+  }
+}
+
+/* The whole feature card opens its page: its title link, the only link in it, covers the card. */
+:root[data-look="new"] body[data-site-header] main .feature-list > li {
+  position: relative;
+}
+
+:root[data-look="new"] body[data-site-header] main .feature-list h2 > a::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+:root[data-look="new"] body[data-site-header] main .changelog-week h3[id] {
+  scroll-margin-top: calc(var(--header-height) + 16px);
+}
+
+/* Account recovery: labels and spacing as on the other public forms, each label close to its own field. */
+:root[data-look="new"] body[data-site-header] main .stacked-form {
+  gap: 6px;
+}
+
+:root[data-look="new"] body[data-site-header] main .stacked-form label {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body[data-site-header] main .stacked-form > .field ~ :is(label, button) {
+  margin-top: 10px;
+}
+
+/* An error sits right under its own field, well clear of the next label. */
+:root[data-look="new"] body[data-site-header] main .stacked-form > .field-error {
+  margin: -6px 0 0;
+}
+
+/* HTML named in glossary text is set as code and may break anywhere on a narrow screen. */
+:root[data-look="new"] body[data-site-header] main .glossary-code {
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+  padding: 0.1em 0.35em;
+}
+
+/* A query string stays on one line: a browser would otherwise break it straight after its question mark. */
+:root[data-look="new"] body[data-site-header] main :is(.glossary-query, .keep-query) {
+  white-space: nowrap;
+}
+
+/* Narrow phones: a CSV preview sorted into groups names each group once, as a heading over its rows, and says a value
+   every row shares once under the table. */
+:root[data-look="new"] body[data-site-header] main .csv-shared {
+  display: none;
+}
+
+@media (max-width: 399.98px) {
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] td.csv-group::before,
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] td:first-child + td::before {
+    content: none;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] tbody td.csv-group {
+    color: var(--ink);
+    font-weight: var(--weight-semibold);
+    padding-top: 4px;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] tbody td:is(.csv-repeat, .csv-same) {
+    display: none;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] tbody tr.csv-continues {
+    border-top: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-table[data-grouped] tbody tr.csv-continued {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  :root[data-look="new"] body[data-site-header] main .csv-shared {
+    display: inline;
+  }
+}
+
+/* The narrowest phones: each week's squares take a row of their own under its date and count. */
+@media (max-width: 359.98px) {
+  :root[data-look="new"] main .art-tally.art-weeks li:not(.art-more) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+
+  :root[data-look="new"] main .art-tally.art-weeks li:not(.art-more) .art-map {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-block: 0 -3px;
+  }
+
+  :root[data-look="new"] main .art-tally.art-weeks li:not(.art-more) b {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* A template preview wraps its lines and stops after a whole one, fading out while more of the file follows. */
+:root[data-look="new"] body[data-site-header] main pre.growth-preview {
+  line-height: 22px;
+  max-height: calc(16 * 22px + 18px);
+  overflow-wrap: anywhere;
+  padding: 16px 16px 0;
+  white-space: pre-wrap;
+}
+
+:root[data-look="new"] body[data-site-header] main pre.growth-preview::after {
+  background: linear-gradient(transparent, var(--surface-card));
+  bottom: 0;
+  content: "";
+  display: block;
+  height: 66px;
+  margin-inline: -16px;
+  pointer-events: none;
+  position: sticky;
 }

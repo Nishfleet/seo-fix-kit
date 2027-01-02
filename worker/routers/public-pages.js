@@ -148,7 +148,9 @@ export function register(app) {
     });
   });
   previewFinalRoute("/demo", (c, look) => pages.demoHtml(originOf(c), look));
-  previewFinalRoute("/check", (c, look) => checkHtml(originOf(c), { teaser: teaserReportsOn(c.env), ...look }));
+  previewFinalRoute("/check", (c, look) =>
+    checkHtml(originOf(c), { teaser: teaserReportsOn(c.env), url: c.req.query("url"), ...look })
+  );
   previewFinalRoute("/methodology", (c, look) => pages.methodologyHtml(originOf(c), c.env, look));
   previewFinalRoute(
     "/pricing",

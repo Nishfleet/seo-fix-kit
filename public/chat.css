@@ -30,6 +30,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: contain;
   background: var(--bg-raised, #fff);
   border: 1px solid var(--line, #d9dce1);
   border-radius: var(--radius-lg, 14px);
@@ -39,7 +40,7 @@
 #sfk-chat .sfk-chat-panel[hidden] {
   display: none;
 }
-#sfk-chat header {
+#sfk-chat .sfk-chat-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -69,14 +70,18 @@
     margin: -10px -10px -10px 0;
   }
 }
-#sfk-chat header {
+#sfk-chat .sfk-chat-head {
   flex: none;
 }
 #sfk-chat form {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  margin: 0 -6px;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px;
 }
 /* The question and its suggested answers scroll; the email field and Send stay pinned at the foot of the panel.
    The two local gradients are scroll shadows: they show only while there is more to scroll in that direction. */
@@ -89,7 +94,7 @@
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
-  min-height: 0;
+  min-height: 132px;
   overflow-y: auto;
   overscroll-behavior: contain;
   margin: 0 -6px;
@@ -286,10 +291,32 @@
   bottom: 0;
   inset-inline: 0;
   max-height: calc(100dvh - 24px);
-  overscroll-behavior: contain;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
   position: fixed;
   width: auto;
+}
+
+/* Short windows (a phone on its side): the panel takes the window's height, over the launcher, and the whole form
+   scrolls as one, so the question, its label and Send are never squeezed. */
+@media (max-height: 560px) {
+  #sfk-chat {
+    z-index: 70;
+  }
+  #sfk-chat .sfk-chat-panel {
+    bottom: 8px;
+    inset-inline-end: 12px;
+    max-height: calc(100dvh - 16px);
+    position: fixed;
+  }
+  #sfk-chat[data-modal] .sfk-chat-panel {
+    bottom: 0;
+    inset-inline-end: 0;
+  }
+  #sfk-chat .sfk-chat-thread {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+  }
 }
 
 /* New look: the chat's fields carry the same resting border as every other field, 3:1 against their background. */
@@ -365,4 +392,8 @@
 }
 :root[data-look="new"]:not([data-theme="light"]) body:not(:has(.site-header)) #sfk-chat .sfk-chat-toggle:hover {
   border-color: rgb(255 255 255 / 26%);
+}
+
+body:has([data-site-menu][aria-expanded="true"]) #sfk-chat {
+  display: none;
 }

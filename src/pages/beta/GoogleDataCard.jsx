@@ -1,3 +1,4 @@
+import { busyControl } from "../../lib/busy-control.js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useFocusResult } from "../../lib/use-focus-result.js";
@@ -18,6 +19,7 @@ import {
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const OUTCOMES = {
   connected: ["success", "Google is connected. Your next audit uses your Search Console and GA4 data."],
@@ -253,7 +255,7 @@ function GoogleSocialAccounts() {
             </div>
             <p>
               {account.performance
-                ? `${count.format(account.performance.clicks)} clicks · ${count.format(account.performance.impressions)} impressions`
+                ? `${count.format(account.performance.clicks)} ${forCount(account.performance.clicks, "click", "clicks")} · ${count.format(account.performance.impressions)} ${forCount(account.performance.impressions, "impression", "impressions")}`
                 : "Google has no search data for this account yet."}
             </p>
           </li>
@@ -316,6 +318,7 @@ function GoogleSiteRow({ host, link, onSaved }) {
             onChange={(event) => setChoice({ ...current, gscSiteUrl: event.target.value })}
             ref={firstChoice}
             value={current.gscSiteUrl}
+            {...busyControl(save.isPending)}
           >
             <option value="">None</option>
             {properties.data.sites.map((site) => (
@@ -329,6 +332,7 @@ function GoogleSiteRow({ host, link, onSaved }) {
             id={`ga4-${host}`}
             onChange={(event) => setChoice({ ...current, ga4PropertyId: event.target.value })}
             value={current.ga4PropertyId}
+            {...busyControl(save.isPending)}
           >
             <option value="">None</option>
             {properties.data.properties.map((property) => (

@@ -7,8 +7,11 @@ import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { callRailReportQuery } from "./report-view-queries.js";
+import { busyControl } from "../../lib/busy-control.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
+import { settleForm } from "../../lib/settle-field.js";
 
 async function call(path, init) {
   const { ok, payload } = await apiRequest(path, init);
@@ -33,7 +36,7 @@ function ConnectCallRail({ onSaved }) {
     try {
       const result = await call("/api/callrail/check", { method: "POST", body: next });
       setChoices(result);
-      setForm({ ...next, accountId: result.accountId || next.accountId });
+      settleForm(setForm, next, { accountId: result.accountId || next.accountId });
     } catch (failure) {
       setError(failure.message);
     }
@@ -76,9 +79,14 @@ function ConnectCallRail({ onSaved }) {
             Account
             <select
               {...checks.fieldProps(accountId, "Account")}
-              onChange={(event) => check({ ...form, accountId: event.target.value, companyId: "" })}
+              onChange={(event) => {
+                const picked = { ...form, accountId: event.target.value, companyId: "" };
+                setForm(picked);
+                check(picked);
+              }}
               required
               value={form.accountId}
+              {...busyControl(busy)}
             >
               <option value="">Pick an account</option>
               {choices.accounts.map((account) => (
@@ -195,7 +203,9 @@ export function CallRailProofPanel({ reportId }) {
             <>{data.totals.organic.toLocaleString("en-US")} calls from organic search</>
           )}
         </h2>
-        <p>Last {data.windowDays} days, by the page the caller landed on.</p>
+        <p>
+          Last {data.windowDays} {forCount(data.windowDays, "day", "days")}, by the page the caller landed on.
+        </p>
       </div>
       <div className="report-delta-metrics" aria-label="Calls from CallRail">
         <Metric label="All calls" value={data.totals.calls} />
@@ -220,7 +230,8 @@ export function CallRailProofPanel({ reportId }) {
                 <b>{fix.path}</b>{" "}
                 {fix.days ? (
                   <>
-                    {fix.before} in the {fix.days} days before, {fix.after} in the {fix.days} days since
+                    {fix.before} in the {fix.days} {forCount(fix.days, "day", "days")} before, {fix.after} in the{" "}
+                    {fix.days} {forCount(fix.days, "day", "days")} since
                   </>
                 ) : (
                   "Fixed today. Check back in a week."
@@ -244,7 +255,8 @@ export function CallRailProofPanel({ reportId }) {
           <ul>
             {data.pages.map((page) => (
               <li key={page.path}>
-                <b>{page.path}</b> {page.calls} calls, {page.firstTime} first-time, {page.qualified} qualified
+                <b>{page.path}</b> {page.calls} {forCount(page.calls, "call", "calls")}, {page.firstTime} first-time,{" "}
+                {page.qualified} qualified
               </li>
             ))}
           </ul>

@@ -1,15 +1,17 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./Icon.jsx";
 import { firstPickable, focusOpenedMenu, focusTrigger } from "../lib/menu-focus.js";
+import { placeMenu } from "../lib/place-menu.js";
 
 /** @typedef {{ key: string, label: string, onSelect: () => void, disabled?: boolean, describedBy?: string,
- *   confirm?: string, hint?: string }} MenuItem */
+ *   confirm?: string, hint?: string, danger?: boolean, separated?: boolean }} MenuItem */
 
-/** @description A button that opens a menu of actions above it. The arrow keys, Home and End move through the items
+/** @description A button that opens a menu of actions, above it unless its place says otherwise. The arrow keys, Home and End move through the items
  * and wrap round, Esc or a pick closes the menu and returns to the button, and Tab or a click elsewhere closes it. It
  * opens on its first item that can be picked (its last from ArrowUp). An item with
  * confirm asks again inside the menu, naming what it will do, before it runs. A disabled item stays reachable so its
- * description can say why; a hint is shown under the item's label and read as its description.
+ * description can say why; a hint is shown under the item's label and read as its description. danger draws an item in
+ * the error colour and separated draws a rule above it.
  * @param {{ label: string, items: MenuItem[], className?: string }} props label names the button and its menu */
 export function MenuButton({ label, items, className = "" }) {
   const [open, setOpen] = useState(false);
@@ -26,6 +28,8 @@ export function MenuButton({ label, items, className = "" }) {
         { key: "cancel", label: "Cancel", onSelect: () => {} }
       ]
     : items;
+
+  useLayoutEffect(() => (open ? placeMenu(menuRef.current, triggerRef.current) : undefined), [open, asking]);
 
   useEffect(() => {
     if (open) focusOpenedMenu(menuRef.current, itemRefs.current[active]);
@@ -124,28 +128,30 @@ export function MenuButton({ label, items, className = "" }) {
               .filter(Boolean)
               .join(" ");
             return (
-              <button
-                aria-describedby={described || undefined}
-                aria-disabled={disabled || undefined}
-                aria-label={hint ? item.label : undefined}
-                className={`menu-button-item${"danger" in item && item.danger ? " danger-text" : ""}`}
-                key={item.key}
-                onClick={() => choose(at)}
-                onFocus={() => setActive(at)}
-                ref={(node) => {
-                  itemRefs.current[at] = node;
-                }}
-                role="menuitem"
-                tabIndex={at === active ? 0 : -1}
-                type="button"
-              >
-                {item.label}
-                {hint && (
-                  <span className="menu-button-hint" id={`${menuId}-${item.key}`}>
-                    {hint}
-                  </span>
-                )}
-              </button>
+              <Fragment key={item.key}>
+                {"separated" in item && item.separated && <hr />}
+                <button
+                  aria-describedby={described || undefined}
+                  aria-disabled={disabled || undefined}
+                  aria-label={hint ? item.label : undefined}
+                  className={`menu-button-item${"danger" in item && item.danger ? " danger-text" : ""}`}
+                  onClick={() => choose(at)}
+                  onFocus={() => setActive(at)}
+                  ref={(node) => {
+                    itemRefs.current[at] = node;
+                  }}
+                  role="menuitem"
+                  tabIndex={at === active ? 0 : -1}
+                  type="button"
+                >
+                  {item.label}
+                  {hint && (
+                    <span className="menu-button-hint" id={`${menuId}-${item.key}`}>
+                      {hint}
+                    </span>
+                  )}
+                </button>
+              </Fragment>
             );
           })}
         </div>

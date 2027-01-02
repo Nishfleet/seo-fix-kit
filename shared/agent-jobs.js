@@ -1,4 +1,5 @@
 import { sellsGoods } from "./agent-readiness.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AgentForm} AgentForm */
@@ -416,28 +417,33 @@ export function addAgentJobRepairs(check = {}, add) {
     if (row.ready) continue;
     const failed = row.steps.filter((step) => !step.passed);
     const text = ISSUE_TEXT[row.job];
+    const failing = failed
+      .map((step) => {
+        if (step.key === "named" && step.detail?.length)
+          return `${step.label} (${
+            /** @type {UnnamedForm[]} */ (step.detail)
+              .slice(0, 2)
+              .map(
+                (form) =>
+                  `${pathLabel(form.url)}: ${form.unnamed.length ? `unnamed ${form.unnamed.join(", ")}` : ""}${!form.submitNamed ? `${form.unnamed.length ? "; " : ""}submit button has no text` : ""}`
+              )
+              .join("; ")
+          })`;
+        if (step.key === "frame" && step.detail?.length) return `${step.label} (${step.detail.join(", ")})`;
+        if (step.key === "open" && step.detail?.length) return `${step.label} (blocked: ${step.detail.join(", ")})`;
+        return step.label;
+      })
+      .join("; ");
     add({
       issueId: text.issueId,
       severity: text.severity,
       title: text.title,
       affectedPages: row.pages.length ? row.pages : [],
-      proof: `${row.label}: ${row.passed} of ${row.total} steps pass. Failing: ${failed
-        .map((step) => {
-          if (step.key === "named" && step.detail?.length)
-            return `${step.label} (${
-              /** @type {UnnamedForm[]} */ (step.detail)
-                .slice(0, 2)
-                .map(
-                  (form) =>
-                    `${pathLabel(form.url)}: ${form.unnamed.length ? `unnamed ${form.unnamed.join(", ")}` : ""}${!form.submitNamed ? `${form.unnamed.length ? "; " : ""}submit button has no text` : ""}`
-                )
-                .join("; ")
-            })`;
-          if (step.key === "frame" && step.detail?.length) return `${step.label} (${step.detail.join(", ")})`;
-          if (step.key === "open" && step.detail?.length) return `${step.label} (blocked: ${step.detail.join(", ")})`;
-          return step.label;
-        })
-        .join("; ")}.`,
+      proof: forCount(
+        row.total,
+        `${row.label}: ${row.passed} of 1 step passes. Failing: ${failing}.`,
+        `${row.label}: ${row.passed} of ${row.total} steps pass. Failing: ${failing}.`
+      ),
       why: `Assistants like ChatGPT agent, Claude in Chrome, Comet and Google AI Mode now ${JOBS[row.job].task} for people. They read the page's names and markup rather than its looks, and give up at a CAPTCHA, an unnamed field or a frame they can't enter, then send the person to a site where the job works.`,
       fix: failed.map((step) => FIX[step.key]).join(" "),
       acceptance: `Rerun the audit. All ${plural(row.total, "step")} for "${row.label}" pass.`,

@@ -1,5 +1,6 @@
 import { CRAWLER_ENGINES } from "./crawl-referral.js";
 import { AI_CRAWLERS } from "./robots-access.js";
+import { forCount } from "./for-count.js";
 
 export const POLICY_MIN_CRAWLS = 200;
 export const WORTH_IT_RATIO = 200;
@@ -59,7 +60,11 @@ export function aiAccessPolicy({ crawlers = [], crawlToVisit = null, access = nu
     } else if (crawls < POLICY_MIN_CRAWLS) {
       reason = "Too few crawls to matter either way.";
     } else if (visits && ratio !== null && ratio <= WORTH_IT_RATIO) {
-      reason = `${engine} sends a visit for every ${ratio} crawls, and training keeps its model aware of you.`;
+      reason = forCount(
+        ratio,
+        `${engine} sends a visit for every 1 crawl, and training keeps its model aware of you.`,
+        `${engine} sends a visit for every ${ratio} crawls, and training keeps its model aware of you.`
+      );
     } else if (!visits || (ratio !== null && ratio > COSTLY_RATIO)) {
       action = onCloudflare ? "charge" : "block";
       reason = visits

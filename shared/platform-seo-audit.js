@@ -1,5 +1,6 @@
 import { cleanText } from "./text.js";
 import { pathLabel } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").PageAsset} PageAsset */
@@ -747,7 +748,7 @@ function platformRepairOpportunities({ checks, wordpressDetected, shopifyDetecte
     add({
       severity: "warning",
       title: "Shopify apps are slowing your store",
-      proof: `${checks.shopifyApps.appCount} app${checks.shopifyApps.appCount === 1 ? "" : "s"} add about ${checks.shopifyApps.totalKb} KB of scripts and styles${checks.shopifyApps.totalMs ? ` and ${checks.shopifyApps.totalMs} ms of main-thread work` : ""} to each page. Heaviest: ${named.join(", ")}.`,
+      proof: `${checks.shopifyApps.appCount} app${checks.shopifyApps.appCount === 1 ? "" : "s"} ${forCount(checks.shopifyApps.appCount, "adds", "add")} about ${checks.shopifyApps.totalKb} KB of scripts and styles${checks.shopifyApps.totalMs ? ` and ${checks.shopifyApps.totalMs} ms of main-thread work` : ""} to each page. Heaviest: ${named.join(", ")}.`,
       fix: "Remove apps you no longer use (and delete the code they left in your theme), turn off app embeds on pages that don't need them in the theme editor, and ask the heaviest app's developer for a lighter, deferred embed or switch to a lighter app.",
       estimatedEffort: "1-3 hours"
     });

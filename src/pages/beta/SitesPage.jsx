@@ -9,6 +9,8 @@ import { toast } from "../../lib/toast.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { LoadingAuditState } from "../../components/AuditStates.jsx";
+import { sitesList } from "../../lib/list-pages.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
@@ -20,7 +22,7 @@ import { fetchReport, fetchReportsPage } from "../../lib/requests.js";
 import { scoreClass } from "../../lib/score-tone.js";
 import { pagesOf } from "../../lib/crawl-map.js";
 import { sitePath } from "../../lib/site-paths.js";
-import { hostParts, useNewLook } from "../../lib/new-look.js";
+import { hostParts, isNewLook, useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useInPlaceForm } from "../../lib/use-in-place-form.js";
@@ -33,6 +35,7 @@ import "./sites-new.css";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { ClientRecipientsLine } from "./ClientRecipientsLine.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const EmptyArt = lazy(() => import("../../components/look/EmptyArt.jsx"));
 const SiteConnections = lazy(() =>
@@ -55,7 +58,7 @@ const SiteReportsNew = lazy(() => loadSitesNew().then((module) => ({ default: mo
 const SiteTableLoading = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteTableLoading })));
 const SitePagesNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitePagesNew })));
 const SiteNoAuditNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteNoAuditNew })));
-const SitesListNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitesListNew })));
+const SitesListNew = sitesList.Component;
 const SiteOverviewNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteOverviewNew })));
 const StaleNoticeNew = lazy(() => loadSitesNew().then((module) => ({ default: module.StaleNotice })));
 const CrawlMap = lazy(() => import("./CrawlMap.jsx").then((module) => ({ default: module.CrawlMap })));
@@ -229,10 +232,22 @@ function SitesList(props) {
   const accountsOpen = loaded && /[?&](google|bing|microsoft|openai)=/.test(location.search);
   const newLook = useNewLook();
   const overLimit = schedules.filter((schedule) => schedule.overLimit);
-  const weeklyUsed = `${schedules.length - overLimit.length} of ${monitoring.limit ?? 5} weekly checks used`;
+  const weeklyUsed = forCount(
+    monitoring.limit ?? 5,
+    `${schedules.length - overLimit.length} of 1 weekly check used`,
+    `${schedules.length - overLimit.length} of ${monitoring.limit ?? 5} weekly checks used`
+  );
   if (newLook) {
     return (
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <LoadingAuditState
+            page
+            message="Loading your sites…"
+            shape={{ shape: "table", title: "Sites", described: true }}
+          />
+        }
+      >
         <SitesListNew
           accounts={
             <details className="sites-accounts" open={accountsOpen || undefined}>
@@ -427,7 +442,11 @@ function useReport(path) {
 
 const latestReportError = (latest) =>
   latest.isError && !latest.data ? (
-    <LoadError message="The latest report didn’t load." onRetry={() => latest.refetch()} />
+    <LoadError
+      error={isNewLook() ? latest.error : undefined}
+      message="The latest report didn’t load."
+      onRetry={() => latest.refetch()}
+    />
   ) : null;
 
 function useSiteReports(host, enabled) {
@@ -454,7 +473,7 @@ function SiteOverview({ entry, onRunAudit }) {
     const pagesNow = pagesOf(latest.data);
     const pagesBefore = previous.data ? pagesOf(previous.data) : [];
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<SkeletonRows rows={3} label="Loading this site" />}>
         <SiteOverviewNew
           latestPath={latestPath}
           mapPages={pagesNow}
@@ -613,7 +632,7 @@ function SitePages({ entry }) {
   }
   if (newLook) {
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<SkeletonRows rows={4} label="Loading pages" />}>
         <SitePagesNew latestPath={latestPath} pages={pages} />
       </Suspense>
     );
@@ -643,7 +662,7 @@ function SitePages({ entry }) {
       </div>
       <p className="app-footnote">
         {pages.length > shown.length
-          ? `Showing the ${shown.length} pages with the most problems of ${pages.length.toLocaleString("en-US")}. `
+          ? `Showing the ${shown.length} ${forCount(shown.length, "page", "pages")} with the most problems of ${pages.length.toLocaleString("en-US")}. `
           : ""}
         <Link to={`${latestPath}#pages`}>Open every page in the report</Link>
       </p>
@@ -827,7 +846,7 @@ function SitePage({ host, ...props }) {
                 {hostParts(entry?.host || host).map((part, index) => (
                   <Fragment key={index}>
                     {index > 0 && <wbr />}
-                    <span>{part}</span>
+                    <span className={part.length > 24 ? "is-long" : undefined}>{part}</span>
                   </Fragment>
                 ))}
               </span>
@@ -910,8 +929,10 @@ function SitePage({ host, ...props }) {
                 type="button"
               >
                 {label}
-                {key === "reports" && (counts.reports > 0 || (newLook && (noAudit || reportTotal != null))) && (
-                  <span className="report-tab-count">{counts.reports}</span>
+                {key === "reports" && (newLook || counts.reports > 0) && (
+                  <span className={newLook ? "report-tab-count nl-tab-count" : "report-tab-count"}>
+                    {counts.reports > 0 || noAudit || reportTotal != null ? counts.reports : null}
+                  </span>
                 )}
               </button>
             ))}
@@ -947,7 +968,7 @@ function SitePage({ host, ...props }) {
               ))}
             {current === "reports" &&
               (newLook ? (
-                <Suspense fallback={null}>
+                <Suspense fallback={<SkeletonRows rows={3} label="Loading this site’s reports" />}>
                   <SiteReportsNew reports={siteReports} />
                 </Suspense>
               ) : (
@@ -955,14 +976,14 @@ function SitePage({ host, ...props }) {
               ))}
             {current === "pages" &&
               (noAudit ? (
-                <Suspense fallback={null}>
+                <Suspense fallback={<SkeletonRows rows={3} label="Loading pages" />}>
                   <SiteNoAuditNew onRunAudit={runAudit} />
                 </Suspense>
               ) : (
                 <SitePages entry={entry} />
               ))}
             {current === "connections" && (
-              <Suspense fallback={null}>
+              <Suspense fallback={<SkeletonRows rows={3} label="Loading connections" />}>
                 <SiteConnections entry={entry} reportId={reportIdOf(entry.progress?.reportPath)} />
               </Suspense>
             )}

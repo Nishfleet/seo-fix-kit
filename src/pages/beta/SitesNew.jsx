@@ -2,11 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { ClickRow } from "../../components/look/ClickRow.jsx";
-import { PagerButtons } from "../../components/look/PagerButtons.jsx";
+import { PageFailed, PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
-import { useFetchWhileShort, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
+import { useBatchedPage, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
 import { GhostView } from "../../components/GhostView.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
@@ -37,6 +37,7 @@ import { fetchAccountSummary } from "../../lib/requests.js";
 import "./home-new.css";
 import "./reports-new.css";
 import "./sites-new.css";
+import { holdsTerm, searchTerm } from "../../../shared/quoted-value.js";
 
 const CrawlMap = lazy(() => import("./CrawlMap.jsx").then((module) => ({ default: module.CrawlMap })));
 
@@ -62,23 +63,27 @@ function ListSearch({ label, placeholder, value, onChange, ref = undefined }) {
 }
 
 const REPORT_COLUMNS = [
-  ["Date", ""],
-  ["Score", "nl-num"],
-  ["Change", "nl-num"],
-  ["To fix", "nl-num"],
-  ["Pages", "nl-num nl-wide-only"]
+  ["Date", "", "date", "00 000 0000"],
+  ["Score", "nl-num", "score", "00"],
+  ["Change", "nl-num", "change", "+0"],
+  ["To fix", "nl-num", "toFix", "00"],
+  ["Pages", "nl-num nl-wide-only", "pages", "00"]
 ];
 const PAGE_COLUMNS = [
-  ["Page", ""],
-  ["Score", "nl-num"],
-  ["Problems", "nl-num"],
-  ["Words", "nl-num nl-wide-only"]
+  ["Page", "", "path", "/00000000/000000000"],
+  ["Score", "nl-num", "score", "00"],
+  ["Problems", "nl-num", "problems", "0"],
+  ["H1", "nl-wide-only", "", "0000000 000 000000"],
+  ["Words", "nl-num nl-wide-only", "words", "000"]
 ];
+const COLUMN_CLASS = { H1: "nl-site-col-h1 nl-wide-only" };
+const UNEVEN_COLUMNS = ["Page", "H1"];
 
 /** @param {{ view: "reports" | "pages" }} props the site's Reports or Pages table drawn as its loading shape */
 export function SiteTableLoading({ view }) {
   const pages = view === "pages";
   const columns = pages ? PAGE_COLUMNS : REPORT_COLUMNS;
+  const [sort] = useUrlSort(pages ? PAGE_SORT_FIRST : REPORT_SORT_FIRST, pages ? PAGE_SORT_KEYS : REPORT_SORT_KEYS);
   return (
     <GhostView label={pages ? "Loading pages" : "Loading this site’s reports"}>
       {pages && <ListSearch label="Search pages" onChange={() => {}} placeholder="" value="" />}
@@ -86,24 +91,33 @@ export function SiteTableLoading({ view }) {
         <table className={`nl-table ${pages ? "nl-site-pages" : "nl-site-reports"}`}>
           <colgroup>
             {columns.map(([name, className]) => (
-              <col className={className ? className.replace("nl-num", "nl-sites-col-num") : undefined} key={name} />
+              <col
+                className={
+                  COLUMN_CLASS[name] || (className ? className.replace("nl-num", "nl-sites-col-num") : undefined)
+                }
+                key={name}
+              />
             ))}
           </colgroup>
           <thead>
             <tr>
-              {columns.map(([name, className]) => (
-                <th className={className} key={name}>
-                  {name}
-                </th>
-              ))}
+              {columns.map(([name, className, field]) =>
+                field ? (
+                  <SortHead className={className} field={field} key={name} label={name} onSort={() => {}} sort={sort} />
+                ) : (
+                  <th className={className} key={name}>
+                    {name}
+                  </th>
+                )
+              )}
             </tr>
           </thead>
           <tbody>
             {[1, 2, 3, 4, 5, 6].map((row) => (
               <tr key={row}>
-                {columns.map(([name, className]) => (
+                {columns.map(([name, className, , stub]) => (
                   <td className={className} key={name}>
-                    <span>{name}</span>
+                    <span>{UNEVEN_COLUMNS.includes(name) ? stub.slice(0, stub.length - (row % 3) * 2) : stub}</span>
                   </td>
                 ))}
               </tr>
@@ -117,20 +131,25 @@ export function SiteTableLoading({ view }) {
 
 const firstOnPage = (page, total) => Math.min(page, Math.max(0, Math.ceil(total / PAGE_SIZE) - 1)) * PAGE_SIZE;
 
-/** @param {{ first: number, shown: number, total: number, noun: string, onPage: (page: number) => void, more?: boolean }} props */
-function ListPager({ first, shown, total, noun, onPage, more = false }) {
+/** @param {{ first: number, shown: number, total: number, noun: string, onPage?: (page: number) => void, more?: boolean,
+ *   paged?: ReturnType<typeof useBatchedPage> }} props paged drives the pager of a list fetched in batches */
+function ListPager({ first, shown, total, noun, onPage, more = false, paged }) {
   if (total <= PAGE_SIZE && !more) return null;
   return (
     <footer className="rl-foot nl-list-foot">
       <span aria-live="polite" className="rl-range">
-        {`${count(first + 1)} – ${count(first + shown)} of ${count(total)} ${noun}`}
+        {paged?.failed && !paged.drawn
+          ? ""
+          : shown && !paged?.fetching
+            ? `${count((paged?.rowsFrom ?? first) + 1)} – ${count((paged?.rowsFrom ?? first) + shown)} of ${count(total)} ${noun}`
+            : "Loading…"}
       </span>
       <PagerButtons
-        canNext={first + PAGE_SIZE < total || more}
+        canNext={paged?.failed || (!paged?.fetching && (first + PAGE_SIZE < total || more))}
         canPrevious={first > 0}
         className="nl-list-pager"
-        onNext={() => onPage(first / PAGE_SIZE + 1)}
-        onPrevious={() => onPage(first / PAGE_SIZE - 1)}
+        onNext={paged?.next ?? (() => onPage(first / PAGE_SIZE + 1))}
+        onPrevious={paged?.previous ?? (() => onPage(first / PAGE_SIZE - 1))}
       />
     </footer>
   );
@@ -225,8 +244,10 @@ export function SitesListNew({
         : { key, dir: key === "host" || key === "score" || key === "change" ? "asc" : "desc" }
     );
   };
-  const words = query.trim().toLowerCase();
-  const found = siteOrder(entries, sort).filter((entry) => !words || String(entry.host).toLowerCase().includes(words));
+  const words = searchTerm(query).toLowerCase();
+  const found = siteOrder(entries, sort).filter(
+    (entry) => !words || holdsTerm(String(entry.host).toLowerCase(), words)
+  );
   const first = firstOnPage(page, found.length);
   const scored = entries.filter((entry) => entry.progress);
   const problems = toFixTotal(scored.map((entry) => entry.progress));
@@ -652,7 +673,9 @@ export function SiteReportsNew({ reports }) {
   const loaded = (reports.data?.pages || []).flatMap((part) => part.reports || []);
   const total = Number(reports.data?.pages[0]?.total ?? loaded.length);
   const first = firstOnPage(page, total);
-  useFetchWhileShort(reports, needAll || first + PAGE_SIZE > loaded.length);
+  const short = first + PAGE_SIZE > loaded.length;
+  const paged = useBatchedPage(reports, { first, size: PAGE_SIZE, short, every: needAll, setPage });
+  const { failed, fetching, rowsFrom } = paged;
   const onSort = (key) => {
     setSort((current) =>
       current.key === key
@@ -661,18 +684,28 @@ export function SiteReportsNew({ reports }) {
     );
   };
   if (reports.isPending) return <SiteTableLoading view="reports" />;
-  if (reports.isError) {
-    return <LoadError message="This site’s reports didn’t load." onRetry={() => reports.refetch()} />;
+  if (reports.isError && !reports.isFetchNextPageError) {
+    return (
+      <LoadError error={reports.error} message="This site’s reports didn’t load." onRetry={() => reports.refetch()} />
+    );
   }
   const items = reportOrder(loaded, sort);
   if (!items.length) {
     return <EmptyState art="report" text="No reports for this site yet." />;
   }
-  const shown = items.slice(first, first + PAGE_SIZE);
-  if (!shown.length) return <LoadingState label="Loading older reports" rows={4} />;
+  const shown = items.slice(rowsFrom, rowsFrom + PAGE_SIZE);
+  const unfetched = !shown.length || (fetching && !paged.drawn);
   return (
     <>
-      <div className="nl-table-wrap">
+      {needAll && reports.isFetchNextPageError && !failed && !reports.isFetchingNextPage && (
+        <LoadError
+          error={reports.error}
+          message="The full list didn’t load, so only your newest reports are showing."
+          onRetry={() => reports.fetchNextPage()}
+        />
+      )}
+      {unfetched && !failed && <LoadingState label="Loading older reports" rows={4} />}
+      <div aria-busy={fetching || undefined} className="nl-table-wrap" hidden={unfetched}>
         <table className="nl-table nl-site-reports" aria-label="Reports for this site">
           <colgroup>
             <col />
@@ -722,10 +755,11 @@ export function SiteReportsNew({ reports }) {
         first={first}
         more={Boolean(reports.hasNextPage)}
         noun="reports"
-        onPage={setPage}
-        shown={shown.length}
+        paged={paged}
+        shown={failed && !paged.drawn ? 0 : shown.length}
         total={Math.max(total, items.length)}
       />
+      {failed && <PageFailed error={reports.error} onRetry={() => reports.fetchNextPage()} />}
     </>
   );
 }
@@ -774,13 +808,13 @@ export function SitePagesNew({ pages, latestPath }) {
         : { key, dir: key === "path" || key === "score" ? "asc" : "desc" }
     );
   };
-  const words = query.trim().toLowerCase();
+  const words = searchTerm(query).toLowerCase();
   const rows = pageOrder(
     pages.map((item) => ({ ...item, problems: (item.critical || 0) + (item.warnings || 0) + (item.notices || 0) })),
     sort
   );
   const found = rows.filter(
-    (item) => !words || `${item.path || item.url} ${item.h1 || ""}`.toLowerCase().includes(words)
+    (item) => !words || holdsTerm(`${item.path || item.url} ${item.h1 || ""}`.toLowerCase(), words)
   );
   const first = firstOnPage(page, found.length);
   return (

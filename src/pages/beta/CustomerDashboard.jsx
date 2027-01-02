@@ -3,6 +3,8 @@ import { lazy, Suspense } from "react";
 import { Link } from "../../lib/router.jsx";
 import "../billing/settings.css";
 import { PageHeader } from "../../components/AppShell.jsx";
+import { LoadingAuditState } from "../../components/AuditStates.jsx";
+import { reportsList } from "../../lib/list-pages.js";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { formatDate, safeHostnameLabel } from "../../lib/format.js";
@@ -14,7 +16,7 @@ import { useNewLook } from "../../lib/new-look.js";
 
 const MyFixes = lazy(() => import("./MyFixes.jsx"));
 
-const ReportsListNew = lazy(() => import("./ReportsListNew.jsx"));
+const ReportsListNew = reportsList.Component;
 
 function reportLabel(item) {
   try {
@@ -39,9 +41,15 @@ function ReportRows({ reports, detailed = false }) {
       <div className={`${rowClass} app-table-headrow`} role="row">
         <span role="columnheader">Page</span>
         <span role="columnheader">Score</span>
-        {detailed && <span role="columnheader">Pages</span>}
+        {detailed && (
+          <span role="columnheader" className="app-table-fact">
+            Pages
+          </span>
+        )}
         {detailed && <span role="columnheader">Problems</span>}
-        <span role="columnheader">Date</span>
+        <span role="columnheader" className="app-table-fact">
+          Date
+        </span>
       </div>
       {reports.map((item) => (
         <div className={`${rowClass} app-table-linkrow`} role="row" key={item.id}>
@@ -54,7 +62,7 @@ function ReportRows({ reports, detailed = false }) {
             <ScoreBadge score={item.score} />
           </span>
           {detailed && (
-            <span role="cell" className="app-table-num">
+            <span role="cell" className="app-table-num app-table-fact" data-label="Pages">
               {Number(item.pagesScanned || 0).toLocaleString("en-US")}
             </span>
           )}
@@ -63,7 +71,7 @@ function ReportRows({ reports, detailed = false }) {
               {item.toFixPending ? "–" : Number(item.toFix ?? item.totalFindings ?? 0).toLocaleString("en-US")}
             </span>
           )}
-          <span role="cell" className="app-table-muted">
+          <span role="cell" className="app-table-muted app-table-fact">
             {formatDate(item.createdAt || item.savedAt || item.generatedAt)}
           </span>
         </div>
@@ -93,7 +101,15 @@ export function ReportsPage(props) {
   const newLook = useNewLook();
   if (!newLook) return <ReportsPageToday {...props} />;
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <LoadingAuditState
+          page
+          message="Loading reports…"
+          shape={{ shape: "table", title: "Reports", described: true }}
+        />
+      }
+    >
       <ReportsListNew
         {...props}
         myFixes={
@@ -146,7 +162,7 @@ function ReportsPageToday({ accountData, message, status, onRetry }) {
                 <span role="cell" className="app-table-primary">
                   {job.targetHost || safeHostnameLabel(job.targetUrl)}
                 </span>
-                <span role="cell" className="app-table-muted">
+                <span role="cell" className="app-table-muted app-table-fact">
                   {auditJobDetail(job)}
                 </span>
                 <span role="cell">
@@ -196,7 +212,9 @@ function ReportsPageToday({ accountData, message, status, onRetry }) {
               <div className="app-table-row app-table-headrow" role="row">
                 <span role="columnheader">Site</span>
                 <span role="columnheader">Status</span>
-                <span role="columnheader">Updated</span>
+                <span role="columnheader" className="app-table-fact">
+                  Updated
+                </span>
               </div>
               {fixRequests.map((request) => (
                 <div className="app-table-row app-table-linkrow" role="row" key={request.id}>
@@ -206,7 +224,7 @@ function ReportsPageToday({ accountData, message, status, onRetry }) {
                     </Link>
                   </span>
                   <span role="cell">{request.statusLabel || statusLabel(request.status)}</span>
-                  <span role="cell" className="app-table-muted">
+                  <span role="cell" className="app-table-muted app-table-fact" data-label="Updated">
                     {formatDate(request.updatedAt || request.createdAt)}
                   </span>
                 </div>

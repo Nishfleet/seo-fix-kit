@@ -8,6 +8,8 @@ import { AddNoteForm, NoteMarkers, NotesList } from "../../components/ChartNotes
 import { TableExport } from "../../components/TableExport.jsx";
 import { useChartWidth } from "../../lib/use-chart-width.js";
 import "./ai-visibility-trend.css";
+import { forCount } from "../../../shared/for-count.js";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 
 const HEIGHT = 200;
 const PAD = { top: 12, right: 12, bottom: 24, left: 36 };
@@ -49,7 +51,11 @@ function linePath(values, x, y) {
 }
 
 export default function AiVisibilityTrendChart({ trend, site }) {
-  const [metric, setMetric] = useState("mentionRate");
+  const [metric, setMetric] = useViewFilter(
+    "trend",
+    "mentionRate",
+    METRICS.map((row) => row.key)
+  );
   const [hover, setHover] = useState(-1);
   const host = siteKey(site.host);
   const client = useQueryClient();
@@ -122,7 +128,11 @@ export default function AiVisibilityTrendChart({ trend, site }) {
           </ul>
           <div className="trend-chart-plot" ref={plotRef}>
             <svg
-              aria-label={`${label} by ${metric === "share" ? "brand" : "engine"}, ${days.length} checks`}
+              aria-label={forCount(
+                days.length,
+                `${label} by ${metric === "share" ? "brand" : "engine"}, 1 check`,
+                `${label} by ${metric === "share" ? "brand" : "engine"}, ${days.length} checks`
+              )}
               className="aiv-trend-svg"
               onMouseLeave={() => setHover(-1)}
               role="img"

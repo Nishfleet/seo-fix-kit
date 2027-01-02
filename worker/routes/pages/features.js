@@ -50,7 +50,7 @@ export const FEATURE_PAGES = [
   {
     slug: "ai-answer-tracking",
     name: "AI answer tracking",
-    title: "AI answer tracking: see what AI answers say about you",
+    title: "AI answer tracking: what AI answers say about you",
     description:
       "Every week SEO Fix Kit asks AI answer engines your buyers' questions and records whether each answer names you, cites you or names a competitor instead.",
     heading: "See what AI answers say about you.",
@@ -181,8 +181,8 @@ export const FEATURE_PAGES = [
       src: "/features/link-outreach.webp",
       width: 743,
       height: 561,
-      small: { width: 592, height: 1563 },
-      phone: { width: 780, height: 1423 },
+      small: { width: 592, height: 1549 },
+      phone: { width: 780, height: 1411 },
       alt: "Who to ask for a link next, in SEO Fix Kit for fernwaysupply.example: sites to ask, with each score and why it is on the list",
       caption: EXAMPLE
     },
@@ -229,10 +229,14 @@ const SHOT_STYLE = `
       .feature-list .feature-plan { color: var(--ink-muted); font-size: 14px; }
       .feature-list img { background: #fff; border: 1px solid var(--line); border-radius: 8px; box-sizing: border-box; display: block; height: auto; margin-bottom: 8px; margin-inline: auto; max-width: min(100%, 555px); padding: 8px; width: 100%; }
       :root[data-look="new"] .feature-list li { align-content: start; background: #fff; border-color: #dbe2eb; }
+      @media (min-width: 1024px) { :root[data-look="new"] .feature-list img { padding: 40px 52px; } }
       :root[data-look="new"] .feature-shot-frame { background: #fff; border-color: #dbe2eb; }
       @media (min-width: 901px) { :root[data-look="new"] .feature-shot-frame { background: #f5f7fa; border: 0; padding: 32px; } :root[data-look="new"] .feature-shot img { background: #fff; border-radius: 8px; } }
+      @media (max-width: 900px) { :root[data-look="new"] .feature-shot-frame { padding-top: 12px; } }
+      @media (max-width: 374px) { :root[data-look="new"] .feature-shot-frame { padding: 8px; } }
       @media (max-width: 760px) { .feature-list { grid-template-columns: 1fr; } }
-      @media (max-width: 480px) { .feature-list img { max-width: min(100%, 296px); } }`;
+      @media (max-width: 480px) { .feature-list img { max-width: min(100%, 296px); } }
+      @media (max-width: 374px) { :root[data-look="new"] .feature-list img { border: 0; margin: -16px -16px 0; max-width: none; padding: 4px 4px 0; width: calc(100% + 32px); } }`;
 
 const PHONE_SHOT = "(max-width: 900px)";
 const SMALL_SHOT = "(max-width: 374px)";

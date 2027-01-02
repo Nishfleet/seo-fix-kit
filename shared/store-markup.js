@@ -1,5 +1,6 @@
 import { cleanText } from "./text.js";
 import { shortPath as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./vertical-rules.js").JsonNode} JsonNode */
 /** @typedef {import("./vertical-rules.js").JsonValue} JsonValue */
@@ -403,7 +404,7 @@ export function storeMarkupFindings({
         now >= Date.UTC(2027, 0, 31) ? "warning" : "notice",
         "Product images are smaller than Google Shopping's new 500 x 500 minimum",
         "From 31 January 2027 Google Merchant Center rejects product images under 500 x 500 pixels, so those products stop showing in Shopping ads and free listings. Google recommends 1500 x 1500 or larger.",
-        `${small.length} of ${plural(checked.length, "product image")} checked are too small: ${listed(
+        `${small.length} of ${plural(checked.length, "product image")} checked ${forCount(small.length, "is", "are")} too small: ${listed(
           small.map(
             (probe) => `${pathOf(probe.url)} (${probe.meta.width} x ${probe.meta.height}) on ${pathOf(probe.page)}`
           )
@@ -420,7 +421,7 @@ export function storeMarkupFindings({
         "notice",
         "No shipping policy in your store markup",
         "Google and AI shopping assistants show delivery cost and time next to your products when they can read your shipping policy. One ShippingService block on your Organization covers every product.",
-        `${plural(offered.length, "product")} on ${listed([...new Set(offered.map((product) => product.label))])} have no shippingDetails, and no page has an Organization with hasShippingService.`,
+        `${plural(offered.length, "product")} on ${listed([...new Set(offered.map((product) => product.label))])} ${forCount(offered.length, "has", "have")} no shippingDetails, and no page has an Organization with hasShippingService.`,
         "Add hasShippingService to your Organization JSON-LD with each shipping rate, destination and handling and transit times.",
         {
           snippet:
@@ -435,7 +436,11 @@ export function storeMarkupFindings({
         "notice",
         "No return policy in your store markup",
         "Shoppers compare return windows before they buy. A MerchantReturnPolicy on your Organization lets Google show your returns terms on every product without touching each page.",
-        `No crawled page has a MerchantReturnPolicy on the Organization or on any of ${plural(offered.length, "product")} offers.`,
+        forCount(
+          offered.length,
+          "No crawled page has a MerchantReturnPolicy on the Organization or on the one product's offers.",
+          `No crawled page has a MerchantReturnPolicy on the Organization or on any of ${offered.length} products' offers.`
+        ),
         "Add hasMerchantReturnPolicy to your Organization JSON-LD with the countries, return window, method and fees.",
         {
           snippet:
@@ -496,7 +501,7 @@ export function storeMarkupFindings({
         "notice",
         "Variants are listed as offers instead of a ProductGroup",
         "When sizes or colours are packed into several offers on one Product, Google can't show which variant has which price and stock.",
-        `${listed([...new Set(flatVariants.map((product) => `${product.label} (${product.offerCount} offers)`))])}.`,
+        `${listed([...new Set(flatVariants.map((product) => `${product.label} (${product.offerCount} ${forCount(product.offerCount, "offer", "offers")})`))])}.`,
         "Wrap the variants in a ProductGroup with variesBy and one Product per variant, each with its own sku, price and availability.",
         { source: SOURCES.variants, confidence: "needs-review", effort: "1-3 hours" }
       )
@@ -578,7 +583,7 @@ export function storeMarkupFindings({
         "notice",
         "Review pages list pros and cons without markup",
         "Editorial product reviews can show a pros and cons list in Google results, which lifts clicks. These pages already have the list on the page.",
-        `${listed(reviewNoNotes.map(label))} show pros and cons, but the Review markup has no positiveNotes or negativeNotes.`,
+        `${listed(reviewNoNotes.map(label))} ${forCount(reviewNoNotes.length, "shows", "show")} pros and cons, but the Review markup has no positiveNotes or negativeNotes.`,
         "Add positiveNotes and negativeNotes (each an ItemList of ListItem names) to the Review, matching the visible list.",
         { source: SOURCES.proscons, effort: "15-30 min" }
       )
@@ -607,7 +612,7 @@ export function storeMarkupFindings({
         "Shopify serves every product at /products/name and again at /collections/any/products/name. Linking to the collection version spreads link value over copies and wastes crawl budget.",
         [
           collectionLinks.size &&
-            `${plural(collectionLinks.size, "internal link")} point at collection product URLs, such as ${listed([...collectionLinks.keys()])}`,
+            `${plural(collectionLinks.size, "internal link")} ${forCount(collectionLinks.size, "points", "point")} at collection product URLs, such as ${listed([...collectionLinks.keys()])}`,
           badCanonicals.length &&
             `${listed(badCanonicals.map(label))} ${badCanonicals.length === 1 ? "has" : "have"} no canonical to /products/`
         ]
@@ -1197,8 +1202,8 @@ function freeListingFindings(googleListings) {
     finding(
       "notice",
       "Free Shopping listings are seen but never clicked",
-      `Google showed these products in free Shopping listings for the last ${summary.days} days and nobody clicked. The title, main image or price usually loses the click to the listings around it.`,
-      `${listed(summary.unclicked.map((row) => `${row.title} (${row.impressions} impressions, 0 clicks)`))}.`,
+      `Google showed these products in free Shopping listings for the last ${summary.days} ${forCount(summary.days, "day", "days")} and nobody clicked. The title, main image or price usually loses the click to the listings around it.`,
+      `${listed(summary.unclicked.map((row) => `${row.title} (${row.impressions} ${forCount(row.impressions, "impression", "impressions")}, 0 clicks)`))}.`,
       "Put the product type and the detail buyers compare (size, material, model) at the start of the title, use a clean main image on a plain background, and check the price and shipping against the listings next to yours.",
       {
         ...(summary.unclicked[0].link ? { pageUrl: summary.unclicked[0].link } : {}),

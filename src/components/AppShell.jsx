@@ -10,14 +10,19 @@ import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher.jsx";
 import { saveEmailLanguage } from "../lib/requests.js";
 import { useNewLook } from "../lib/new-look.js";
+import { lazyWithPreload, preloadWhenIdle } from "../lib/lazy-with-preload.js";
 import { AccountMenu } from "./look/AccountMenu.jsx";
 import { moveInTablist } from "../lib/tablist-keys.js";
 import { useTabStrips } from "../lib/use-tab-strips.js";
 import { useArrivalHeading } from "../lib/use-arrival-heading.js";
 import { keepFocusOffPage } from "../lib/keep-focus.js";
+import { tabsPastEnd } from "../lib/menu-focus.js";
 
 const TopBar = lazy(() => import("./look/TopBarNew.jsx").then((module) => ({ default: module.TopBar })));
-const HelpSheet = lazy(() => import("./look/HelpMenuNew.jsx").then((module) => ({ default: module.HelpMenu })));
+const helpMenu = lazyWithPreload(() =>
+  import("./look/HelpMenuNew.jsx").then((module) => ({ default: module.HelpMenu }))
+);
+const HelpSheet = helpMenu.Component;
 const BillingNotice = lazy(() => import("./BillingNotice.jsx").then((module) => ({ default: module.BillingNotice })));
 const RecoveryNotice = lazy(() =>
   import("./RecoveryNotice.jsx").then((module) => ({ default: module.RecoveryNotice }))
@@ -27,6 +32,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
   const who = userEmail || ownerEmail;
   const newLook = useNewLook();
   useTabStrips(newLook);
+  useEffect(() => (newLook ? preloadWhenIdle(helpMenu.preload) : undefined), [newLook]);
   useEffect(() => keepFocusOffPage(), []);
   useEffect(() => {
     const root = document.documentElement;
@@ -71,14 +77,24 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
     const opener = moreButton.current;
     const first = sheet?.querySelector(".app-more-nav a[href], .app-more-nav button");
     if (first instanceof HTMLElement) first.focus();
-    const onKey = (event) => event.key === "Escape" && setMoreOpen(false);
+    const onKey = (event) => {
+      const past = newLook && tabsPastEnd(event, sheet);
+      if (past) event.preventDefault();
+      if (past || event.key === "Escape") setMoreOpen(false);
+    };
+    const closeOnLeave = (event) => {
+      const target = /** @type {Node} */ (event.target);
+      if (newLook && !sheet?.contains(target) && !opener?.contains(target)) setMoreOpen(false);
+    };
     document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", closeOnLeave);
     return () => {
+      document.removeEventListener("focusin", closeOnLeave);
       document.removeEventListener("keydown", onKey);
       const focus = document.activeElement;
       if (!focus || focus === document.body || sheet?.contains(focus)) opener?.focus();
     };
-  }, [moreOpen]);
+  }, [moreOpen, newLook]);
   const link = (item, className = "") => (
     <Link
       aria-current={active === item.key ? "page" : undefined}

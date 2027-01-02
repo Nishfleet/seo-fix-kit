@@ -1,4 +1,5 @@
 import { formatCount, formatShortDate } from "../../lib/format.js";
+import { forCount } from "../../../shared/for-count.js";
 
 /** @typedef {"good" | "warning" | "neutral"} Tone */
 /** @typedef {{ text: string, tone: Tone }} ToolState */
@@ -20,7 +21,9 @@ function stateFromData(key, report, data) {
   switch (key) {
     case "search":
       return Number.isFinite(performance?.totals?.clicks)
-        ? holds(`${plural(performance.totals.clicks, "click", "clicks")} in ${performance.windowDays || 28} days`)
+        ? holds(
+            `${plural(performance.totals.clicks, "click", "clicks")} in ${performance.windowDays || 28} ${forCount(performance.windowDays || 28, "day", "days")}`
+          )
         : null;
     case "ranks": {
       const count = Array.isArray(tracking?.keywords) ? tracking.keywords.length : 0;

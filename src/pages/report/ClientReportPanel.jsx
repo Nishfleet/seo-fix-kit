@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useActionResult } from "../../lib/use-action-result.js";
+import { reveal } from "../../lib/reveal.js";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchClientTools } from "./client-tools.js";
@@ -26,6 +27,7 @@ import { colorContrast } from "../../../shared/email-layout.js";
 import { isFieldError, useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { Link } from "../../lib/router.jsx";
+import { settleField } from "../../lib/settle-field.js";
 
 const NO_ITEMS = [];
 const DEFAULT_LOGO = "/brand/mark.svg";
@@ -95,7 +97,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
     const button = createLinkRef.current;
     if (!focusCreateLink || focusCreateLink === focusedRequest.current || status === "loading" || !button) return;
     focusedRequest.current = focusCreateLink;
-    button.scrollIntoView({ behavior: "smooth", block: "center" });
+    reveal(button, "center");
     button.focus({ preventScroll: true });
   }, [focusCreateLink, status]);
   const message =
@@ -147,7 +149,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
         expiresDays: expiresDays ? Number(expiresDays) : 0
       });
       setShares((current) => [payload.share, ...current.filter((share) => share.id !== payload.share.id)]);
-      setPassword("");
+      settleField(setPassword, password, "");
       setCreatedShareId(payload.share.id);
       showResult("success", "Client link created.");
     } catch (error) {
@@ -178,7 +180,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
     try {
       const payload = await createReportDomain(domainName);
       setDomains((current) => [payload.domain, ...current.filter((domain) => domain.id !== payload.domain.id)]);
-      setDomainName("");
+      settleField(setDomainName, domainName, "");
       showResult("success", "Domain added. Add the DNS records shown, then click Verify.");
     } catch (error) {
       if (isFieldError(error) || (newLook && error.status === 409)) {

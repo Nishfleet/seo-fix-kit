@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { reveal } from "../../lib/reveal.js";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -11,6 +12,8 @@ import "./home.css";
 import { Sparkline } from "../../components/Sparkline.jsx";
 import { newLookOn, useNewLook } from "../../lib/new-look.js";
 import { fetchWorkspaces } from "../../lib/requests.js";
+import ProposalFollowUps from "./ProposalFollowUps.jsx";
+import { LoadingAuditState } from "../../components/AuditStates.jsx";
 
 const loadHomeNew = () => import("./HomeNew.jsx").then((module) => ({ default: module.HomeNew }));
 if (newLookOn()) loadHomeNew();
@@ -18,7 +21,6 @@ const HomeNew = lazy(loadHomeNew);
 
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
 const HeardAbout = lazy(() => import("../../components/HeardAbout.jsx"));
-const ProposalFollowUps = lazy(() => import("./ProposalFollowUps.jsx"));
 const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
 const TeamInviteCard = lazy(() => import("./TeamInviteCard.jsx"));
 const HOME_SITES = 4;
@@ -217,7 +219,7 @@ function focusAuditInput(ref, tries = 40) {
       return;
     }
     const sheet = newLookOn();
-    if (!sheet) ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!sheet) reveal(ref.current, "start");
     input.focus({ preventScroll: !sheet });
   });
 }
@@ -309,7 +311,7 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
 
   if (newLook) {
     return (
-      <Suspense fallback={<div aria-busy="true" className="app-page" />}>
+      <Suspense fallback={<LoadingAuditState page message="Loading Home…" />}>
         <HomeNew
           accountData={accountData}
           auditPanel={auditPanel}
@@ -329,17 +331,7 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
             </>
           }
           message={message}
-          notice={
-            loaded && (
-              <div className="nl-home-actions">
-                <Suspense fallback={null}>
-                  <TeamInviteCard />
-                  <PasskeyRequiredCard />
-                  {accountData?.agencyWorkspace?.status === "active" && <ProposalFollowUps />}
-                </Suspense>
-              </div>
-            )
-          }
+          notice={loaded && <ProposalFollowUps followUps={accountData.proposalFollowUps} />}
           onCloseAudit={closeAudit}
           onOpenAudit={openAudit}
           onRetry={onRetry}
@@ -388,10 +380,10 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
         </>
       )}
       {loaded && !setupDone && <SetupSteps onAudit={openAudit} steps={steps} />}
+      {loaded && <ProposalFollowUps followUps={accountData.proposalFollowUps} />}
       {loaded && (
         <Suspense fallback={null}>
           <HeardAbout on="signup" />
-          {accountData?.agencyWorkspace?.status === "active" && <ProposalFollowUps />}
           <TeamInviteCard />
           <PasskeyRequiredCard>
             <PasskeyNudge />

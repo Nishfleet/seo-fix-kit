@@ -55,6 +55,28 @@ test("a comment on a repair board item mentions a teammate picked from the @ men
   await expect(card.locator(".issue-comment")).toHaveCount(0);
 });
 
+test("text typed straight after picking an @ mention stays in the order it was typed", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signInOwner(page, request, testInfo, uniqueEmail(testInfo, "comment-caret"));
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  await page.goto(`/beta/reports/${id}`);
+  await page.locator(".report-header").getByLabel("More actions").click();
+  await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board" }).click();
+  const card = page.locator(".issue-board-card").first();
+  await card.locator("summary").click();
+  const box = card.getByRole("textbox", { name: "Add a comment" });
+  await box.pressSequentially("@");
+  await expect(card.getByRole("listbox").getByRole("option").first()).toBeVisible();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  await box.press("Enter");
+  await box.pressSequentially("to");
+  await page.clock.runFor(100);
+  await box.pressSequentially("day?");
+  await expect(box).toHaveValue(`@${email} today?`);
+});
+
 test("Enter in a comment box sends the comment, and Shift+Enter starts a new line", async ({
   page,
   request

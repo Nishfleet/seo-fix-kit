@@ -6,6 +6,7 @@ import { readyIntegrations } from "../lib/integration-ready.js";
 import { TEMPLATES, TEMPLATE_TYPES } from "../../shared/templates.js";
 import { fitTitle, publicProductPageHtml } from "./pages.js";
 import { filterBoxHtml, rowListHtml } from "../lib/new-look.js";
+import { glossaryKeywords, integrationKeywords } from "../lib/find-keywords.js";
 
 /** @typedef {import("../../shared/glossary.js").GlossaryExtra} GlossaryExtra */
 /** @typedef {ReturnType<typeof servedIntegrations>[number]} ServedIntegration */
@@ -28,7 +29,7 @@ const GROWTH_STYLE = `
       .growth-crumbs a { color: inherit; }
       .growth-terms { columns: 3 220px; column-gap: 24px; list-style: none; margin: 0; padding: 0; }
       .growth-terms li { break-inside: avoid; font-size: 15px; margin: 0 0 16px; }
-      .growth-terms li span { color: var(--ink-soft); display: block; font-size: 14px; line-height: 1.5; margin-top: 2px; }
+      .growth-terms li > span { color: var(--ink-soft); display: block; font-size: 14px; line-height: 1.5; margin-top: 2px; }
       .growth-preview { max-height: 420px; overflow: auto; white-space: pre; }
       .growth-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 0; }
       @media (max-width: 860px) { .growth-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -84,6 +85,7 @@ const integrationRows = (/** @type {string} */ origin, /** @type {ServedIntegrat
       href: `${origin}/integrations/${item.slug}`,
       name: item.name,
       line: item.summary,
+      keywords: integrationKeywords(item.slug),
       label:
         item.status === "soon"
           ? item.soonLabel === "Switching on soon"
@@ -143,7 +145,7 @@ export function integrationsIndexHtml(
     withHeroActions: newLook,
     heroEnd: newLook
       ? `
-        <div class="list-tools">${filterBoxHtml("Find a tool you use")}<div class="group-chips" role="group" aria-label="Show a group"><button type="button" data-target="" aria-pressed="true">All</button>${INTEGRATION_CATEGORIES.map(
+        <div class="list-tools">${filterBoxHtml("Find a tool you use", ["mailto:support@seofixkit.com", "ask us about another tool"])}<div class="group-chips" role="group" aria-label="Show a group"><button type="button" data-target="" aria-pressed="true">All</button>${INTEGRATION_CATEGORIES.map(
           (category, index) =>
             `<button type="button" data-target="group-${index + 1}" aria-pressed="false">${esc(category.label)}</button>`
         ).join("")}</div></div>`
@@ -195,7 +197,7 @@ export function integrationHtml(
   return publicProductPageHtml({
     origin,
     path: `/integrations/${item.slug}`,
-    title: `${item.name} integration`,
+    title: fitTitle(`${item.name} integration`, `${item.name.replace(/ \(.*\)$/, "")} integration`),
     description: `${item.summary} How it works and how to set it up.`,
     eyebrow: item.status === "soon" ? `${category.label} · ${item.soonLabel || "Coming soon"}` : category.label,
     heading: `SEO Fix Kit + ${item.name}`,
@@ -250,9 +252,16 @@ const glossaryLink = (
   /** @type {{ slug: string; term: string; definition: string; why: string; fix: string; lead?: string; } & GlossaryExtra} */ entry
 ) => `<a href="${origin}/glossary/${entry.slug}">${esc(entry.term)}</a>`;
 
+const codeInText = (/** @type {string} */ html) =>
+  html.replace(/<main\b[\s\S]*<\/main>/, (main) =>
+    main
+      .replace(/&lt;(?:(?!&gt;|&lt;|<)[\s\S])+&gt;/g, '<code class="glossary-code">$&</code>')
+      .replace(/(?<=>[^<>]*)\?[a-z_]+=\w+/g, '<code class="glossary-code glossary-query">$&</code>')
+  );
+
 export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) {
   const group = newLook ? " data-filter-group" : "";
-  const item = newLook ? " data-filter-item" : "";
+  const item = (/** @type {string} */ slug) => (newLook ? ` data-filter-item="${esc(glossaryKeywords(slug))}"` : "");
   const sections = GLOSSARY_CATEGORIES.map((category) => {
     const terms = GLOSSARY.filter((entry) => entry.category === category.id).sort((a, b) =>
       a.term.localeCompare(b.term)
@@ -260,10 +269,10 @@ export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = fals
     return `
       <section class="growth-section" aria-labelledby="g-${category.id}"${group}>
         <h2 id="g-${category.id}">${esc(category.label)}</h2>
-        <ul class="growth-terms">${terms.map((entry) => `<li${item}>${glossaryLink(origin, entry)}<span>${esc(firstSentence(entry.definition))}</span></li>`).join("")}</ul>
+        <ul class="growth-terms">${terms.map((entry) => `<li${item(entry.slug)}>${glossaryLink(origin, entry)}<span>${esc(firstSentence(entry.definition))}</span></li>`).join("")}</ul>
       </section>`;
   }).join("");
-  return publicProductPageHtml({
+  const html = publicProductPageHtml({
     origin,
     path: "/glossary",
     title: "SEO glossary: technical SEO and AI search terms",
@@ -274,7 +283,7 @@ export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = fals
     ...(newLook ? { mainClass: "nl-reading", closing: "light" } : {}),
     heroEnd: newLook
       ? `
-        ${filterBoxHtml("Find a term")}`
+        ${filterBoxHtml("Find a term", [`${origin}/docs`, "search the help centre"])}`
       : "",
     body: sections,
     structuredData: [
@@ -293,6 +302,7 @@ export function glossaryIndexHtml(/** @type {string} */ origin, { newLook = fals
     ],
     extraStyle: GROWTH_STYLE
   });
+  return newLook ? codeInText(html) : html;
 }
 
 export function glossaryTermHtml(/** @type {string} */ origin, /** @type {string} */ slug, { newLook = false } = {}) {
@@ -308,7 +318,7 @@ export function glossaryTermHtml(/** @type {string} */ origin, /** @type {string
     ["/glossary", "Glossary"],
     [`/glossary/${entry.slug}`, entry.term]
   ];
-  return publicProductPageHtml({
+  const html = publicProductPageHtml({
     origin,
     path: `/glossary/${entry.slug}`,
     title: fitTitle(
@@ -358,6 +368,7 @@ export function glossaryTermHtml(/** @type {string} */ origin, /** @type {string
     ],
     extraStyle: GROWTH_STYLE
   });
+  return newLook ? codeInText(html) : html;
 }
 
 export function templatesIndexHtml(/** @type {string} */ origin) {
@@ -423,20 +434,39 @@ const csvPreview = (/** @type {string} */ content) => {
     trim ? `Blank columns to fill in: ${names.join(", ")}.` : ""
   ].filter(Boolean);
   const columns = kept(rows[0]);
+  const values = rows.slice(1).map(kept);
+  const grouped = values.some((row, index) => index && row[0] === values[index - 1][0]);
+  const shared = grouped
+    ? columns.flatMap((name, index) =>
+        index && values.every((row) => row[index] === values[0][index])
+          ? [{ name, index, value: values[0][index] }]
+          : []
+      )
+    : [];
+  const cellClass = (/** @type {string} */ cell, /** @type {number} */ row, /** @type {number} */ index) =>
+    [
+      cell === "Not started" ? "csv-status" : "",
+      grouped && !index ? (row && values[row - 1][0] === cell ? "csv-repeat" : "csv-group") : "",
+      shared.some((column) => column.index === index) ? "csv-same" : ""
+    ]
+      .filter(Boolean)
+      .join(" ");
   const head = columns.map((cell) => `<th scope="col">${esc(cell)}</th>`).join("");
-  const body = rows
-    .slice(1)
-    .map(
-      (row) =>
-        `<tr>${kept(row)
-          .map(
-            (cell, index) =>
-              `<td data-head="${esc(columns[index])}"${cell === "Not started" ? ' class="csv-status"' : ""}>${esc(cell)}</td>`
-          )
-          .join("")}</tr>`
-    )
+  const continues = (/** @type {number} */ at) => grouped && at > 0 && values[at]?.[0] === values[at - 1][0];
+  const body = values
+    .map((row, at) => {
+      const within = [continues(at) ? "csv-continues" : "", continues(at + 1) ? "csv-continued" : ""]
+        .filter(Boolean)
+        .join(" ");
+      const cells = row.map((cell, index) => {
+        const name = cellClass(cell, at, index);
+        return `<td data-head="${esc(columns[index])}"${name ? ` class="${name}"` : ""}>${esc(cell)}</td>`;
+      });
+      return `<tr${within ? ` class="${within}"` : ""}>${cells.join("")}</tr>`;
+    })
     .join("");
-  return `<div class="table-scroll csv-wrap"><table class="csv-table" data-trimmed="1"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${notes.length ? `<p class="csv-note">${notes.join(" ")}</p>` : ""}`;
+  const everyRow = shared.map((column) => `${column.name}: ${column.value}`).join(", ");
+  return `<div class="table-scroll csv-wrap"><table class="csv-table" data-trimmed="1"${grouped ? " data-grouped" : ""}><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${notes.length || everyRow ? `<p class="csv-note">${notes.join(" ")}${everyRow ? ` <span class="csv-shared">Every row starts with ${esc(everyRow)}.</span>` : ""}</p>` : ""}`;
 };
 
 const wholeCompounds = (/** @type {string} */ label) =>
@@ -481,7 +511,9 @@ export function templateHtml(/** @type {string} */ origin, /** @type {string} */
     }
       <section class="growth-section">
         <h2>Preview</h2>
-        <pre class="code-block growth-preview" tabindex="0" aria-label="${esc(item.filename)} preview"${csv ? " hidden" : ""}>${esc(item.content)}</pre>${csv}
+        <pre class="code-block growth-preview" tabindex="0" aria-label="${esc(item.filename)} preview"${csv ? " hidden" : ""}>${esc(item.content)}</pre>${csv}${
+          newLook && !csv ? `\n        <p class="growth-note">The download has the whole file.</p>` : ""
+        }
       </section>
       <section class="growth-section">
         <h2>More templates</h2>

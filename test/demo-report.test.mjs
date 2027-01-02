@@ -5,6 +5,7 @@ import { app } from "../worker/index.js";
 import { buildDemoReport } from "../server/demo-report.js";
 import { DEMO_SITE_ORIGIN, DEMO_SITE_PATHS, demoSiteFetch } from "../server/demo-site.js";
 import { DEMO_REPORT, demoReportMain, severityRule } from "../worker/routes/demo-report.js";
+import { SITE_NAV } from "../shared/site-nav.js";
 import { SEVERITY_STEPS, diminishing, scoreFromPenalty } from "../shared/fix-patterns.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -132,4 +133,9 @@ test("llms.txt describes the sample report", async () => {
     llms,
     /\[Sample report\]\(https:\/\/seofixkit\.com\/demo\): Public sample report for a made-up 46-page React app/
   );
+});
+
+test("the header menu describes the sample report as the made-up site it audits, with its page count", () => {
+  const item = SITE_NAV.flatMap((entry) => entry.items || []).find((link) => link.href === "/demo");
+  assert.equal(item.text, `Real engine output for a made-up ${DEMO_REPORT.site.pages}-page site, with the evidence.`);
 });

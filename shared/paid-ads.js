@@ -5,6 +5,7 @@ import { adsAccountTeaser } from "./google-ads-audit.js";
 import { openaiAccountTeaser } from "./openai-ads-audit.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
 import { shortPath as pathOf } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AdFacts} AdFacts */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -765,13 +766,19 @@ export function paidAdsBriefLines(paidAds) {
   if (plan.alreadyWinning.length) {
     lines.push("", "Non-brand searches you already rank top 3 for (test pausing ads on these):", "");
     for (const row of plan.alreadyWinning.slice(0, 10))
-      lines.push(`- ${row.query}: position ${row.position}, ${row.clicks} organic clicks`);
+      lines.push(
+        forCount(
+          row.clicks,
+          `- ${row.query}: position ${row.position}, 1 organic click`,
+          `- ${row.query}: position ${row.position}, ${row.clicks} organic clicks`
+        )
+      );
   }
   if (plan.bidGaps.length) {
     lines.push("", "Buyer-intent keywords worth bidding on while SEO catches up:", "");
     for (const gap of plan.bidGaps.slice(0, 15))
       lines.push(
-        `- ${gap.keyword}${gap.monthly ? `: ~${gap.monthly} searches a month` : `: position ${gap.position}`}${gap.topOfPageBid ? `, top-of-page bid up to $${gap.topOfPageBid}` : ""}`
+        `- ${gap.keyword}${gap.monthly ? forCount(gap.monthly, ": ~1 search a month", `: ~${gap.monthly} searches a month`) : `: position ${gap.position}`}${gap.topOfPageBid ? `, top-of-page bid up to $${gap.topOfPageBid}` : ""}`
       );
   }
   if (paidAds.negatives?.keywords?.length) {
@@ -788,7 +795,7 @@ export function paidAdsBriefLines(paidAds) {
       "",
       `### ${label} account ${account.account?.name || ""} (last 30 days)`,
       "",
-      `- Spend ${money(account.totals.cost)}, ${account.totals.conversions} conversions${account.totals.cpa ? `, ${money(account.totals.cpa)} per conversion` : ""}.`,
+      `- Spend ${money(account.totals.cost)}, ${account.totals.conversions} ${forCount(account.totals.conversions, "conversion", "conversions")}${account.totals.cpa ? `, ${money(account.totals.cpa)} per conversion` : ""}.`,
       `- Spend on search terms with no conversions: ${money(account.wasted.cost)}.`
     );
     for (const item of account.problems)
@@ -802,9 +809,9 @@ export function paidAdsBriefLines(paidAds) {
     const money = (value) => `${Number(value).toFixed(2)} ${openai.currency}`;
     lines.push(
       "",
-      `### OpenAI Ads (ChatGPT) account ${openai.account?.name || ""} (last ${openai.days} days)`,
+      `### OpenAI Ads (ChatGPT) account ${openai.account?.name || ""} (last ${openai.days} ${forCount(openai.days, "day", "days")})`,
       "",
-      `- Spend ${money(openai.totals.spend)}, ${openai.totals.impressions} impressions, ${openai.totals.clicks} clicks (${openai.totals.ctr}% CTR).`
+      `- Spend ${money(openai.totals.spend)}, ${openai.totals.impressions} ${forCount(openai.totals.impressions, "impression", "impressions")}, ${openai.totals.clicks} ${forCount(openai.totals.clicks, "click", "clicks")} (${openai.totals.ctr}% CTR).`
     );
     for (const item of openai.problems)
       lines.push(`- ${item.severity}: ${item.title}. ${item.evidence} Fix: ${item.fix}`);

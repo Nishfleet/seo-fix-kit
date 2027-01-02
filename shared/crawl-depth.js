@@ -1,3 +1,5 @@
+import { forCount } from "./for-count.js";
+
 export const CRAWL_DEPTH_TIERS = [
   { id: "lite", label: "Lite check", pages: 1, description: "Your homepage only. No site verification needed." },
   { id: "quick", label: "Quick check", pages: 10, description: "Your homepage and up to 9 more pages." },
@@ -33,7 +35,7 @@ export function crawlDepthTierFor(value) {
   return (
     CRAWL_DEPTH_TIERS.find((tier) => tier.pages === pages) || {
       id: "custom",
-      label: `${pages} pages`,
+      label: `${pages} ${forCount(pages, "page", "pages")}`,
       pages,
       description: "Custom crawl depth."
     }

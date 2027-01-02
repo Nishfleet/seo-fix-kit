@@ -1,5 +1,6 @@
 import { slug } from "./text.js";
 import { bareHost } from "./url.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./audit/types").AuditPage} AuditPage */
 /** @typedef {import("./audit/types").AuditFinding} AuditFinding */
@@ -99,7 +100,7 @@ export function competitorBenchmarkSummaryCopy(benchmark = {}) {
   const compared = benchmark.summary?.competitorsCompared || benchmark.competitors.length;
   const gap = Number(benchmark.summary?.scoreGapToBest || 0);
   if (gap > 0) {
-    return `Compared ${compared} competitor homepage${compared === 1 ? "" : "s"}. The best one scored ${gap} points higher. Fix the gaps below first.`;
+    return `Compared ${compared} competitor homepage${compared === 1 ? "" : "s"}. The best one scored ${gap} ${forCount(gap, "point", "points")} higher. Fix the gaps below first.`;
   }
   return `Compared ${compared} competitor homepage${compared === 1 ? "" : "s"}. Your homepage scored the same as or higher than the best one.`;
 }

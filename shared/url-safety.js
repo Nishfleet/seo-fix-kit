@@ -1,3 +1,4 @@
+import { unquoted } from "./quoted-value.js";
 import { VENDOR_HOSTS } from "./vendor-hosts.js";
 
 const DEFAULT_MAX_REDIRECTS = 5;
@@ -14,7 +15,7 @@ export function webPortError(port = "") {
  */
 export function normalizeHttpUrl(input = "") {
   try {
-    const trimmed = String(input || "").trim();
+    const trimmed = unquoted(input || "");
     if (!trimmed) return "";
     const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
     const url = new URL(withProtocol);

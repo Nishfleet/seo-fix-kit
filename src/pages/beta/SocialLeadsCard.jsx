@@ -7,10 +7,13 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { useUrlState } from "../../lib/use-url-state.js";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 import "./social-leads.css";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
+import { settleForm } from "../../lib/settle-field.js";
 
 const send = (method, path, body) => apiFetch(path, { method, body, fallbackError: "That didn’t work. Try again." });
 const keyFor = (mode, status) => ["social-leads", mode, status];
@@ -138,8 +141,9 @@ function AddLead({ mode, onAdded }) {
   const add = useMutation({
     mutationFn: () =>
       send("POST", "/api/social-leads", { mode, url: form.url, text: form.text, site_url: form.siteUrl }),
-    onSuccess: () => {
-      setForm({ url: "", text: "", siteUrl: "" });
+    onMutate: () => form,
+    onSuccess: (_data, _variables, sent) => {
+      settleForm(setForm, sent, { url: "", text: "", siteUrl: "" });
       onAdded();
     }
   });
@@ -385,7 +389,7 @@ function ModePanel({ mode }) {
       </div>
       <p className="social-leads-muted">
         {searchOn
-          ? `${data.today.leads} of ${data.today.leadsLimit} new leads today.${data.settings.lastScanAt ? ` Last scan ${formatDate(data.settings.lastScanAt)}${typeof last.leads === "number" ? `: ${last.leads} kept of ${last.fetched}` : ""}.` : ""}`
+          ? `${data.today.leads} of ${data.today.leadsLimit} new ${forCount(data.today.leadsLimit, "lead", "leads")} today.${data.settings.lastScanAt ? ` Last scan ${formatDate(data.settings.lastScanAt)}${typeof last.leads === "number" ? `: ${last.leads} kept of ${last.fetched}` : ""}.` : ""}`
           : "Reddit and X search are off until the owner adds their keys. You can still add posts you find yourself."}{" "}
         Drafts only: nothing is ever posted for you.
       </p>
@@ -414,7 +418,7 @@ export function SocialLeadsCard({ isFounder = false }) {
 }
 
 function LeadFinder({ isFounder }) {
-  const [mode, setMode] = useState("agency");
+  const [mode, setMode] = useViewFilter("whose", "agency", ["agency", "dogfood"]);
   return (
     <section className="app-card social-leads-card" aria-labelledby="social-leads-title">
       <div className="app-card-head">

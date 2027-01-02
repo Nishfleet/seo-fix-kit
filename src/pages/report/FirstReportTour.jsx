@@ -5,6 +5,7 @@ import { storageGet, storageSet } from "../../storage.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchTours, markTourSeen } from "../../lib/requests.js";
 import { focusInPlace } from "../../lib/focus-in-place.js";
+import { isNewLook } from "../../lib/new-look.js";
 import { placeCard, TOUR_STEPS, visibleTarget } from "../../lib/coach-marks.js";
 
 const TOUR = "first-report";
@@ -124,6 +125,7 @@ export default function FirstReportTour({ heading = undefined }) {
     if (!step) return undefined;
     function onKeyDown(event) {
       if (event.key === "Escape") {
+        if (isNewLook()) return;
         event.stopPropagation();
         finish("skipped");
         return;
@@ -137,8 +139,17 @@ export default function FirstReportTour({ heading = undefined }) {
       if (event.key === "ArrowRight") setIndex((current) => Math.min(current + 1, steps.length - 1));
       else if (event.key === "ArrowLeft") setIndex((current) => Math.max(current - 1, 0));
     }
+    function onEscape(event) {
+      if (event.key !== "Escape" || event.defaultPrevented || !isNewLook()) return;
+      event.preventDefault();
+      finish("skipped");
+    }
     document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("keydown", onEscape);
+    };
   }, [step, steps, finish]);
 
   if (!step) return null;

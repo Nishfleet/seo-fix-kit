@@ -18,6 +18,9 @@ import { Link } from "../../../lib/router.jsx";
 import { Revealed } from "../../../components/Revealed.jsx";
 import { focusIfLost } from "../../../lib/focus-revealed.js";
 import { BusyButton } from "../../../components/BusyButton.jsx";
+import { forCount } from "../../../../shared/for-count.js";
+import { settleText } from "../../../lib/settle-field.js";
+import { holdsTerm, searchTerm } from "../../../../shared/quoted-value.js";
 
 function LeadFinder({ onUse, quiet = false }) {
   const [category, setCategory] = useState(LEAD_CATEGORIES[0].key);
@@ -146,9 +149,9 @@ export function ProspectsTab() {
   const [list, setList] = useState("");
   const checks = useFieldErrors();
   const start = useMutation({
-    mutationFn: () => send("POST", "/api/agency/prospects", { list }),
-    onSuccess: (data) => {
-      setList("");
+    mutationFn: (/** @type {string} */ sites) => send("POST", "/api/agency/prospects", { list: sites }),
+    onSuccess: (data, sent) => {
+      settleText(setList, sent);
       queryClient.setQueryData(KEYS.prospects, data);
     }
   });
@@ -176,7 +179,7 @@ export function ProspectsTab() {
           onSubmit={checks.guard(
             (event) => {
               event.preventDefault();
-              start.mutate();
+              start.mutate(list);
             },
             () => start.reset()
           )}
@@ -280,9 +283,9 @@ export function ProspectsNew({ ghost = false }) {
   const [list, setList] = useState("");
   const checks = useFieldErrors();
   const start = useMutation({
-    mutationFn: () => send("POST", "/api/agency/prospects", { list }),
-    onSuccess: (data) => {
-      setList("");
+    mutationFn: (/** @type {string} */ sites) => send("POST", "/api/agency/prospects", { list: sites }),
+    onSuccess: (data, sent) => {
+      settleText(setList, sent);
       setChecking(false);
       queryClient.setQueryData(KEYS.prospects, data);
     },
@@ -301,14 +304,8 @@ export function ProspectsNew({ ghost = false }) {
   const [query, onQuery] = useUrlState("q", "", { resets: ["page"] });
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [page, setPage] = useUrlPage();
-  const words = query.trim().toLowerCase();
-  const found = rows.filter(
-    (row) =>
-      !words ||
-      String(row.host || "")
-        .toLowerCase()
-        .includes(words)
-  );
+  const words = searchTerm(query).toLowerCase();
+  const found = rows.filter((row) => !words || holdsTerm(String(row.host || "").toLowerCase(), words));
   const first = firstOnPage(page, found.length);
   const checkButton = (
     <button
@@ -333,19 +330,18 @@ export function ProspectsNew({ ghost = false }) {
               first
             </span>
             <span className="agency-nl-toolbar-actions">
-              {rows.length > 1 && (
-                <details className="agency-nl-more agency-nl-export">
-                  <summary className="app-button-secondary">Export</summary>
-                  <div className="agency-nl-menu">
-                    <TableExport filename="prospects" label="prospects" rows={prospectRows(rows)} />
-                  </div>
-                </details>
-              )}
+              {rows.length > 1 && <TableExport filename="prospects" label="prospects" rows={prospectRows(rows)} />}
               {checkButton}
             </span>
           </div>
           {start.data?.overLimit > 0 && (
-            <StatusMessage tone="info">{`${start.data.overLimit} sites over the limit of 100 were left out.`}</StatusMessage>
+            <StatusMessage tone="info">
+              {forCount(
+                start.data.overLimit,
+                "1 site over the limit of 100 was left out.",
+                `${start.data.overLimit} sites over the limit of 100 were left out.`
+              )}
+            </StatusMessage>
           )}
           <ListSearch
             ref={searchBox}
@@ -459,7 +455,7 @@ export function ProspectsNew({ ghost = false }) {
             onSubmit={checks.guard(
               (event) => {
                 event.preventDefault();
-                start.mutate();
+                start.mutate(list);
               },
               () => start.reset()
             )}

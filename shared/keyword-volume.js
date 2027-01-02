@@ -16,6 +16,8 @@
 /** @typedef {{ language: string, prior: number, googleGeo: number, googleLanguage: number }} KeywordMarket */
 /** @typedef {{ text?: string, keywordIdeaMetrics?: { avgMonthlySearches?: unknown, competition?: string, competitionIndex?: unknown, highTopOfPageBidMicros?: unknown } }} KeywordIdeaResult */
 
+import { forCount } from "./for-count.js";
+
 const DAYS_PER_MONTH = 30.44;
 const MEASURED_MAX_POSITION = 3;
 const MEASURED_MIN_IMPRESSIONS = 20;
@@ -470,7 +472,7 @@ export function calibrationSourceLabel(calibration) {
     case "search_console_few":
       return `${calibration.samples} of your top-3 Search Console ${calibration.samples === 1 ? "query" : "queries"}, blended with the market average`;
     case "pooled":
-      return `the average across ${calibration.sites} sites in this market`;
+      return `the average across ${calibration.sites} ${forCount(calibration.sites, "site", "sites")} in this market`;
     default:
       return "a rough country average until Search Console data is connected";
   }

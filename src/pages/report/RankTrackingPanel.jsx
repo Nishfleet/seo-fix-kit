@@ -1,6 +1,5 @@
 import "./rank-tracking.css";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { RANK_RANGES, positionChange, rangeComparison } from "../../../shared/rank-history.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
@@ -16,6 +15,8 @@ import { formatDay } from "../../lib/format.js";
 import { newLookOn } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { serpInsightsQuery } from "./report-view-queries.js";
+import { forCount } from "../../../shared/for-count.js";
+import { useViewFilter } from "../../lib/use-view-filter.js";
 
 export function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
@@ -76,8 +77,13 @@ function PeriodStat({ label, now, before, betterWhen = "up" }) {
 
 export default function RankTrackingPanel({ tracking, reportId = "" }) {
   const { summary } = tracking;
-  const [days, setDays] = useState(30);
-  const [group, setGroup] = useState("");
+  const [dayCount, setDays] = useViewFilter(
+    "rank-days",
+    "30",
+    RANK_RANGES.map((range) => String(range.days))
+  );
+  const days = Number(dayCount);
+  const [group, setGroup] = useViewFilter("rank-group", "");
   const serp = useQuery({ ...serpInsightsQuery(reportId), enabled: Boolean(reportId) });
   const rows = [...tracking.keywords].sort(
     (a, b) => (a.position || 99) - (b.position || 99) || (a.difficulty ?? 101) - (b.difficulty ?? 101)
@@ -107,7 +113,8 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
           Where {tracking.domain} ranks on Google <HelpLink article="rank-tracking" label="Rank tracking" />
         </h2>
         <p>
-          Top 10 for {summary.top10} of {summary.tracked} keywords, top 3 for {summary.top3}.
+          Top 10 for {summary.top10} of {summary.tracked} {forCount(summary.tracked, "keyword", "keywords")}, top 3 for{" "}
+          {summary.top3}.
           {summary.averageDifficulty !== null && <> Average difficulty {summary.averageDifficulty}/100.</>} Checked{" "}
           {newLookOn() ? shortDate(tracking.checkedAt) : formatDay(tracking.checkedAt)}; weekly with monitoring.
           {tracking.mobileSummary && (
@@ -129,7 +136,7 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
                 aria-pressed={days === range.days}
                 data-tone="all"
                 key={range.days}
-                onClick={() => setDays(range.days)}
+                onClick={() => setDays(String(range.days))}
                 type="button"
               >
                 {range.label}

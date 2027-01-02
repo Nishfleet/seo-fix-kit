@@ -17,6 +17,7 @@ import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT, darkReadable } from "./client-look
 import { clientReportTopHtml, shortClientDate } from "./client-look-blocks.js";
 import { rankTrend } from "./rank-trend.js";
 import { reportReviewThemes } from "./review-themes.js";
+import { forCount } from "./for-count.js";
 
 /** @typedef {import("./repair-types").StoredReport} StoredReport */
 /** @typedef {import("./repair-types").StoredFinding} StoredFinding */
@@ -284,9 +285,9 @@ export function buildWhiteLabelReportHtml({
           <p${served ? "" : ' class="cl-old"'} data-speak>${escapeHtml(served ? t("unreachableLine", { host: host || report.url || "" }) : summaryCopy({ report, findings, pagesScanned, t }))}</p>
           <div class="actions print-hidden">
             <button type="button" data-print>${escapeHtml(t("print"))}</button>
-            <button type="button" data-listen data-stop-label="${escapeHtml(t("stopListening"))}" aria-pressed="false" hidden>${escapeHtml(t("listenSummary"))}</button>
             ${reportUrl ? `<a class="cl-self-link" href="${escapeHtml(reportUrl)}">${escapeHtml(t("clientLink"))}</a>` : ""}
             ${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a>` : ""}
+            <button type="button" data-listen data-stop-label="${escapeHtml(t("stopListening"))}" aria-pressed="false" hidden>${escapeHtml(t("listenSummary"))}</button>
           </div>
         </section>
 
@@ -829,7 +830,7 @@ function crawlInventorySection(inventory = {}) {
     <section class="section">
       <div class="section-title">
         <p class="eyebrow">Crawl inventory</p>
-        <h2>${summary.urlsDiscovered ? `${escapeHtml(String(summary.urlsDiscovered))} sitemap URLs discovered` : "No URLs found in the sitemap"}</h2>
+        <h2>${summary.urlsDiscovered ? `${escapeHtml(String(summary.urlsDiscovered))} sitemap ${forCount(summary.urlsDiscovered, "URL", "URLs")} discovered` : "No URLs found in the sitemap"}</h2>
       </div>
       <p>URLs listed in the sitemap, compared with the pages this audit loaded. Fixes cover only the pages loaded.</p>
       <div class="meta-grid">
@@ -1006,7 +1007,7 @@ function competitorBenchmarkSection(benchmark = {}) {
     <section class="section">
       <div class="section-title">
         <p class="eyebrow">Competitor benchmark</p>
-        <h2>${summary.scoreGapToBest > 0 ? `${escapeHtml(summary.bestCompetitorHost)} is ${escapeHtml(String(summary.scoreGapToBest))} points ahead` : "Your score matches or beats every competitor checked"}</h2>
+        <h2>${summary.scoreGapToBest > 0 ? `${escapeHtml(summary.bestCompetitorHost)} is ${escapeHtml(String(summary.scoreGapToBest))} ${forCount(summary.scoreGapToBest, "point", "points")} ahead` : "Your score matches or beats every competitor checked"}</h2>
       </div>
       <p>${escapeHtml(competitorBenchmarkSummaryCopy(benchmark))}</p>
       <div class="meta-grid">
@@ -1116,7 +1117,7 @@ function reviewThemesBlock(themes) {
     complaint?.you.complaints ? quote(complaint, "complaintQuote", "Complaint") : ""
   ].join("");
   return `<h3>What reviewers say</h3>
-      <p class="muted">The topics in the last ${escapeHtml(String(themes.reviews))} Google reviews with text${
+      <p class="muted">The topics in the last ${escapeHtml(String(themes.reviews))} Google ${forCount(themes.reviews, "review", "reviews")} with text${
         rivals
           ? `, compared with the average for ${escapeHtml(String(themes.rivals))} map-pack ${themes.rivals === 1 ? "rival" : "rivals"}`
           : ""
@@ -1164,7 +1165,7 @@ function localResultsSection(report = {}, themes = null) {
       ${voice.keywords[0]?.cells?.length ? `<p class="muted">${escapeHtml(voice.keywords[0].keyword)}</p>${gridHeatSvg(voice.keywords[0].cells)}` : ""}`
     : "";
   const profile = performance
-    ? `<h3>Business Profile, last ${escapeHtml(String(performance.days))} days</h3>
+    ? `<h3>Business Profile, last ${escapeHtml(String(performance.days))} ${forCount(performance.days, "day", "days")}</h3>
       <div class="meta-grid">
         ${metric(`Views${signedPct(performance.change?.views)}`, count(performance.current.views))}
         ${metric(`Calls${signedPct(performance.change?.calls)}`, count(performance.current.calls))}
@@ -1364,7 +1365,7 @@ export function rankingsSection(rank = {}) {
     <section class="section">
       <div class="section-title">
         <p class="eyebrow">Rankings</p>
-        <h2>${escapeHtml(`${top10} of ${count(summary.tracked || keywords.length)} tracked keywords in Google's top 10`)}</h2>
+        <h2>${escapeHtml(`${top10} of ${count(summary.tracked || keywords.length)} tracked ${forCount(summary.tracked || keywords.length, "keyword", "keywords")} in Google's top 10`)}</h2>
       </div>
       ${rankTrendSvg(rank.keywords || [])}
       ${rankGroupsTable(rank.keywords || [])}
@@ -1393,7 +1394,7 @@ function bingOrganicSection(bing = {}) {
     <section class="section">
       <div class="section-title">
         <p class="eyebrow">Bing Webmaster Tools</p>
-        <h2>${escapeHtml(`${count(totals.clicks)} clicks from Bing in the last ${bing.windowDays || 28} days`)}</h2>
+        <h2>${escapeHtml(`${count(totals.clicks)} ${forCount(totals.clicks, "click", "clicks")} from Bing in the last ${bing.windowDays || 28} ${forCount(bing.windowDays || 28, "day", "days")}`)}</h2>
       </div>
       <p>${escapeHtml(bing.range ? `${bing.range.startDate} to ${bing.range.endDate}, from ${bing.siteUrl}.` : `From ${bing.siteUrl}.`)}</p>
       <div class="mini-grid">
@@ -1489,12 +1490,12 @@ function aiTrendSvg(trend = []) {
   const line = (key) =>
     trend.map((row, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(row[key]).toFixed(1)}`).join("");
   return `
-      <svg class="ai-trend" viewBox="0 0 ${width} ${height}" role="img" aria-label="Named and cited rate over ${trend.length} checks">
+      <svg class="ai-trend" viewBox="0 0 ${width} ${height}" role="img" aria-label="Named and cited rate over ${trend.length} ${forCount(trend.length, "check", "checks")}">
         <line x1="${pad}" x2="${width - pad}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" />
         <path d="${line("mentionRate")}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linejoin="round" />
         <path d="${line("citationRate")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" />
       </svg>
-      <p class="muted ai-trend-key"><span class="ai-key ai-key-named"></span>Named <span class="ai-key ai-key-cited"></span>Cited \u00b7 ${escapeHtml(String(trend.length))} checks</p>`;
+      <p class="muted ai-trend-key"><span class="ai-key ai-key-named"></span>Named <span class="ai-key ai-key-cited"></span>Cited \u00b7 ${escapeHtml(String(trend.length))} ${forCount(trend.length, "check", "checks")}</p>`;
 }
 
 /** @param {unknown} value */
@@ -1531,7 +1532,7 @@ function aiToneSection(ai) {
     : `<p class="muted">No topic drew a negative opinion of ${escapeHtml(ai.brand)} in this check.</p>`;
   return `
       <h3>How answers talk about ${escapeHtml(ai.brand)}</h3>
-      <p>Of the ${escapeHtml(String(sentiment.answers))} answers that name ${escapeHtml(ai.brand)}, ${escapeHtml(String(sentiment.positiveRate))}% are positive and ${escapeHtml(String(sentiment.negativeRate))}% are negative or mixed.</p>
+      <p>Of the ${escapeHtml(String(sentiment.answers))} ${forCount(sentiment.answers, "answer that names", "answers that name")} ${escapeHtml(ai.brand)}, ${escapeHtml(String(sentiment.positiveRate))}% are positive and ${escapeHtml(String(sentiment.negativeRate))}% are negative or mixed.</p>
       ${engines}
       <h3>What drives negative opinions</h3>
       ${drivers}`;
@@ -1595,7 +1596,7 @@ function aiVisibilitySection(ai) {
         <p class="eyebrow">AI answers</p>
         <h2>Named in ${escapeHtml(String(ai.mentionRate))}% of AI answers</h2>
       </div>
-      <p>We asked AI engines the questions your customers ask and read ${escapeHtml(String(ai.answers))} answers. This is how often they name ${escapeHtml(ai.brand)}, link to your site, and mention you instead of competitors.</p>
+      <p>We asked AI engines the questions your customers ask and read ${escapeHtml(String(ai.answers))} ${forCount(ai.answers, "answer", "answers")}. This is how often they name ${escapeHtml(ai.brand)}, link to your site, and mention you instead of competitors.</p>
       <div class="meta-grid">
         ${nonBranded ? metric("Named, non-branded", pctText(nonBranded.mentionRate)) : ""}
         ${metric(`Named${change("mentionRate")}`, ranged(ai.mentionRate, ai.ranges?.mentionRate))}
@@ -2077,7 +2078,7 @@ function searchPerformanceSection(search) {
     <section class="section">
       <div class="section-title">
         <p class="eyebrow">Search traffic</p>
-        <h2>${escapeHtml(Number(totals.clicks || 0).toLocaleString("en"))} clicks from Google</h2>
+        <h2>${escapeHtml(Number(totals.clicks || 0).toLocaleString("en"))} ${forCount(totals.clicks, "click", "clicks")} from Google</h2>
       </div>
       <div class="meta-grid">
         ${metric("Clicks", Number(totals.clicks || 0).toLocaleString("en"))}

@@ -5,6 +5,7 @@ import { cleanText } from "./text.js";
 import { parseNewsSitemapBlock } from "./vertical-rules.js";
 import { absoluteUrl, parseUrl, stripHash } from "./url.js";
 import { normalizeHttpUrl } from "./url-safety.js";
+import { forCount } from "./for-count.js";
 
 const DEFAULT_MAX_SITEMAPS = 500;
 const FETCH_TIMEOUT_MS = 7000;
@@ -86,7 +87,7 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
     if (partial) {
       truncated = true;
       warnings.push(
-        `${normalizedSitemap} is over ${MAX_SITEMAP_BYTES / 1_000_000} MB, so only its first ${parsed.urls.length} URLs were read.`
+        `${normalizedSitemap} is over ${MAX_SITEMAP_BYTES / 1_000_000} MB, so only its first ${parsed.urls.length} ${forCount(parsed.urls.length, "URL was", "URLs were")} read.`
       );
     }
     const origin = origins.get(sitemapUrl) || origins.get(normalizedSitemap) || { source: "default" };

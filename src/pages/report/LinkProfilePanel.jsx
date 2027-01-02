@@ -3,6 +3,7 @@ import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { LINK_SOURCES } from "../../../shared/backlinks.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const foundBy = (link) => (link.sources || []).map((source) => LINK_SOURCES[source] || source).join(", ");
 
@@ -16,7 +17,7 @@ const SiteRow = ({ row, label }) => (
     }
     detail={
       <>
-        {formatCount(row.referringDomains)} referring domains
+        {formatCount(row.referringDomains)} referring {forCount(row.referringDomains, "domain", "domains")}
         {row.rank ? <> · #{formatCount(row.rank)} on the web</> : ""}
       </>
     }
@@ -216,8 +217,8 @@ export default function LinkProfilePanel({ profile }) {
             }
             proof={
               <>
-                Read daily from its sitemaps and feed, {formatCount(site.urlCount)} pages known, last checked{" "}
-                {site.checkedAt}.
+                Read daily from its sitemaps and feed, {formatCount(site.urlCount)}{" "}
+                {forCount(site.urlCount, "page", "pages")} known, last checked {site.checkedAt}.
               </>
             }
             tone={site.newLast30 > 0 && site.domain !== profile.target.domain ? "is-lost" : ""}
@@ -312,8 +313,10 @@ export default function LinkProfilePanel({ profile }) {
         <p>
           {profile.backlinks.crawl && (
             <>
-              {formatCount(profile.backlinks.total)} backlinks from {formatCount(profile.backlinks.sourceDomains)}{" "}
-              domains in Common Crawl's {profile.backlinks.crawl} sample
+              {formatCount(profile.backlinks.total)} {forCount(profile.backlinks.total, "backlink", "backlinks")} from{" "}
+              {formatCount(profile.backlinks.sourceDomains)}{" "}
+              {forCount(profile.backlinks.sourceDomains, "domain", "domains")} in Common Crawl's{" "}
+              {profile.backlinks.crawl} sample
               {profile.backlinks.lostSourceDomains.length ? (
                 <>; no longer seen from {profile.backlinks.lostSourceDomains.slice(0, 5).join(", ")}</>
               ) : (
@@ -325,9 +328,11 @@ export default function LinkProfilePanel({ profile }) {
           {profile.backlinks.vendor && (
             <>
               {" "}
-              DataForSEO counts {formatCount(profile.backlinks.vendor.total)} live backlinks (checked{" "}
+              DataForSEO counts {formatCount(profile.backlinks.vendor.total)} live{" "}
+              {forCount(profile.backlinks.vendor.total, "backlink", "backlinks")} (checked{" "}
               {day(profile.backlinks.vendor.checkedAt)}); the strongest link from each of{" "}
-              {formatCount(profile.backlinks.vendor.referringDomains)} sites is checked here,{" "}
+              {formatCount(profile.backlinks.vendor.referringDomains)}{" "}
+              {forCount(profile.backlinks.vendor.referringDomains, "site", "sites")} is checked here,{" "}
               {formatCount(profile.backlinks.vendor.newLast30)} of them first seen in the last 30 days.
             </>
           )}
@@ -343,8 +348,8 @@ export default function LinkProfilePanel({ profile }) {
           {profile.backlinks.bing?.added > 0 && (
             <>
               {" "}
-              Your Bing Webmaster Tools account added {formatCount(profile.backlinks.bing.added)} links no other source
-              had.
+              Your Bing Webmaster Tools account added {formatCount(profile.backlinks.bing.added)}{" "}
+              {forCount(profile.backlinks.bing.added, "link", "links")} no other source had.
             </>
           )}
           {profile.backlinks.sourceCounts && Object.keys(profile.backlinks.sourceCounts).length > 1 && (
@@ -360,8 +365,13 @@ export default function LinkProfilePanel({ profile }) {
           {profile.backlinks.assetLinksFiltered > 0 && (
             <>
               {" "}
-              {formatCount(profile.backlinks.assetLinksFiltered)} links to images, scripts and CDN hosts are left out
-              because they are embedded files, not backlinks.
+              {formatCount(profile.backlinks.assetLinksFiltered)}{" "}
+              {forCount(profile.backlinks.assetLinksFiltered, "link", "links")} to images, scripts and CDN hosts{" "}
+              {forCount(
+                profile.backlinks.assetLinksFiltered,
+                "is left out because it is an embedded file, not a backlink.",
+                "are left out because they are embedded files, not backlinks."
+              )}
             </>
           )}
         </p>

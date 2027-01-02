@@ -37,7 +37,7 @@ export function WorkspaceSwitcher() {
   return (
     <label className="app-workspace">
       <span className="app-workspace-label">Workspace</span>
-      <select {...busyControl(busy)} onChange={(event) => choose(event.target.value)} value={data.current}>
+      <select onChange={(event) => choose(event.target.value)} value={data.current} {...busyControl(busy)}>
         {data.workspaces.map((item) => (
           <option disabled={item.blocked || item.needsPasskey} key={item.owner || "own"} value={item.owner}>
             {item.own ? "My workspace" : `${item.owner} · ${ROLE_LABELS[item.role] || "Editor"}`}

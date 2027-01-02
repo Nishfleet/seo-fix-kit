@@ -2,6 +2,8 @@
 /** @typedef {import("./audit/types").PageHeading} PageHeading */
 /** @typedef {ReturnType<typeof buildGeoReadinessAudit>} GeoReadinessAudit */
 
+import { forCount } from "./for-count.js";
+
 /** @param {{ pages?: AuditPage[] }} [report] */
 function buildGeoReadinessAudit(report = {}) {
   const home = report.pages?.[0]?.rendered || {};
@@ -72,7 +74,7 @@ function buildGeoReadinessAudit(report = {}) {
       priority: repairOpportunities.length + 1,
       severity: "warning",
       title: "Make core answer content crawlable",
-      proof: `${Number(home.wordCount || 0)} rendered words found on the primary page.`,
+      proof: `${Number(home.wordCount || 0)} rendered ${forCount(home.wordCount, "word", "words")} found on the primary page.`,
       fix: "Add visible text that explains the offer, who uses it and how, what it doesn't do, and what to do next.",
       acceptance: "A rerun shows enough text on the page and this no longer flags as thin content.",
       estimatedEffort: "30-90 min",

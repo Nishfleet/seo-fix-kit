@@ -143,7 +143,7 @@ test("the newest changelog week reads as one card with room around its text", as
 
 test("a template preview gives each check the full row on a narrow phone", async ({ page }) => {
   await open(page, "/templates/technical-seo-checklist", 320);
-  const cells = page.locator("main .csv-table tbody tr").first().locator("td");
+  const cells = page.locator("main .csv-table tbody tr").first().locator("td:visible");
   const table = await page.locator("main .csv-table").boundingBox();
   for (const cell of await cells.all()) {
     expect((await cell.boundingBox()).width).toBeGreaterThan(table.width * 0.9);

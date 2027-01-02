@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { apiFetch } from "../api.js";
 import { APP_SECTIONS } from "../lib/app-sections.js";
+import { tabJumpItems } from "../lib/tab-jump-items.js";
 import { formatDate, safeHostnameLabel } from "../lib/format.js";
 import { queryKeys } from "../lib/queries.js";
 import { fetchAccountSummary } from "../lib/requests.js";
@@ -14,6 +15,7 @@ import { shortDate } from "../lib/look-date.js";
 import { fillAuditUrl } from "../lib/audit-prefill.js";
 import "./command-menu-new.css";
 import { useRestoreFocus } from "../lib/use-restore-focus.js";
+import { searchTerm } from "../../shared/quoted-value.js";
 
 const RECENT_KEY = "seofixkit-jump-recent";
 
@@ -65,7 +67,7 @@ function clientItems(data) {
     }));
 }
 
-function jumpItems(account, tabs, clients, look = false) {
+function jumpItems(account, tabs, clients, look) {
   const items = tabs.map(({ key, label }) => ({
     id: `tab-${key}`,
     label,
@@ -124,16 +126,26 @@ function jumpItems(account, tabs, clients, look = false) {
       path: latest ? latest.reportPath || `/beta/reports/${latest.id}` : "/beta/sites"
     });
   }
+  items.push(...tabJumpItems({ look, agency: Boolean(clients?.unlocked) }));
   items.push({ id: "shortcuts", label: "Keyboard shortcuts", hint: "Help", mode: "help", keywords: "keys hotkeys" });
-  items.push({ id: "docs", label: "Help center", hint: "Help", href: "/docs", keywords: "docs support" });
+  items.push({ id: "docs", label: "Help centre", hint: "Help", href: "/docs", keywords: "docs support center" });
   return items;
 }
 
+const SEARCH_KEYS = {
+  title: "In search",
+  items: [
+    { keys: ["↑", "↓"], label: "Move through results" },
+    { keys: ["Enter"], label: "Open the result" }
+  ]
+};
+
 /** @param {{ onReport: boolean }} props */
 function ShortcutSheet({ onReport }) {
+  const groups = shortcutGroups(onReport);
   return (
     <div className="command-sheet">
-      {shortcutGroups(onReport).map((group) => (
+      {(useNewLook() ? [...groups, SEARCH_KEYS] : groups).map((group) => (
         <section key={group.title}>
           <h3>{group.title}</h3>
           <dl>
@@ -180,14 +192,15 @@ function backToSearch() {
   });
 }
 
-export default function CommandMenu({ mode, onClose, onMode }) {
+export default function CommandMenu({ mode, early, onClose, onMode }) {
   const dialogRef = useRef(null);
   useRestoreFocus();
   const inputRef = useRef(null);
   const listId = useId();
   const navigate = useNavigate();
   const location = useLocation();
-  const [query, setQuery] = useState("");
+  const [edited, setQuery] = useState(/** @type {string | null} */ (null));
+  const query = edited ?? early;
   const [active, setActive] = useState(0);
   const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary });
   const clients = useQuery({
@@ -207,7 +220,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
   const [recent] = useState(readRecent);
   const [typed, setTyped] = useState("");
   useEffect(() => {
-    const timer = window.setTimeout(() => setTyped(query.trim().toLowerCase()), 150);
+    const timer = window.setTimeout(() => setTyped(searchTerm(query).toLowerCase()), 150);
     return () => window.clearTimeout(timer);
   }, [query]);
   const pageSearch = useQuery({
@@ -217,7 +230,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
     retry: false,
     staleTime: 60_000
   });
-  const pages = look && typed && typed === query.trim().toLowerCase() ? pageSearch.data?.pages : undefined;
+  const pages = look && typed && typed === searchTerm(query).toLowerCase() ? pageSearch.data?.pages : undefined;
   const groups = useMemo(
     () => (look ? groupJumpResults(all, query, recent, pages) : []),
     [look, all, query, recent, pages]
@@ -233,6 +246,10 @@ export default function CommandMenu({ mode, onClose, onMode }) {
     if (dialog && !dialog.open) dialog.showModal();
     if (mode === "jump") inputRef.current?.focus();
   }, [mode, look]);
+
+  useEffect(() => {
+    dialogRef.current?.querySelector(`[id="${listId}-option-${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active, listId]);
 
   const dismiss = () => {
     onClose();
@@ -278,7 +295,13 @@ export default function CommandMenu({ mode, onClose, onMode }) {
         event.preventDefault();
         dismiss();
       }}
+      onKeyDown={(event) => {
+        if (!look || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        dismiss();
+      }}
       ref={dialogRef}
+      tabIndex={-1}
     >
       {mode === "help" ? (
         <>
@@ -304,13 +327,13 @@ export default function CommandMenu({ mode, onClose, onMode }) {
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Jump to a client, site, report or page"
+            placeholder={look ? "Find a client, site or report" : "Jump to a client, site, report or page"}
             ref={inputRef}
             role="combobox"
             value={query}
           />
           {look ? (
-            <div className="command-menu-list command-nl-list" id={listId} role="listbox">
+            <div className="command-menu-list command-nl-list" id={listId} role="listbox" tabIndex={-1}>
               {groups.map((group) => (
                 <div aria-labelledby={`${listId}-${group.kind}`} key={group.kind} role="group">
                   <div className="command-nl-group" id={`${listId}-${group.kind}`} role="presentation">
@@ -346,7 +369,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
               ))}
             </div>
           ) : (
-            <ul className="command-menu-list" id={listId} role="listbox">
+            <ul className="command-menu-list" id={listId} role="listbox" tabIndex={-1}>
               {results.map((item, index) => (
                 <li
                   aria-selected={index === active}
@@ -383,7 +406,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
               <p className="command-menu-empty">{`Nothing matches “${query}”.`}</p>
             ))}
           <p className="command-menu-foot">
-            <span>
+            <span className="key-hint">
               <kbd>↑</kbd>
               <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open
             </span>

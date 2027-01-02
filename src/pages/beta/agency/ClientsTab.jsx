@@ -1,6 +1,7 @@
 import { useRef } from "react";
+import { flushSync } from "react-dom";
 import { SearchShape, TabStrip } from "../../../components/AuditStates.jsx";
-import { Badge } from "../../../components/AppStates.jsx";
+import { Badge, EmptyState } from "../../../components/AppStates.jsx";
 import { ClickRow } from "../../../components/look/ClickRow.jsx";
 import EmptyArt from "../../../components/look/EmptyArt.jsx";
 import { Icon } from "../../../components/Icon.jsx";
@@ -9,6 +10,7 @@ import { scoreClass } from "../../../lib/score-tone.js";
 import { shortDate } from "../../../lib/look-date.js";
 import { TrendLine } from "../../../components/look/TrendLine.jsx";
 import { NoMatches } from "../../../components/look/Look.jsx";
+import { CLIENT_TABS } from "../../../lib/client-tabs.js";
 import { TREND_CHECKS, PAGE_SIZE, plural, firstOnPage, signed } from "./helpers.js";
 import { ProspectsNew } from "./Prospects.jsx";
 import { ProposalsNew } from "./Proposals.jsx";
@@ -35,6 +37,7 @@ export function ClientsTab({
   onSort
 }) {
   const searchBox = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const archiveToggle = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const list = (props) =>
     look ? (
       <ClientTable {...props} openHost={openHost} />
@@ -68,6 +71,11 @@ export function ClientsTab({
     );
   }
   const first = look ? firstOnPage(page, active.length) : 0;
+  const toggleArchived = () => {
+    flushSync(() => setShowArchived(!showArchived));
+    archiveToggle.current?.focus();
+  };
+  const nothingActive = Boolean(look) && !activeTotal && !query.trim() && !showArchived;
   return (
     <>
       {look && activeTotal > 0 && (
@@ -103,6 +111,18 @@ export function ClientsTab({
           onSort,
           sort
         })
+      ) : nothingActive ? (
+        <EmptyState
+          action={
+            <button className="app-button" onClick={toggleArchived} type="button">
+              See archived clients
+            </button>
+          }
+          art="client"
+          size="page"
+          text={"Open one to restore it, and it comes back to this list."}
+          title="Every client is archived"
+        />
       ) : (
         !activeTotal && <p className="agency-note">Every client is archived.</p>
       )}
@@ -115,10 +135,10 @@ export function ClientsTab({
           total={active.length}
         />
       )}
-      {archived.length > 0 && (
+      {archived.length > 0 && !nothingActive && (
         <div className="agency-list-foot">
           <span>{active.length > 1 ? "Reports waiting and falling scores come first." : ""}</span>
-          <button className="text-button" onClick={() => setShowArchived(!showArchived)} type="button">
+          <button className="text-button" onClick={toggleArchived} ref={archiveToggle} type="button">
             {showArchived ? "Hide archived" : `${archived.length} archived. See them`}
           </button>
         </div>
@@ -193,7 +213,8 @@ function SortHead({ label, field, sort, onSort, className }) {
   );
 }
 
-const TAB_LABELS = { clients: "Clients", prospects: "Prospects", proposals: "Proposals", widget: "Lead widget" };
+const TAB_LABELS = Object.fromEntries(CLIENT_TABS);
+const COUNTED_TABS = [TAB_LABELS.clients];
 const TAB_VIEWS = { prospects: ProspectsNew, proposals: ProposalsNew, widget: WidgetNew };
 
 /** @param {{ tab?: string }} props the Clients tab the address asks for, so its own shape loads */
@@ -203,13 +224,18 @@ export function ClientsLoading({ tab = "clients" }) {
   if (Tab)
     return (
       <div className="agency-nl-loading">
-        <TabStrip className="agency-tabs" current={TAB_LABELS[tab]} labels={Object.values(TAB_LABELS)} />
+        <TabStrip
+          className="agency-tabs"
+          counted={COUNTED_TABS}
+          current={TAB_LABELS[tab]}
+          labels={Object.values(TAB_LABELS)}
+        />
         <Tab ghost />
       </div>
     );
   return (
     <div aria-busy="true" aria-label="Loading clients" className="agency-nl-loading" role="status">
-      <TabStrip className="agency-tabs" current="Clients" labels={Object.values(TAB_LABELS)} />
+      <TabStrip className="agency-tabs" counted={COUNTED_TABS} current="Clients" labels={Object.values(TAB_LABELS)} />
       <SearchShape />
       <table aria-hidden="true" className="nl-table agency-nl-table agency-nl-clients">
         <thead>

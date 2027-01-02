@@ -52,10 +52,10 @@ const SERVED_PAGES = {
   "/terms": [/<div class="legal-body">/, /<a href="#refunds">/],
   "/dpa": [/<p class="eyebrow">Legal<\/p>/, /<p class="byline">Last updated:/],
   "/status": [/>Checked \d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d UTC</],
-  "/changelog": [/<ul class="week-top" id="\d{4}-\d{2}-\d{2}">/],
+  "/changelog": [/<h3 id="\d{4}-\d{2}-\d{2}"><time datetime="[\d-]+">[^<]+<\/time><\/h3>\s*<ul class="week-top">/],
   "/about": [/<section class="about-proof" aria-label="Our first repair">/],
   "/methodology": [/<dl class="check-groups">/, /<div class="loop-map" aria-hidden="true">/, /<p class="ai-lede">/],
-  "/blog": [/<li class="post-row"><time datetime="/, /<\/span> <p class="post-read">\d+ min read<\/p><\/li>/],
+  "/blog": [/<li class="post-row row-link"><time datetime="/, /<\/span> <p class="post-read">\d+ min read<\/p><\/li>/],
   "/docs/webhooks": [/<ul class="event-grid" aria-label="\d+ event names">/, /<details class="fold event-notes">/],
   "/docs": [/<ul class="help-cards">/],
   "/small-business-seo-audit": [
@@ -360,15 +360,15 @@ test("the Shopify page charts the eight most common problems from the counts it 
 
 test("a CSV template preview shows its first rows as a table and names the columns left to fill in", async () => {
   const html = await preview("/templates/technical-seo-checklist");
-  const table = html.match(/<table class="csv-table" data-trimmed="1">([\s\S]*?)<\/table>/)?.[1] || "";
+  const table = html.match(/<table class="csv-table" data-trimmed="1" data-grouped>([\s\S]*?)<\/table>/)?.[1] || "";
   assert.match(
     table,
     /^<thead><tr><th scope="col">Area<\/th><th scope="col">Check<\/th><th scope="col">Status<\/th><\/tr><\/thead>/
   );
-  assert.equal((table.match(/<tr>/g) || []).length, 13);
+  assert.equal((table.match(/<tr[ >]/g) || []).length, 13);
   assert.match(
     html,
-    /<p class="csv-note">First 12 of \d+ rows\. The download has all of them\. Blank columns to fill in: Owner, Notes\.<\/p>/
+    /<p class="csv-note">First 12 of \d+ rows\. The download has all of them\. Blank columns to fill in: Owner, Notes\. <span class="csv-shared">Every row starts with Status: Not started\.<\/span><\/p>/
   );
   const markdown = await preview("/templates/seo-audit-report");
   assert.doesNotMatch(markdown, /csv-table/);
@@ -496,7 +496,7 @@ test("the preview tools index arrives as a filterable list that opens on Find a 
     TOOL_CATEGORIES.length
   );
   for (const tool of FREE_TOOLS)
-    assert.ok(html.includes(`<li data-filter-item><a href="${ORIGIN}/tools/${tool.slug}"><strong>`), tool.slug);
+    assert.match(html, new RegExp(`<li data-filter-item="[^"]+"><a href="${ORIGIN}/tools/${tool.slug}"><strong>`));
   assert.ok(!html.includes('class="tool-grid tools-start"') && !html.includes('<a class="card'));
   assert.ok(!toolsIndexHtml(ORIGIN).includes("row-list"));
 });
@@ -524,7 +524,7 @@ test("the preview integrations index arrives with a search box, group chips and 
       category.id
     )
   );
-  assert.equal(count(html, /<li data-filter-item>/g), INTEGRATIONS.length);
+  assert.equal(count(html, /<li data-filter-item="[^"]+">/g), INTEGRATIONS.length);
   assert.match(html, /<em>Coming soon<\/em>/);
   assert.match(
     html,
@@ -538,7 +538,7 @@ test("a preview integration page lists the other integrations in its group as ro
   const more = between(html, "<h2>More ", "</section>");
   assert.match(
     more,
-    /<ul class="row-list"><li data-filter-item><a href="https:\/\/seofixkit\.com\/integrations\/wordpress"><strong>WordPress<\/strong><span>/
+    /<ul class="row-list"><li data-filter-item="[^"]+"><a href="https:\/\/seofixkit\.com\/integrations\/wordpress"><strong>WordPress<\/strong><span>/
   );
   assert.ok(!more.includes('<div class="growth-grid">'));
   assert.match(html, /<div class="hero-actions">/);
@@ -634,7 +634,7 @@ test(
       const html = await preview(path);
       assert.ok(html.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);
       assert.match(html, group, path);
-      assert.ok(count(html, /<li data-filter-item>/g) > 50, path);
+      assert.ok(count(html, /<li (?:class="row-link" )?data-filter-item(?:="[^"]*")?>/g) > 50, path);
       const plain = await forOthers(path);
       if (NEW_LOOK_ON)
         assert.ok(plain.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);
@@ -778,12 +778,12 @@ test("glossary pages in the preview end with the plain next step, in their own w
 
 test("the featured blog card in the preview carries one summary, like every other card", async () => {
   const html = await preview("/blog");
-  const featured = html.match(/<li class="post-row">[\s\S]*?<\/li>/)[0];
+  const featured = html.match(/<li class="post-row row-link">[\s\S]*?<\/li>/)[0];
   assert.equal((featured.match(/<span>/g) || []).length, 1);
   assert.doesNotMatch(html, /post-excerpt|post-aside/);
   assert.match(
     featured,
-    /^<li class="post-row"><time datetime="[^"]+">[^<]+<\/time>(?:<div class="post-cover"[^>]*>[\s\S]*?<\/div>)?<a /
+    /^<li class="post-row row-link"><time datetime="[^"]+">[^<]+<\/time>(?:<div class="post-cover"[^>]*>[\s\S]*?<\/div>)?<a /
   );
 });
 
@@ -794,4 +794,32 @@ test("sentences and picture labels in the preview keep proper names and acronyms
   assert.match(mainOf(await preview("/issues/ai-answer-readiness")), /for the issue “AI answer readiness”:/);
   assert.match(mainOf(await preview("/glossary/xml-sitemap")), /XML sitemap/);
   assert.match(mainOf(await preview("/integrations/mcp")), new RegExp(`<h2>More developers and AI agents</h2>`));
+});
+
+test("final preview text keeps each query string whole, in prose and inline code, and leaves fields and blocks alone", () => {
+  const html = typesetPreviewMain(
+    `<main><p>Open wp-admin/?author=1 and <code>?days=28</code>. Really? Yes.</p><pre>?a=1</pre><select><option>?b=2</option></select></main>`
+  );
+  assert.ok(html.includes(`wp-admin/<span class="keep-query">?author=1</span> and`));
+  assert.ok(html.includes(`<code><span class="keep-query">?days=28</span></code>. Really? Yes.`));
+  assert.ok(html.includes("<pre>?a=1</pre>"));
+  assert.ok(html.includes("<option>?b=2</option>"));
+});
+
+test("public page titles are written in sentence case", async () => {
+  const titles = {
+    "/press": "Press kit",
+    "/proof": "Case study: 85 to 100 in two fixes",
+    "/shopify-seo-audit": "SEO audit for Shopify stores",
+    "/wordpress-seo-audit": "WordPress SEO audit",
+    "/webflow-seo-audit": "Webflow SEO audit",
+    "/small-business-seo-audit": "Small business SEO audit",
+    "/rendered-vs-static-seo-audit": "Rendered vs static SEO audit",
+    "/ai-answer-readiness": "AI answer readiness check",
+    "/agencies": "Finished SEO fixes for agencies"
+  };
+  for (const [path, title] of Object.entries(titles)) {
+    const html = await preview(path);
+    assert.equal(html.match(/<title>([^<]*)<\/title>/)[1].replace(/ [-|] SEO Fix Kit$/, ""), title, path);
+  }
 });

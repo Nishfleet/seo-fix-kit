@@ -1,5 +1,6 @@
 import { statusAlertText } from "../../shared/gbp-status.js";
 import { reportServedError } from "../../shared/served-error.js";
+import { forCount } from "../../shared/for-count.js";
 
 /** @typedef {{
  *   report?: SlackReport,
@@ -588,17 +589,23 @@ function trafficDropped(data, origin) {
   const header = `Search clicks fell ${drop.click_drop_percent ?? 0}% on ${site}`;
   const range = drop.start_day && drop.start_day !== drop.day ? `${drop.start_day} to ${drop.day}` : drop.day || "";
   const lines = [
-    `*${drop.clicks ?? 0} clicks* on ${esc(range)}, against about ${drop.baseline_clicks ?? 0} on the same weekdays in recent weeks.`
+    `*${drop.clicks ?? 0} ${forCount(drop.clicks, "click", "clicks")}* on ${esc(range)}, against about ${drop.baseline_clicks ?? 0} on the same weekdays in recent weeks.`
   ];
   const causes = drop.likely_causes || [];
   if (causes.length) lines.push("", "*What we can see:*", ...causes.slice(0, 4).map((line) => `• ${esc(line)}`));
   const losses = [
     ...(drop.top_pages || [])
       .slice(0, 3)
-      .map((row) => `• ${esc(row.page)}: ${row.clicks_before} to ${row.clicks_after} clicks`),
+      .map(
+        (row) =>
+          `• ${esc(row.page)}: ${row.clicks_before} to ${row.clicks_after} ${forCount(row.clicks_after, "click", "clicks")}`
+      ),
     ...(drop.top_queries || [])
       .slice(0, 3)
-      .map((row) => `• "${esc(row.query)}": ${row.clicks_before} to ${row.clicks_after} clicks`)
+      .map(
+        (row) =>
+          `• "${esc(row.query)}": ${row.clicks_before} to ${row.clicks_after} ${forCount(row.clicks_after, "click", "clicks")}`
+      )
   ];
   if (losses.length) lines.push("", "*Biggest losses:*", ...losses);
   return {
@@ -879,7 +886,7 @@ function rankPageChanged(data, origin) {
   const site = host(data.url);
   /** @type {Array<{ keyword: string, to: number, url: string, from_url: string }>} */
   const changes = Array.isArray(data.changes) ? data.changes : [];
-  const header = `${plural(changes.length, "keyword")} now rank a different page for ${site}`;
+  const header = `${plural(changes.length, "keyword")} ${forCount(changes.length, "now ranks", "now rank")} a different page for ${site}`;
   return {
     text: header,
     header,

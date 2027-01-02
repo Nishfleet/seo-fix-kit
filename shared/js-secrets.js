@@ -2,6 +2,8 @@
 /** @typedef {{ kind: string, label: string, impact: string, rotate: string, pattern: RegExp, group?: number, context?: RegExp, contextAlso?: RegExp, alsoWhen?: { pattern: RegExp, context: RegExp } }} SecretRule */
 /** @typedef {ReturnType<typeof scanForSecrets>[number]} SecretHit */
 
+import { forCount } from "./for-count.js";
+
 export const JS_SCAN_MAX_SCRIPTS = 15;
 export const JS_MAP_MAX_PROBES = 6;
 
@@ -186,7 +188,7 @@ const SECRET_RULES = [
 export function redactSecret(value = "") {
   const text = String(value);
   const keep = Math.min(text.length - 4, Math.max(4, Math.min(12, Math.floor(text.length / 5))));
-  return `${text.slice(0, keep)}… (${text.length} characters)`;
+  return `${text.slice(0, keep)}… (${text.length} ${forCount(text.length, "character", "characters")})`;
 }
 
 /** @param {SecretRule} rule @param {string} text */

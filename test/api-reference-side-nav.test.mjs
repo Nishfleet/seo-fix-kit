@@ -11,7 +11,11 @@ const articles = (html) => [...html.matchAll(/<article class="api-op" id="([^"]+
 test("the preview's endpoint list names every operation once, under the group its section sits in", () => {
   const html = preview();
   const nav = sideNav(html);
-  const linked = [...nav.matchAll(/<li data-filter-item="[^"]*"><a href="#([^"]+)">/g)].map((match) => match[1]);
+  const linked = [
+    ...nav
+      .slice(nav.indexOf("<details data-filter-group"))
+      .matchAll(/<li data-filter-item="[^"]*"><a href="#([^"]+)">/g)
+  ].map((match) => match[1]);
   assert.deepEqual(
     [...linked].sort(),
     apiOperations()
@@ -51,7 +55,7 @@ test("endpoint groups start closed, carry a filter box, and each item can be fou
   assert.doesNotMatch(nav, /<details[^>]* open/);
   assert.match(
     nav,
-    /<li data-filter-item="get \/v1\/audits\/\{id\}"><a href="#getAudit"><span>GET<\/span>Read an &lt;audit&gt;<\/a><\/li>/
+    /<li data-filter-item="get \/v1\/audits\/\{id\} seo\.getAudit\(…\) seo\.get_audit\(…\) , audit results, get results"><a href="#getAudit"><span>GET<\/span>Read an &lt;audit&gt;<\/a><\/li>/
   );
   assert.match(nav, /<a href="#start">Start here<\/a>.*<a href="#errors">Common errors<\/a>/);
 });

@@ -3,7 +3,7 @@ import { BETA_EMAIL_KEY } from "./constants.js";
 
 /** @typedef {{ title: string, share: boolean, change: string, fixes: string, problems: string, rest: string, path: boolean, empty: boolean, why: string }} HeroWords the words of the report's score card */
 
-/** @typedef {{ hero: HeroWords, rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, moving: boolean, tiles: string[][][], meta: string, shareLink: boolean, listed: [string?, string?] }} ReportShape */
+/** @typedef {{ hero: HeroWords, rows: number, offer: boolean, strip: "" | "paid" | "note", files: boolean, moving: boolean, tiles: string[][][], meta: string, shareLink: boolean, listed: [string?, string?], teaser: boolean }} ReportShape */
 
 const shapeKey = (/** @type {string} */ id) => `sfk-report-shape:${id}`;
 
@@ -28,6 +28,33 @@ export const rememberedReportShape = (id) => remembered(shapeKey(id));
 /** @param {string} id a report id @param {Partial<ReportShape>} shape the blocks to remember, the rest are kept */
 export function rememberReportShape(id, shape) {
   storageSet(shapeKey(id), JSON.stringify({ ...rememberedReportShape(id), ...shape }), "local");
+}
+
+const offerKey = () => `sfk-report-offer:${storageGet(BETA_EMAIL_KEY) || ""}`;
+
+/** @returns {boolean} false when the account's last opened report was paid for, so one never opened here draws the
+ *   same layout; true on a browser that has opened none, which is what a new account gets */
+export const rememberedOpenedOffer = () => remembered(offerKey()).offer !== false;
+
+/** @param {boolean} offer whether the report on screen offers the Fix Pack */
+export function rememberOpenedOffer(offer) {
+  storageSet(offerKey(), JSON.stringify({ offer }), "local");
+}
+
+const lockedKey = () => `sfk-reports-locked:${storageGet(BETA_EMAIL_KEY) || ""}`;
+
+/** @param {boolean} locked whether the account's reports open locked, as the session says */
+export function rememberReportsLocked(locked) {
+  storageSet(lockedKey(), JSON.stringify({ locked }), "local");
+}
+
+/** @param {string} id a report id
+ * @returns {boolean} whether it opens as a locked report: never for an account that sees every report, else as this
+ *   browser last saw the report, and for one it has not seen, as the account's reports open */
+export function expectsLockedReport(id) {
+  const { locked } = remembered(lockedKey());
+  if (locked === false) return false;
+  return rememberedReportShape(id).teaser ?? locked === true;
 }
 
 const listKey = (/** @type {string} */ list) => `sfk-list-shape:${storageGet(BETA_EMAIL_KEY) || ""}:${list}`;

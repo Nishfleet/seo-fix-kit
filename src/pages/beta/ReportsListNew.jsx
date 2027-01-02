@@ -2,11 +2,11 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { ClickRow } from "../../components/look/ClickRow.jsx";
-import { PagerButtons } from "../../components/look/PagerButtons.jsx";
+import { PageFailed, PagerButtons } from "../../components/look/PagerButtons.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
-import { useFetchWhileShort, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
+import { useBatchedPage, useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { EmptyState, NoMatches } from "../../components/look/Look.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
 import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
@@ -22,6 +22,7 @@ import { fillAuditUrl } from "../../lib/audit-prefill.js";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import "./reports-new.css";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
+import { holdsTerm, searchTerm } from "../../../shared/quoted-value.js";
 
 const ACTIVE = new Set(["queued", "running"]);
 const PAGE_SIZE = 25;
@@ -98,7 +99,7 @@ function ReportDate({ value }) {
   );
 }
 
-function ReportTable({ reports, jobs, navigate, sort, onSort }) {
+function ReportTable({ reports, jobs, navigate, sort, onSort, waiting }) {
   const scope = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [why, setWhy] = useState(/** @type {string[]} */ ([]));
   const toggleWhy = (id) => setWhy((open) => (open.includes(id) ? open.filter((item) => item !== id) : [...open, id]));
@@ -121,7 +122,12 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
       <tr className="rl-job" key={job.id}>
         <td className="rl-site">
           <span className="rl-host">{job.targetHost || safeHostnameLabel(job.targetUrl)}</span>
-          <span className={active ? "rl-job-sub" : "rl-job-sub rl-job-failed"}>{active ? "Running" : whyButton}</span>
+          <span
+            className={active ? "rl-job-sub" : "rl-job-sub rl-job-failed"}
+            data-label={active ? auditJobDetail(job) : undefined}
+          >
+            {active ? "Running" : whyButton}
+          </span>
         </td>
         <td className="rl-score" />
         <td className="rl-wide rl-job-detail" colSpan={3}>
@@ -167,7 +173,12 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
   });
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div className="rl-scroll" onKeyDown={(event) => moveFocus(event, scope)} ref={scope}>
+    <div
+      aria-busy={waiting || undefined}
+      className="rl-scroll"
+      onKeyDown={(event) => moveFocus(event, scope)}
+      ref={scope}
+    >
       <table aria-label="Reports" className="nl-table rl-table">
         <thead>
           <tr>
@@ -321,7 +332,7 @@ function FixPackTable({ requests }) {
 function matches(item, words) {
   if (!words) return true;
   const { host, path } = siteParts(item);
-  return `${host}${path}`.toLowerCase().includes(words);
+  return holdsTerm(`${host}${path}`.toLowerCase(), words);
 }
 
 export default function ReportsListNew({ accountData, status, message, onRetry, myFixes }) {
@@ -358,7 +369,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const jobs = (accountData?.recentAuditJobs || []).filter((job) => !job.reportPath).slice(0, 5);
   const running = jobs.filter((job) => ACTIVE.has(job.status));
   const fixRequests = accountData?.fixRequests || [];
-  const words = query.trim().toLowerCase();
+  const words = searchTerm(query).toLowerCase();
   const shown = reports
     .filter((item) => matches(item, words))
     .sort((a, b) => {
@@ -367,17 +378,15 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
     });
   const listed = words ? shown.length : total;
   const first = Math.min(page, Math.max(0, Math.ceil(listed / PAGE_SIZE) - 1)) * PAGE_SIZE;
-  const pageRows = shown.slice(first, first + PAGE_SIZE);
+  const short = !words && first + PAGE_SIZE > reports.length;
+  const needAll = Boolean(words) || sort.key !== "date" || sort.dir !== "desc";
+  const paged = useBatchedPage(reportPages, { first, size: PAGE_SIZE, short, every: needAll, setPage });
+  const { failed, fetching, rowsFrom } = paged;
+  const pageRows = shown.slice(rowsFrom, rowsFrom + PAGE_SIZE);
   const shownJobs = (tab === "running" ? running : jobs).filter(
-    (job) =>
-      !words ||
-      String(job.targetHost || job.targetUrl)
-        .toLowerCase()
-        .includes(words)
+    (job) => !words || holdsTerm(String(job.targetHost || job.targetUrl).toLowerCase(), words)
   );
   const empty = loaded && !reports.length && !jobs.length;
-  const needAll = Boolean(words) || sort.key !== "date" || sort.dir !== "desc";
-  useFetchWhileShort(reportPages, needAll || first + PAGE_SIZE > reports.length);
   const tabs = [
     { id: "all", label: "All", count: total },
     ...(running.length ? [{ id: "running", label: "Running", count: running.length }] : []),
@@ -456,16 +465,19 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                     />
                   </label>
                 )}
-                {reportPages.isError && !reportPages.isRefetchError && (
-                  <LoadError
-                    message="The full list didn’t load, so only your newest reports are showing."
-                    onRetry={() => reportPages.refetch()}
-                    retryLabel="Reload reports"
-                  />
-                )}
-                {!loaded ? (
+                {reportPages.isError &&
+                  !reportPages.isRefetchError &&
+                  (!reportPages.isFetchNextPageError || (needAll && !failed)) && (
+                    <LoadError
+                      error={reportPages.error}
+                      message="The full list didn’t load, so only your newest reports are showing."
+                      onRetry={() => reportPages.refetch()}
+                      retryLabel="Reload reports"
+                    />
+                  )}
+                {!loaded || (fetching && !paged.drawn) ? (
                   <LoadingTable />
-                ) : words && !shown.length && !shownJobs.length ? (
+                ) : failed && !paged.drawn ? null : words && !shown.length && !shownJobs.length ? (
                   <NoMatches
                     actions={
                       <button
@@ -483,11 +495,12 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                   />
                 ) : (
                   <ReportTable
-                    jobs={first === 0 ? shownJobs : []}
+                    jobs={rowsFrom === 0 ? shownJobs : []}
                     navigate={navigate}
                     onSort={onSort}
                     reports={current === "running" ? [] : pageRows}
                     sort={sort}
+                    waiting={fetching}
                   />
                 )}
                 {loaded && current === "all" && (
@@ -496,26 +509,31 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                     {Boolean(reports.length) && (
                       <span className="rl-pages">
                         <span aria-live="polite" className="rl-range">
-                          {!pageRows.length
-                            ? reportPages.isFetchingNextPage
-                              ? "Loading…"
-                              : `0 of ${count(total)} ${total === 1 ? "report" : "reports"}`
-                            : words && listed <= PAGE_SIZE
-                              ? `${count(shown.length)} of ${count(total)} ${total === 1 ? "report" : "reports"}`
-                              : `${count(first + 1)} – ${count(first + pageRows.length)} of ${count(listed)} ${words ? "matching reports" : "reports"}`}
+                          {fetching
+                            ? "Loading…"
+                            : failed && !paged.drawn
+                              ? ""
+                              : !pageRows.length
+                                ? `0 of ${count(total)} ${total === 1 ? "report" : "reports"}`
+                                : words && listed <= PAGE_SIZE
+                                  ? `${count(shown.length)} of ${count(total)} ${total === 1 ? "report" : "reports"}`
+                                  : `${count(rowsFrom + 1)} – ${count(rowsFrom + pageRows.length)} of ${count(listed)} ${words ? "matching reports" : "reports"}`}
                         </span>
                         {listed > PAGE_SIZE && (
                           <PagerButtons
-                            canNext={first + PAGE_SIZE < listed && !reportPages.isFetchingNextPage}
+                            canNext={failed || (first + PAGE_SIZE < listed && !fetching)}
                             canPrevious={first > 0}
                             className="rl-pager"
-                            onNext={() => setPage(first / PAGE_SIZE + 1)}
-                            onPrevious={() => setPage(first / PAGE_SIZE - 1)}
+                            onNext={paged.next}
+                            onPrevious={paged.previous}
                           />
                         )}
                       </span>
                     )}
                   </footer>
+                )}
+                {failed && current === "all" && (
+                  <PageFailed error={reportPages.error} onRetry={() => reportPages.fetchNextPage()} />
                 )}
               </>
             )}

@@ -375,7 +375,7 @@ export const FREE_TOOLS = [
     short: "JSON-LD for 10 types, checked against Google’s required fields.",
     title: "Free schema markup generator (JSON-LD)",
     description:
-      "Generate JSON-LD for organizations, local businesses, articles, products, FAQs, breadcrumbs, events and more, checked against Google’s required fields.",
+      "Generate JSON-LD for organisations, local businesses, articles, products, FAQs, breadcrumbs, events and more, checked against Google’s required fields.",
     lead: "This schema markup generator writes JSON-LD structured data, which tells search engines and AI assistants what a page is about. Pick a type, fill in what’s true, and paste the block into the page.",
     generate: schemaMarkup,
     examples: {
@@ -450,7 +450,7 @@ export const FREE_TOOLS = [
       text("country", "Country code", "US", schemaShow("LocalBusiness", "Event")),
       text("author", "Author", "", schemaShow("Article")),
       url("authorUrl", "Author page URL", "", schemaShow("Article")),
-      text("publisher", "Publisher or organizer", "", schemaShow("Article", "Event")),
+      text("publisher", "Publisher or organiser", "", schemaShow("Article", "Event")),
       { name: "datePublished", label: "Published", type: "date", value: "", ...schemaShow("Article") },
       { name: "dateModified", label: "Updated", type: "date", value: "", ...schemaShow("Article") },
       { name: "startDate", label: "Starts", type: "datetime-local", value: "", ...schemaShow("Event") },

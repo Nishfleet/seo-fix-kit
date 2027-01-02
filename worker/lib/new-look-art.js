@@ -44,12 +44,12 @@ const tallyRow = (label, count, latest = false) =>
 
 const PHONE_TALLY_ROWS = 3;
 
-const tallyList = (rows, [row, items]) => {
+const tallyList = (rows, [row, items], kind = "") => {
   const rest = rows.slice(PHONE_TALLY_ROWS);
   const more = rest.length
     ? `<li class="art-more"><span>${esc(`+ ${rest.length} more ${rest.length === 1 ? row : `${row}s`} of ${items}`)}</span><span></span><b>${rest.reduce((sum, one) => sum + one.count, 0)}</b></li>`
     : "";
-  return `<ul class="art-tally">${rows.map((row, index) => tallyRow(row.label, row.count, row.latest && !index)).join("")}${more}</ul>`;
+  return `<ul class="art-tally${kind}">${rows.map((row, index) => tallyRow(row.label, row.count, row.latest && !index)).join("")}${more}</ul>`;
 };
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -467,8 +467,11 @@ const weekOf = (date) => {
   return day.toISOString().slice(0, 10);
 };
 
-const shortDay = (date) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+export const weekLabel = (date, now = new Date()) => {
+  const day = new Date(`${date}T00:00:00Z`);
+  const year = day.getUTCFullYear() === now.getUTCFullYear() ? {} : { year: "numeric" };
+  return day.toLocaleDateString("en-GB", { day: "numeric", month: "long", ...year, timeZone: "UTC" });
+};
 
 export const changelogWeeks = (entries = CHANGELOG, limit = 6) => {
   const weeks = [];
@@ -488,8 +491,9 @@ const changelogArt = () => {
     label: `${total} changes shipped in the last ${plural(weeks.length, "week")}, one square per change`,
     head: `<span>${total} changes in ${plural(weeks.length, "week")}</span><span>One square per change</span>`,
     body: tallyList(
-      weeks.map((week) => ({ label: shortDay(week.start), count: week.count, latest: true })),
-      ["week", "changes"]
+      weeks.map((week) => ({ label: weekLabel(week.start), count: week.count, latest: true })),
+      ["week", "changes"],
+      " art-weeks"
     )
   });
 };

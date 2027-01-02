@@ -6,6 +6,7 @@ import {
   cancelRecovery,
   finishRecovery,
   inviteRecoveryContact,
+  recoveryAddressErrors,
   recoveryForCancel,
   recoveryForToken,
   recoveryInviteFor,
@@ -14,7 +15,6 @@ import {
   startRecovery
 } from "../lib/account-recovery.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
-import { cleanNewEmail } from "../lib/email-change.js";
 import { jsonNoStore } from "../lib/http.js";
 import { checkQuotaSet, requestNetworkHash } from "../lib/security.js";
 import { hourWindow } from "../lib/text.js";
@@ -102,7 +102,8 @@ async function cancelAccountRecovery(request, env) {
 /** @param {URL} url */
 const tokenFrom = (url) => String(url.searchParams.get("token") || "");
 /** @param {URL} url @param {import("./email-preferences.js").PageParts} parts @param {number} [status] */
-const page = (url, parts, status = 200) => htmlResponse(unsubscribePageHtml(url.origin, parts), status);
+const page = (url, parts, status = 200) =>
+  htmlResponse(unsubscribePageHtml(url.origin, { ...parts, final: true }), status);
 /** @param {string} path @param {string} token @param {string} label */
 const tokenForm = (path, token, label) =>
   `<form method="post" action="${path}"><input type="hidden" name="token" value="${escapeHtml(token)}" /><button class="btn btn-primary" type="submit">${escapeHtml(label)}</button></form>`;
@@ -114,13 +115,16 @@ const formToken = async (request) => {
 /** @param {string} iso */
 const when = (iso) => recoveryTime(iso, same);
 /** @param {URL} url */
+const homeAction = (url) =>
+  `<div class="links"><a class="btn btn-primary" href="${url.origin}/">Go to SEO Fix Kit</a></div>`;
+/** @param {URL} url */
 const deadLink = (url) =>
   page(
     url,
     {
       title: "This link doesn’t work",
       message: "It has expired, was replaced by a newer one, or the recovery was cancelled.",
-      action: `<div class="links"><a class="btn btn-primary" href="${url.origin}/">Go to SEO Fix Kit</a></div>`
+      action: homeAction(url)
     },
     404
   );
@@ -150,35 +154,44 @@ async function finishRecoveryInvite(request, env) {
 
 const ASKS_PER_NETWORK_HOUR = 10;
 
-/** @param {{ name: string, value: string }} input @param {string} first */
-const refusedAttrs = ({ name, value }, first) =>
-  cleanNewEmail(value)
-    ? ""
-    : ` aria-invalid="true" aria-describedby="recovery-error"${name === first ? " autofocus" : ""}`;
+const ASK_FIELDS = /** @type {const} */ ([
+  { name: "account", label: "The account’s email", autocomplete: "off" },
+  { name: "contact", label: "Your email", autocomplete: "email" }
+]);
 
-/** @param {URL} url @param {string} [error] @param {{ account: string, contact: string }} [typed] the addresses a refused send carried */
-const askForm = (url, error = "", typed) => {
-  const fields = typed ? Object.entries(typed).map(([name, value]) => ({ name, value })) : [];
-  const first = fields.find(({ value }) => !cleanNewEmail(value))?.name || "";
-  const attrs = (/** @type {"account" | "contact"} */ name) =>
-    typed ? ` value="${escapeHtml(typed[name])}"${refusedAttrs({ name, value: typed[name] }, first)}` : "";
-  return `${error ? `<p role="alert" id="recovery-error" class="field-error">${escapeHtml(error)}</p>` : ""}<form method="post" action="/account/recovery" class="stacked-form">
-  <label for="recovery-account">The account’s email</label>
-  <input id="recovery-account" class="field" name="account" type="email" autocomplete="off" required${attrs("account")} />
-  <label for="recovery-contact">Your email</label>
-  <input id="recovery-contact" class="field" name="contact" type="email" autocomplete="email" required${attrs("contact")} />
+/** @typedef {{ values?: { account: string, contact: string }, errors?: { account?: string, contact?: string }, error?: string }} Ask */
+
+/** @param {Ask} [ask] what a refused send carried: the addresses, what is wrong with each, or why neither was the cause */
+const askForm = ({ values, errors = {}, error = "" } = {}) => {
+  const first = ASK_FIELDS.find(({ name }) => errors[name])?.name;
+  const fields = ASK_FIELDS.map(({ name, label, autocomplete }) => {
+    const value = values ? ` value="${escapeHtml(values[name])}"` : "";
+    const fault = errors[name]
+      ? ` aria-invalid="true" aria-describedby="recovery-${name}-error"${name === first ? " autofocus" : ""}`
+      : "";
+    const note = errors[name]
+      ? `\n  <p class="field-error" id="recovery-${name}-error">${escapeHtml(errors[name])}</p>`
+      : "";
+    return `  <label for="recovery-${name}">${label}</label>
+  <input id="recovery-${name}" class="field" name="${name}" type="email" autocomplete="${autocomplete}" required${value}${fault} />${note}`;
+  }).join("\n");
+  return `${error ? `<p role="alert" class="field-error">${escapeHtml(error)}</p>` : ""}<form method="post" action="/account/recovery" class="stacked-form" novalidate>
+${fields}
   <button class="btn btn-primary" type="submit">Email me a link</button>
 </form>`;
 };
 
+/** @param {string} action */
+const askPage = (action) => ({
+  title: "Recover an account",
+  message: `If someone named you as their recovery contact and they’ve lost access to their email, you can ask to take their account over. We email you a link, then email the owner, who has ${RECOVERY_WAIT_DAYS} days to cancel.`,
+  action
+});
+
 /** @param {Request} request */
 async function showRecoveryStart(request) {
   const url = new URL(request.url);
-  return page(url, {
-    title: "Recover an account",
-    message: `If someone named you as their recovery contact and they’ve lost access to their email, you can ask to take their account over. We email you a link, then email the owner, who has ${RECOVERY_WAIT_DAYS} days to cancel.`,
-    action: askForm(url)
-  });
+  return page(url, askPage(askForm()));
 }
 
 /** @param {Request} request @param {Env} env */
@@ -186,6 +199,10 @@ async function askRecovery(request, env) {
   const url = new URL(request.url);
   const form = await request.formData().catch(() => null);
   const contact = String(form?.get("contact") || "").trim();
+  const account = String(form?.get("account") || "").trim();
+  const values = { account, contact };
+  const errors = recoveryAddressErrors(account, contact);
+  if (errors) return page(url, askPage(askForm({ values, errors })), 400);
   const hour = hourWindow(new Date());
   const quota = await checkQuotaSet(env, [
     {
@@ -196,22 +213,12 @@ async function askRecovery(request, env) {
       error: "Too many recovery requests from this network. Try again in an hour."
     }
   ]);
-  if (!quota.ok) return page(url, { title: "Recover an account", message: "", action: askForm(url, quota.error) }, 429);
-  const account = String(form?.get("account") || "").trim();
-  const result = await askToRecover(env, {
-    accountEmail: account,
-    contactEmail: contact,
-    origin: url.origin
-  });
-  if (!result.ok)
-    return page(
-      url,
-      { title: "Recover an account", message: "", action: askForm(url, result.error || "", { account, contact }) },
-      400
-    );
+  if (!quota.ok) return page(url, askPage(askForm({ values, error: quota.error })), 429);
+  await askToRecover(env, { accountEmail: account, contactEmail: contact, origin: url.origin });
   return page(url, {
     title: "Check your email",
-    message: `If ${escapeHtml(contact)} is the recovery contact for that account, we’ve emailed it a link. Nothing happens until you open it.`
+    message: `If ${escapeHtml(contact)} is the recovery contact for that account, we’ve emailed it a link. Nothing happens until you open it.`,
+    action: homeAction(url)
   });
 }
 

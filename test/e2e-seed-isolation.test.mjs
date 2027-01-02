@@ -16,6 +16,7 @@ const GLOBAL_READ_ALLOWLIST = {
 
 const SEED_SAMPLES = {
   "POST /__e2e/site": { host: "isolation.example" },
+  "POST /__e2e/webhook": { url: "https://isolation.example/hook" },
   "POST /__e2e/paid-fix-pack": { withPayment: true },
   "POST /__e2e/report-grant": { reportId: "seed-report", targetHost: "client.example" },
   "POST /__e2e/ai-visibility/subscribe": {},

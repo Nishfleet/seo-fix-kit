@@ -296,7 +296,7 @@ export const COMPARISONS = [
       "Several ways to deploy: its product page lists a JavaScript snippet, a Cloudflare Worker, and connectors for WordPress, HubSpot, Webflow, Shopify, Contentful and Duda.",
       "Off-page work as well: its product page describes automated link building, press releases and local SEO next to on-page fixes.",
       "Indexing built in: its product page says OTTO submits every changed URL through Google Search Console Instant Indexing and IndexNow.",
-      "Its product page says OTTO can run on autopilot or in an approval mode, and that every optimization stays live even after cancellation."
+      "Its product page says OTTO can run on autopilot or in an approval mode, and that every optimisation stays live even after cancellation."
     ],
     weWin: [
       "On WordPress, approved titles, meta descriptions, canonical URLs and social share tags are written into the site's own SEO plugin fields: Yoast SEO, Rank Math, SEOPress, All in One SEO or The SEO Framework.",
@@ -531,7 +531,7 @@ export const CHANGELOG = [
       "Paid ads: audit your Google Ads and Microsoft Advertising accounts and approve pauses, budget moves and negatives.",
       "Passkeys, active sessions and sign out everywhere.",
       "The app and reports in 15 languages.",
-      "A public page for every audit check, a searchable help center and an API reference with JavaScript and Python SDKs.",
+      "A public page for every audit check, a searchable help centre and an API reference with JavaScript and Python SDKs.",
       "Alerts when Google clicks drop, a page turns noindex, or a domain or SSL certificate is about to expire, in email, Teams, Discord or Google Chat."
     ]
   },

@@ -79,11 +79,15 @@
 
 /* The app keeps the scrollbar's lane whether the page scrolls or not, so a page that grows past the window as it
    loads doesn't narrow the frame and move the top bar. Phones draw overlay scrollbars, which take no lane. A modal
-   (drawer, dialog, command menu) locks the page's scroll and reaches the window's edge, so the lane goes while one is
-   open or sliding away (new-look-feel.css), rather than leaving a strip beside the drawer that its scrim doesn't
-   cover. */
+   (drawer, dialog, command menu) locks the page's scroll (new-look-feel.css). Nothing but the root's own background
+   paints in a kept lane, so while one is open or sliding away the lane goes, letting the drawer and scrim reach the
+   window's edge, and the locked page is padded by its width (lib/scrollbar-lane.js) so it doesn't move. */
 :root[data-look="new"]:has(.app-shell):not(:has(dialog[open]:modal, dialog[open][data-closing])) {
   scrollbar-gutter: stable;
+}
+
+:root[data-look="new"]:has(.app-shell):has(dialog[open]:modal, dialog[open][data-closing]) {
+  padding-right: var(--scrollbar-lane, 0px);
 }
 
 :root[data-look="new"] .app-shell {
@@ -255,8 +259,8 @@
 :root[data-look="new"]
   .app-shell
   :is(
-    .text-button:not(:is(nav, [role="menu"]) > *),
-    .inline-link,
+    .text-button:not(:is(nav, [role="menu"]) > *, .sentence-link),
+    .inline-link:not(.sentence-link),
     .app-breadcrumb a,
     .site-crumbs a,
     .nl-card-action a,
@@ -285,6 +289,22 @@
   padding-block: var(--target-reach) !important;
 }
 
+/* A link inside a sentence (.sentence-link) keeps its own box, so its focus ring hugs its words and stays off the line
+   above. Its reach is an unseen area above and below it. */
+:root[data-look="new"] .app-shell .sentence-link {
+  position: relative;
+}
+
+:root[data-look="new"] .app-shell .sentence-link:focus-visible {
+  outline-offset: 0 !important;
+}
+
+:root[data-look="new"] .app-shell .sentence-link::after {
+  content: "";
+  inset: calc(-1 * var(--target-reach)) 0;
+  position: absolute;
+}
+
 /* A short crumb ("Sites") is narrower than the phone target; it reaches into the gap after it, so neither its text
    nor what follows moves. */
 @media (max-width: 860px), (pointer: coarse) {
@@ -297,11 +317,15 @@
   }
 }
 
+:root[data-look="new"] .app-shell .key-cap-link {
+  white-space: nowrap;
+}
+
 /* Every item of a menu or of the search results is a phone target of its own, whatever row height its menu draws on a
    desktop. */
 @media (max-width: 860px), (pointer: coarse) {
   :root[data-look="new"]
-    :is(.table-export-button, .page-table-columns label, .rnl-pill-option, .aiv-menu button, .command-nl-option) {
+    :is(.table-export-button, .page-table-columns label, .rnl-pill-option, .menu-button-item, .command-nl-option) {
     min-height: 40px !important;
   }
 }
@@ -382,7 +406,8 @@
       .agency-nl-rowactions summary,
       .nl-help-all,
       .help-link,
-      .agency-nl-sort
+      .agency-nl-sort,
+      .nl-sites-verify
     ) {
     position: relative;
   }
@@ -403,11 +428,23 @@
       .agency-nl-rowactions summary,
       .nl-help-all,
       .help-link,
-      .agency-nl-sort
+      .agency-nl-sort,
+      .nl-sites-verify
     )::after {
     content: "";
     inset: min(0px, 50% - 20px);
     position: absolute;
+  }
+
+  :root[data-look="new"] .app-shell .sentence-link::after {
+    inset: min(0px, 50% - 20px) 0;
+  }
+
+  /* A Verify link can start its line at the page's edge and sits at the foot of its row, so it reaches to the free side
+     and upwards, never past the row. */
+  :root[data-look="new"] .app-shell .nl-sites-table td .nl-sites-verify::after {
+    height: 40px;
+    inset: auto min(0px, 100% - 40px) -10px 0;
   }
 }
 
@@ -519,6 +556,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+:where(:root[data-look="new"] [popover]) {
+  border: 0;
+  color: inherit;
+  margin: 0;
+  overflow: visible;
+  padding: 0;
 }
 
 :root[data-look="new"] .nl-account-menu {
@@ -1202,6 +1247,7 @@
 
   :root[data-look="new"] .app-shell .bulk-bar-row {
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
   }
 
@@ -1219,6 +1265,12 @@
     align-items: center;
     display: flex;
     gap: 6px;
+  }
+
+  /* A select keeps the width of its words; a bar short of room wraps to a second row instead. */
+  :root[data-look="new"] .app-shell .bulk-bar-field:has(select) {
+    flex: none;
+    max-width: 100%;
   }
 
   :root[data-look="new"] .app-shell .bulk-bar-field:has(select) span {
@@ -1242,6 +1294,13 @@
 }
 
 /* Below 1200 the bar needs the room: Due names itself through the date field and the Set due beside it. */
+/* The narrower date field clips a whole date where fields use 16px text, up to 860. */
+@media (min-width: 861px) and (max-width: 1199px) {
+  :root[data-look="new"] .app-shell .bulk-bar-field input[type="date"] {
+    width: 8rem;
+  }
+}
+
 @media (min-width: 721px) and (max-width: 1199px) {
   :root[data-look="new"] .app-shell .bulk-bar-due .bulk-bar-field span {
     block-size: 1px;
@@ -1249,6 +1308,14 @@
     inline-size: 1px;
     overflow: hidden;
     position: absolute;
+  }
+}
+
+/* Just past the sidebar's breakpoint the bar has no room for one row of fields, so they fold behind Actions, as on a
+   phone, and come back when asked for. */
+@media (min-width: 901px) and (max-width: 1059px) {
+  :root[data-look="new"] .app-shell .bulk-bar:not([data-open]) .bulk-bar-row > :is(.bulk-bar-field, .bulk-bar-due) {
+    display: none;
   }
 }
 
@@ -1764,6 +1831,13 @@
   white-space: nowrap;
 }
 
+/* The empty Home's sample name is never cut beside the sidebar: its column takes its own width, the squares the rest. */
+@media (min-width: 861px) {
+  :root[data-look="new"] .nl-home-example .nl-band-row {
+    grid-template-columns: minmax(max-content, 1fr) var(--band-visual) var(--band-figures);
+  }
+}
+
 :root[data-look="new"] .nl-band-meta {
   color: var(--ink-2);
   font-size: 13px;
@@ -1970,6 +2044,16 @@
 
   :root[data-look="new"] .app-shell .report-layout .page-table-fit {
     overflow: clip;
+  }
+}
+
+/* A stuck header row covers 32px under the top bar, so a focused row stops below both. It comes off while focus is in
+   the header itself, which the padding would otherwise scroll away from. */
+@media (min-width: 861px) {
+  :root[data-look="new"]:has(.app-main :is(.nl-table thead, .page-table-head)):not(
+      :has(:is(thead, .page-table-head) :focus)
+    ) {
+    scroll-padding-top: calc(60px + 32px + var(--space-8));
   }
 }
 
@@ -2406,7 +2490,8 @@
 
 /* Dark: on whenever the app is dark (no data-theme="light" on html, from Settings > Appearance). Same tokens,
    navy surfaces; every text colour is AA on the card, the well and the page. */
-:root[data-look="new"]:not([data-theme="light"]) body {
+:root[data-look="new"]:not([data-theme="light"]) body,
+:root[data-look="new"]:not([data-theme="light"]):has(.app-shell) {
   background: #0b131e;
 }
 
@@ -2545,6 +2630,44 @@
       transparent
     );
   }
+}
+
+/* Segmented controls: one that doesn't fit its line scrolls sideways, marked by the same data-more as the tab rows,
+   and fades at each end that still hides choices, at any width, so a cut word reads as "more this way". */
+:root[data-look="new"] .app-shell .severity-filter[data-more] {
+  --nl-tab-fade: 40px;
+  --nl-tab-dir: 90deg;
+}
+
+:root[data-look="new"] .app-shell .severity-filter:dir(rtl)[data-more] {
+  --nl-tab-dir: 270deg;
+}
+
+:root[data-look="new"] .app-shell .severity-filter[data-more="end"] {
+  -webkit-mask-image: linear-gradient(var(--nl-tab-dir), #000 calc(100% - var(--nl-tab-fade)), transparent);
+  mask-image: linear-gradient(var(--nl-tab-dir), #000 calc(100% - var(--nl-tab-fade)), transparent);
+}
+
+:root[data-look="new"] .app-shell .severity-filter[data-more="start"] {
+  -webkit-mask-image: linear-gradient(var(--nl-tab-dir), transparent, #000 var(--nl-tab-fade));
+  mask-image: linear-gradient(var(--nl-tab-dir), transparent, #000 var(--nl-tab-fade));
+}
+
+:root[data-look="new"] .app-shell .severity-filter[data-more="start end"] {
+  -webkit-mask-image: linear-gradient(
+    var(--nl-tab-dir),
+    transparent,
+    #000 var(--nl-tab-fade),
+    #000 calc(100% - var(--nl-tab-fade)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    var(--nl-tab-dir),
+    transparent,
+    #000 var(--nl-tab-fade),
+    #000 calc(100% - var(--nl-tab-fade)),
+    transparent
+  );
 }
 
 /* Empty states are one component (EmptyState in AppStates.jsx) everywhere. No frame: a small tinted picture on the
@@ -2954,12 +3077,24 @@
     grid-template-columns: 64px minmax(0, 1fr) 80px;
   }
 
-  :root[data-look="new"] .settings-panel .app-table-row-payments > :first-child {
-    display: block;
+  :root[data-look="new"] .settings-panel .app-table-row-payments > .app-table-fact {
+    grid-column: 2 / -1;
+    justify-self: start;
+    order: 1;
   }
 
-  :root[data-look="new"] .settings-panel .app-table-row-payments > :last-child {
-    display: none;
+  :root[data-look="new"] .settings-panel .app-table-headrow.app-table-row-payments > .app-table-fact {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+}
+
+@media (max-width: 560px) {
+  :root[data-look="new"] .settings-panel .app-table-row-stack > .app-table-action {
+    justify-content: flex-start;
   }
 }
 
@@ -2970,12 +3105,6 @@
   max-height: calc(100dvh - 48px);
   overflow: auto;
   position: fixed;
-}
-
-@media (min-width: 721px) {
-  :root[data-look="new"] .settings-panel .app-table-row-keys {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 1.1fr) 64px;
-  }
 }
 
 /* Settings and Developers use the same 1280 frame as every other page: the title, tab row and section lines run
@@ -3138,6 +3267,12 @@
   color: var(--accent);
   font-weight: 500;
   text-decoration: none;
+}
+
+/* A link inside a sentence is underlined, so colour isn't the only thing that marks it. */
+:root[data-look="new"] .settings-panel .app-card-subtle a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 :root[data-look="new"] .settings-panel .audit-widget-preview-box {
@@ -3661,7 +3796,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  :root[data-look="new"] .nl-skel-card + .nl-skel-card {
+  :root[data-look="new"] .nl-skel-page .nl-skel-card + .nl-skel-card {
     display: none;
   }
 
@@ -3669,7 +3804,7 @@
     min-height: 220px;
   }
 
-  :root[data-look="new"] .nl-skel-map-row:nth-child(n + 4) {
+  :root[data-look="new"] .nl-skel-page .nl-skel-map-row:nth-child(n + 4) {
     display: none;
   }
 
@@ -3695,24 +3830,46 @@
   }
 }
 
-/* On a phone the report's first card is as tall as its words wrap, so its loading shape lays out those words unseen
-   in place of bars. */
-:root[data-look="new"] .nl-skel-words {
+/* The report's first card is as tall as its words wrap, so its loading shape lays out those words unseen in place
+   of bars. */
+:root[data-look="new"] .nl-skel-hero > .nl-loading-bar {
   display: none;
 }
 
-@media (max-width: 720px) {
-  :root[data-look="new"] .nl-skel-hero > .nl-loading-bar {
-    display: none;
-  }
+:root[data-look="new"] .nl-skel-card.nl-skel-hero {
+  min-height: 0;
+}
 
-  :root[data-look="new"] .nl-skel-card.nl-skel-hero {
-    min-height: 0;
-  }
+:root[data-look="new"] .nl-skel-words {
+  display: contents;
+}
 
-  :root[data-look="new"] .nl-skel-words {
-    display: contents;
-  }
+/* The score bar and the key under it. */
+:root[data-look="new"] .nl-skel-score-bar {
+  height: 8px;
+  margin-top: 0;
+}
+
+:root[data-look="new"] .nl-skel-score-steps {
+  height: 16px;
+  margin-top: 8px;
+  max-width: 280px;
+}
+
+/* As the report's side column does: it is as tall as the first card beside it, and its last card takes the rest. */
+:root[data-look="new"] .nl-skel-side {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+:root[data-look="new"] .nl-skel-side > :last-child {
+  flex: 1;
+}
+
+:root[data-look="new"] .nl-skel-card.nl-skel-offer {
+  min-height: 160px;
 }
 
 /* The one way a placeholder takes the room of the view it stands for: typical words laid out unseen, in boxes that take
@@ -3759,7 +3916,8 @@
 }
 
 /* A view drawn as its own loading shape: its text and controls turn into bars of the same size. */
-:root[data-look="new"] .nl-ghost * {
+/* A table's column names are known before its rows, so the head row draws as it will stay. */
+:root[data-look="new"] .nl-ghost *:not(thead *) {
   border-color: transparent !important;
   color: transparent !important;
   text-decoration: none;
@@ -3784,9 +3942,8 @@
     select,
     .app-switch,
     td > span,
-    .agency-nl-muted,
-    th
-  ) {
+    .agency-nl-muted
+  ):not(thead *) {
   background: var(--surface-strong) !important;
   border-radius: 4px;
   box-shadow: none;
@@ -3838,6 +3995,95 @@
   visibility: hidden;
 }
 
+/* The first-use "Track a site" page while its code loads, box for box with the drawn form. */
+:root[data-look="new"] .nl-skel-first .nl-loading-bar:not(.nl-skel-lede) {
+  display: block;
+}
+
+/* As tall as the drawn intro, which holds two lines (three on a phone), with the drawn page's narrower gap under it. */
+:root[data-look="new"] .nl-skel-page.nl-skel-first p:has(> .nl-skel-lede) {
+  height: 3em;
+}
+
+:root[data-look="new"] .nl-skel-track {
+  display: grid;
+  justify-items: center;
+  margin-top: -8px;
+  padding-top: 64px;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-art {
+  height: 150px;
+  width: 220px;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-title {
+  height: 28px;
+  margin-top: 24px;
+  width: 140px;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-text {
+  height: 42px;
+  margin-top: 8px;
+  width: min(100%, 360px);
+}
+
+:root[data-look="new"] .nl-skel-track-form {
+  display: grid;
+  justify-items: start;
+  margin-top: 20px;
+  width: min(100vw - 48px, 440px);
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-label {
+  height: 16px;
+  margin: 4px 0 14px;
+  width: 120px;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-input {
+  height: var(--control-h);
+  margin-bottom: 8px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-hint {
+  height: 32px;
+  margin-top: -4px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-skel-track .nl-skel-track-button {
+  height: var(--control-h);
+  margin-top: 16px;
+  width: 115px;
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] .nl-skel-page.nl-skel-first p:has(> .nl-skel-lede) {
+    height: 4.5em;
+  }
+
+  :root[data-look="new"] .nl-skel-track {
+    padding-top: 40px;
+  }
+
+  :root[data-look="new"] .nl-skel-track .nl-skel-track-art {
+    height: 120px;
+    width: 176px;
+  }
+
+  :root[data-look="new"] .nl-skel-track .nl-skel-track-title {
+    height: 26px;
+    margin-top: 20px;
+  }
+
+  :root[data-look="new"] .nl-skel-track .nl-skel-track-hint {
+    height: 48px;
+  }
+}
+
 /* The Repair board's loading shape, box for box with the board: filters, counts, the count line, "Select all" and rows. */
 :root[data-look="new"] .nl-skel-board {
   display: grid;
@@ -3864,8 +4110,8 @@
 
 :root[data-look="new"] .nl-skel-board-counts {
   display: grid;
-  gap: 16px 32px;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 16px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 :root[data-look="new"] .nl-skel-board-count {
@@ -3892,6 +4138,13 @@
   :root[data-look="new"] .nl-skel-board-counts {
     column-gap: 8px;
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* The narrowest phones draw the counts in two rows of three. */
+@media (max-width: 360px) {
+  :root[data-look="new"] .nl-skel-board-counts:not([data-empty]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -4304,6 +4557,17 @@
   height: 20px;
 }
 
+/* The page's own stylesheet arrives with its code, so the frame states the header row and tab spacing itself. */
+:root[data-look="new"] .nl-skel-page .app-page-actions {
+  align-items: center;
+  display: flex;
+  gap: var(--space-8);
+}
+
+:root[data-look="new"] .nl-skel-page > .agency-tabs {
+  margin-bottom: 8px;
+}
+
 :root[data-look="new"] .agency-nl-loading > .nl-ghost {
   margin-top: 24px;
 }
@@ -4317,8 +4581,71 @@
   margin-top: 24px;
 }
 
+/* Every inline confirm is its two buttons side by side, in a page or a drawer. Rows style their words with descendant
+   span rules, so the class is doubled to keep them from flattening the wrapper. */
+:root[data-look="new"] .confirm-inline.confirm-inline {
+  align-items: center;
+  display: inline-flex;
+  flex-flow: row wrap;
+  gap: 12px;
+  margin: 0;
+}
+
+/* A tab's count holds its place before it arrives, so no tab after it moves. A count too wide for it hangs into the
+   gap between tabs. */
+:root[data-look="new"] .app-shell .nl-tab-count {
+  display: inline-block;
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  inline-size: 2ch;
+  padding-inline: 0;
+  white-space: nowrap;
+}
+
+/* A Clients tab with nothing to count holds no place, so its count hangs in the gap after its word, out of flow: a count
+   arriving late moves no tab, and a tab is only as wide as its word, counted or not. The gap is wide enough to hold one,
+   and the focus ring reaches round a count. */
+:root[data-look="new"] .app-shell .agency-tabs:has(.nl-tab-count) {
+  column-gap: 32px;
+}
+
+:root[data-look="new"] .app-shell .agency-tabs :is(button, a):has(> .nl-tab-count) {
+  position: relative;
+}
+
+:root[data-look="new"] .app-shell .agency-tabs .nl-tab-count {
+  inline-size: auto;
+  inset-inline-start: 100%;
+  margin-inline-start: 3px;
+  position: absolute;
+}
+
+:root[data-look="new"] .app-shell .agency-tabs [role="tab"]:has(> .nl-tab-count:not(:empty)):focus-visible::after {
+  inset-inline-end: -26px;
+}
+
+/* A narrow phone has room for a 25px gap between the four Clients words, so the count there sits closer and smaller. */
+@media (max-width: 480px) {
+  :root[data-look="new"] .app-shell .agency-tabs:has(.nl-tab-count) {
+    column-gap: 25px;
+  }
+
+  :root[data-look="new"] .app-shell .agency-tabs .nl-tab-count {
+    font-size: 11px;
+    margin-inline-start: 1px;
+  }
+
+  :root[data-look="new"] .app-shell .agency-tabs [role="tab"]:has(> .nl-tab-count:not(:empty)):focus-visible::after {
+    inset-inline-end: -22px;
+  }
+}
+
 :root[data-look="new"] .nl-skel-tabstrip > a {
+  align-items: center;
   cursor: default;
+  display: inline-flex;
+  gap: 8px;
 }
 
 /* Developers, webhook sites: the app's checkbox (16px, accent fill), as in the agency kit picker, with
@@ -4526,8 +4853,12 @@
   background: var(--warn);
 }
 
-/* Phone: the words get the row's width, and the status and link sit under them. */
-@media (max-width: 600px) {
+:root[data-look="new"] :is(.integrations-list, .integrations-shape) {
+  container: integrations / inline-size;
+}
+
+/* A narrow list: the words get the row's width, and the status and link sit under them. */
+@container integrations (max-width: 599px) {
   :root[data-look="new"] :is(.integrations-list, .integrations-shape) li {
     align-items: start;
     display: grid;
@@ -4594,4 +4925,121 @@
     5px 5px;
   padding-inline-end: 36px;
   text-overflow: ellipsis;
+}
+
+/* The room a date cell's text needs: the longest form, a two-digit day of a wide month in an earlier year ("30 May
+   2026" at 14px). Every date column is this plus its own padding, so last year's dates are never cut. */
+:root[data-look="new"] {
+  --date-room: 92px;
+}
+
+/* A hostname breaks at its dots; a short hyphenated label moves down whole. */
+:root[data-look="new"] .nl-host-part {
+  white-space: nowrap;
+}
+
+/* A phone draws the report's side cards below its list, so the loading shape leaves them out there too. */
+@media (max-width: 720px) {
+  :root[data-look="new"] .nl-skel-side {
+    display: none;
+  }
+}
+
+/* The report's sections sit inside its first card, as far under the score as drawn there. Narrow windows give each a
+   row tall enough to touch, and only a phone shows the first three with a link to the rest. */
+:root[data-look="new"] .nl-skel-report .nl-skel-card > .nl-skel-map {
+  margin-top: 12px;
+  padding-top: 11px;
+}
+
+:root[data-look="new"] .nl-skel-side .nl-skel-card:first-child {
+  min-height: 242px;
+}
+
+/* Beside the side column the map's squares wrap onto more lines as the card narrows, so each stand-in row draws a
+   full map's squares in the drawn row's own columns. Elsewhere a row is one bar. */
+:root[data-look="new"] .nl-skel-map-row * {
+  display: none;
+}
+
+@media (min-width: 1101px) {
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row {
+    animation: none;
+    background: none;
+    display: grid;
+    gap: 12px;
+    grid-template-columns: 96px minmax(0, 1fr) 84px;
+    height: auto;
+    min-height: 24px;
+    padding: 1px 6px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > * {
+    display: block;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > i {
+    background: var(--surface-strong);
+    border-radius: 4px;
+    height: 10px;
+    margin-top: 5px;
+    width: 64px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > i:last-child {
+    justify-self: end;
+    width: 56px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > span {
+    align-content: start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding-block: 4px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row > span i {
+    background: var(--surface-strong);
+    border-radius: 1.5px;
+    display: block;
+    height: 8px;
+    width: 8px;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 860px) {
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row {
+    height: 40px;
+    padding-block: 15px;
+  }
+
+  :root[data-look="new"] .nl-skel-side .nl-skel-card:first-child {
+    min-height: 226px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-all {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-row {
+    height: 40px;
+    padding-block: 15px;
+  }
+
+  :root[data-look="new"] .nl-skel-hero .nl-skel-map-all {
+    height: 40px;
+  }
+
+  /* A phone draws the score without its bar and key. */
+  :root[data-look="new"] .nl-skel-score-bar,
+  :root[data-look="new"] .nl-skel-score-steps {
+    display: none;
+  }
+
+  :root[data-look="new"] .nl-skel-report .nl-skel-map-row:nth-child(n + 4) {
+    display: none;
+  }
 }

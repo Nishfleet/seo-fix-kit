@@ -40,7 +40,8 @@
 
 :root[data-look="new"] .rl-count {
   display: inline-block;
-  min-width: 2ch;
+  inline-size: 2ch;
+  white-space: nowrap;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
@@ -152,7 +153,7 @@
 
   :root[data-look="new"] .rl-table .rl-date {
     padding-inline-start: 16px;
-    width: 100px;
+    width: calc(16px + var(--date-room));
   }
 
   /* The time goes under the day, as on phones, so the date column gives the site its room. */
@@ -164,6 +165,37 @@
 
   :root[data-look="new"] .rl-table .rl-sep {
     display: none;
+  }
+}
+
+/* Narrower still, beside the sidebar: the figures close up, so an ordinary hostname stays whole. Phones set their own
+   widths below. */
+@container reports-list (max-width: 599px) {
+  @media (min-width: 641px) {
+    :root[data-look="new"] .rl-table thead .nl-num {
+      width: 52px;
+    }
+
+    :root[data-look="new"] .rl-table thead th.nl-num:nth-child(2) {
+      width: 62px;
+    }
+
+    :root[data-look="new"] .rl-table thead .nl-num.rl-change {
+      width: 74px;
+    }
+
+    :root[data-look="new"] .rl-table :is(th, td).nl-num {
+      padding-inline: 0 12px;
+    }
+
+    :root[data-look="new"] .rl-table :is(.rl-site-col, .rl-site) {
+      padding-inline-end: 4px;
+    }
+
+    :root[data-look="new"] .rl-table .rl-date {
+      padding-inline-start: 4px;
+      width: calc(4px + var(--date-room));
+    }
   }
 }
 
@@ -335,13 +367,22 @@
     display: none;
   }
 
+  /* Score holds two digits, so it is as narrow as on the Sites list and an ordinary hostname stays whole. */
   :root[data-look="new"] .rl-table thead .nl-num {
-    width: 72px;
+    width: 48px;
+  }
+
+  :root[data-look="new"] .rl-table :is(th, td).nl-num {
+    padding-inline: 0 12px;
+  }
+
+  :root[data-look="new"] .rl-table :is(.rl-site-col, .rl-site) {
+    padding-inline-end: 4px;
   }
 
   :root[data-look="new"] .rl-table .rl-date {
-    padding-inline-start: 12px;
-    width: 76px;
+    padding-inline-start: 8px;
+    width: calc(8px + var(--date-room));
   }
 
   /* Phones stack the time under the day, so same-day rows still read in order (round 9, gap 9). */
@@ -365,7 +406,16 @@
     display: block;
   }
 
+  :root[data-look="new"] .rl-job-sub[data-label]::after {
+    content: " · " attr(data-label);
+  }
+
   :root[data-look="new"] .rl-foot {
+    flex-wrap: wrap;
+  }
+
+  /* The Reports foot holds two lines of its own: what is kept, then the count with its pager. A list's pager is one row. */
+  :root[data-look="new"] .rl-foot:has(> .rl-pages) {
     align-items: flex-start;
     flex-direction: column;
     gap: 4px;
@@ -479,4 +529,9 @@
   color: var(--ink-3);
   cursor: default;
   opacity: 1;
+}
+
+/* The rows of the page just left stay, dimmed, until the asked page's rows arrive, so the list keeps its height. */
+:root[data-look="new"] :is(.rl-scroll, .nl-table-wrap)[aria-busy]:not([role="status"]) tbody {
+  opacity: 0.5;
 }

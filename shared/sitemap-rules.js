@@ -14,6 +14,7 @@ import { pageVideoSources } from "./video-sources.js";
 import { hreflangConflicts } from "./site-signal-rules.js";
 import { pathAndQueryOrRoot as pathOf } from "./url.js";
 import { verifiedIssue as finding } from "./finding.js";
+import { forCount } from "./for-count.js";
 
 const LIST = 4;
 const KNOWN_ROBOTS_FIELDS = new Set([
@@ -201,7 +202,7 @@ export function sitemapFindings({
         "critical",
         "Sitemap is over the size limit",
         "Google reads at most 50,000 URLs or 50 MB uncompressed per sitemap file and ignores the rest, so later URLs are never submitted.",
-        `${listed(oversized.map((item) => `${pathOf(item.url)} (${item.urlCount} URLs)`))}.`,
+        `${listed(oversized.map((item) => `${pathOf(item.url)} (${item.urlCount} ${forCount(item.urlCount, "URL", "URLs")})`))}.`,
         "Split it into files of under 50,000 URLs and list them in a sitemap index.",
         { source: "https://developers.google.com/search/docs/crawling-indexing/sitemaps/large-sitemaps" }
       )
@@ -400,8 +401,8 @@ export function sitemapFetchFindings(inventory = null) {
       finding(
         "warning",
         "Sitemap index lists another sitemap index",
-        `Google doesn't read a sitemap index nested inside another index, so the ${ignored ? `${ignored.toLocaleString("en-US")} URLs` : "sitemaps"} below it aren't submitted.`,
-        `${listed(nested.map((item) => `${pathOf(item.url)} (listed in ${pathOf(item.parent)}, ${item.childSitemapCount} sitemaps)`))}.`,
+        `Google doesn't read a sitemap index nested inside another index, so the ${ignored ? `${ignored.toLocaleString("en-US")} ${forCount(ignored, "URL", "URLs")}` : "sitemaps"} below it ${forCount(ignored, "isn't", "aren't")} submitted.`,
+        `${listed(nested.map((item) => `${pathOf(item.url)} (listed in ${pathOf(item.parent)}, ${item.childSitemapCount} ${forCount(item.childSitemapCount, "sitemap", "sitemaps")})`))}.`,
         "List the inner sitemaps directly in the top-level index, or submit the inner index separately in Search Console and in robots.txt.",
         {
           source: "https://developers.google.com/search/docs/crawling-indexing/sitemaps/large-sitemaps",

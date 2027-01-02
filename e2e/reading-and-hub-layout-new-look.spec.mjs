@@ -239,9 +239,9 @@ test("the tools hub opens on one action, Find a tool, and offers the page check 
     await expect(checks).toHaveCount(1);
     await expect(checks.locator("xpath=ancestor::section[contains(@class, 'site-cta')]")).toHaveCount(1);
     await filter.fill("robots");
-    await expect(page.locator("main .tools-category .row-list > li[data-filter-item]:visible").first()).toContainText(
-      /robots/i
-    );
+    const rows = page.locator("main .tools-category .row-list > li[data-filter-item]:visible");
+    await expect(rows.filter({ hasText: "Robots.txt generator" })).toHaveCount(1);
+    await expect(rows.filter({ hasText: "Word counter" })).toHaveCount(0);
     await context.close();
   }
 });

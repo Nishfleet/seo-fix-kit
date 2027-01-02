@@ -420,6 +420,12 @@
   padding: 0;
 }
 
+/* A saved goal is as wide as the form that saved it. */
+:root[data-look="new"] .report-layout .proof-goals {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 40rem;
+}
+
 :root[data-look="new"] .report-layout .rr6-connect-link {
   color: var(--accent);
   font-weight: 500;

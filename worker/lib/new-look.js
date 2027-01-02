@@ -40,6 +40,11 @@ export function hasLookSwitch(html) {
   return html.includes(NEW_LOOK_HEAD_SCRIPT);
 }
 
+/** @param {string} html the app's shell, which carries no look switch of its own
+ * @returns {string} the shell marked as the new look, so it paints that way before the app's code arrives */
+export const withShellLook = (html) =>
+  /<html\b[^>]*\bdata-look=/.test(html) ? html : html.replace(/<html\b/, '<html data-look="new"');
+
 const HEADER_NAV_END =
   /(<nav class="site-nav" id="site-nav"[\s\S]*?)(<\/nav>\s*<div class="site-header-actions">\s*<a class="btn btn-primary btn-sm header-cta" href="([^"]*)">([^<]*)<\/a>)/;
 
@@ -99,25 +104,26 @@ export function withServerLook(
     .replace(`${NEW_LOOK_HEAD_SCRIPT}</script>`, () => `${SERVER_LOOK_SCRIPT}</script>${head}`);
 }
 
-/** @param {{ href: string, name: string, line: string, label?: string }[]} rows */
+/** @param {{ href: string, name: string, line: string, label?: string, keywords?: string }[]} rows */
 export const rowListHtml = (rows) =>
   `<ul class="row-list">${rows
     .map(
-      ({ href, name, line, label }) =>
-        `<li data-filter-item><a href="${href}"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(line)}</span>${label ? `<em>${escapeHtml(label)}</em>` : ""}</a></li>`
+      ({ href, name, line, label, keywords }) =>
+        `<li data-filter-item${keywords ? `="${escapeHtml(keywords)}"` : ""}><a href="${href}"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(line)}</span>${label ? `<em>${escapeHtml(label)}</em>` : ""}</a></li>`
     )
     .join("")}</ul>`;
 
-export const filterEmptyHtml = ({ shown = false, also = "", clearHref = "" } = {}) =>
-  `<div class="filter-empty list-filter-empty"${shown ? "" : " hidden"}><p><strong>Nothing matches.</strong> Try another word${also}.</p>${
+export const filterEmptyHtml = ({ shown = false, near = false, also = "", clearHref = "" } = {}) =>
+  `<div class="filter-empty list-filter-empty"${shown ? "" : " hidden"}><p><strong>${near ? "Closest matches." : "Nothing matches."}</strong> <span data-filter-hint>${near ? "None has every word. Try another word" : "Try another word"}</span>${also}.</p>${
     clearHref
       ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(clearHref)}" data-filter-clear>Clear search</a>`
       : '<button type="button" class="btn btn-secondary btn-sm" data-filter-clear>Clear search</button>'
   }</div>`;
 
-/** @param {string} label */
-export const filterBoxHtml = (label) =>
-  `<div class="list-filter"><input type="search" placeholder="${escapeHtml(label)}" class="field" aria-label="${escapeHtml(label)}">${filterEmptyHtml()}<p class="sr-only" role="status"></p></div>`;
+/** @param {string} label
+ * @param {[string, string]} onward the link an empty result offers, as its address and its words */
+export const filterBoxHtml = (label, [href, words]) =>
+  `<div class="list-filter"><input type="search" placeholder="${escapeHtml(label)}" class="field" aria-label="${escapeHtml(label)}">${filterEmptyHtml({ also: `, or <a href="${escapeHtml(href)}">${escapeHtml(words)}</a>` })}<p class="sr-only" role="status"></p></div>`;
 
 const NEW_HOME_BOOT_HEAD = `<noscript><style>#root>.landing{visibility:visible!important}</style></noscript><script nonce="__SFK_NONCE__">addEventListener("load",function(){setTimeout(function(){var d=document.documentElement;if(d.getAttribute("data-boot")==="new"&&!d.hasAttribute("data-home")&&!document.querySelector(".nh"))d.setAttribute("data-boot","old")},${NEW_HOME_MOUNT_GRACE_MS})})</script>`;
 

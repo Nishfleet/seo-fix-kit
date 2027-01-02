@@ -293,6 +293,14 @@
   font-weight: 600;
 }
 
+/* Just above the phone layout the sidebar leaves the card narrowest, so the columns close up and the host keeps
+   its whole name. */
+@media (min-width: 861px) and (max-width: 900px) {
+  :root[data-look="new"] .nl-home-focal :is(.nl-band-row, .nl-home-rowhead) {
+    column-gap: 12px;
+  }
+}
+
 @media (max-width: 860px) {
   :root[data-look="new"] .nl-home-rowhead {
     display: none;
@@ -525,6 +533,7 @@
 :root[data-look="new"] .app-shell .nl-home-actions > .passkey-line p {
   color: var(--ink-2);
   font-size: 13px;
+  line-height: 1.5;
 }
 
 @media (max-width: 600px) {
@@ -747,6 +756,7 @@
 :root[data-look="new"] .app-shell :is(.nl-home, .nl-home .nl-cols-after) > .passkey-line p {
   color: var(--ink-2);
   font-size: 13px;
+  line-height: 1.5;
 }
 
 :root[data-look="new"] .app-shell :is(.nl-home, .nl-home .nl-cols-after) > .heard-about-thanks {
@@ -856,5 +866,19 @@
 @media (max-width: 860px) {
   :root[data-look="new"] .nl-home-focal .nl-band-row {
     padding-block: 10px;
+  }
+}
+
+/* Beside the sidebar up to 1279px the side column leaves Home's main card narrower than its site rows need, so Home
+   stays in one column there, loading and loaded. */
+@media (min-width: 1101px) and (max-width: 1279px) {
+  :root[data-look="new"] .nl-home .nl-cols.nl-cols {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  :root[data-look="new"] .nl-home .nl-cols.nl-cols > :is(.nl-cols-main, .nl-side, .nl-cols-after):is(*, .nl-side) {
+    grid-column: 1;
+    grid-row: auto;
   }
 }

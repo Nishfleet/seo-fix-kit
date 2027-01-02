@@ -142,7 +142,7 @@ test("the portal sign-in keeps the typed email after an error", () => {
   const html = portalLoginHtml({ branding, action: "/portal/x/login", error: "Enter an email.", email: 'a@b"<i>' });
   assert.match(
     html,
-    /id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" value="a@b&quot;&lt;i&gt;"/
+    /id="portal-email" name="email" type="text" inputmode="email" autocapitalize="off" spellcheck="false" autocomplete="email" dir="ltr" value="a@b&quot;&lt;i&gt;"/
   );
   assert.doesNotMatch(portalLoginHtml({ branding, action: "/portal/x/login" }), /value=/);
 });
@@ -345,7 +345,7 @@ test("a proposal in the new look shows the price once, capitalises severity and 
   assert.doesNotMatch(html, /<span>Price<\/span><\/div>/, "the price shows once, in the Price block");
   assert.equal(html.slice(html.indexOf("</head>")).match(/\$1,200/g).length, 1);
   assert.doesNotMatch(html, /Score gain/, "the stats row doesn't repeat the score hero");
-  assert.match(html, /<span class="cl-sev">critical<\/span>/);
+  assert.match(html, /<span class="cl-sev cl-sev-critical">critical<\/span>/);
   assert.match(html, /\.cl-sev \{ text-transform: capitalize; \}/);
   assert.match(html, /class="notice next-step cl-old"/);
   assert.doesNotMatch(html, /class="nl-only next-step-line"/);

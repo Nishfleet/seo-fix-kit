@@ -10,6 +10,7 @@ import {
 import { publicProductPageHtml } from "./pages.js";
 import { lowerFirst } from "../../shared/acquisition-pages.js";
 import { filterBoxHtml, rowListHtml } from "../lib/new-look.js";
+import { toolKeywords } from "../lib/find-keywords.js";
 
 /** @typedef {import("../../shared/free-tools/catalog.js").FreeTool} FreeTool */
 
@@ -30,7 +31,8 @@ const TOOLS_STYLE = `
       .tool-panel-head { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; margin: 0 0 18px; }
       .tool-panel-head h2 { font-size: 16px; margin: 0; }
       .tool-panel-head .actions { display: flex; gap: 8px; }
-      .tool-output-panel { position: sticky; top: calc(var(--header-height) + 16px); }
+      .tool-output-panel { max-height: calc(100vh - var(--header-height) - 32px); overflow-y: auto; position: sticky; top: calc(var(--header-height) + 16px); }
+      .tool-output-panel[data-more~="bottom"]::after { background: linear-gradient(rgb(15 23 42 / 0), rgb(15 23 42 / 0.14)); bottom: -24px; content: ""; display: block; height: 28px; margin: -28px -24px 0; pointer-events: none; position: sticky; z-index: 1; }
       .tool-form { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .tool-field { display: grid; gap: 6px; min-width: 0; }
       .tool-field[hidden] { display: none; }
@@ -57,7 +59,7 @@ const TOOLS_STYLE = `
       .tool-code-bar { align-items: center; background: var(--surface-sunken); border-bottom: 1px solid var(--line); display: flex; gap: 8px; justify-content: space-between; padding: 6px 6px 6px 14px; }
       .tool-code-bar > span:first-child { color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .tool-code-actions { display: flex; flex: none; gap: 6px; }
-      .tool-code .code-block { border: 0; border-radius: 0; margin: 0; max-height: 440px; overflow: auto; }
+      .tool-code .code-block { border: 0; border-radius: 0; margin: 0; overflow: auto; }
       .tool-notes { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
       .tool-notes li { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius); display: flex; font-size: 14px; gap: 10px; line-height: 1.5; padding: 10px 12px; }
       .note-tag { border-radius: 999px; flex: none; font-size: 11px; font-weight: 700; height: fit-content; letter-spacing: .04em; padding: 2px 8px; text-transform: uppercase; }
@@ -145,7 +147,7 @@ const TOOLS_STYLE = `
       .auto-tag { background: var(--accent-surface); border-radius: 999px; color: var(--accent-strong); font-size: 12px; font-style: normal; font-weight: 600; margin-left: 4px; padding: 1px 8px; white-space: nowrap; }
       .checklist-item a { font-size: 13px; margin-left: 4px; white-space: nowrap; }
       .sr-live { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
-      @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { position: static; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { max-height: none; overflow: visible; position: static; } .tool-code .code-block { max-height: 440px; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       @media (max-width: 640px) { .tool-panel-head .actions { margin-inline-start: -15px; } .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } }`;
 
 const toolCard = (
@@ -161,9 +163,14 @@ const toolCount = FREE_TOOLS.length;
 const START_TOOLS = ["meta-tags", "robots-txt"];
 
 const toolRows = (/** @type {string} */ origin, /** @type {FreeTool[]} */ tools) =>
-  rowListHtml(tools.map((tool) => ({ href: `${origin}/tools/${tool.slug}`, name: tool.name, line: tool.short })));
-
-const TOOLS_FILTER = filterBoxHtml("Find a tool");
+  rowListHtml(
+    tools.map((tool) => ({
+      href: `${origin}/tools/${tool.slug}`,
+      name: tool.name,
+      line: tool.short,
+      keywords: toolKeywords(tool.slug)
+    }))
+  );
 
 function toolsIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) {
   const listed = new Set(
@@ -196,7 +203,7 @@ function toolsIndexHtml(/** @type {string} */ origin, { newLook = false } = {}) 
     eyebrow: "Free tools",
     heading: "Free SEO tools that check your work as you type.",
     lead: `${toolCount} tools for the everyday SEO jobs. Each one flags mistakes before you publish. Live checks fetch the address you enter from our server; the rest run in your browser and send nothing to us. None need an account.`,
-    heroEnd: newLook ? TOOLS_FILTER : "",
+    heroEnd: newLook ? filterBoxHtml("Find a tool", [`${origin}/check`, "check your page for free"]) : "",
     body: newLook
       ? `
       <h2 class="sr-only" id="tools-start">Start here</h2>${categories}`

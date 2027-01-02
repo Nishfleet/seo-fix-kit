@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../Icon.jsx";
 import { OPEN_SHORTCUTS_EVENT } from "../../lib/shortcuts.js";
-import { POPULAR, helpKind, loadHelpIndex, matchHelpDocs } from "../../lib/help-search.js";
+import { placeMenu } from "../../lib/place-menu.js";
+import { tabsPastEnd } from "../../lib/menu-focus.js";
+import { POPULAR, helpKind, loadHelpIndex, searchHelpDocs } from "../../lib/help-search.js";
 
 const ITEMS = "input, a[href], button:not([disabled])";
 
@@ -22,7 +24,8 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
   const titleId = useId();
   const trimmed = query.trim();
   const broken = Boolean(trimmed) && failed && !entries;
-  const docs = broken ? [] : matchHelpDocs(query, entries || POPULAR);
+  const found = broken ? { docs: [], near: false } : searchHelpDocs(query, entries || POPULAR);
+  const docs = found.near && !entries ? [] : found.docs;
   const loading = Boolean(trimmed) && !entries && !failed && !docs.length;
   const none = Boolean(trimmed) && Boolean(entries) && !docs.length;
   const load = useCallback(() => {
@@ -39,20 +42,27 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
       live.current = false;
     };
   }, [load]);
+  useLayoutEffect(() => placeMenu(panel.current, trigger.current), [trigger]);
   useEffect(() => {
     field.current?.focus();
     const onPointer = (event) => {
       const target = /** @type {Node} */ (event.target);
       if (!panel.current?.contains(target) && !trigger.current?.contains(target)) onClose(sheet);
     };
+    const onFocus = (event) => {
+      const target = /** @type {Node} */ (event.target);
+      if (!panel.current?.contains(target) && !trigger.current?.contains(target)) onClose(false);
+    };
     const onKey = (event) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" && !(sheet && tabsPastEnd(event, panel.current))) return;
       event.preventDefault();
       onClose(true);
     };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocus);
     return () => {
+      document.removeEventListener("focusin", onFocus);
       document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
@@ -116,7 +126,13 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
         <p className="nl-help-empty" role="status">{`No articles match “${trimmed}”`}</p>
       ) : (
         <p className="nl-help-label" role={trimmed ? "status" : undefined}>
-          {trimmed ? (loading ? "Searching articles…" : "Matching articles") : "Popular articles"}
+          {trimmed
+            ? loading
+              ? "Searching articles…"
+              : found.near
+                ? "Closest matches"
+                : "Matching articles"
+            : "Popular articles"}
         </p>
       )}
       <ul className="nl-help-docs">

@@ -8383,7 +8383,7 @@ export const OPENAPI = {
         operationId: "getSearchConsoleOpportunities",
         summary: "Find search opportunities",
         description:
-          "Analyses a property's search data: titles with low click rates, pages close to page one, rising queries, cannibalization and pages not indexed. Limited to 40 calls a day.",
+          "Analyses a property's search data: titles with low click rates, pages close to page one, rising queries, cannibalisation and pages not indexed. Limited to 40 calls a day.",
         tags: ["Search Console"],
         parameters: [{ $ref: "#/components/parameters/GscSite" }],
         responses: {

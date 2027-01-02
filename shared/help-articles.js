@@ -37,7 +37,20 @@ export const HELP_ARTICLES = [
     category: "start",
     title: "Run your first audit",
     summary: "Check one page free, or sign in and audit a whole site in about a minute.",
-    keywords: ["start", "begin", "new", "scan", "crawl", "check"],
+    keywords: [
+      "create report",
+      "new audit",
+      "start audit",
+      "start a scan",
+      "check my website",
+      "run audit",
+      "start",
+      "begin",
+      "new",
+      "scan",
+      "crawl",
+      "check"
+    ],
     steps: [
       "To check a single page with no account, open [Check one page](/check) and paste its address.",
       "To audit a site, [sign in](/beta) with the link or the 6-digit code from the email. Nothing to install, no password. See [Sign in and keep your account safe](/docs/sign-in).",
@@ -60,6 +73,22 @@ export const HELP_ARTICLES = [
     summary:
       "Sign in with the email link, the 6-digit code or a passkey, sign out other devices and change your sign-in email.",
     keywords: [
+      "email didn't arrive",
+      "not receiving email",
+      "no email",
+      "never got the email",
+      "code not received",
+      "code not arriving",
+      "magic link expired",
+      "link expired",
+      "can't log in",
+      "cannot sign in",
+      "login email",
+      "log out",
+      "reset password",
+      "change password",
+      "forgot password",
+      "two factor",
       "sign in",
       "log in",
       "login",
@@ -71,7 +100,9 @@ export const HELP_ARTICLES = [
       "sign out",
       "sessions",
       "change email",
-      "password"
+      "password",
+      "2fa",
+      "authentication"
     ],
     steps: [
       "Open [sign in](/beta), type your email and click **Email me a sign-in link**. New emails get a free account.",
@@ -100,7 +131,7 @@ export const HELP_ARTICLES = [
     title: "Verify that you own a site",
     summary:
       "Prove ownership with a meta tag, a DNS record or a file, or automatically by connecting Search Console or your CMS.",
-    keywords: ["verification", "ownership", "dns", "txt", "meta tag", "claim", "domain"],
+    keywords: ["verification", "ownership", "dns", "txt", "meta tag", "claim", "domain", "dns txt"],
     steps: [
       "Open **Sites** in the app and add the domain under **Add a site**.",
       "Under **Your sites**, open the site's verification steps and pick one method.",
@@ -134,6 +165,8 @@ export const HELP_ARTICLES = [
     summary:
       "Every user agent we send, how we treat robots.txt, and the Cloudflare rule that lets audits through a bot check.",
     keywords: [
+      "403 error",
+      "blocking",
       "bot",
       "crawler",
       "user agent",
@@ -201,7 +234,7 @@ export const HELP_ARTICLES = [
     category: "start",
     title: "Add many sites at once",
     summary: "Paste a list of domains or upload a CSV, and see what was added, skipped or over your plan's limit.",
-    keywords: ["bulk", "import", "csv", "list", "clients", "many"],
+    keywords: ["multiple sites", "bulk upload", "domains", "bulk", "import", "csv", "list", "clients", "many"],
     steps: [
       "On **Sites**, open **Add a site** and expand **Add many sites at once**.",
       "Paste domains one per line, or upload a .csv or .txt file. Only the first column is read and a header row is skipped.",
@@ -219,7 +252,30 @@ export const HELP_ARTICLES = [
     category: "report",
     title: "Read a report",
     summary: "How the score works, what each problem shows, and why some findings are listed as false alarms.",
-    keywords: ["score", "problems", "findings", "severity", "false alarm", "evidence", "tabs"],
+    keywords: [
+      "false positive",
+      "severity levels",
+      "what does the score mean",
+      "why is my score low",
+      "low score",
+      "bad score",
+      "poor score",
+      "score dropped",
+      "score went down",
+      "score go down",
+      "improve my score",
+      "seo score",
+      "this issue is wrong",
+      "score",
+      "problems",
+      "findings",
+      "severity",
+      "false alarm",
+      "evidence",
+      "tabs",
+      "core web vitals",
+      "page speed"
+    ],
     body: [
       "The score starts at 100 and loses points for each problem, more for critical ones. Repeats of the same template problem count less, so one bad template doesn't sink the score. Past the first 15 points of warnings and 5 of notices, each further batch counts half as much as the last, so minor problems alone never take a site below 60. Critical problems always count in full.",
       "Each problem shows why it matters, the evidence from the page, the fix and how to check it worked. Findings that the real browser render ruled out are listed as false alarms, so you know they were checked.",
@@ -244,7 +300,18 @@ export const HELP_ARTICLES = [
     category: "report",
     title: "How long reports are kept, and compare two reports",
     summary: "Reports are kept 30 days, 12 months on Pro and Agency Workspace, and Fix Pack reports for good.",
-    keywords: ["keep", "kept", "retention", "expire", "delete", "history", "compare", "old report", "12 months"],
+    keywords: [
+      "comparison",
+      "keep",
+      "kept",
+      "retention",
+      "expire",
+      "delete",
+      "history",
+      "compare",
+      "old report",
+      "12 months"
+    ],
     body: [
       {
         list: [
@@ -267,7 +334,19 @@ export const HELP_ARTICLES = [
     category: "report",
     title: "Share a report, download a PDF or export CSV",
     summary: "Client links with an optional password and expiry, PDFs, and CSV exports of problems.",
-    keywords: ["share", "link", "pdf", "csv", "export", "client", "password", "expire", "download"],
+    keywords: [
+      "password protect",
+      "share",
+      "link",
+      "pdf",
+      "csv",
+      "export",
+      "client",
+      "password",
+      "expire",
+      "download",
+      "download pdf"
+    ],
     steps: [
       "Open the report's **Share** tab.",
       "Under **Client link**, enter the client's name and, if you like, a password (10 characters or more) with a hint and an expiry in days.",
@@ -288,7 +367,17 @@ export const HELP_ARTICLES = [
     title: "Download the fix files",
     summary:
       "A checklist, tracker CSV, per-page code, sitemap and robots.txt changes, llms.txt and an AI prompt for your developer.",
-    keywords: ["fix pack", "download", "zip", "code", "checklist", "developer", "ai prompt"],
+    keywords: [
+      "where is my fix pack",
+      "where is my download",
+      "fix pack",
+      "download",
+      "zip",
+      "code",
+      "checklist",
+      "developer",
+      "ai prompt"
+    ],
     body: [
       "Unlocked reports include a fix-files bundle: a fix checklist, a tracker CSV, code for each page, sitemap.xml and robots.txt changes, an llms.txt, the broken-link list, and a prompt you can paste into an AI coding assistant.",
       "Prefer not to copy files by hand? Ship the same fixes as a [GitHub pull request](/docs/github-pull-requests) or [apply them in WordPress, Shopify or Webflow](/docs/cms-fixes).",
@@ -329,6 +418,9 @@ export const HELP_ARTICLES = [
     title: "Apply fixes in your CMS",
     summary: "Connect your CMS, preview every change, apply it, check it worked, and undo it if you need to.",
     keywords: [
+      "autopilot",
+      "automatic fixes",
+      "404",
       "wordpress",
       "shopify",
       "webflow",
@@ -352,6 +444,7 @@ export const HELP_ARTICLES = [
       "power pages"
     ],
     body: [
+      "On Pro and Agency Workspace, [Autopilot](/features/autopilot) can apply the safe fixes you allow after each audit of a connected site, check each one on the live page and undo any that did not show.",
       "The **Apply the fixes in your CMS** panel appears on unlocked reports.",
       {
         whenOff: "shopifyFixes",
@@ -369,7 +462,7 @@ export const HELP_ARTICLES = [
           "**Shopify**: enter your-store.myshopify.com and click **Connect Shopify**.",
           "**Webflow**: click **Connect Webflow** and approve the site. You can choose to publish the site after applying. Structured data fixes go into the page's **Schema markup** (Page settings), next to any schema you already have there, so crawlers see them without running JavaScript; on a site whose plan doesn't include that field, we add the JSON-LD with a small site script instead. A site on Webflow EU hosting (Enterprise) signs in at eu.webflow.com: use **Connect a site on Webflow EU hosting** instead.",
           "**Webflow CMS items** (blog posts, case studies and other collection pages): we write the item's own SEO fields, such as **SEO Title**, **Meta Description** or **OG Image**, and image alt text, then publish just that item if you choose to publish. The preview names the CMS field each change goes to. Make sure your template binds its SEO settings to those fields. Already connected Webflow before 7 December 2026? Reconnect it once (Disconnect, then Connect Webflow) so we can reach your CMS items.",
-          "**Wix**: click **Wix** and add the SEO Fix Kit app to your site. Blog posts and store products (on both the older and the newer Wix Stores catalog) update directly; other Wix pages get step-by-step instructions with the exact text to paste.",
+          "**Wix**: click **Wix** and add the SEO Fix Kit app to your site. Blog posts and store products (on both the older and the newer Wix Stores catalogue) update directly; other Wix pages get step-by-step instructions with the exact text to paste.",
           "**HubSpot**: click **HubSpot** and approve SEO Fix Kit. We update the page title, meta description, canonical and head code of your site pages, landing pages and blog posts.",
           "**Ghost, Contentful, Sanity, BigCommerce, Magento, Strapi, Storyblok, Duda, Payload or DatoCMS**: fill in your CMS's form in the same panel (each form says where to find the details) and click **Connect**."
         ]
@@ -414,6 +507,8 @@ export const HELP_ARTICLES = [
     title: "Rerun an audit and track each fix",
     summary: "Use Check again after you ship, and the repair board marks each fix fixed only when a rerun proves it.",
     keywords: [
+      "did my fix work",
+      "track fixes",
       "rerun",
       "re-audit",
       "check again",
@@ -468,14 +563,24 @@ export const HELP_ARTICLES = [
     category: "connect",
     title: "Connect Search Console and Google Analytics",
     summary: "One read-only Google connection ranks every fix by your real clicks, conversions and revenue.",
-    keywords: ["google", "gsc", "search console", "ga4", "analytics", "oauth", "business profile", "merchant center"],
+    keywords: [
+      "google",
+      "gsc",
+      "search console",
+      "ga4",
+      "analytics",
+      "oauth",
+      "business profile",
+      "merchant center",
+      "is my page on google"
+    ],
     steps: [
       "On **Sites**, find **Google data** and click **Connect Google**.",
       "Approve read-only access to Search Console and Google Analytics. Sitemap submission is optional and asks for edit access to Search Console only when you turn it on.",
       "Link each site to its Search Console property and GA4 property."
     ],
     body: [
-      "Every audit after that, including weekly checks, uses the last 28 days of queries and pages, plus organic landing pages with sessions, key events and revenue. Reports then add striking-distance pages, CTR leaks, cannibalization, pages that lost all impressions and unindexed pages.",
+      "Every audit after that, including weekly checks, uses the last 28 days of queries and pages, plus organic landing pages with sessions, key events and revenue. Reports then add striking-distance pages, CTR leaks, cannibalisation, pages that lost all impressions and unindexed pages.",
       {
         whenOff: "sitemapSubmit",
         text: "Submitting sitemaps to Google from SEO Fix Kit isn't switched on yet. Submit them in Search Console for now; Bing sitemap submits already work."
@@ -494,6 +599,8 @@ export const HELP_ARTICLES = [
     summary:
       "Time zones, fresh versus final data, hidden queries, property type, GA4 thresholds and Lens traffic explain most gaps.",
     keywords: [
+      "numbers don't match",
+      "clicks are different",
       "discrepancy",
       "different numbers",
       "mismatch",
@@ -565,7 +672,8 @@ export const HELP_ARTICLES = [
       "ppc",
       "paid ads",
       "negative keywords",
-      "adwords"
+      "adwords",
+      "bing ads"
     ],
     body: [
       "Add Google Ads from the **Google data** card on Sites, or click **Connect Microsoft Advertising** on its own card. For ChatGPT ads, paste an OpenAI Ads API key (Ads Manager, Settings) on the **ChatGPT ads** card.",
@@ -624,6 +732,8 @@ export const HELP_ARTICLES = [
     summary:
       "Re-audit verified sites every week, watch uptime, and get alerts by email, Slack, Teams, Discord or Google Chat.",
     keywords: [
+      "notify my team",
+      "team notifications",
       "monitor",
       "weekly",
       "schedule",
@@ -636,7 +746,12 @@ export const HELP_ARTICLES = [
       "google chat",
       "email",
       "language",
-      "time zone"
+      "time zone",
+      "send alerts",
+      "post to slack",
+      "stop emails",
+      "turn off emails",
+      "unsubscribe"
     ],
     body: [
       { heading: "Weekly checks" },
@@ -657,7 +772,7 @@ export const HELP_ARTICLES = [
     category: "connect",
     title: "Use the Chrome extension",
     summary: "Check the page in your current tab in one click, then open a full audit.",
-    keywords: ["chrome", "extension", "browser", "toolbar"],
+    keywords: ["plugin", "add-on", "chrome", "extension", "browser", "toolbar"],
     body: [
       { install: "chrome", label: "Add to Chrome" },
       "The extension checks the tab you're on: title, meta description, canonical, noindex, headings, viewport, language, structured data, image alt text, Open Graph, hreflang and more. One click opens a full audit of that page.",
@@ -676,6 +791,9 @@ export const HELP_ARTICLES = [
     summary:
       "See each week whether AI answer engines mention and cite your site, and who they pick instead. The status page shows which engines are switched on.",
     keywords: [
+      "ai search",
+      "ai answers",
+      "mention my brand",
       "ai",
       "chatgpt",
       "claude",
@@ -759,7 +877,20 @@ export const HELP_ARTICLES = [
     title: "Save, plan and share content briefs",
     summary:
       "Keep every brief and draft in your account, plan briefs from opportunities, and hand one to a writer with a link.",
-    keywords: ["content", "brief", "draft", "writer", "share", "freelancer", "plan", "editor", "surfer", "frase"],
+    keywords: [
+      "write an article",
+      "writing",
+      "content",
+      "brief",
+      "draft",
+      "writer",
+      "share",
+      "freelancer",
+      "plan",
+      "editor",
+      "surfer",
+      "frase"
+    ],
     body: [
       "In a report's **Content score** panel, **Your briefs** lists every brief for the site with its status (planned, writing, done), the draft's score and when it last changed. Click a search term to reopen it.",
       "Drafts save to your account a moment after you stop typing, so they follow you to another computer and to your team. This browser keeps a copy too, in case you lose your connection.",
@@ -950,7 +1081,18 @@ export const HELP_ARTICLES = [
     category: "local",
     title: "Track your Google Maps rankings",
     summary: "See where your business ranks on Maps from a grid of points around it, and who beats you there.",
-    keywords: ["maps", "google maps", "grid", "local rank", "map pack", "local pack", "share of voice", "near me"],
+    keywords: [
+      "local seo",
+      "google maps ranking",
+      "maps",
+      "google maps",
+      "grid",
+      "local rank",
+      "map pack",
+      "local pack",
+      "share of voice",
+      "near me"
+    ],
     steps: [
       "Add your business name, and ideally its address, under the report's local details. Connecting your Google Business Profile fills them in for you.",
       "Enter up to 3 local keywords, such as *dentist* or *emergency plumber*. Pick the grid size (3 by 3 up to 13 by 13) and the spacing between points (0.25 to 10 km).",
@@ -971,6 +1113,7 @@ export const HELP_ARTICLES = [
     title: "Run your Business Profile from the report",
     summary: "Edit your Google listing, set holiday hours and publish posts without opening Google.",
     keywords: [
+      "local seo",
       "business profile",
       "gbp",
       "google my business",
@@ -1059,7 +1202,7 @@ export const HELP_ARTICLES = [
     category: "agency",
     title: "White label your reports",
     summary: "Put your agency's name, logo, colours and domain on client links and PDFs.",
-    keywords: ["white label", "branding", "logo", "agency", "client", "colours", "colors"],
+    keywords: ["white label", "branding", "logo", "agency", "client", "colours", "colors", "whitelabel"],
     steps: [
       "Open any report's **Share** tab.",
       "Fill in your agency name, logo URL, brand and accent colours, display domain and footer text.",
@@ -1104,7 +1247,7 @@ export const HELP_ARTICLES = [
     category: "agency",
     title: "Add the lead-capture audit widget to your site",
     summary: "Embed a free SEO check on your agency site and get each lead by email.",
-    keywords: ["widget", "embed", "lead", "iframe", "agency", "lead generation"],
+    keywords: ["embed audit on my website", "widget", "embed", "lead", "iframe", "agency", "lead generation"],
     steps: [
       "Open **Alerts & API** and find **Audit widget**.",
       "Click **Get the widget**, then **Copy embed code**.",
@@ -1194,6 +1337,8 @@ export const HELP_ARTICLES = [
     title: "Invite teammates",
     summary: "Share your workspace with teammates, pick their role and assign them fixes.",
     keywords: [
+      "add a user",
+      "invite team member",
       "team",
       "teammate",
       "seats",
@@ -1205,7 +1350,12 @@ export const HELP_ARTICLES = [
       "workspace",
       "2fa",
       "two-factor",
-      "require passkey"
+      "require passkey",
+      "team members",
+      "users",
+      "permissions",
+      "invite a colleague",
+      "coworker"
     ],
     body: [
       "Open a report's **Repair board** and invite a teammate by email. They get an email, and once they sign in with that address and choose **Join**, they can open your workspace with your reports, sites and connections. Until then they show as **Invited, not joined yet**, and you can cancel the invite.",
@@ -1229,7 +1379,18 @@ export const HELP_ARTICLES = [
     category: "connect",
     title: "Install the app and get push alerts",
     summary: "Add SEO Fix Kit to your phone or desktop and get an alert when something needs you.",
-    keywords: ["app", "install", "mobile", "iphone", "android", "push", "notifications", "pwa", "home screen"],
+    keywords: [
+      "app",
+      "install",
+      "mobile",
+      "iphone",
+      "android",
+      "push",
+      "notifications",
+      "pwa",
+      "home screen",
+      "mobile app"
+    ],
     body: [
       {
         list: [
@@ -1250,7 +1411,27 @@ export const HELP_ARTICLES = [
     category: "plans",
     title: "Plans and what they unlock",
     summary: "The free audit, a one-time Fix Pack for one report, and the Pro and Agency Workspace plans.",
-    keywords: ["pricing", "plan", "fix pack", "pro", "agency", "free", "upgrade", "teaser", "unlock", "trial"],
+    keywords: [
+      "how much is pro",
+      "what is a fix pack",
+      "what is fix pack",
+      "how much",
+      "subscribe",
+      "agency workspace",
+      "pricing",
+      "plan",
+      "fix pack",
+      "pro",
+      "agency",
+      "free",
+      "upgrade",
+      "teaser",
+      "unlock",
+      "trial",
+      "price",
+      "cost",
+      "subscription"
+    ],
     body: [
       {
         list: [
@@ -1478,7 +1659,8 @@ export const HELP_ARTICLES = [
       "new domain",
       "staging",
       "htaccess",
-      "nginx"
+      "nginx",
+      "domain move"
     ],
     steps: [
       "Audit the new or staging site as well as the old one.",
@@ -1558,7 +1740,9 @@ export const HELP_ARTICLES = [
       "entra",
       "azure ad",
       "company domain",
-      "work account"
+      "work account",
+      "saml",
+      "okta"
     ],
     body: [
       {
@@ -1672,6 +1856,8 @@ export const HELP_ARTICLES = [
     summary:
       "Cancel or pause in the app, switch plans, update your card, download invoices and what happens when a payment fails.",
     keywords: [
+      "stop being charged",
+      "charged twice",
       "billing",
       "invoice",
       "receipt",
@@ -1685,7 +1871,13 @@ export const HELP_ARTICLES = [
       "failed payment",
       "renewal",
       "data allowance",
-      "paid data"
+      "paid data",
+      "cancellation",
+      "cancel subscription",
+      "unsubscribe",
+      "invoicing",
+      "invoices",
+      "upgrade"
     ],
     body: [
       "Open **Billing** in the app. It shows your plan, when it renews and your payment history. Click **Manage billing** to update your card, change your billing details or download invoices.",
@@ -1711,7 +1903,7 @@ export const HELP_ARTICLES = [
     category: "plans",
     title: "Refunds",
     summary: "When a Fix Pack or a Pro or Agency plan payment can be refunded, and how to ask for one.",
-    keywords: ["refund", "money back", "chargeback", "guarantee"],
+    keywords: ["charged twice", "refund", "money back", "chargeback", "guarantee", "reimbursement"],
     body: [
       {
         list: [
@@ -1729,7 +1921,18 @@ export const HELP_ARTICLES = [
     category: "plans",
     title: "Give 20%, get 20%",
     summary: "Share your referral link: friends get 20% off their first Fix Pack, and you get 20% off your next one.",
-    keywords: ["referral", "refer", "affiliate", "commission", "partner", "discount", "invite friend"],
+    keywords: [
+      "discount code",
+      "affiliate program",
+      "referral",
+      "refer",
+      "affiliate",
+      "commission",
+      "partner",
+      "discount",
+      "invite friend",
+      "coupon"
+    ],
     body: [
       {
         whenOff: "referrals",
@@ -1746,7 +1949,7 @@ export const HELP_ARTICLES = [
     category: "plans",
     title: "Export your data or delete your account",
     summary: "Download everything stored under your email as JSON, or delete your account and its data.",
-    keywords: ["delete", "export", "gdpr", "data", "privacy", "close account", "download my data"],
+    keywords: ["delete", "export", "gdpr", "data", "privacy", "close account", "download my data", "remove account"],
     body: [
       "On **Billing**, **Download my data** gives one JSON file with every record stored under your email, including your content briefs, drafts and recent draft versions. API keys, share links and secrets are left out.",
       "**Delete account** asks you to type your email to confirm. It takes effect at once and removes reports, sites, checks, alerts, API keys, team, widget and settings. Payment records are kept, with personal details removed.",
@@ -1759,7 +1962,7 @@ export const HELP_ARTICLES = [
     category: "api",
     title: "API keys and the REST API",
     summary: "Create a key, send it as a Bearer token, and start audits, read results and manage sites over HTTPS.",
-    keywords: ["api", "key", "token", "rest", "bearer", "developer", "endpoint", "rate limit"],
+    keywords: ["api docs", "sdk", "api", "key", "token", "rest", "bearer", "developer", "endpoint", "rate limit"],
     steps: [
       "Open **Alerts & API** and click **Create API key**. Copy it now: it's shown once and starts with `sfk_live_`.",
       "Send it as `Authorization: Bearer sfk_live_...` on every request to `https://seofixkit.com/v1/...`."
@@ -1799,7 +2002,8 @@ export const HELP_ARTICLES = [
       "callback",
       "audit.completed",
       "redeliver",
-      "test event"
+      "test event",
+      "web hook"
     ],
     body: [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
@@ -1831,6 +2035,7 @@ export const HELP_ARTICLES = [
     summary:
       "Add the MCP server, sign in in your browser, and let your AI assistant run audits and fix what it finds in your codebase.",
     keywords: [
+      "claude code",
       "mcp",
       "claude",
       "cursor",

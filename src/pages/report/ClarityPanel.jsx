@@ -9,6 +9,8 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
+import { forCount } from "../../../shared/for-count.js";
+import { settleField } from "../../lib/settle-field.js";
 
 const base = (reportId) => `/api/reports/${encodeURIComponent(reportId)}/clarity`;
 
@@ -33,7 +35,7 @@ function ConnectClarity({ reportId, onSaved, reconnect }) {
     setError("");
     try {
       const result = await call(base(reportId), { method: "POST", body: { token } });
-      setToken("");
+      settleField(setToken, token, "");
       onSaved(result.warning || "");
     } catch (failure) {
       setError(failure.message);
@@ -72,8 +74,8 @@ function AiSessions({ ai, sessions }) {
   return (
     <details open>
       <summary>
-        {formatCount(ai.sessions)} of {formatCount(sessions)} sessions came from AI answers:{" "}
-        {ai.engines.map((row) => `${row.engine} ${formatCount(row.sessions)}`).join(", ")}
+        {formatCount(ai.sessions)} of {formatCount(sessions)} {forCount(sessions, "session", "sessions")} came from AI
+        answers: {ai.engines.map((row) => `${row.engine} ${formatCount(row.sessions)}`).join(", ")}
       </summary>
       <small>Clarity’s own count. It isn’t added to visits from Google Analytics or your speed snippet.</small>
     </details>
@@ -113,7 +115,7 @@ function Problems({ problems }) {
               {page.problems
                 .map((problem) => `${problem.label} in ${formatPercent(problem.share)} of sessions`)
                 .join(", ")}{" "}
-              ({formatCount(page.sessions)} sessions). {page.fix}
+              ({formatCount(page.sessions)} {forCount(page.sessions, "session", "sessions")}). {page.fix}
             </small>
           </li>
         ))}

@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { retryKeepingFocus, takeRetryFocus } from "../lib/focus-revealed.js";
-import { loadErrorText } from "../lib/load-error.js";
+import { loadErrorText, refusalText } from "../lib/load-error.js";
 import { useNewLook } from "../lib/new-look.js";
 import { Icon } from "./Icon.jsx";
 
@@ -42,10 +42,14 @@ export function CardSkeletons({ cards, label }) {
 /** @param {{ message?: string, error?: unknown, what?: string, onRetry?: () => unknown, retryLabel?: string }} props
  * `retryLabel` names what the button does when another retry action shares the screen, such as "Reload reports". */
 export function LoadError({ message, error, what, onRetry, retryLabel = "Try again" }) {
-  const text = error === undefined ? message : loadErrorText(error, what);
+  const text = message || (error === undefined ? message : loadErrorText(error, what));
+  const reason = message && error !== undefined ? refusalText(error) : "";
   return (
     <div className="app-load-error" role="alert">
-      <p>{text || "This didn’t load. Check your connection."}</p>
+      <div>
+        <p>{text || "This didn’t load. Check your connection."}</p>
+        {reason && <p>{reason}</p>}
+      </div>
       {onRetry && (
         <button
           className="app-button-secondary"

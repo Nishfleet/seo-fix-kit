@@ -18,7 +18,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
-import { focusArrival, focusInPlace } from "../../lib/focus-in-place.js";
+import { focusArrival, focusInPlace, handBackToRow } from "../../lib/focus-in-place.js";
+import { reveal } from "../../lib/reveal.js";
 import { useFocusRequest } from "../../lib/use-focus-result.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { checkoutReturnNotice } from "../../lib/labels.js";
@@ -85,7 +86,7 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { longDate, shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
-import { rememberReportShape, reportHeightsKey } from "../../lib/report-shape.js";
+import { rememberOpenedOffer, rememberReportShape, reportHeightsKey } from "../../lib/report-shape.js";
 import { useRememberedHeight } from "../../lib/remembered-height.js";
 import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { FixedProblems } from "./FixedProblems.jsx";
@@ -336,13 +337,17 @@ function ReportPage({
       }),
     [issues, issueQuery, issueCategoryFilter, severityFilter, issueSort, pointsOf]
   );
-  const [section, setSection] = useState(/** @type {string | null} */ (null));
+  const [wantedSection, setSection] = useUrlState("section");
   const mapPages = useMemo(() => pagesOf(report), [report]);
-  const sectionPaths = useMemo(() => {
-    if (!section) return null;
-    const picked = crawlMapSections(mapPages).find((item) => item.label === section);
-    return new Set((picked?.pages || []).map((page) => page.path));
-  }, [mapPages, section]);
+  const pickedSection = useMemo(
+    () => (wantedSection ? crawlMapSections(mapPages).find((item) => item.label === wantedSection) : undefined),
+    [mapPages, wantedSection]
+  );
+  const section = pickedSection?.label || "";
+  const sectionPaths = useMemo(
+    () => (pickedSection ? new Set(pickedSection.pages.map((page) => page.path)) : null),
+    [pickedSection]
+  );
   const shownIssues = useMemo(
     () =>
       sectionPaths
@@ -694,6 +699,7 @@ function ReportPage({
   useEffect(() => {
     if (!newLook || unlockUnknown || !report.id) return;
     rememberReportShape(report.id, { rows: mapRows, offer: offersFixPack, strip: paymentStrip, files: filesReady });
+    rememberOpenedOffer(offersFixPack);
   }, [newLook, unlockUnknown, report.id, mapRows, offersFixPack, paymentStrip, filesReady]);
   const proposals = report.repairProposals?.length > 0 &&
     (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
@@ -797,7 +803,7 @@ function ReportPage({
     count: problemGroups(issues.filter((issue) => issueInArea(issue, item.key))).length
   }));
   const clearProblemFilters = () => {
-    setSection(null);
+    setSection("");
     setProblemFilters({ q: "", category: "all", severity: "all" });
   };
   const newFilters = newLook && issues.length > 3 && (
@@ -819,7 +825,7 @@ function ReportPage({
             value={issueCategoryFilter}
           />
         )}
-        {section && <FilterPill label="Section" onClear={() => setSection(null)} value={section} />}
+        {section && <FilterPill label="Section" onClear={() => setSection("")} value={section} />}
         <PillMenu
           clearable={false}
           label="Sort"
@@ -1089,10 +1095,10 @@ function ReportPage({
                 <button
                   className="app-button"
                   onClick={() => {
-                    tabsRef.current?.("problems");
-                    const buy = document.getElementById("fix-pack-buy");
-                    document.getElementById("fix-pack")?.scrollIntoView({ behavior: "smooth", block: "center" });
-                    if (buy instanceof HTMLElement) buy.focus({ preventScroll: true });
+                    tabsRef.current?.("problems", () => {
+                      reveal(document.getElementById("fix-pack"), "center");
+                      document.getElementById("fix-pack-buy")?.focus({ preventScroll: true });
+                    });
                   }}
                   type="button"
                 >
@@ -1431,11 +1437,7 @@ function ReportPage({
                     onClose={() => {
                       const current = openGroup.finding;
                       setWantedProblem((wanted) => (linkedProblem(issues, wanted) === openGroup.key ? "" : wanted));
-                      window.requestAnimationFrame(() =>
-                        /** @type {HTMLElement | null} */ (
-                          document.querySelector(`#${CSS.escape(findingAnchor(current))} .finding-row-button`)
-                        )?.focus()
-                      );
+                      handBackToRow(`#${CSS.escape(findingAnchor(current))} .finding-row-button`);
                     }}
                     title={openProps.title}
                   >
@@ -1738,6 +1740,12 @@ function onceNoModal(move) {
   else move();
 }
 
+/** @param {Element} node */
+function whollyOnScreen(node) {
+  const box = node.getBoundingClientRect();
+  return box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight;
+}
+
 /** @description One report view. Views that aren't open draw at idle priority with their effects paused, so the open
  *   view draws first and a view you open next is ready and keeps its state. The open view comes from the tabs above
  *   by context, so a switch changes only which view shows, and leaves each view's own tree as it was. The tab row
@@ -1834,17 +1842,26 @@ function ReportTabs({
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const heldAt = useRef(/** @type {number | null} */ (null));
+  const revealNext = useRef(/** @type {(() => void) | null} */ (null));
   useLayoutEffect(() => {
-    if (heldAt.current !== null) window.scrollTo(0, heldAt.current);
+    const jump = revealNext.current;
+    revealNext.current = null;
+    if (jump) jump();
+    else if (heldAt.current !== null) window.scrollTo(0, heldAt.current);
     heldAt.current = null;
   }, [shownView]);
 
-  /** @param {string} key a tab @param {boolean} shortcut whether a keyboard shortcut asked for it */
-  function focusTab(key, shortcut) {
+  /** @param {string} key a tab @param {boolean} shortcut whether a keyboard shortcut asked for it
+   * @param {boolean} [fromView] a view was just left: the page stays where the report was left, and where the tab is off
+   *   screen there the menu that opens views takes focus if it is on screen */
+  function focusTab(key, shortcut, fromView = false) {
     const tab = listRef.current?.querySelector(`#report-tab-${key}`);
+    const menu = /** @type {HTMLElement | null} */ (document.querySelector(".report-header .report-menu-button"));
+    const back = fromView && !shortcut;
+    if (back && menu && tab && !whollyOnScreen(tab) && whollyOnScreen(menu)) return menu.focus({ preventScroll: true });
     if (shortcut) focusArrival(tab, true);
     else tab?.focus({ preventScroll: true });
-    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!back) tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   useLayoutEffect(() => {
@@ -1855,8 +1872,8 @@ function ReportTabs({
     window.scrollTo(0, isView(shownView) && location.type !== "POP" ? 0 : kept);
     if (isView(shownView) || (focusNext.current !== shownView && location.type !== "POP")) return;
     focusNext.current = "";
-    const shortcut = byShortcut.current;
-    onceNoModal(() => focusTab(shownView, shortcut));
+    const shortcut = location.type !== "POP" && byShortcut.current;
+    onceNoModal(() => focusTab(shownView, shortcut, isView(left)));
   });
 
   useEffect(() => {
@@ -1893,7 +1910,7 @@ function ReportTabs({
     const hash = key === keys[0] ? "" : `#${key}`;
     const opensView = isView(key) && !isView(active);
     if (newLook && key !== active && !isView(key) && !isView(active)) heldAt.current = window.scrollY;
-    navigate(`${location.pathname}${location.search}${hash}`, {
+    navigate(`${window.location.pathname}${window.location.search}${hash}`, {
       replace: !opensView,
       state: opensView ? { ...location.state, reportView: true } : location.state
     });
@@ -1940,10 +1957,21 @@ function ReportTabs({
   });
 
   useEffect(() => {
-    selectRef.current = (key) => {
+    selectRef.current = (key, arrive) => {
       if (!keys.includes(key)) return;
+      const jump =
+        arrive ||
+        (() => {
+          const tab = /** @type {HTMLElement | null | undefined} */ (
+            listRef.current?.querySelector(`#report-tab-${key}`)
+          );
+          tab?.focus({ preventScroll: true });
+          reveal(listRef.current, "start");
+        });
+      const later = !isView(key) && key !== shownView;
+      if (later) revealNext.current = jump;
       select(key);
-      listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (!later && !isView(key)) jump();
     };
   });
 

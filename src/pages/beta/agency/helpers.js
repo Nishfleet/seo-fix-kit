@@ -1,3 +1,4 @@
+import { handBackToRow } from "../../../lib/focus-in-place.js";
 import { apiFetch } from "../../../api.js";
 
 /** @description A trend needs three checks: two only draw a straight line between them (the rule Sites follows). */
@@ -14,12 +15,6 @@ export const KEYS = {
   widget: ["agency", "widget"],
   sender: ["agency", "sender"]
 };
-export const TABS = [
-  ["clients", "Clients"],
-  ["prospects", "Prospects"],
-  ["proposals", "Proposals"],
-  ["widget", "Lead widget"]
-];
 export const PAGE_SIZE = 25;
 export const ACCESS_STATUS = [
   ["", "Not asked"],
@@ -57,9 +52,7 @@ export function sortClients(list, sort) {
 }
 
 export function focusClientRow(host) {
-  window.requestAnimationFrame(() =>
-    /** @type {HTMLElement | null} */ (document.querySelector(`[data-row-host="${CSS.escape(host)}"]`))?.focus()
-  );
+  handBackToRow(`[data-row-host="${CSS.escape(host)}"]`);
 }
 
 /** @description Which client emails failed, for example "2 reports and 1 sign-in link". */

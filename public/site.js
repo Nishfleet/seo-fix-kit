@@ -10,7 +10,8 @@
     else addEventListener("load", idle, { once: true });
   };
   afterLoad(() => {
-    const scripts = chat ? [["/chat.js", {}]] : [];
+    const scripts = [["/scroll-boxes.js", {}]];
+    if (chat) scripts.push(["/chat.js", {}]);
     if (rumKey) scripts.push(["/rum.js", { key: rumKey }]);
     if (rumKey && location.hostname === "seofixkit.com" && !document.querySelector("script[data-cf-beacon]")) {
       scripts.push([CF_BEACON, { cfBeacon: JSON.stringify({ token: CF_BEACON_TOKEN, spa: false }) }]);
@@ -104,6 +105,14 @@
   const focusables = () =>
     [...nav.querySelectorAll("a[href], button:not([disabled])")].filter((element) => element.offsetParent !== null);
 
+  function focusInMenu(element) {
+    element.focus({ preventScroll: true });
+    if (!nav?.contains(element)) return;
+    const panel = nav.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    nav.scrollTop += Math.min(0, box.top - panel.top - 4) + Math.max(0, box.bottom - panel.bottom + 4);
+  }
+
   const sheet = button?.closest(".site-header-inner");
   const shut = new Set();
 
@@ -136,7 +145,7 @@
     const index = items.indexOf(document.activeElement);
     if (index === -1) return;
     event.preventDefault();
-    items[event.shiftKey ? (index === 0 ? items.length - 1 : index - 1) : (index + 1) % items.length].focus({ preventScroll: true });
+    focusInMenu(items[event.shiftKey ? (index === 0 ? items.length - 1 : index - 1) : (index + 1) % items.length]);
   });
 
   document.addEventListener("keydown", (event) => {
@@ -146,7 +155,7 @@
       groups.find((group) => group.hasAttribute("data-open"));
     if (openGroup) {
       setGroup(openGroup, false);
-      openGroup.querySelector("button").focus({ preventScroll: true });
+      focusInMenu(openGroup.querySelector("button"));
     } else if (nav && button.getAttribute("aria-expanded") === "true") {
       setOpen(false);
       button.focus({ preventScroll: true });

@@ -119,7 +119,6 @@ export function NewHomePage() {
       }[input.id];
       if (!copy) return;
       event.preventDefault();
-      const row = input.closest(".landing-form-row");
       const id = `${input.id}-error`;
       let note = document.getElementById(id);
       if (!note) {
@@ -127,7 +126,7 @@ export function NewHomePage() {
         note.className = "field-error";
         note.id = id;
         note.setAttribute("role", "alert");
-        row.after(note);
+        input.after(note);
         input.addEventListener(
           "input",
           () => {
@@ -180,7 +179,7 @@ export function NewHomePage() {
         signUp={{ href: "/#get-started", label: "Start free" }}
       />
 
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <section className="home-hero" aria-labelledby="page-title">
           <div className="home-wrap home-hero-grid">
             <div className="home-hero-head">
@@ -215,14 +214,12 @@ export function NewHomePage() {
 
         <section className="home-band home-report" aria-labelledby="report-title">
           <div className="home-wrap">
-            <h2 className="reveal" id="report-title">
-              Every problem ranked by what fixing it is worth.
-            </h2>
-            <p className="home-copy reveal">
+            <h2 id="report-title">Every problem ranked by what fixing it is worth.</h2>
+            <p className="home-copy">
               One list for the whole site, biggest gain first. Each row is one pattern across all the pages it affects,
               so the points add up to the score you can reach.
             </p>
-            <div className="home-report-shot reveal">
+            <div className="home-report-shot">
               <ReportWindow />
             </div>
           </div>
@@ -230,7 +227,7 @@ export function NewHomePage() {
 
         <section className="home-section" aria-labelledby="proof-title">
           <div className="home-wrap">
-            <div className="home-proof reveal">
+            <div className="home-proof">
               <div className="home-proof-copy">
                 <p className="home-label">Proof first, then the fix · case study</p>
                 <h2 id="proof-title">
@@ -271,7 +268,7 @@ export function NewHomePage() {
 
         <section className="home-section" aria-labelledby="pricing-title">
           <div className="home-wrap home-split home-pricing">
-            <div className="reveal">
+            <div>
               <h2 id="pricing-title">
                 {plans.data?.teaser === false ? "Audits are free. Fix files are paid." : "Free to find. Pay to fix."}
               </h2>
@@ -283,7 +280,7 @@ export function NewHomePage() {
                 Compare plans <span className="arrow">→</span>
               </a>
             </div>
-            <div className="home-plans reveal">
+            <div className="home-plans">
               {shownPlans.map((plan) => (
                 <div className="home-plan" key={plan.key}>
                   <h3>{plan.name}</h3>
@@ -302,10 +299,8 @@ export function NewHomePage() {
 
         <section className="home-section" aria-labelledby="faq-title">
           <div className="home-wrap home-split">
-            <h2 className="reveal" id="faq-title">
-              Common questions
-            </h2>
-            <div className="faq reveal">
+            <h2 id="faq-title">Common questions</h2>
+            <div className="faq">
               {FAQ.map((item) => withLiveExtras(item, extras)).map((item) => (
                 <details key={item.q}>
                   <summary>{item.q}</summary>
@@ -317,14 +312,14 @@ export function NewHomePage() {
         </section>
 
         <section className="home-final" aria-labelledby="final-title">
-          <div className="home-wrap reveal">
+          <div className="home-wrap">
             <h2 id="final-title">Audit the whole site, free.</h2>
             <p className="home-copy">
               {plans.data?.teaser === false
                 ? "Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score."
                 : "Create a free account to audit up to 1,000 pages of a site you verify, see your score and every problem we found, and track it. Unlock a report to see the pages, evidence and fix for each one."}
             </p>
-            <AccessForm Sent={AccessSent} focusOnArrival={false} />
+            <AccessForm Sent={AccessSent} errorByField focusOnArrival={false} />
           </div>
         </section>
       </main>

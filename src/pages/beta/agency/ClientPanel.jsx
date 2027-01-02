@@ -19,6 +19,8 @@ import { AccessChecklist, IntakeLink, IntakeAnswers } from "./Intake.jsx";
 import { Link } from "../../../lib/router.jsx";
 import { BusyButton } from "../../../components/BusyButton.jsx";
 import { busyControl } from "../../../lib/busy-control.js";
+import { forCount } from "../../../../shared/for-count.js";
+import { settleField, settleText } from "../../../lib/settle-field.js";
 
 export function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevious = null, position = "" }) {
   const name = client.name || client.host;
@@ -49,21 +51,26 @@ function ClientDetails({ client, look, workspace }) {
   const accessDone = client.access.filter((row) => row.status === "granted" || row.status === "not-needed").length;
   const [portalEmail, setPortalEmail] = useState("");
   const portalChecks = useFieldErrors();
+  const [hadLogins] = useState(client.portalUsers.length > 0);
   const [regional, setRegional] = useState({ language: client.language || "", timeZone: client.timeZone || "" });
   const refresh = () => queryClient.invalidateQueries({ queryKey: KEYS.clients });
   const update = useMutation({
     mutationFn: (/** @type {Record<string, unknown>} */ body) =>
       send("PATCH", `/api/agency/clients/${enc(client.host)}`, body),
-    onSuccess: refresh
+    onSuccess: (_data, body) => {
+      if (look && "archived" in body) toast(body.archived ? `${client.host} archived.` : `${client.host} restored.`);
+      return refresh();
+    }
   });
   const setRegionalField = (field, value) => {
     setRegional((current) => ({ ...current, [field]: value }));
     update.mutate({ [field]: value });
   };
   const addUser = useMutation({
-    mutationFn: () => send("POST", `/api/agency/clients/${enc(client.host)}/portal-users`, { email: portalEmail }),
-    onSuccess: () => {
-      setPortalEmail("");
+    mutationFn: (/** @type {string} */ email) =>
+      send("POST", `/api/agency/clients/${enc(client.host)}/portal-users`, { email }),
+    onSuccess: (_data, sent) => {
+      settleField(setPortalEmail, sent, "");
       refresh();
     },
     onError: (error) => {
@@ -89,6 +96,11 @@ function ClientDetails({ client, look, workspace }) {
   const latest = `/beta/reports/${enc(client.lastReportId)}`;
   return (
     <>
+      {look && client.archived && (
+        <p>
+          <Badge>Archived</Badge>
+        </p>
+      )}
       <p className="agency-muted">
         {client.name ? <>{client.host} · </> : ""}
         {plural(client.reports, "audit")} · last {look ? shortDate(client.lastAuditAt) : formatDay(client.lastAuditAt)}
@@ -127,7 +139,7 @@ function ClientDetails({ client, look, workspace }) {
             {client.awaitingApproval &&
               `The report from ${formatDay(client.awaitingApproval.since || client.lastAuditAt)} waits for your approval before it emails out. `}
             {typeof implementation?.rate === "number" &&
-              `${implementation.shipped} of ${implementation.recommended} recommended fixes shipped since ${formatDay(implementation.from)}.`}
+              `${implementation.shipped} of ${implementation.recommended} recommended ${forCount(implementation.recommended, "fix", "fixes")} shipped since ${formatDay(implementation.from)}.`}
           </p>
         )
       )}
@@ -154,7 +166,7 @@ function ClientDetails({ client, look, workspace }) {
         </StatusMessage>
       )}
       <div className="agency-sections">
-        {!client.archived && (
+        {(!client.archived || hadLogins) && (
           <Section label="Portal logins" value={client.portalUsers.length || "None"}>
             {client.portalUsers.length > 0 && (
               <ul className="agency-list" aria-label="Portal logins">
@@ -178,32 +190,40 @@ function ClientDetails({ client, look, workspace }) {
                 ))}
               </ul>
             )}
-            <form
-              {...portalChecks.formProps}
-              className="agency-inline-form"
-              onSubmit={portalChecks.guard((event) => {
-                event.preventDefault();
-                addUser.mutate();
-              })}
-            >
-              <label htmlFor={`portal-${client.host}`}>Give a client portal login</label>
-              <div className="agency-row">
-                <input
-                  {...portalChecks.fieldProps(`portal-${client.host}`, "Email")}
-                  autoComplete="off"
-                  onChange={(event) => setPortalEmail(event.target.value)}
-                  placeholder="name@client.com"
-                  ref={portalField}
-                  required
-                  type="email"
-                  value={portalEmail}
-                />
-                <BusyButton className="app-button-secondary" disabled={addUser.isPending} type="submit">
-                  {addUser.isPending ? "Adding…" : "Add login"}
-                </BusyButton>
-              </div>
-              {portalChecks.errorFor(`portal-${client.host}`)}
-            </form>
+            {client.archived ? (
+              <p className="app-card-subtle" ref={portalField} tabIndex={-1}>
+                {client.portalUsers.length
+                  ? "These logins can’t open this client while it is archived. Restore the client to let them in again."
+                  : "No portal logins. Restore the client to add one."}
+              </p>
+            ) : (
+              <form
+                {...portalChecks.formProps}
+                className="agency-inline-form"
+                onSubmit={portalChecks.guard((event) => {
+                  event.preventDefault();
+                  addUser.mutate(portalEmail);
+                })}
+              >
+                <label htmlFor={`portal-${client.host}`}>Give a client portal login</label>
+                <div className="agency-row">
+                  <input
+                    {...portalChecks.fieldProps(`portal-${client.host}`, "Email")}
+                    autoComplete="off"
+                    onChange={(event) => setPortalEmail(event.target.value)}
+                    placeholder="name@client.com"
+                    ref={portalField}
+                    required
+                    type="email"
+                    value={portalEmail}
+                  />
+                  <BusyButton className="app-button-secondary" disabled={addUser.isPending} type="submit">
+                    {addUser.isPending ? "Adding…" : "Add login"}
+                  </BusyButton>
+                </div>
+                {portalChecks.errorFor(`portal-${client.host}`)}
+              </form>
+            )}
           </Section>
         )}
         <Section label="Work log">
@@ -225,10 +245,10 @@ function ClientDetails({ client, look, workspace }) {
               <div className="regional-field">
                 <label htmlFor={`client-language-${client.host}`}>Report and email language</label>
                 <select
-                  {...busyControl(update.isPending)}
                   id={`client-language-${client.host}`}
                   onChange={(event) => setRegionalField("language", event.target.value)}
                   value={regional.language}
+                  {...busyControl(update.isPending)}
                 >
                   <option value="">Workspace default ({UI_LANGUAGES[workspace?.language] || "English"})</option>
                   {Object.entries(UI_LANGUAGES).map(([code, name]) => (
@@ -251,7 +271,7 @@ function ClientDetails({ client, look, workspace }) {
             </div>
           </Section>
         )}
-        <Section label="More" value={client.archived ? "Restore client" : "Intake link, archive"}>
+        <Section label="More" value={client.archived ? (look ? "" : "Restore client") : "Intake link, archive"}>
           <div className="agency-actions">
             {!client.archived && <IntakeLink host={client.host} manage url={client.intakeUrl} />}
             <BusyButton
@@ -319,9 +339,9 @@ function WorkLog({ host, look }) {
   const [note, setNote] = useState("");
   const checks = useFieldErrors();
   const add = useMutation({
-    mutationFn: () => send("POST", `/api/agency/clients/${enc(host)}/log`, { note }),
-    onSuccess: (data) => {
-      setNote("");
+    mutationFn: (/** @type {string} */ text) => send("POST", `/api/agency/clients/${enc(host)}/log`, { note: text }),
+    onSuccess: (data, sent) => {
+      settleText(setNote, sent);
       queryClient.setQueryData(key, data);
     },
     onError: (error) => {
@@ -335,7 +355,7 @@ function WorkLog({ host, look }) {
         className="agency-row"
         onSubmit={checks.guard((event) => {
           event.preventDefault();
-          add.mutate();
+          add.mutate(note);
         })}
       >
         <input

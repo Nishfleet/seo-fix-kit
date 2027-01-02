@@ -215,7 +215,7 @@
 
 :root[data-look="new"] .nl-sites .sites-accounts .app-card p a:not([class*="button"]) {
   color: var(--accent);
-  text-decoration: none;
+  text-decoration: underline;
 }
 
 @media (max-width: 720px) {
@@ -286,7 +286,25 @@
   font-weight: 600;
 }
 
-@media (max-width: 720px) {
+/* The title goes above its controls once the panel itself is too narrow for both side by side. */
+:root[data-look="new"] .app-site .site-panel {
+  container: site-panel / inline-size;
+}
+
+:root[data-look="new"] .app-site .site-setting.site-remove > .confirm-inline {
+  margin-top: var(--target-reach, 0px);
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* This confirm names the site, and a long hostname wraps rather than pushing the page wider. */
+:root[data-look="new"] .app-site .site-setting.site-remove > .confirm-inline button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+@container site-panel (max-width: 679px) {
   :root[data-look="new"] .app-site .site-setting {
     min-height: 0;
     padding-inline-start: 0;
@@ -295,6 +313,10 @@
   :root[data-look="new"] .app-site .site-setting > h2 {
     position: static;
     width: auto;
+  }
+
+  :root[data-look="new"] .app-site .site-setting > .nl-site-verify-art {
+    display: none;
   }
 }
 
@@ -379,7 +401,8 @@
 
 :root[data-look="new"] .app-site .site-connection-panel .site-connection-blurb a {
   color: var(--accent);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 :root[data-look="new"] .app-site .site-connection-panel .side-panel-body :is(h3, .settings-subhead) {
@@ -406,7 +429,7 @@
   padding-block: 0;
 }
 
-:root[data-look="new"] .app-site .site-connection-panel .side-panel-body label {
+:root[data-look="new"] .app-site .site-connection-panel .side-panel-body label:not(.app-button, .app-button-secondary) {
   color: var(--ink);
   font-size: 13px;
   font-weight: 600;
@@ -445,6 +468,13 @@
   width: 32%;
 }
 
+/* Below 1100px the wrapper scrolls, so the last column keeps room for the sort arrow that hangs past its label. */
+@media (max-width: 1099px) {
+  :root[data-look="new"] :is(.nl-site-reports, .nl-site-pages) :is(th, td).nl-num:last-child {
+    padding-inline-end: 12px;
+  }
+}
+
 /* Mid widths (up to about 1280px, where the content is under about 960px): the site name takes the free width.
    Score, Change and To fix narrow to their figures, the sparkline shortens and Weekly check gives up width first, so
    an ordinary host ("fernway-supply.example") stays whole. Below 1000px the Trend column goes; the phone layout
@@ -460,6 +490,20 @@
 
   :root[data-look="new"] .nl-sites-table .nl-sites-col-check {
     width: 164px;
+  }
+}
+
+@media (max-width: 960px) {
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
+    width: 64px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-change {
+    width: 72px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-check {
+    width: 136px;
   }
 }
 
@@ -487,8 +531,24 @@
   white-space: nowrap;
 }
 
+/* In the narrowed Weekly check column the words wrap, never cut. */
+@media (max-width: 960px) {
+  :root[data-look="new"] .nl-sites-table td:last-child {
+    white-space: normal;
+  }
+}
+
 :root[data-look="new"] .nl-sites-sub {
   display: none !important;
+}
+
+/* The status line or Weekly check cell that holds the Verify link wraps instead of cutting it, and leaves its touch
+   reach unclipped. */
+:root[data-look="new"] .nl-sites-name:has(.nl-sites-verify),
+:root[data-look="new"] .nl-sites-name > .nl-sites-sub:has(.nl-sites-verify),
+:root[data-look="new"] .nl-sites-table td:last-child:has(.nl-sites-verify) {
+  overflow: visible;
+  white-space: normal;
 }
 
 :root[data-look="new"] .nl-sites-verify {
@@ -567,9 +627,10 @@
     display: block !important;
   }
 
-  :root[data-look="new"] .nl-sites-table td,
-  :root[data-look="new"] .nl-site-reports td {
-    height: auto;
+  /* Two classes on the table outrank the shared `.nl-table td` padding whichever stylesheet loads last. The room
+     under a row's last line also holds the Verify link's touch reach. The shared 44px row height stays, so a
+     one-line row is no shorter than a finger. */
+  :root[data-look="new"] .nl-table:is(.nl-sites-table, .nl-site-reports) td {
     padding-block: 10px;
   }
 
@@ -596,20 +657,28 @@
 /* Phone: the Sites figure columns and the gaps beside them tighten, so an ordinary hostname stays whole. The end
    padding still holds the sort arrow. */
 @media (max-width: 640px) {
-  :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
+  :root[data-look="new"] :is(.nl-sites-table, .nl-site-reports) .nl-sites-col-num {
     width: 48px;
   }
 
-  :root[data-look="new"] .nl-sites-table .nl-sites-col-change {
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-change,
+  :root[data-look="new"] .nl-site-reports col:nth-child(3) {
     width: 62px;
   }
 
-  :root[data-look="new"] .nl-sites-table :is(th, td).nl-num {
+  :root[data-look="new"] :is(.nl-sites-table, .nl-site-reports) :is(th, td).nl-num {
     padding-inline: 0 12px;
   }
 
   :root[data-look="new"] .nl-sites-table .nl-sites-name {
     padding-inline-end: 4px;
+  }
+}
+
+/* The narrowest common phones: the names start at the page's own edge, which gives a long hostname the last 8px. */
+@media (max-width: 374px) {
+  :root[data-look="new"] .nl-sites-table :is(th, td):first-child {
+    padding-inline-start: 0;
   }
 }
 
@@ -710,6 +779,32 @@
   color: var(--ink-3);
 }
 
+/* Where the sidebar leaves the Pages table little room, a path wraps too, so one page can be told from the next. */
+@media (max-width: 1100px) {
+  :root[data-look="new"] .nl-site-pages .nl-site-col-h1 {
+    width: 26%;
+  }
+
+  /* The narrower H1 column wraps its words, so a short heading is never cut. */
+  :root[data-look="new"] .nl-site-pages td.nl-sites-name > span {
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
+  :root[data-look="new"] .nl-site-pages .nl-sites-name > .nl-site-page-path {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+/* Beside the sidebar on a narrow window there is no room for H1 and Words without breaking paths mid-word, so they
+   go, as they do on a phone. */
+@media (max-width: 999px) {
+  :root[data-look="new"] .nl-site-pages :is(col, th, td).nl-wide-only {
+    display: none;
+  }
+}
+
 /* Round 6. Phone Pages: the path wraps instead of being cut, and the Problems head keeps room for its sort arrow. */
 @media (max-width: 860px) {
   :root[data-look="new"] .nl-site-pages col:nth-child(2) {
@@ -717,13 +812,32 @@
   }
 
   :root[data-look="new"] .nl-site-pages col:nth-child(3) {
-    width: 100px;
+    width: 80px;
+  }
+}
+
+/* Phone Pages: the figure columns hold just their labels, so an ordinary path stays on one line. */
+@media (max-width: 640px) {
+  :root[data-look="new"] .nl-site-pages :is(th, td).nl-num {
+    padding-inline: 0 12px;
   }
 
-  :root[data-look="new"] .nl-site-pages .nl-sites-name > .nl-site-page-path {
-    overflow-wrap: anywhere;
-    white-space: normal;
+  :root[data-look="new"] .nl-site-pages col:nth-child(2) {
+    width: 52px;
   }
+
+  :root[data-look="new"] .nl-site-pages col:nth-child(3) {
+    width: 76px;
+  }
+}
+
+/* A loading row's stand-in words are cut at their column's edge, never spilt into the next. */
+:root[data-look="new"] .app-site .nl-ghost :is(.nl-site-reports, .nl-site-pages) td > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: top;
+  white-space: nowrap;
 }
 
 /* Round 6. A long host: the title breaks only between its dot-separated parts (each part is one unit, and only a part
@@ -733,7 +847,14 @@
   max-width: 100%;
 }
 
-@media (min-width: 721px) {
+/* A part too long to hold on one line flows inline, so the next part starts after it rather than below it. */
+:root[data-look="new"] .nl-site-host > [aria-hidden="true"] > span.is-long {
+  display: inline;
+  overflow-wrap: anywhere;
+}
+
+/* Beside the sidebar on a narrower window the actions drop below, so a long host has the whole row. */
+@media (min-width: 1101px) {
   :root[data-look="new"] .app-site > .app-page-header {
     flex-wrap: nowrap;
   }
@@ -822,4 +943,13 @@
     align-content: center;
     min-height: 40px;
   }
+}
+
+/* A view drawn as its loading shape sits in two wrappers; both pass the panel's spacing on, so nothing moves when
+   the view arrives. */
+:root[data-look="new"] .app-site .site-panel > .nl-ghost,
+:root[data-look="new"] .app-site .site-panel > .nl-ghost > div {
+  display: grid;
+  gap: inherit;
+  grid-template-columns: minmax(0, 1fr);
 }

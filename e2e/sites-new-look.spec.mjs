@@ -169,7 +169,7 @@ test("an unverified site shows only the tabs it can use", async ({ page, request
   await expect(page).toHaveURL(/\/beta\/sites\/newshop\.example/);
 });
 
-test("a site page's title names the host exactly, with no space after a dot, and still breaks only between its parts", async ({
+test("a site page's title names the host exactly, with no space after a dot, and breaks between its parts unless one is very long", async ({
   page,
   request
 }, testInfo) => {
@@ -182,9 +182,9 @@ test("a site page's title names the host exactly, with no space after a dot, and
   await expect(title).toHaveAccessibleName(LONG);
   const parts = await title
     .locator(".nl-site-host [aria-hidden='true'] > span")
-    .evaluateAll((spans) => spans.map((span) => getComputedStyle(span).display));
+    .evaluateAll((spans) => spans.map((span) => [span.textContent.length, getComputedStyle(span).display]));
   expect(parts.length).toBeGreaterThan(1);
-  expect(new Set(parts)).toEqual(new Set(["inline-block"]));
+  for (const [length, display] of parts) expect(display).toBe(Number(length) > 24 ? "inline" : "inline-block");
 });
 
 test("a site's score line in the new look marks each dated note, and a marker shows its note on focus", async ({

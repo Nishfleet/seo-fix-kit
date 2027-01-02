@@ -59,7 +59,7 @@ test.describe("API reference endpoint list in the new look", () => {
 
     await filter.getByRole("searchbox").fill("zzzz nothing");
     await expect.poll(() => shownTexts(nav, "li[data-filter-item]")).toEqual([]);
-    await expect(filter.getByText("Nothing matches. Try another word.")).toBeVisible();
+    await expect(filter.getByText(/Nothing matches\. Try another word/)).toBeVisible();
   });
 
   test("an address that names an endpoint opens that endpoint's details", async ({ page }) => {

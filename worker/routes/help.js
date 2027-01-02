@@ -11,6 +11,8 @@ import { liveCmsNames } from "../lib/integration-ready.js";
 import { metaAdsOn, tiktokAdsOn } from "../lib/ad-libraries.js";
 import { reportDomainsOn } from "../lib/report-domain-claims.js";
 import { filterEmptyHtml } from "../lib/new-look.js";
+import { searchTerm, searchTries } from "../../shared/quoted-value.js";
+import { finder } from "../../shared/find-match.js";
 
 /** @typedef {NonNullable<ReturnType<typeof helpArticle>> & { video?: { youtubeId?: string, title?: string, uploaded?: string } }} HelpArticle */
 /** @typedef {import("../../shared/help-articles.js").HelpBlock & { id?: string, anchors?: boolean }} HelpBlock */
@@ -62,12 +64,22 @@ function blockHtml(block, origin, installs = {}, newLook = false) {
   return "";
 }
 
-/** @param {HelpArticle} article */
-const searchText = (article) =>
-  [article.title, article.summary, ...(article.keywords || [])].join(" ").toLowerCase().replace(/\s+/g, " ");
+/** @param {unknown} text
+ * @returns {string} lowercase, with typographic apostrophes and quotes made straight, so either kind finds the other.
+ * Runs on the server and, as source text, in the help center's own search script.
+ */
+const foldText = (text) =>
+  String(text || "")
+    .toLowerCase()
+    .replace(/[‘’‚‛ʼ′]/g, "'")
+    .replace(/[“”„‟″«»]/g, '"');
 
 /** @param {HelpArticle} article */
-const bodyText = (article) => helpArticleMarkdown(article, "").toLowerCase().replace(/\s+/g, " ");
+const searchText = (article) =>
+  foldText([article.title, article.summary, ...(article.keywords || [])].join(" , ")).replace(/\s+/g, " ");
+
+/** @param {HelpArticle} article */
+const bodyText = (article) => foldText(helpArticleMarkdown(article, "")).replace(/\s+/g, " ");
 
 /** @param {HelpArticle} article */
 const bodyWords = (article) =>
@@ -81,45 +93,89 @@ const bodyWords = (article) =>
   ].join(" ");
 
 /** @param {unknown} query */
-export const queryWords = (query) =>
-  String(query || "")
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
+export const queryTries = (query) => searchTries(query).map((term) => foldText(term).split(/\s+/).filter(Boolean));
 
-/** @param {{ title: string, summary: string, text: string }} entry lowercase title, summary with keywords, and body
+const holds = finder();
+
+/** @typedef {{ title: string, summary: string, text: string, group?: string }} SearchEntry */
+
+/** @param {SearchEntry} entry lowercase title, summary with keywords, body and category title
  * @param {string[]} words lowercase query words
  * @returns {number} 0 unless every word starts a word somewhere in the entry; otherwise higher for title hits, then
- * summary hits, then body hits, with a bonus when the title starts with or holds the whole query. Runs on the server and, as source
- * text, in the help center's own search script, so both rank the same way.
+ * summary hits, then body hits, with bonuses when the title starts with or holds the whole query, when the keywords hold
+ * the whole question as typed and when the category is what was named. Runs on the server and, as source text, in the
+ * help center's own search script, so both rank the same way.
  */
 export function helpRank(entry, words) {
-  /** @param {string} text
-   * @param {string} word */
-  const startsWord = (text, word) => {
-    let at = text.indexOf(word);
-    while (at > -1) {
-      if (at === 0 || !/[a-z0-9]/.test(text[at - 1])) return true;
-      at = text.indexOf(word, at + 1);
-    }
-    return false;
-  };
+  const raw = words.join(" ");
+  const typed = holds.words(raw);
+  const phrase = typed.join(" ");
+  if (
+    !holds(`${entry.title} , ${entry.summary}`, raw) &&
+    !holds(`${entry.title} , ${entry.summary} , ${entry.text}`, raw, false, true)
+  )
+    return 0;
   let score = 0;
-  for (const word of words) {
-    if (startsWord(entry.title, word)) score += 100;
-    else if (startsWord(entry.summary, word)) score += 10;
-    else if (startsWord(entry.text, word)) score += 1;
-    else return 0;
+  for (const word of typed) {
+    if (holds(entry.title, word)) score += 100;
+    else if (holds(entry.summary, word)) score += 10;
+    else score += 1;
   }
-  const phrase = words.join(" ");
+  if (entry.summary.split(" , ").includes(raw)) score += 1000;
+  if (entry.group && holds(entry.group, raw)) score += 500;
   if (entry.title.startsWith(phrase)) return score + 2000;
-  return words.length > 1 && entry.title.includes(phrase) ? score + 1000 : score;
+  return typed.length > 1 && entry.title.includes(phrase) ? score + 1000 : score;
 }
 
-/** @param {HelpArticle} article
+/** @param {SearchEntry[]} entries
+ * @param {string[]} words
+ * @returns {number[]} each entry's rank. While any title or summary matches, a body counts only for whole words, so a
+ * stem or the start of a longer word doesn't list an article. When nothing matches, generic words are dropped. Runs on
+ * the server and, as source text, in the page.
+ */
+export function helpScores(entries, words) {
+  const ranked = (/** @type {string[]} */ typed) => {
+    const phrase = typed.join(" ");
+    const named = entries.map((entry) => holds(`${entry.title} , ${entry.summary}`, phrase));
+    const strict = named.includes(true);
+    return entries.map((entry, at) =>
+      !strict || named[at] || holds(`${entry.title} , ${entry.summary} , ${entry.text}`, phrase, true, true)
+        ? helpRank(entry, typed)
+        : 0
+    );
+  };
+  const scores = ranked(words);
+  const rest = holds.core(words.join(" "));
+  if (scores.some(Boolean) || !rest.length || rest.length === holds.words(words.join(" ")).length) return scores;
+  return ranked(rest);
+}
+
+/** @param {HelpArticle} article */
+const searchEntry = (article) => ({
+  title: foldText(article.title),
+  summary: searchText(article),
+  text: bodyText(article),
+  group: foldText(HELP_CATEGORIES.find((category) => category.id === article.category)?.title)
+});
+
+/** @param {HelpArticle[]} articles
  * @param {string[]} words */
-const rankArticle = (article, words) =>
-  helpRank({ title: article.title.toLowerCase(), summary: searchText(article), text: bodyText(article) }, words);
+const rankArticles = (articles, words) => helpScores(articles.map(searchEntry), words);
+
+/** @param {HelpArticle[]} articles
+ * @param {string} query
+ * @returns {number[]} each article's rank among those holding the most of a query's words, 0 for the rest */
+const closestRanks = (articles, query) => {
+  const near = holds.closest(
+    articles.map((article) => ({
+      title: foldText(article.title),
+      name: searchText(article),
+      text: bodyText(article)
+    })),
+    query
+  );
+  return articles.map((_, at) => (near.includes(at) ? near.length - near.indexOf(at) : 0));
+};
 
 /** @param {string} origin
  * @param {HelpArticle} article */
@@ -164,7 +220,12 @@ const ARTICLE_STYLE = `
 const searchScript = (newLook) => `
     <script nonce="__SFK_NONCE__">
       (() => {
-        const rank = ${helpRank.toString()};
+        const holds = (${finder.toString()})();
+        const helpRank = ${helpRank.toString()};
+        const rank = ${helpScores.toString()};
+        const fold = ${foldText.toString()};
+        const searchTerm = ${searchTerm.toString()};
+        const searchTries = ${searchTries.toString()};
         const input = document.getElementById("help-q");
         const count = document.getElementById("help-count");
         const bands = [...document.querySelectorAll(".help-category")];
@@ -174,8 +235,9 @@ const searchScript = (newLook) => `
           index,
           list: card.parentElement,
           band: card.closest(".help-category"),
-          title: card.querySelector("strong").textContent.toLowerCase(),
+          title: fold(card.querySelector("strong").textContent),
           summary: card.dataset.search,
+          group: fold(card.closest(".help-category").querySelector("h2").textContent),
           text: "",
           score: 1
         }));
@@ -190,10 +252,18 @@ const searchScript = (newLook) => `
             .catch(() => {}));
         const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
         const run = () => {
-          const words = input.value.toLowerCase().split(/\\s+/).filter(Boolean);
+          const tries = searchTries(input.value).map((term) => fold(term).split(/\\s+/).filter(Boolean));
+          const words = tries.find((words) => rank(items, words).some(Boolean)) || tries[0];
+          const scores = words.length ? rank(items, words) : items.map(() => 1);
+          const close =
+            words.length && !scores.some(Boolean)
+              ? holds.closest(items.map((item) => ({ title: item.title, name: item.summary, text: item.text })), input.value)
+              : [];
+          close.forEach((at, place) => (scores[at] = close.length - place));
+          const near = close.length > 0;
           let shown = 0;
-          for (const item of items) {
-            item.score = words.length ? rank(item, words) : 1;
+          for (const [at, item] of items.entries()) {
+            item.score = scores[at];
             item.card.hidden = !item.score;
             if (item.score) shown += 1;
           }
@@ -209,16 +279,20 @@ const searchScript = (newLook) => `
                 ? `
             const group = band.querySelector(".help-group");
             group.open = words.length > 0;
-            group.querySelector("summary").textContent = words.length ? plural(hits, "match", "matches") : plural(own.length, "article", "articles");`
+            group.querySelector("summary").textContent = words.length ? plural(hits, near ? "closest match" : "match", near ? "closest matches" : "matches") : plural(own.length, "article", "articles");`
                 : ""
             }
           }
           const sorted = words.length ? [...bands].sort((a, b) => best.get(b) - best.get(a)) : bands;
           for (const band of sorted) band.parentElement.insertBefore(band, tail);
-          count.textContent = words.length ? (shown ? plural(shown, "article", "articles") : ${newLook ? '"Nothing matches"' : '"No articles match. Try fewer words, or email support@seofixkit.com."'}) : "";${
+          count.textContent = words.length ? (near ? plural(shown, "closest match", "closest matches") : shown ? plural(shown, "article", "articles") : ${newLook ? '"Nothing matches"' : '"No articles match. Try fewer words, or email support@seofixkit.com."'}) : "";${
             newLook
               ? `
-          empty.hidden = !words.length || shown > 0;
+          empty.hidden = !words.length || (shown > 0 && !near);
+          empty.querySelector("strong").textContent = near ? "Closest matches." : "Nothing matches.";
+          empty.querySelector("[data-filter-hint]").textContent = near
+            ? "None has every word. Try another word"
+            : "Try another word";
           document.querySelector(".help-sections").hidden = !shown;
           for (const link of document.querySelectorAll(".help-sections a")) {
             const hits = items.filter((item) => item.score && item.band.id === link.hash.slice(1)).length;
@@ -228,8 +302,15 @@ const searchScript = (newLook) => `
               : ""
           }
         };
+        const keep = () => {
+          const url = new URL(location.href);
+          if (input.value.trim()) url.searchParams.set("q", input.value);
+          else url.searchParams.delete("q");
+          history.replaceState(history.state, "", url);
+        };
         input.addEventListener("input", () => {
           run();
+          keep();
           load().then(run);
         });${
           newLook
@@ -239,6 +320,7 @@ const searchScript = (newLook) => `
           event.preventDefault();
           input.value = "";
           run();
+          keep();
           input.focus();
         });`
             : ""
@@ -271,18 +353,20 @@ const listedArticles = (installs = {}) =>
 /** @param {number} count */
 const articleCount = (count) => `${count} ${count === 1 ? "article" : "articles"}`;
 
-/** @param {number} count */
-const matchCount = (count) => `${count} ${count === 1 ? "match" : "matches"}`;
+/** @param {number} count
+ * @param {boolean} near */
+const matchCount = (count, near) => `${count} ${near ? "closest " : ""}${count === 1 ? "match" : "matches"}`;
 
 /** @param {string} origin
  * @param {HelpArticle[]} articles
  * @param {boolean} newLook
- * @param {boolean} open */
-const categoryCards = (articles, origin, newLook, open) => {
+ * @param {boolean} open
+ * @param {boolean} near */
+const categoryCards = (articles, origin, newLook, open, near) => {
   const cards = `<ul class="help-cards">${articles.map((article) => articleCard(article, origin)).join("")}
         </ul>`;
   return newLook
-    ? `<details class="help-group"${open ? " open" : ""}><summary>${open ? matchCount(articles.length) : articleCount(articles.length)}</summary>${cards}</details>`
+    ? `<details class="help-group"${open ? " open" : ""}><summary>${open ? matchCount(articles.length, near) : articleCount(articles.length)}</summary>${cards}</details>`
     : cards;
 };
 
@@ -305,7 +389,7 @@ const sectionJumps = (articles) => {
 };
 
 const INDEX_PAGES = [
-  { title: "Help center", path: "/docs", words: "docs help articles support" },
+  { title: "Help centre", path: "/docs", words: "docs help articles support" },
   { title: "API reference", path: "/docs/api", words: "api rest endpoints openapi developer" },
   { title: "SEO issue library", path: "/issues", words: "issues problems checks explained fix" },
   { title: "SEO glossary", path: "/glossary", words: "glossary terms definitions" },
@@ -319,7 +403,7 @@ const INDEX_PAGES = [
 /** @param {{ features?: Record<string, boolean> }} [installs]
  * @param {{ withBody?: boolean }} [options] withBody adds each help article's body words as text, for the help center's
  * own search
- * @returns {{ title: string, path: string, words: string, text?: string }[]} every help article, issue explanation, glossary term and
+ * @returns {{ title: string, path: string, words: string, group?: string, text?: string }[]} every help article, issue explanation, glossary term and
  * docs page, as the title, the path and extra words to match, for the app's Help search. Switched-off features stay out.
  */
 export function helpSearchIndex(installs = {}, { withBody = false } = {}) {
@@ -329,15 +413,22 @@ export function helpSearchIndex(installs = {}, { withBody = false } = {}) {
     ...listedArticles(installs).map((article) => ({
       title: article.title,
       path: `/docs/${article.slug}`,
-      words: [category[article.category], ...(article.keywords || [])].filter(Boolean).join(" "),
+      words: (article.keywords || []).join(" "),
+      group: category[article.category] || "",
       ...(withBody ? { text: bodyWords(article) } : {})
     })),
     ...ISSUE_LIBRARY.map((entry) => ({
       title: entry.name,
       path: `/issues/${entry.slug}`,
-      words: area[entry.area] || ""
+      words: "",
+      group: area[entry.area] || ""
     })),
-    ...GLOSSARY.map((entry) => ({ title: entry.term, path: `/glossary/${entry.slug}`, words: "glossary definition" })),
+    ...GLOSSARY.map((entry) => ({
+      title: entry.term,
+      path: `/glossary/${entry.slug}`,
+      words: "",
+      group: "glossary definition"
+    })),
     ...INDEX_PAGES
   ];
 }
@@ -349,8 +440,13 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
     .trim()
     .slice(0, 80);
   const listed = listedArticles(installs);
-  const words = queryWords(q);
-  const scores = new Map(listed.map((article) => [article, words.length ? rankArticle(article, words) : 1]));
+  const tries = queryTries(q);
+  const words = tries.find((words) => rankArticles(listed, words).some(Boolean)) || tries[0];
+  const exact = words.length ? rankArticles(listed, words) : listed.map(() => 1);
+  const close = words.length && !exact.some(Boolean) ? closestRanks(listed, q) : [];
+  const near = close.some(Boolean);
+  const ranks = near ? close : exact;
+  const scores = new Map(listed.map((article, at) => [article, ranks[at]]));
   const shown = listed
     .filter((article) => scores.get(article))
     .sort(
@@ -377,34 +473,35 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
       <section class="band help-category" id="${category.id}"${articles.length ? "" : " hidden"}>
         <h2>${escapeHtml(category.title)}</h2>
         <p>${escapeHtml(category.description)}</p>
-        ${categoryCards(articles, origin, newLook, words.length > 0)}
+        ${categoryCards(articles, origin, newLook, words.length > 0, near)}
       </section>`;
     })
     .join("");
   const html = publicProductPageHtml({
     origin,
     path: "/docs",
-    title: "Help center and API docs",
+    title: "Help centre and API docs",
     description:
-      "Search the SEO Fix Kit help center: run an audit, verify a site, ship fixes by pull request or CMS, connect Google and GitHub, billing, the API and MCP.",
-    eyebrow: "Help center",
+      "Search the SEO Fix Kit help centre: run an audit, verify a site, ship fixes by pull request or CMS, connect Google and GitHub, billing, the API and MCP.",
+    eyebrow: "Help centre",
     heading: "How can we help?",
     lead: `${listed.length} short articles, from your first audit to proven fixes. Every article is also plain Markdown for AI assistants.`,
     extraStyle: HELP_STYLE,
     ...(newLook ? { mainClass: "nl-reading", closing: "light" } : {}),
     body: `
-      <form class="help-search" role="search" action="${origin}/docs" method="get" toolname="search_help_center" tooldescription="Search the SEO Fix Kit help center articles. Use it when someone asks how to do something in SEO Fix Kit, such as verifying a site or getting a refund. Returns matching help articles. Example: verify">
-        <label for="help-q">Search the help center</label>
+      <form class="help-search" role="search" action="${origin}/docs" method="get" toolname="search_help_center" tooldescription="Search the SEO Fix Kit help centre articles. Use it when someone asks how to do something in SEO Fix Kit, such as verifying a site or getting a refund. Returns matching help articles. Example: verify">
+        <label for="help-q">Search the help centre</label>
         <input id="help-q" name="q" type="search" value="${escapeHtml(q)}" placeholder="Search help" autocomplete="off" toolparamdescription="Words to search for, like verify, refund or webhook" />
         ${
           newLook
             ? filterEmptyHtml({
-                shown: Boolean(q) && !shown.length,
+                shown: Boolean(q) && (!shown.length || near),
+                near,
                 also: ', or email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>',
                 clearHref: `${origin}/docs`
               })
             : ""
-        }<p class="help-count" id="help-count" aria-live="polite">${q ? (shown.length ? `${shown.length} ${shown.length === 1 ? "article" : "articles"}` : newLook ? "Nothing matches" : "No articles match. Try fewer words, or email support@seofixkit.com.") : ""}</p>
+        }<p class="help-count" id="help-count" aria-live="polite">${q ? (near ? matchCount(shown.length, true) : shown.length ? `${shown.length} ${shown.length === 1 ? "article" : "articles"}` : newLook ? "Nothing matches" : "No articles match. Try fewer words, or email support@seofixkit.com.") : ""}</p>
       </form>${newLook ? sectionJumps(shown) : ""}
       ${categories}
       <section class="band">
@@ -415,7 +512,7 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
       {
         "@context": "https://schema.org",
         "@type": "CollectionPage",
-        name: "SEO Fix Kit help center",
+        name: "SEO Fix Kit help centre",
         url: `${origin}/docs`,
         hasPart: listed.map((article) => ({
           "@type": "TechArticle",
@@ -504,8 +601,8 @@ const helpSideNav = (origin, current, installs) => {
     return `
           <details${open ? " open" : ""}><summary>${escapeHtml(category.title)}</summary><ul>${links}</ul></details>`;
   }).join("");
-  return `<nav class="side-nav side-help" aria-label="Help center">
-          <a class="side-title side-home" href="${origin}/docs">Help center</a>${groups}
+  return `<nav class="side-nav side-help" aria-label="Help centre">
+          <a class="side-title side-home" href="${origin}/docs">Help centre</a>${groups}
         </nav>`;
 };
 
@@ -525,7 +622,7 @@ const helpJumpNav = (origin, current, installs) => {
       )
       .join("")}</ul></li>`;
   }).join("");
-  return `<details class="help-jump"><summary>All help articles${category ? `<span>In ${escapeHtml(category.title)}</span>` : ""}</summary><nav aria-label="Help center"><ul><li><a href="${origin}/docs">Help center home</a></li>${groups}</ul></nav></details>`;
+  return `<details class="help-jump"><summary>All help articles${category ? `<span>In ${escapeHtml(category.title)}</span>` : ""}</summary><nav aria-label="Help centre"><ul><li><a href="${origin}/docs">Help centre home</a></li>${groups}</ul></nav></details>`;
 };
 
 /** @param {string} body */
@@ -563,7 +660,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Help center", item: `${origin}/docs` },
+        { "@type": "ListItem", position: 1, name: "Help centre", item: `${origin}/docs` },
         { "@type": "ListItem", position: 2, name: article.title, item: url }
       ]
     }
@@ -579,7 +676,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
       embedUrl: `https://www.youtube-nocookie.com/embed/${article.video.youtubeId}`
     });
   }
-  const crumbLinks = `<a href="${origin}/docs">Help center</a> › <a href="${origin}/docs#${article.category}">${escapeHtml(category?.title || "")}</a>`;
+  const crumbLinks = `<a href="${origin}/docs">Help centre</a> › <a href="${origin}/docs#${article.category}">${escapeHtml(category?.title || "")}</a>`;
   /** @param {boolean} withCrumb */
   const articleBody = (withCrumb) => `
       <article class="band help-article">${
@@ -610,7 +707,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
     path: `/docs/${article.slug}`,
     title: article.seoTitle || article.title,
     description: article.summary,
-    eyebrow: category ? category.title : "Help center",
+    eyebrow: category ? category.title : "Help centre",
     heading: article.title,
     lead: article.summary,
     extraStyle: ARTICLE_STYLE,
@@ -641,6 +738,6 @@ export function helpMarkdown(origin, slug, installs = {}) {
  * @param {Partial<Env>} [env] */
 export const llmsFullText = (origin, env = {}) =>
   `${llmsText(origin, env)}
-# Help center (full text)
+# Help centre (full text)
 
 ${HELP_ARTICLES.map((article) => helpArticleMarkdown(article, origin, helpInstallLinks(env))).join("\n---\n\n")}`;

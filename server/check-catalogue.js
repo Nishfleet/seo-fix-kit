@@ -126,6 +126,11 @@ export function checkTitle(raw = "") {
 const COUNTED_NAME =
   /\$\{(\w+)\.length === 1 \? "([^"]*)" : `[^`]*`\}(?:([^`]*?)\$\{\1\.length === 1 \? "([^"]*)" : "[^"]*"\})?/g;
 
+const FOR_COUNT = /\$\{forCount\([^"`{}]*, "[^"]*", "([^"]*)"\)\}/g;
+
+/** @description A title worded with `forCount` is published in its wording for many. @param {string} source */
+const pluralWords = (source) => source.replace(FOR_COUNT, "$1");
+
 /** @description A title that counts what it found is published in its wording for one. @param {string} source */
 const singularCounts = (source) => source.replace(COUNTED_NAME, "$2$3$4");
 
@@ -138,7 +143,7 @@ export async function scanChecks() {
     .filter((name) => name.endsWith(".js") && !name.endsWith(".browser.js") && !SKIP_FILES.has(name))
     .sort();
   for (const file of files) {
-    const source = singularCounts(await readFile(new URL(file, SHARED), "utf8"));
+    const source = pluralWords(singularCounts(await readFile(new URL(file, SHARED), "utf8")));
     for (const { regex, severity, title } of PATTERNS) {
       for (const match of source.matchAll(regex)) {
         const name = checkTitle(match[title]);

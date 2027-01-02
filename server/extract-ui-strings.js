@@ -30,7 +30,7 @@ const EXTRA_FILES = [
 ];
 const SQL = /^(SELECT|INSERT|UPDATE|DELETE|WHERE|AND|OR|FROM|ORDER|GROUP|LIMIT|EXISTS|NOT)\b|\bIS (NOT )?NULL\b|= \?/;
 const SKIP = /(^|\/)(admin|entry-server\.jsx|env\.d\.ts)/;
-const ATTRIBUTES = new Set(["placeholder", "aria-label", "title", "alt", "label", "aria-description"]);
+const ATTRIBUTES = new Set(["placeholder", "aria-label", "title", "alt", "label", "aria-description", "data-label"]);
 export const UI_STRINGS_FILE = join(ROOT, "shared/ui-strings.json");
 
 function files(dir) {

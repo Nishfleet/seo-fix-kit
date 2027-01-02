@@ -118,13 +118,13 @@ test("a free fix page shown with errors says Error first in its title, and the p
   const titleOf = (html) => html.match(/<title>([^<]*)<\/title>/)[1];
   for (const cookie of ["", "sfk_look=new"]) {
     const invalid = await (await post({ ...request(), email: "" }, { cookie })).text();
-    assert.equal(titleOf(invalid), "Error: Finished SEO Fixes for Agencies - SEO Fix Kit", cookie);
+    assert.equal(titleOf(invalid), "Error: Finished SEO fixes for agencies - SEO Fix Kit", cookie);
     const quick = await (await post({ ...request(), started: "" }, { cookie })).text();
     assert.match(titleOf(quick), /^Error: /, cookie);
     const plain = await (
       await app.fetch(new Request(`${ORIGIN}/agencies`, { headers: cookie ? { cookie } : {} }), env, ctx)
     ).text();
-    assert.equal(titleOf(plain), "Finished SEO Fixes for Agencies - SEO Fix Kit", cookie);
+    assert.equal(titleOf(plain), "Finished SEO fixes for agencies - SEO Fix Kit", cookie);
   }
 });
 
@@ -397,8 +397,10 @@ test("after a free fix request is sent, the confirmation's next step is a button
       /<a class="btn btn-primary" href="https:\/\/seofixkit\.com\/#get-started">Create a free account<\/a>/
     );
     assert.doesNotMatch(sent, /Prefer email\?/, cookie);
+    assert.doesNotMatch(sent, /free-fix-offer|free-fix-steps|Tell us your agency/, cookie);
     const fresh = mainOf(await (await app.fetch(new Request(`${ORIGIN}/agencies`, { headers }), env, ctx)).text());
     assert.match(fresh, /Prefer email\? Write to/, cookie);
+    assert.match(fresh, /class="free-fix-offer"[\s\S]*class="free-fix-steps"/, cookie);
     assert.doesNotMatch(fresh, /Create a free account<\/a>/, cookie);
   }
 });
@@ -416,5 +418,16 @@ test("a free fix page shown with errors puts the address back to /agencies, so a
       await app.fetch(new Request(`${ORIGIN}/agencies`, { headers: cookie ? { cookie } : {} }), env, ctx)
     ).text();
     assert.doesNotMatch(plain, /history\.replaceState/, cookie);
+  }
+});
+
+test("once a free fix request is sent, no button still offers the form it replaced", async () => {
+  const { env } = world();
+  for (const cookie of ["", "sfk_look=new"]) {
+    const headers = cookie ? { cookie } : {};
+    const sent = await (await app.fetch(new Request(`${ORIGIN}/agencies?request=sent`, { headers }), env, ctx)).text();
+    assert.match(sent, /Request sent\./, cookie);
+    assert.doesNotMatch(sent, /Get one client site fixed free/, cookie);
+    assert.match(sent, /Create a free account/, cookie);
   }
 });

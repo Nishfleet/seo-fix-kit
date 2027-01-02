@@ -967,10 +967,20 @@
   --bulk-bar-bottom: 76px;
 }
 
+/* The foot of the screen a focused control can't scroll into: --foot-covered is what is pinned over it, and
+   --foot-field the extra a multi-line field needs, because the browser only scrolls its caret into view. */
+:root {
+  scroll-padding-bottom: calc(var(--foot-covered, 0px) + var(--foot-field, 0px));
+}
+
+:root:has(.app-shell textarea:focus) {
+  --foot-field: 96px;
+}
+
 /* The padding is for what the bar covers. The bar sticks inside it, so it comes off while focus is in the bar, or
    the browser scrolls the board to bring the bar clear of its own padding. */
 :root:has(.bulk-bar):not(:has(.bulk-bar :focus-within)) {
-  scroll-padding-bottom: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
+  --foot-covered: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
 }
 
 /* Wherever the phone tab bar shows, the bar floats a fixed gap above it, measured from the tab bar's own height. */
@@ -1167,7 +1177,7 @@
   /* Open on the phone, the bar's fields stack into a sheet taller than a sticky bar can rise above the top of the
      board, so it is fixed --bulk-bar-bottom up from the screen's foot instead: always whole, above the tab bar, and
      scrolling inside itself when it is taller than the room above it (the 72px keeps the phone's top bar clear). The
-     board keeps --bulk-bar-h of room at its end so its last rows can still scroll out from under the sheet. */
+     page keeps room for the sheet at its end, so what is last on it can still scroll out from under the sheet. */
   .bulk-bar[data-open] {
     bottom: var(--bulk-bar-bottom);
     inset-inline: 12px;
@@ -1177,8 +1187,8 @@
     position: fixed;
   }
 
-  :has(> .bulk-bar[data-open]) {
-    padding-bottom: calc(var(--bulk-bar-h, 0px) + 12px);
+  :root .app-main:has(.bulk-bar[data-open]) {
+    padding-bottom: calc(var(--bulk-bar-bottom) + var(--bulk-bar-h, 0px) + var(--space-8));
   }
 
   /* Closed on the phone: one row of count, Actions and Clear; the fields open below when asked for. */
@@ -4139,10 +4149,6 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
     grid-template-columns: minmax(0, 1.6fr) auto;
   }
 
-  .app-table-row > :last-child {
-    display: none;
-  }
-
   .signin-card {
     padding: 24px;
   }
@@ -4316,10 +4322,6 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
 @media (max-width: 560px) {
   .app-table-row-reports {
     grid-template-columns: minmax(0, 1.6fr) auto minmax(56px, auto);
-  }
-
-  .app-table-row-reports > :nth-child(3) {
-    display: none;
   }
 }
 
@@ -4621,26 +4623,8 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .app-table-row-job > :nth-child(2) {
-    display: none;
-  }
-
-  .app-table-row-job > :last-child,
-  .app-table-row-keys > :last-child,
-  .app-table-row-hooks > :last-child,
-  .app-table-row-payments > :last-child {
-    display: block;
-  }
-
   .app-table-row-keys {
     grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .app-table-row-keys > :nth-child(2),
-  .app-table-row-keys > :nth-child(3),
-  .app-table-row-keys > :nth-child(4),
-  .app-table-row-hooks > :nth-child(2) {
-    display: none;
   }
 
   .app-table-row-hooks {
@@ -4651,8 +4635,49 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
     grid-template-columns: minmax(0, 1fr) 80px 88px;
   }
 
-  .app-table-row-payments > :first-child {
-    display: none;
+  /* A phone never drops a column: the cells that don't fit across take their own line under the row, and a table of
+     controls stacks into one column. */
+  .app-table-row {
+    row-gap: 4px;
+  }
+
+  .app-table-row > .app-table-fact {
+    grid-column: 1 / -1;
+    order: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .app-table-headrow > .app-table-fact {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+
+  .app-table-row > [data-label]::before {
+    content: attr(data-label) " ";
+  }
+
+  .app-table-row.app-table-row-stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-table-row-stack > .app-table-fact {
+    order: 0;
+  }
+
+  .app-table-row-stack > .app-table-primary {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .app-table-row-stack > .app-table-action {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    justify-self: start;
   }
 }
 
@@ -7635,7 +7660,8 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
     margin-inline-start: 0;
   }
 
-  .report-layout .severity-filter {
+  /* A segmented control that does not fit scrolls on its one line. */
+  .severity-filter {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
@@ -8176,6 +8202,24 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
   width: min(560px, calc(100vw - 32px));
 }
 
+/* Only the results scroll, so the field above them and the footer below stay put. */
+.command-menu:not(.is-help)[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.command-menu:not(.is-help) > * {
+  flex: none;
+}
+
+.command-menu:not(.is-help) > .command-menu-list {
+  align-content: start;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
 .command-menu::backdrop {
   backdrop-filter: blur(4px);
   background: rgba(0, 0, 0, 0.5);
@@ -8237,6 +8281,21 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
   justify-content: space-between;
   margin: 0;
   padding: 10px 18px;
+}
+
+.command-menu-foot button {
+  flex: none;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+/* A touch screen has no keys to press, so no key cap or key hint is drawn there. The shortcut list keeps its keys:
+   it is only opened to read them. */
+@media (pointer: coarse) {
+  :root kbd:not(.command-sheet kbd),
+  :root .key-hint {
+    display: none !important;
+  }
 }
 
 .command-menu-head {

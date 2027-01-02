@@ -126,7 +126,8 @@ const changelogFold = (week) => {
   );
   const count = more.reduce((sum, entry) => sum + entry.items.length, 0);
   return `
-        <ul class="week-top" id="${first.date}">${taggedItems(first.items.slice(0, WEEK_TOP_ITEMS))}</ul>${
+        <h3 id="${first.date}"><time datetime="${first.date}">${longDate(first.date)}</time></h3>
+        <ul class="week-top">${taggedItems(first.items.slice(0, WEEK_TOP_ITEMS))}</ul>${
           count
             ? `
         <details class="fold"><summary>${count} more change${count === 1 ? "" : "s"} this week</summary>${changelogDays({ entries: more }, taggedItems)}
@@ -212,7 +213,7 @@ export const blogIndexHtml = (origin, { newLook = false } = {}) =>
       <section class="band"><ul class="check-list${newLook ? " post-grid" : ""}">${BLOG_POSTS.map((post, index) =>
         newLook
           ? `
-        <li class="post-row"><time datetime="${post.date}">${longDate(post.date)}</time>${postCover(post, index === 0)}<a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><span>${escapeHtml(post.description)}</span> ${index === 0 ? `<p class="post-read">${readingMinutes(post)} min read</p>` : ""}</li>`
+        <li class="post-row row-link"><time datetime="${post.date}">${longDate(post.date)}</time>${postCover(post, index === 0)}<a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><span>${escapeHtml(post.description)}</span> ${index === 0 ? `<p class="post-read">${readingMinutes(post)} min read</p>` : ""}</li>`
           : `
         <li><a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><br /><span>${escapeHtml(post.description)}</span> <time datetime="${post.date}">${longDate(post.date)}</time></li>`
       ).join("")}</ul>
@@ -251,10 +252,11 @@ export const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
     origin,
     mainClass: newLook ? "nl-article" : "",
     withContents: newLook,
+    withContentsJump: newLook,
     extraStyle: BLOG_CODE_STYLE,
     path: `/blog/${post.slug}`,
     headLinks: blogFeedLink(origin),
-    title: post.title,
+    title: ("searchTitle" in post && post.searchTitle) || post.title,
     description: post.description,
     eyebrow: "Blog",
     heading: post.title,

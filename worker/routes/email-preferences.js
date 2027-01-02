@@ -25,7 +25,7 @@ import { body, parseJsonBody, z } from "../lib/validation.js";
 import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
 
 /** @typedef {Extract<Awaited<ReturnType<typeof betaAccessStatus>>, { ok: true }>} SignedInAccess */
-/** @typedef {{ title: string, message: string, action?: string }} PageParts A plain notice page: message and action are HTML */
+/** @typedef {{ title: string, message: string, action?: string, final?: boolean }} PageParts A plain notice page: message and action are HTML */
 
 const EmailPreferencesBody = body({
   auditEmails: z.boolean().optional(),
@@ -173,8 +173,8 @@ function maskEmail(value = "") {
 }
 
 /** @param {string} origin @param {PageParts} parts */
-const unsubscribePageHtml = (origin, { title, message, action = "" }) => `<!doctype html>
-<html lang="en" data-theme="light">
+const unsubscribePageHtml = (origin, { title, message, action = "", final = false }) => `<!doctype html>
+<html lang="en" data-theme="light"${final ? " data-look-final" : ""}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -191,6 +191,7 @@ const unsubscribePageHtml = (origin, { title, message, action = "" }) => `<!doct
       .field[aria-invalid="true"] { border-color: var(--bad, #b42318); }
       p.field-error { color: var(--bad, #b42318); font-size: 14px; }
       p.field-error + .stacked-form { margin-top: 12px; }
+      .stacked-form p.field-error { margin: -6px 0 0; }
     </style>
   </head>
   <body data-site-header>

@@ -1,3 +1,5 @@
+import { holdsTerm, searchTerm } from "../../shared/quoted-value.js";
+
 export const GO_TARGETS = Object.freeze({
   h: { label: "Home", path: "/beta" },
   r: { label: "Reports", path: "/beta/reports" },
@@ -78,16 +80,13 @@ export function nextIndex(current, step, length) {
 }
 
 export function filterJumpItems(items, query, limit = 12) {
-  const words = String(query || "")
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
+  const words = searchTerm(query).toLowerCase().split(/\s+/).filter(Boolean);
   const scored = [];
   for (const [index, item] of items.entries()) {
     const haystack = `${item.label} ${item.hint || ""} ${item.keywords || ""}`.toLowerCase();
-    if (!words.every((word) => haystack.includes(word))) continue;
+    if (!words.every((word) => holdsTerm(haystack, word))) continue;
     const label = item.label.toLowerCase();
-    const rank = !words.length ? 2 : label.startsWith(words[0]) ? 0 : label.includes(words[0]) ? 1 : 2;
+    const rank = !words.length ? 2 : label.startsWith(words[0]) ? 0 : holdsTerm(label, words[0]) ? 1 : 2;
     scored.push({ item, rank, index });
   }
   scored.sort((a, b) => a.rank - b.rank || a.index - b.index);

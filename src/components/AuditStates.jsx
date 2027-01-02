@@ -1,13 +1,21 @@
+import { Fragment } from "react";
 import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { formatCount, viewMetaLine } from "../lib/format.js";
-import { rememberedReportShape, reportHeightsKey } from "../lib/report-shape.js";
+import {
+  expectsLockedReport,
+  rememberedOpenedOffer,
+  rememberedReportShape,
+  reportHeightsKey
+} from "../lib/report-shape.js";
 import { heldAt, rememberedHeights } from "../lib/remembered-height.js";
 import { useNewLook } from "../lib/new-look.js";
 import { useLocation } from "../lib/router-hooks.js";
-import { SETTINGS_TABS, settingsSkeletonCards, settingsTabFromPath } from "../pages/billing/settings-tabs.js";
+import { settingsSkeletonCards, settingsTabFromPath, settingsTabs } from "../pages/billing/settings-tabs.js";
 import { PageHeader } from "./AppShell.jsx";
 import { SkeletonRows } from "./AppStates.jsx";
+import { TeaserShape } from "./TeaserShape.jsx";
 import { Unseen } from "./Unseen.jsx";
+import { forCount } from "../../shared/for-count.js";
 
 const bar = (className, key) => <span aria-hidden="true" className={`nl-loading-bar ${className}`} key={key} />;
 const bars = (count, className) => Array.from({ length: count }, (_, index) => bar(className, index));
@@ -65,6 +73,8 @@ const ScoreWords = ({ words }) => (
         </Unseen>
       </span>
     </p>
+    <div className="nl-loading-bar nl-skel-score-bar" />
+    <div className="nl-loading-bar nl-skel-score-steps" />
     {words.empty && (
       <p className="nl-skel-score-empty">
         <Unseen>None of the open problems moves the score on its own. Work down the list below.</Unseen>
@@ -105,10 +115,13 @@ const ReportHeadShape = () => (
   </>
 );
 
+const UNSEEN_SQUARES = [60, 36, 28, 20, 10, 6];
+
 const UNSEEN_KEY = ["Critical 00", "Warning 000", "Notices only 00", "No problems 000"];
 
 /** @description The "Pages by section" map while the report loads: its title, key, rows and, past the three a phone
- * shows, the link to the rest, so each wraps as the map's own does.
+ * shows, the link to the rest, so each wraps as the map's own does. Where the card sits beside the side column its rows
+ * draw the squares of a full map, so they wrap onto more lines as the card narrows.
  * @param {{ rows: number }} props */
 const MapShape = ({ rows }) => (
   <div aria-hidden="true" className="nl-skel-map nl-unseen" inert>
@@ -130,10 +143,24 @@ const MapShape = ({ rows }) => (
         </ul>
       </div>
     </div>
-    <div>{bars(rows, "nl-skel-map-row")}</div>
+    <div>
+      {Array.from({ length: rows }, (_, index) => (
+        <span className="nl-loading-bar nl-skel-map-row" key={index}>
+          <i />
+          <span>
+            {Array.from({ length: UNSEEN_SQUARES[index % 6] }, (_, square) => (
+              <i key={square} />
+            ))}
+          </span>
+          <i />
+        </span>
+      ))}
+    </div>
     {rows > 3 && (
       <span className="nl-skel-map-all">
-        <Unseen>All {rows} sections</Unseen>
+        <Unseen>
+          All {rows} {forCount(rows, "section", "sections")}
+        </Unseen>
       </span>
     )}
   </div>
@@ -143,7 +170,7 @@ const MapShape = ({ rows }) => (
  * strip when this report showed one before.
  * @param {{ label: string, id?: string }} props */
 function ReportSkeleton({ label, id = "" }) {
-  const { rows = 6, offer = false, strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
+  const { rows = 6, offer = rememberedOpenedOffer(), strip = "", hero = UNSEEN_HERO } = rememberedReportShape(id);
   const heights = rememberedHeights(reportHeightsKey(id));
   const map = rows > 0 && <MapShape rows={rows} />;
   return (
@@ -152,20 +179,25 @@ function ReportSkeleton({ label, id = "" }) {
         <ReportHeadShape />
       </div>
       <div className="nl-cols nl-skel-cols">
-        <div
-          className={`nl-card nl-skel-card ${offer ? "" : "nl-skel-hero"}`}
-          data-offer={offer || undefined}
-          style={heldAt(heights.hero)}
-        >
+        <div className="nl-card nl-skel-card nl-skel-hero" data-offer={offer || undefined} style={heldAt(heights.hero)}>
           {bar("nl-skel-head")}
           {bar("nl-skel-big")}
           {bar("nl-skel-meter")}
           {bars(3, "nl-skel-line")}
-          {offer ? map : <ScoreWords words={hero} />}
+          <ScoreWords words={hero} />
+          {offer && map}
         </div>
-        <div className="nl-card nl-skel-card">
-          {bar("nl-skel-head")}
-          {bars(5, "nl-skel-line")}
+        <div className="nl-skel-side">
+          <div className="nl-card nl-skel-card">
+            {bar("nl-skel-head")}
+            {bars(5, "nl-skel-line")}
+          </div>
+          {offer && (
+            <div className="nl-card nl-skel-card nl-skel-offer">
+              {bar("nl-skel-head")}
+              {bars(2, "nl-skel-line")}
+            </div>
+          )}
         </div>
       </div>
       {!offer && map && (
@@ -339,14 +371,16 @@ function ViewSkeleton({ label, title, view = "", id = "" }) {
   );
 }
 
-/** @param {{ labels: string[], current?: string, className?: string }} props */
-export function TabStrip({ labels, current = "", className = "" }) {
+/** @param {{ labels: string[], current?: string, className?: string, counted?: string[] }} props counted names the
+ *   tabs whose count arrives with the data, so the strip is drawn with a counted strip's gap */
+export function TabStrip({ labels, current = "", className = "", counted = [] }) {
   return (
     <div aria-hidden="true" className={`report-tabs nl-skel-tabstrip ${className}`.trim()} inert>
       {labels.map((label) => (
         // eslint-disable-next-line jsx-a11y/anchor-is-valid
         <a aria-current={label === current ? "page" : undefined} key={label}>
           {label}
+          {counted.includes(label) && <span className="nl-tab-count" />}
         </a>
       ))}
     </div>
@@ -356,7 +390,7 @@ export function TabStrip({ labels, current = "", className = "" }) {
 /** @param {{ label: string }} props */
 function SettingsSkeleton({ label }) {
   const tab = settingsTabFromPath(useLocation().pathname);
-  const tabs = SETTINGS_TABS.filter(([key]) => key !== "appearance");
+  const tabs = settingsTabs(true);
   return (
     <div aria-busy="true" aria-label={label} className="app-page nl-page settings-page" role="status">
       <PageHeader title="Settings" />
@@ -396,8 +430,17 @@ export function SearchShape() {
   return <div className="nl-skel-search">{bar("nl-skel-search-box")}</div>;
 }
 
-/** @param {{ label: string, title: string, body: "cards" | "table", described?: boolean, tabs?: string[], tools?: boolean }} props */
-function PageSkeleton({ label, title, body, described = false, tabs = [], tools = false }) {
+/** @param {{ label: string, title: string, body: "cards" | "table", described?: boolean, tabs?: string[], counted?: string[], tabsClass?: string, tools?: boolean }} props */
+function PageSkeleton({
+  label,
+  title,
+  body,
+  described = false,
+  tabs = [],
+  counted = [],
+  tabsClass = "",
+  tools = false
+}) {
   return (
     <div aria-busy="true" aria-label={label} className="app-page nl-page nl-skel-page" role="status">
       <PageHeader
@@ -405,7 +448,7 @@ function PageSkeleton({ label, title, body, described = false, tabs = [], tools 
         description={described ? bar("nl-skel-lede") : undefined}
         title={title}
       />
-      {tabs.length > 0 && <TabStrip labels={tabs} />}
+      {tabs.length > 0 && <TabStrip className={tabsClass} counted={counted} labels={tabs} />}
       {tools && <SearchShape />}
       {body === "cards" && (
         <div aria-hidden="true" className="nl-cols nl-skel-cols">
@@ -462,20 +505,48 @@ export function AuditFormShape({ hidden = false }) {
   );
 }
 
-/** @typedef {{ shape: "report", id?: string } | { shape: "view", title: string, view?: string, id?: string } | { shape: "settings" } | { shape: "cards" | "table", title: string, described?: boolean, tabs?: string[], tools?: boolean }} PageShape */
+/** @description The first-use "Track a site" page while its code loads: the drawing, the intro and the form's fields.
+ * @param {{ label: string, title: string }} props */
+function FirstSiteSkeleton({ label, title }) {
+  return (
+    <div aria-busy="true" aria-label={label} className="app-page nl-page nl-skel-page nl-skel-first" role="status">
+      <PageHeader description={bar("nl-skel-lede")} title={title} />
+      <div aria-hidden="true" className="nl-skel-track">
+        {bar("nl-skel-track-art")}
+        {bar("nl-skel-track-title")}
+        {bar("nl-skel-track-text")}
+        <div className="nl-skel-track-form">
+          {["site", "competitors", "focus"].map((field) => (
+            <Fragment key={field}>
+              {bar("nl-skel-track-label")}
+              {bar("nl-skel-track-input")}
+            </Fragment>
+          ))}
+          {bar("nl-skel-track-hint")}
+          {bar("nl-skel-track-button")}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** @typedef {{ shape: "first-site", title: string } | { shape: "report", id?: string } | { shape: "view", title: string, view?: string, id?: string } | { shape: "settings" } | { shape: "cards" | "table", title: string, described?: boolean, tabs?: string[], counted?: string[], tabsClass?: string, tools?: boolean }} PageShape */
 
 /** @param {{ message?: import("react").ReactNode, page?: boolean, shape?: PageShape }} props */
 export function LoadingAuditState({ message, page = false, shape }) {
   const newLook = useNewLook();
   const label = String(message || "Loading").replace(/…$/, "");
+  if (page && newLook && (shape?.shape === "report" || shape?.shape === "view") && expectsLockedReport(shape.id))
+    return <TeaserShape id={shape.id} label={label} view={shape.shape === "view" ? shape.title : ""} />;
   if (page && newLook && shape?.shape === "report") return <ReportSkeleton label={label} id={shape.id} />;
+  if (page && newLook && shape?.shape === "first-site") return <FirstSiteSkeleton label={label} title={shape.title} />;
   if (page && newLook && shape?.shape === "view") return <ViewSkeleton label={label} {...shape} />;
   if (page && newLook && shape?.shape === "settings") return <SettingsSkeleton label={label} />;
   if (page && newLook && (shape?.shape === "cards" || shape?.shape === "table"))
     return <PageSkeleton body={shape.shape} label={label} {...shape} />;
   if (page && newLook)
     return (
-      <div className="app-page" aria-busy="true">
+      <div className="app-page nl-page" aria-busy="true">
         <SkeletonRows label={label} rows={4} />
       </div>
     );

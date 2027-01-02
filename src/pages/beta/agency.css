@@ -865,6 +865,7 @@
 :root[data-look="new"] .agency-nl-table .agency-nl-date {
   padding-inline-start: 32px;
   white-space: nowrap;
+  width: calc(32px + var(--date-room) + 12px);
 }
 
 /* Below 1100px windows (where PR 1670's list tables stop fitting) the client list drops the Trend sparkline, its least
@@ -884,7 +885,18 @@
 
   :root[data-look="new"] .agency-nl-clients .agency-nl-date {
     padding-inline-start: 16px;
-    width: 112px;
+    width: calc(16px + var(--date-room) + 12px);
+  }
+}
+
+@media (max-width: 960px) {
+  :root[data-look="new"] .agency-nl-clients .agency-nl-client {
+    width: 36%;
+  }
+
+  :root[data-look="new"] .agency-nl-clients .agency-nl-date {
+    padding-inline-start: 4px;
+    width: calc(4px + var(--date-room) + 12px);
   }
 }
 
@@ -1068,6 +1080,25 @@
   border-color: var(--line-1);
 }
 
+/* A row whose label and value don't fit one line puts the whole value under the label, never two squeezed columns.
+   The chevron hangs in the row's start padding, so the second line starts where the label does. */
+:root[data-look="new"] .app-shell .agency-nl-panel .agency-section > summary {
+  align-content: center;
+  column-gap: 6px;
+  flex-wrap: wrap;
+  padding-inline-start: 16px;
+  row-gap: 2px;
+}
+
+:root[data-look="new"] .app-shell .agency-nl-panel .agency-section > summary::after {
+  margin-inline-start: -14px;
+}
+
+:root[data-look="new"] .app-shell .agency-nl-panel .agency-section > summary .agency-muted {
+  margin-inline-start: 0;
+  text-align: start;
+}
+
 @media (max-width: 640px) {
   :root[data-look="new"] .agency-nl-table {
     min-width: 0;
@@ -1082,13 +1113,9 @@
     width: auto;
   }
 
-  :root[data-look="new"] .agency-nl-table .agency-nl-date {
-    padding-inline-start: 16px;
-    width: 72px;
-  }
-
+  /* Change is the last column on a phone, so its end padding holds the sort arrow that hangs past the label. */
   :root[data-look="new"] .agency-nl-clients .agency-nl-change {
-    padding-inline-start: 16px;
+    padding-inline: 4px 12px;
     width: 64px;
   }
 
@@ -1181,7 +1208,23 @@
   display: none;
 }
 
-@media (max-width: 640px) {
+/* The agency's tables and settings rows sit beside the sidebar, so they answer to the room they have. */
+:root[data-look="new"] .agency-nl-scroll {
+  container: agency-list / inline-size;
+}
+
+:root[data-look="new"] .agency-nl-rows {
+  container: agency-rows / inline-size;
+}
+
+@container agency-rows (max-width: 759px) {
+  :root[data-look="new"] .agency-nl-setting {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
+}
+
+@container agency-list (max-width: 679px) {
   :root[data-look="new"] .agency-nl-prospects {
     min-width: 0;
     table-layout: auto;
@@ -1233,13 +1276,31 @@
 }
 
 :root[data-look="new"] .agency-nl-proposals .agency-nl-client {
-  width: 38%;
+  width: 32%;
+}
+
+/* A proposal's title is never cut: it wraps, and how many fixes it prices sits under it. */
+:root[data-look="new"] .agency-nl-table.agency-nl-proposals td.agency-nl-client {
+  overflow-wrap: anywhere;
+  padding-block: 10px;
+  white-space: normal;
+}
+
+@media (min-width: 641px) {
+  :root[data-look="new"] .agency-nl-proposals .agency-nl-host {
+    display: block;
+    font-size: 13px;
+    margin-inline-start: 0;
+  }
+}
+
+/* The Status column holds the Follow up pill, then "Sent" or "Opened" and its date, on one line. */
+:root[data-look="new"] .agency-nl-table.agency-nl-proposals .agency-nl-date {
+  width: calc(32px + var(--date-room) + 128px);
 }
 
 :root[data-look="new"] .agency-nl-cell-cut {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 :root[data-look="new"] .agency-nl-table .agency-nl-actions {
@@ -1250,7 +1311,7 @@
 :root[data-look="new"] .agency-nl-rowactions {
   align-items: center;
   display: inline-flex;
-  gap: 4px;
+  gap: 16px;
   opacity: 0;
   transition: opacity 150ms ease;
 }
@@ -1306,13 +1367,17 @@
   background: none;
   border: 0;
   border-radius: 6px;
-  color: var(--bad);
+  color: var(--ink);
   cursor: pointer;
   font: inherit;
   padding: 6px 12px;
   text-align: start;
   white-space: nowrap;
   width: 100%;
+}
+
+:root[data-look="new"] .agency-nl-menu :is(.agency-nl-menu > .agency-nl-withdraw, .danger-text) {
+  color: var(--bad);
 }
 
 @media (hover: hover) {
@@ -1346,7 +1411,6 @@
 
 @media (hover: none) {
   :root[data-look="new"] .agency-nl-rowactions {
-    gap: 8px;
     opacity: 1;
   }
 }
@@ -1365,7 +1429,13 @@
   display: none;
 }
 
-@media (max-width: 640px) {
+/* Below 1200px the proposals table no longer fits beside the sidebar, and its Status dates slid out of the scroll box:
+   it stacks each proposal's client, price and status under its title, as on phones. */
+@media (max-width: 1199px) {
+  :root[data-look="new"] .agency-nl-proposals {
+    min-width: 0;
+  }
+
   :root[data-look="new"] .agency-nl-proposals :is(th, td):nth-child(2),
   :root[data-look="new"] .agency-nl-proposals :is(th, td):nth-child(3),
   :root[data-look="new"] .agency-nl-proposals :is(th, td):nth-child(4) {
@@ -1374,15 +1444,6 @@
 
   :root[data-look="new"] .agency-nl-proposals .agency-nl-client {
     width: auto;
-  }
-
-  :root[data-look="new"] .agency-nl-proposals td.agency-nl-client {
-    padding-block: 10px;
-    white-space: normal;
-  }
-
-  :root[data-look="new"] .agency-nl-proposals .agency-nl-link {
-    overflow-wrap: anywhere;
   }
 
   :root[data-look="new"] .agency-nl-phone-sub {
@@ -1402,39 +1463,6 @@
   align-items: center;
   display: inline-flex;
   gap: 6px;
-}
-
-:root[data-look="new"] .agency-nl-export summary.app-button-secondary {
-  display: inline-flex;
-  height: var(--control-h);
-  padding: 0 12px;
-  width: auto;
-}
-
-:root[data-look="new"] .agency-nl-export .table-export {
-  display: grid;
-  gap: 0;
-  min-width: 180px;
-}
-
-:root[data-look="new"] .agency-nl-export .table-export-button {
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  color: var(--ink);
-  font: inherit;
-  padding: 6px 12px;
-  text-align: start;
-}
-
-@media (hover: hover) {
-  :root[data-look="new"] .agency-nl-export .table-export-button:hover {
-    background: var(--surface-well);
-  }
-}
-
-:root[data-look="new"] .agency-nl-export .table-export-status:empty {
-  display: none;
 }
 
 :root[data-look="new"] .app-shell .agency-nl-row:is([aria-current="true"]) > * {
@@ -1640,17 +1668,34 @@
 :root[data-look="new"] .agency-nl-status {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+:root[data-look="new"] .agency-nl-day {
   white-space: nowrap;
 }
 
-:root[data-look="new"] .agency-nl-pill-due {
+:root[data-look="new"] .agency-nl-pill {
   background: var(--surface-well);
   border-radius: 4px;
-  color: var(--warn-ink);
   font-size: 12px;
   font-weight: 600;
   margin-inline-end: 6px;
   padding: 1px 6px;
+}
+
+:root[data-look="new"] .agency-nl-pill-due {
+  color: var(--warn-ink);
+}
+
+:root[data-look="new"] .agency-nl-pill-won {
+  background: var(--accent-soft);
+  color: var(--tone-good);
+}
+
+:root[data-look="new"] .agency-nl-pill-lost {
+  color: var(--ink-2);
 }
 
 :root[data-look="new"] .agency-tabs .agency-tab-due {

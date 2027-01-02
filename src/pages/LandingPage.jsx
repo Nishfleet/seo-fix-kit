@@ -11,6 +11,7 @@ import { fetchPublicPlans, postAccessRequest } from "../lib/public-requests.js";
 import { Link } from "../lib/router.jsx";
 import "./landing.css";
 import { FIX_PACK_RERUN_SENTENCE } from "../../shared/offers.js";
+import { settleField } from "../lib/settle-field.js";
 
 const PLATFORMS = ["Shopify", "WordPress", "Webflow", "Squarespace", "Wix", "Framer", "Next.js", "Ghost", "HubSpot"];
 
@@ -128,7 +129,7 @@ export function WaitlistPage() {
     <div className="landing">
       <SiteHeader />
 
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <section className="hero" aria-labelledby="page-title">
           <div className="hero-art">
             <ProofField />
@@ -158,7 +159,7 @@ export function WaitlistPage() {
           <ProductShot />
         </div>
 
-        <section className="landing-facts reveal" aria-label="At a glance">
+        <section className="landing-facts" aria-label="At a glance">
           <div>
             <strong>50,000</strong>
             <span>pages per crawl on Agency, 1,000 on every plan</span>
@@ -180,13 +181,13 @@ export function WaitlistPage() {
         <ProductTour />
 
         <section className="landing-section" aria-labelledby="how-title">
-          <header className="landing-section-head reveal">
+          <header className="landing-section-head">
             <p className="eyebrow">How it works</p>
             <h2 id="how-title">Every audit ends with a rerun.</h2>
           </header>
           <ol className="landing-steps">
             {STEPS.map((step) => withPullRequests(step, plans.data?.extras)).map((step, index) => (
-              <li className="card reveal" key={step.title}>
+              <li className="card" key={step.title}>
                 <span className="landing-step-icon">
                   <Icon name={step.icon} />
                 </span>
@@ -199,13 +200,13 @@ export function WaitlistPage() {
         </section>
 
         <section className="landing-section" aria-labelledby="features-title">
-          <header className="landing-section-head reveal">
+          <header className="landing-section-head">
             <p className="eyebrow">Features</p>
             <h2 id="features-title">Each problem comes with what you need to fix it.</h2>
           </header>
           <div className="landing-bento">
             {FEATURES.map((feature) => (
-              <article className="card reveal" key={feature.title}>
+              <article className="card" key={feature.title}>
                 <span className="landing-feature-icon">
                   <Icon name={feature.icon} />
                 </span>
@@ -213,7 +214,7 @@ export function WaitlistPage() {
                 <p>{feature.text}</p>
               </article>
             ))}
-            <article className="card landing-bento-wide reveal">
+            <article className="card landing-bento-wide">
               <div className="landing-bento-copy">
                 <span className="landing-feature-icon">
                   <Icon name="shieldCheck" />
@@ -226,7 +227,7 @@ export function WaitlistPage() {
               </div>
               <FalseAlarmDiff />
             </article>
-            <article className="card landing-bento-wide reveal">
+            <article className="card landing-bento-wide">
               <div className="landing-bento-copy">
                 <span className="landing-feature-icon">
                   <Icon name="code" />
@@ -250,7 +251,7 @@ export function WaitlistPage() {
           </div>
         </section>
 
-        <section className="landing-proof reveal" aria-labelledby="proof-title">
+        <section className="landing-proof" aria-labelledby="proof-title">
           <div className="landing-proof-copy">
             <p className="eyebrow">Case study</p>
             <h2 id="proof-title">85 to 100 in two fixes.</h2>
@@ -282,7 +283,7 @@ export function WaitlistPage() {
         </section>
 
         <section className="landing-section" aria-labelledby="pricing-title">
-          <header className="landing-section-head reveal">
+          <header className="landing-section-head">
             <p className="eyebrow">Pricing</p>
             <h2 id="pricing-title">
               {plans.data?.teaser === false
@@ -292,7 +293,7 @@ export function WaitlistPage() {
           </header>
           <div className="landing-plans">
             {shownPlans.map((plan) => (
-              <article className={`card reveal${plan.featured ? " featured" : ""}`} key={plan.key}>
+              <article className={`card${plan.featured ? " featured" : ""}`} key={plan.key}>
                 <h3>{plan.name}</h3>
                 {plan.price && <p className="landing-price">{plan.price}</p>}
                 <p className="landing-cadence">{plan.cadence}</p>
@@ -312,11 +313,11 @@ export function WaitlistPage() {
         </section>
 
         <section className="landing-section landing-faq-section" aria-labelledby="faq-title">
-          <header className="landing-section-head reveal">
+          <header className="landing-section-head">
             <p className="eyebrow">Questions</p>
             <h2 id="faq-title">Common questions</h2>
           </header>
-          <div className="faq reveal">
+          <div className="faq">
             {FAQ.map((item) => withLiveExtras(item, plans.data?.extras)).map((item) => (
               <details key={item.q}>
                 <summary>{item.q}</summary>
@@ -326,7 +327,7 @@ export function WaitlistPage() {
           </div>
         </section>
 
-        <section className="landing-final hero-light reveal" aria-labelledby="final-title">
+        <section className="landing-final hero-light" aria-labelledby="final-title">
           <h2 className="ink-gradient" id="final-title">
             Audit the whole site, free.
           </h2>
@@ -371,7 +372,7 @@ function ProductTour() {
 
   return (
     <section className="landing-section tour" aria-labelledby="tour-title">
-      <header className="landing-section-head reveal">
+      <header className="landing-section-head">
         <p className="eyebrow">Product</p>
         <h2 id="tour-title">Screens from the real app.</h2>
       </header>
@@ -468,7 +469,7 @@ export const HeroCheckForm = () => (
   </form>
 );
 
-export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
+export function AccessForm({ Sent = null, errorByField = false, focusOnArrival = true } = {}) {
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
   const [status, setStatus] = useState("idle");
@@ -547,8 +548,8 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
       setStatus("success");
       setMessage(sent);
       setCodeEmail(address.trim());
-      setEmail("");
-      setCompany("");
+      settleField(setEmail, address, "");
+      settleField(setCompany, company, "");
       return sent;
     } catch (error) {
       const failed = error.message || "We couldn’t send the link. Check the address and try again.";
@@ -558,6 +559,8 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
       return failed;
     }
   }
+
+  const refusedByField = errorByField && status === "error";
 
   if (Sent && status === "success" && codeEmail) return <Sent email={codeEmail} onReset={() => setStatus("idle")} />;
 
@@ -588,6 +591,11 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
           type="email"
           value={email}
         />
+        {refusedByField && (
+          <p className="field-error" id="access-message" role="alert">
+            {message}
+          </p>
+        )}
         <button aria-disabled={status === "submitting" || undefined} className="btn btn-primary" type="submit">
           {status === "submitting" ? "Sending…" : "Start free"}
         </button>
@@ -603,8 +611,12 @@ export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
           value={company}
         />
       </label>
-      <p className={`form-message ${status}`} aria-live="polite" id="access-message">
-        {message || "We’ll email you a sign-in link. No password, no card."}
+      <p
+        className={`form-message ${refusedByField ? "" : status}`}
+        aria-live="polite"
+        id={refusedByField ? undefined : "access-message"}
+      >
+        {(!refusedByField && message) || "We’ll email you a sign-in link. No password, no card."}
         {status === "success" && codeEmail && (
           <>
             {" "}

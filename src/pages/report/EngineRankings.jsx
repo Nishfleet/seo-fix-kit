@@ -3,6 +3,7 @@ import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { ChangeBadge } from "./RankTrackingPanel.jsx";
 import { formatDay } from "../../lib/format.js";
+import { forCount } from "../../../shared/for-count.js";
 
 const where = (position) => (position ? `#${position}` : "not in top 10");
 
@@ -15,7 +16,11 @@ export default function EngineRankings({ engines, domain, queued = 0 }) {
           <h3>{label}</h3>
           <p className="field-note">
             {rows.length
-              ? `Top 10 for ${summary.top10} of ${summary.tracked} keywords, top 3 for ${summary.top3}.`
+              ? forCount(
+                  summary.tracked,
+                  `Top 10 for ${summary.top10} of 1 keyword, top 3 for ${summary.top3}.`,
+                  `Top 10 for ${summary.top10} of ${summary.tracked} keywords, top 3 for ${summary.top3}.`
+                )
               : `No ${label} results yet.`}
             {summary.waiting > 0 &&
               ` ${summary.waiting} ${summary.waiting === 1 ? "keyword is" : "keywords are"} waiting on ${label}${queued ? " and should show within an hour" : ""}.`}
