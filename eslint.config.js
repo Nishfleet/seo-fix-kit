@@ -61,6 +61,27 @@ const backlogWarnings = {
   "no-empty": ["error", { allowEmptyCatch: false }]
 };
 
+const SRC_BUTTON_BANDS = [
+  {
+    selector: "JSXOpeningElement[name.name='button'] > JSXAttribute[name.name='disabled'] > JSXExpressionContainer",
+    message:
+      "Use BusyButton (src/components/BusyButton.jsx): a button that turns disabled under focus drops it to the page."
+  },
+  {
+    selector:
+      "JSXOpeningElement[name.name=/^(input|select|textarea|fieldset)$/] > JSXAttribute[name.name='disabled']:has(Identifier[name=/^(isPending|isLoading|isFetching|busy|saving|sending)$/], Literal[value=/^(loading|saving|submitting|running|sending|restoring)$/])",
+    message:
+      "Spread busyControl (src/lib/busy-control.js): a control that turns disabled while busy drops focus to the page."
+  }
+];
+
+const RAW_CLIPBOARD_BAND = {
+  selector:
+    "MemberExpression[property.name='clipboard']:matches([object.name='navigator'], [object.property.name='navigator'])",
+  message:
+    "Use CopyButton (src/components/CopyButton.jsx) or copyText (src/lib/browser.js): they say whether the copy worked."
+};
+
 const FETCH_BINDING_BAND = {
   selector:
     ":matches(VariableDeclarator[id.name='fetch'], FunctionDeclaration[id.name='fetch'], :function > Identifier.params[name='fetch'], AssignmentPattern > Identifier.left[name='fetch'], Property[key.name='fetch'] > Identifier.value[name='fetch'])",
@@ -280,25 +301,14 @@ export default [
   {
     // A control that turns `disabled` while it holds focus drops focus to the
     // page body. BusyButton and busyControl mark it aria-disabled and swallow
-    // the press instead.
+    // the press instead. A clipboard write can be refused, so only
+    // src/lib/browser.js touches it, and its callers show the answer.
     files: ["src/**/*.{js,jsx}"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector:
-            "JSXOpeningElement[name.name='button'] > JSXAttribute[name.name='disabled'] > JSXExpressionContainer",
-          message:
-            "Use BusyButton (src/components/BusyButton.jsx): a button that turns disabled under focus drops it to the page."
-        },
-        {
-          selector:
-            "JSXOpeningElement[name.name=/^(input|select|textarea|fieldset)$/] > JSXAttribute[name.name='disabled']:has(Identifier[name=/^(isPending|isLoading|isFetching|busy|saving|sending)$/], Literal[value=/^(loading|saving|submitting|running|sending|restoring)$/])",
-          message:
-            "Spread busyControl (src/lib/busy-control.js): a control that turns disabled while busy drops focus to the page."
-        }
-      ]
-    }
+    rules: { "no-restricted-syntax": ["error", ...SRC_BUTTON_BANDS, RAW_CLIPBOARD_BAND] }
+  },
+  {
+    files: ["src/lib/browser.js"],
+    rules: { "no-restricted-syntax": ["error", ...SRC_BUTTON_BANDS] }
   },
   {
     // CI hands each e2e shard its tests through playwright --test-list, whose lines
