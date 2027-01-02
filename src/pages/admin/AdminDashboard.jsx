@@ -3,7 +3,7 @@ import { Link } from "../../lib/router.jsx";
 import { FreeToolHealth } from "./FreeToolHealth.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Metric } from "../../components/Metric.jsx";
-import { copyText } from "../../lib/browser.js";
+import { CopyButton } from "../../components/CopyButton.jsx";
 import { postAdminInvite } from "../../lib/requests.js";
 import { FixPackQueue } from "./FixPackQueue.jsx";
 import { AlertDelivery } from "./AlertDelivery.jsx";
@@ -230,9 +230,7 @@ export function AdminDashboard({
           {inviteResult?.invite?.url && (
             <div className="invite-result">
               <strong>Invite ready</strong>
-              <button type="button" onClick={() => copyText(inviteResult.invite.url)}>
-                Copy invite link
-              </button>
+              <CopyButton className="" label="Copy invite link" value={inviteResult.invite.url} />
               <code>{inviteResult.invite.url}</code>
             </div>
           )}
