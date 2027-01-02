@@ -170,7 +170,7 @@
 
 /* Narrower still, beside the sidebar: the figures close up, so an ordinary hostname stays whole. Phones set their own
    widths below. */
-@container reports-list (max-width: 559px) {
+@container reports-list (max-width: 599px) {
   @media (min-width: 641px) {
     :root[data-look="new"] .rl-table thead .nl-num {
       width: 52px;

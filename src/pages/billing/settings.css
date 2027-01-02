@@ -631,7 +631,7 @@
     white-space: normal;
   }
 
-  :root[data-look="new"] .settings-panel .app-table-headrow.app-table-row-stack > .app-table-fact {
+  :root[data-look="new"] .settings-panel .app-table-headrow.app-table-row-stack {
     clip-path: inset(50%);
     height: 1px;
     overflow: hidden;
