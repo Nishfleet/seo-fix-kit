@@ -51,18 +51,33 @@ const folded = (text) =>
 
 /** @param {string} query
  * @param {HelpEntry[]} entries
- * @returns {HelpEntry[]} the best matches: every word must appear, and a title
- * that starts with the query, then one that holds every word, ranks first
+ * @returns {{ docs: HelpEntry[], near: boolean }} the best matches: every word must appear, and a title that starts
+ * with the query, then one that holds every word, ranks first. When no entry holds every word, `near` is true and the
+ * entries holding the most of them are listed.
  */
-export function matchHelpDocs(query, entries) {
+export function searchHelpDocs(query, entries) {
   const tries = searchTries(query).map(folded);
-  if (!tries[0]) return POPULAR;
+  if (!tries[0]) return { docs: POPULAR, near: false };
   for (const phrase of tries) {
     const found = matching(phrase, entries);
-    if (found.length) return found;
+    if (found.length) return { docs: found, near: false };
   }
-  return [];
+  const docs = holds
+    .closest(
+      entries.map((entry) => {
+        const name = folded(`${entry.title} , ${entry.words}`);
+        return { title: folded(entry.title), name, text: name };
+      }),
+      tries[0],
+      SHOWN
+    )
+    .map((at) => entries[at]);
+  return { docs, near: docs.length > 0 };
 }
+
+/** @param {string} query
+ * @param {HelpEntry[]} entries */
+export const matchHelpDocs = (query, entries) => searchHelpDocs(query, entries).docs;
 
 /** @param {string} phrase
  * @param {HelpEntry[]} entries */

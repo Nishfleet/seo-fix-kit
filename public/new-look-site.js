@@ -59,7 +59,9 @@
         404: ["not found"],
         charged: ["payment"],
         claudebot: ["ai crawler"],
+        colleague: ["teammate"],
         cost: ["price", "pricing"],
+        coworker: ["teammate"],
         create: ["start", "add", "build"],
         credits: ["usage", "allowance"],
         delete: ["remove"],
@@ -76,6 +78,8 @@
         "message team": ["alerts"],
       "tell team": ["alerts"],
       "alert team": ["alerts"],
+      "alerts team": ["alerts"],
+      "notifications team": ["notifications"],
       make: ["create", "generator"],
         malware: ["injected", "hacked"],
         "notify team": ["alerts"],
@@ -336,25 +340,35 @@
       return left === 2 && a.length === b.length && a[start] === b[start + 1] && a[start + 1] === b[start];
     };
 
-    const closest = (
-      entries,
-      term,
-      most = 3
-    ) => {
-      const asked = meaningful(term).filter((word) => word.length > 2 && !generic.has(word));
-      return entries
-        .map((entry, at) => {
-          let score = 0;
-          for (const word of asked) {
-            const title = entry.title ?? entry.name;
-            if (level(title, [word], false)) score += 6;
-            else if (level(entry.name, [word], false)) score += 4;
-            else if (word.length > 3 && split(entry.name).words.some((other) => near(word, other))) score += 3;
-            else if (holds(entry.text, [word], true)) score += 1;
-          }
-          return { at, score };
-        })
-        .filter((one) => one.score > 1)
+    const closest = (entries, term, most = 6) => {
+      const asked = meaningful(term).filter(
+        (word) => word.length > 1 && word !== "not" && !small.has(word) && !generic.has(word)
+      );
+      const found = entries.map((entry, at) => {
+        const title = entry.title ?? entry.name;
+        let words = 0;
+        let score = 0;
+        let named = false;
+        for (const word of asked) {
+          const short = word.length < 3;
+          let worth = 0;
+          if (level(title, [word], short)) worth = 6;
+          else if (level(entry.name, [word], short)) worth = 4;
+          else if (word.length > 3 && split(entry.name).words.some((other) => near(word, other))) worth = 3;
+          else if (holds(entry.text, [word], true)) worth = 1;
+          if (!worth) continue;
+          words += 1;
+          score += worth;
+          named ||= worth > 1;
+        }
+        return { at, words, score, named };
+      });
+      const hits = found.filter((one) => one.words);
+      const named = hits.filter((one) => one.named);
+      const pool = named.length ? named : hits;
+      const top = Math.max(0, ...pool.map((one) => one.words));
+      return pool
+        .filter((one) => one.words === top)
         .sort((a, b) => b.score - a.score || a.at - b.at)
         .slice(0, most)
         .map((one) => one.at);
@@ -418,23 +432,13 @@
         });
       }
     };
-    const nearby = empty.querySelector(".filter-closest");
-    const offer = (entries, query) => {
-      if (!query) {
-        nearby.hidden = true;
-        return;
-      }
-      const links = matches
-        .closest(entries, query, entries.length)
-        .map((at) => [items[at].querySelector("a"), entries[at].title])
-        .filter(([link]) => link)
-        .slice(0, 3);
-      nearby.replaceChildren(
-        "Closest: ",
-        ...links.map(([link, title]) => make("a", { href: link.href }, title.replace(/\s+/g, " ").trim()))
-      );
-      nearby.hidden = !links.length;
+    const lead = empty.querySelector("strong");
+    const hint = empty.querySelector("[data-filter-hint]");
+    const label = (near) => {
+      lead.textContent = near ? "Closest matches." : "Nothing matches.";
+      hint.textContent = near ? "None has every word. Try another word" : "Try another word";
     };
+    let near = false;
     box.classList.add("is-wired");
     chips?.classList.add("is-wired");
     const liveText = document.createTextNode(live.textContent);
@@ -476,6 +480,9 @@
       const tries = searchTries(folded(input.value.trim()));
       const query = tries.find((term) => matches.pick(entries, term).some(Boolean)) ?? tries[0];
       const hits = query ? matches.pick(entries, query) : [];
+      const ranked = query && !hits.some(Boolean) ? matches.closest(entries, query) : [];
+      ranked.forEach((at, place) => (hits[at] = ranked.length - place));
+      near = ranked.length > 0;
       let shown = 0;
       for (const [at, item] of items.entries()) {
         const hit = !query || Boolean(hits[at]);
@@ -505,10 +512,11 @@
       arrange(items, (item) => score.get(item));
       arrange(groups, best);
       arrange(bands, best);
-      empty.hidden = shown > 0;
-      offer(entries, shown ? "" : query);
+      empty.hidden = shown > 0 && !near;
+      label(near);
       if (chips) chips.hidden = !shown;
-      say(!query ? "" : shown ? `${shown} ${shown === 1 ? "match" : "matches"}` : "Nothing matches");
+      const counted = `${shown} ${near ? "closest " : ""}${shown === 1 ? "match" : "matches"}`;
+      say(!query ? "" : shown ? counted : "Nothing matches");
       if (!inHero) return;
       main.classList.toggle("is-filtering", Boolean(query));
       live.classList.toggle("sr-only", !query || !shown);
@@ -531,7 +539,7 @@
       pick(chip.dataset.target);
       if (!chip.dataset.target) return;
       const shown = items.filter((item) => !item.hidden && !item.closest(".is-off")).length;
-      empty.hidden = shown > 0;
+      empty.hidden = shown > 0 && !near;
       say(`${chip.textContent}: ${shown} ${shown === 1 ? "integration" : "integrations"}`);
     });
   };

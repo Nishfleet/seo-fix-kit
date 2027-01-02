@@ -4,7 +4,8 @@
  * whole. `pick` scores each entry of a list, 0 for one to hide: the shown title counts first, then a keyword that is the whole query, then its other keywords, then
  * the rest of the entry (whole words only while a name matches), and its group's words only when nothing else matches.
  * When nothing matches at all, generic words such as "fix" or "checker" are dropped and the list is searched again.
- * `closest` names the entries nearest a query that shows nothing. Self-contained, so a page can inline it as source
+ * `closest` ranks the entries that hold the most of the meaningful words, for a query no
+ * entry answers in full. Self-contained, so a page can inline it as source
  * text.
  */
 export function finder() {
@@ -33,7 +34,9 @@ export function finder() {
       404: ["not found"],
       charged: ["payment"],
       claudebot: ["ai crawler"],
+      colleague: ["teammate"],
       cost: ["price", "pricing"],
+      coworker: ["teammate"],
       create: ["start", "add", "build"],
       credits: ["usage", "allowance"],
       delete: ["remove"],
@@ -50,6 +53,8 @@ export function finder() {
       "message team": ["alerts"],
       "tell team": ["alerts"],
       "alert team": ["alerts"],
+      "alerts team": ["alerts"],
+      "notifications team": ["notifications"],
       make: ["create", "generator"],
       malware: ["injected", "hacked"],
       "notify team": ["alerts"],
@@ -313,22 +318,36 @@ export function finder() {
   const closest = (
     /** @type {{ title?: string, name: string, text: string }[]} */ entries,
     /** @type {string} */ term,
-    most = 3
+    most = 6
   ) => {
-    const asked = meaningful(term).filter((word) => word.length > 2 && !generic.has(word));
-    return entries
-      .map((entry, at) => {
-        let score = 0;
-        for (const word of asked) {
-          const title = entry.title ?? entry.name;
-          if (level(title, [word], false)) score += 6;
-          else if (level(entry.name, [word], false)) score += 4;
-          else if (word.length > 3 && split(entry.name).words.some((other) => near(word, other))) score += 3;
-          else if (holds(entry.text, [word], true)) score += 1;
-        }
-        return { at, score };
-      })
-      .filter((one) => one.score > 1)
+    const asked = meaningful(term).filter(
+      (word) => word.length > 1 && word !== "not" && !small.has(word) && !generic.has(word)
+    );
+    const found = entries.map((entry, at) => {
+      const title = entry.title ?? entry.name;
+      let words = 0;
+      let score = 0;
+      let named = false;
+      for (const word of asked) {
+        const short = word.length < 3;
+        let worth = 0;
+        if (level(title, [word], short)) worth = 6;
+        else if (level(entry.name, [word], short)) worth = 4;
+        else if (word.length > 3 && split(entry.name).words.some((other) => near(word, other))) worth = 3;
+        else if (holds(entry.text, [word], true)) worth = 1;
+        if (!worth) continue;
+        words += 1;
+        score += worth;
+        named ||= worth > 1;
+      }
+      return { at, words, score, named };
+    });
+    const hits = found.filter((one) => one.words);
+    const named = hits.filter((one) => one.named);
+    const pool = named.length ? named : hits;
+    const top = Math.max(0, ...pool.map((one) => one.words));
+    return pool
+      .filter((one) => one.words === top)
       .sort((a, b) => b.score - a.score || a.at - b.at)
       .slice(0, most)
       .map((one) => one.at);
