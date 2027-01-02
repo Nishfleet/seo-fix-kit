@@ -1,9 +1,10 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Fragment, lazy, Suspense, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { useArrivalHeading } from "../../lib/use-arrival-heading.js";
 import { useUrlState } from "../../lib/use-url-state.js";
+import { focusInPlace } from "../../lib/focus-in-place.js";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { toast } from "../../lib/toast.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -119,10 +120,28 @@ function statusLine(entry, monitoringLocked, formatDay = formatShortDate, newLoo
   return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
 }
 
-/** @param {{ isFounder: boolean, onClose?: () => void, fieldRef: import("react").MutableRefObject<any>, onSiteClaim: any, onSiteHostChange: (value: string) => void, siteHost: string, siteMessage: any, siteStatus: string }} props */
-function AddSite({ isFounder, onClose, fieldRef, onSiteClaim, onSiteHostChange, siteHost, siteMessage, siteStatus }) {
+/** @param {{ asked: number, isFounder: boolean, onClose?: () => void, fieldRef: import("react").MutableRefObject<any>, onSiteClaim: any, onSiteHostChange: (value: string) => void, siteHost: string, siteMessage: any, siteStatus: string }} props */
+function AddSite({
+  asked,
+  isFounder,
+  onClose,
+  fieldRef,
+  onSiteClaim,
+  onSiteHostChange,
+  siteHost,
+  siteMessage,
+  siteStatus
+}) {
   const [mode, setMode] = useState("one");
+  const [seen, setSeen] = useState(asked);
+  if (asked !== seen) {
+    setSeen(asked);
+    setMode("one");
+  }
   const checks = useFieldErrors();
+  useEffect(() => {
+    if (asked) focusInPlace(fieldRef.current);
+  }, [asked, fieldRef]);
   return (
     <section className="app-card sites-add" aria-labelledby="add-site-title">
       <div className="app-card-head">
@@ -209,6 +228,21 @@ function SitesList(props) {
   const monitoringLocked = monitoring.status === "plan_required" || monitoring.limit === 0;
   const entries = siteEntries(accountData);
   const [addOpen, setAddOpen] = useState(false);
+  const [asked, setAsked] = useState(0);
+  const navigate = useNavigate();
+  const wantsAdd = location.hash === "#add-site";
+  const taking = wantsAdd && loaded;
+  const [took, setTook] = useState(false);
+  if (taking !== took) {
+    setTook(taking);
+    if (taking) {
+      setAddOpen(true);
+      setAsked((times) => times + 1);
+    }
+  }
+  useEffect(() => {
+    if (taking) navigate(location.pathname + location.search, { replace: true });
+  }, [taking, location.pathname, location.search, navigate]);
   const showAdd = addOpen || (loaded && !entries.length);
   const closable = loaded && entries.length > 0;
   const { openerProps, region, field } = useInPlaceForm(addOpen && closable, setAddOpen);
@@ -222,6 +256,7 @@ function SitesList(props) {
     <div onFocusCapture={() => setAddOpen(true)} ref={region}>
       <AddSite
         {...props}
+        asked={asked}
         fieldRef={field}
         isFounder={accountData?.owner?.accessMode === "founder-override"}
         onClose={closable ? () => setAddOpen(false) : undefined}

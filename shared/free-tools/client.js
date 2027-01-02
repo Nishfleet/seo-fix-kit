@@ -1,3 +1,4 @@
+import { copyAndAnnounce } from "../copy-text.js";
 import { exampleValues, isFieldVisible, toolBySlug } from "./catalog.js";
 import { SERP_LIMITS, estimateTextWidth } from "./generators.js";
 import { renderOutput } from "./render.js";
@@ -45,22 +46,17 @@ function loadImages(root) {
   }
 }
 
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.append(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    area.remove();
-    return ok;
-  }
+function copyBySelection(text) {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand("copy");
+  area.remove();
+  return ok;
 }
 
 function flash(button, label) {
@@ -287,7 +283,9 @@ function wireTool(root, tool) {
     }
     const copy = event.target.closest("[data-copy]");
     if (copy) {
-      flash(copy, (await copyText(lastCode)) ? "Copied" : "Press Ctrl+C");
+      const copied = await copyAndAnnounce(lastCode, copyBySelection);
+      copy.focus();
+      flash(copy, copied ? "Copied" : "Couldn't copy");
       return;
     }
     const download = event.target.closest("[data-download]");

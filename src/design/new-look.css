@@ -4954,7 +4954,7 @@
 }
 
 :root[data-look="new"] .nl-skel-side .nl-skel-card:first-child {
-  min-height: 242px;
+  min-height: calc(117px + var(--areas) * 25px);
 }
 
 /* Beside the side column the map's squares wrap onto more lines as the card narrows, so each stand-in row draws a
@@ -5016,7 +5016,7 @@
   }
 
   :root[data-look="new"] .nl-skel-side .nl-skel-card:first-child {
-    min-height: 226px;
+    min-height: calc(101px + var(--areas) * 25px);
   }
 
   :root[data-look="new"] .nl-skel-hero .nl-skel-map-all {

@@ -1,6 +1,6 @@
 import { HeaderActionsShape } from "../../components/AuditStates.jsx";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
@@ -10,6 +10,7 @@ import { useNewLook } from "../../lib/new-look.js";
 import { get, KEYS, CLIENT_SORTS, plural, sortByAttention, sortClients, focusClientRow } from "./agency/helpers.js";
 import { CLIENT_TABS } from "../../lib/client-tabs.js";
 import { useUrlState } from "../../lib/use-url-state.js";
+import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { useSelectedTabFocus } from "../../lib/use-selected-tab-focus.js";
 import { useUrlPage, useUrlSort } from "../../lib/use-url-list.js";
 import { LockedCard, PageMenu, Attention } from "./agency/PageChrome.jsx";
@@ -50,6 +51,17 @@ export default function AgencyPage() {
   const [clientQuery, setClientQuery] = useUrlState("q", "", { resets: ["page"] });
   const [clientPage, setClientPage] = useUrlPage();
   const data = clients.data?.unlocked ? clients.data : null;
+  const { pathname, search, hash } = useLocation();
+  const navigate = useNavigate();
+  const wantsAdd = hash === "#add-client" && Boolean(data);
+  const [took, setTook] = useState(false);
+  if (wantsAdd !== took) {
+    setTook(wantsAdd);
+    if (wantsAdd) setAdding(true);
+  }
+  useEffect(() => {
+    if (wantsAdd) navigate(pathname + search, { replace: true });
+  }, [wantsAdd, pathname, search, navigate]);
   const active = data ? sortByAttention(data.clients.filter((client) => !client.archived)) : [];
   const archived = data ? data.clients.filter((client) => client.archived) : [];
   const scored = active.filter((client) => typeof client.lastScore === "number");

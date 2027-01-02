@@ -36,7 +36,8 @@ export function placeCard(target, card, viewport, placement = "below") {
   const fitsBelow = below + card.height + MARGIN <= viewport.height;
   const fitsAbove = above >= MARGIN;
   const goBelow = placement === "above" ? !fitsAbove && fitsBelow : fitsBelow;
-  const top = goBelow ? below : Math.max(MARGIN, above);
+  const lowest = Math.max(MARGIN, viewport.height - card.height - MARGIN);
+  const top = Math.min(Math.max(MARGIN, goBelow ? below : above), lowest);
   const centered = target.left + target.width / 2 - card.width / 2;
   const left = Math.min(Math.max(MARGIN, centered), Math.max(MARGIN, viewport.width - card.width - MARGIN));
   return { top: Math.round(top), left: Math.round(left), side: goBelow ? "below" : "above" };

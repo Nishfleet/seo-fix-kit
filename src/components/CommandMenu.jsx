@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { apiFetch } from "../api.js";
 import { APP_SECTIONS } from "../lib/app-sections.js";
-import { tabJumpItems } from "../lib/tab-jump-items.js";
+import { deepJumpItems, tabJumpItems } from "../lib/tab-jump-items.js";
 import { formatDate, safeHostnameLabel } from "../lib/format.js";
 import { queryKeys } from "../lib/queries.js";
 import { fetchAccountSummary } from "../lib/requests.js";
@@ -29,7 +29,7 @@ function readRecent() {
 }
 
 function rememberRecent(item) {
-  if (!item?.id || item.mode || item.tab || String(item.id).startsWith("audit-")) return;
+  if (!item?.id || item.mode || item.tab || item.run || String(item.id).startsWith("audit-")) return;
   try {
     const next = [{ id: item.id }, ...readRecent().filter((entry) => entry.id !== item.id)].slice(0, 6);
     window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
@@ -67,7 +67,7 @@ function clientItems(data) {
     }));
 }
 
-function jumpItems(account, tabs, clients, look) {
+function jumpItems(account, tabs, clients, look, onSignOut) {
   const items = tabs.map(({ key, label }) => ({
     id: `tab-${key}`,
     label,
@@ -126,7 +126,9 @@ function jumpItems(account, tabs, clients, look) {
       path: latest ? latest.reportPath || `/beta/reports/${latest.id}` : "/beta/sites"
     });
   }
-  items.push(...tabJumpItems({ look, agency: Boolean(clients?.unlocked) }));
+  const agency = Boolean(clients?.unlocked);
+  items.push(...tabJumpItems({ look, agency }));
+  items.push(...deepJumpItems({ look, agency, sites: account?.sites, reports, onSignOut }));
   items.push({ id: "shortcuts", label: "Keyboard shortcuts", hint: "Help", mode: "help", keywords: "keys hotkeys" });
   items.push({ id: "docs", label: "Help centre", hint: "Help", href: "/docs", keywords: "docs support center" });
   return items;
@@ -192,7 +194,7 @@ function backToSearch() {
   });
 }
 
-export default function CommandMenu({ mode, early, onClose, onMode }) {
+export default function CommandMenu({ mode, early, onClose, onMode, onSignOut }) {
   const dialogRef = useRef(null);
   useRestoreFocus();
   const inputRef = useRef(null);
@@ -214,8 +216,8 @@ export default function CommandMenu({ mode, early, onClose, onMode }) {
   const look = useNewLook();
   const tabs = useSyncExternalStore(subscribeReportTabs, openReportTabs);
   const all = useMemo(
-    () => jumpItems(account.data, tabs, clients.data, look),
-    [account.data, tabs, clients.data, look]
+    () => jumpItems(account.data, tabs, clients.data, look, onSignOut),
+    [account.data, tabs, clients.data, look, onSignOut]
   );
   const [recent] = useState(readRecent);
   const [typed, setTyped] = useState("");
@@ -268,7 +270,8 @@ export default function CommandMenu({ mode, early, onClose, onMode }) {
     if (item.mode) return onMode(item.mode);
     rememberRecent(item);
     onClose();
-    if (item.tab) showReportTab(item.tab);
+    if (item.run) item.run();
+    else if (item.tab) showReportTab(item.tab);
     else if (item.href) window.location.assign(item.href);
     else navigate(item.path);
     if (item.fill) fillAuditUrl(item.fill);

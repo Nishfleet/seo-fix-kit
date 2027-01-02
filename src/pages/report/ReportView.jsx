@@ -98,7 +98,7 @@ import { HostName } from "../../components/look/HostName.jsx";
 import { PillMenu } from "./ReportFilters.jsx";
 import { ScoreHistory } from "./ScoreHistory.jsx";
 import { IssueTable } from "./IssueTable.jsx";
-import { crawlMapSections, pagesOf, sectionRows } from "../../lib/crawl-map.js";
+import { crawlMapSections, pagesOf, sectionSquares } from "../../lib/crawl-map.js";
 import ShareTabNew from "./ShareTabNew.jsx";
 import { InsightsViewShape } from "../../components/AuditStates.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
@@ -689,7 +689,7 @@ function ReportPage({
   const filesNeedFixPack = fixesLocked && !fixPackBought && !report.teaser && topFixes.length > 0;
   const showsPayment = checkoutReturned || Boolean(report.fixRequest && !(fixesUnlocked && !report.fixRequest.paidAt));
   const offersFixPack = !fixPackBought && fixesLocked && topFixes.length > 0;
-  const mapRows = sectionRows(mapPages);
+  const mapSquares = JSON.stringify(sectionSquares(mapPages));
   const paymentStrip = showsPayment ? "paid" : fixKit?.unlockedBy === "grant" ? "note" : "";
   const viewMeta = viewMetaLine(report.url, report.scannedAt);
   useEffect(() => {
@@ -698,9 +698,14 @@ function ReportPage({
   const headRef = useRememberedHeight(newLook ? reportHeightsKey(report.id) : "", "head");
   useEffect(() => {
     if (!newLook || unlockUnknown || !report.id) return;
-    rememberReportShape(report.id, { rows: mapRows, offer: offersFixPack, strip: paymentStrip, files: filesReady });
+    rememberReportShape(report.id, {
+      mapSquares: JSON.parse(mapSquares),
+      offer: offersFixPack,
+      strip: paymentStrip,
+      files: filesReady
+    });
     rememberOpenedOffer(offersFixPack);
-  }, [newLook, unlockUnknown, report.id, mapRows, offersFixPack, paymentStrip, filesReady]);
+  }, [newLook, unlockUnknown, report.id, mapSquares, offersFixPack, paymentStrip, filesReady]);
   const proposals = report.repairProposals?.length > 0 &&
     (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
       <RepairProposalPanel

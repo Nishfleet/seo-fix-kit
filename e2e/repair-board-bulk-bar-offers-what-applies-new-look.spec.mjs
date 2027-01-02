@@ -118,6 +118,7 @@ test("an armed bulk Ignore disarms when you click elsewhere", async ({ page }, t
   await page.getByRole("heading", { level: 1, name: "Repair board" }).click();
   await expect(bar.getByRole("button", { name: "Ignore 1 problem" })).toHaveCount(0);
   await expect(bar.getByRole("menuitem", { name: "Ignore 1 problem" })).toHaveCount(0);
+  await openBulkActions(bar, testInfo);
   await expect(await bulkAction(bar, testInfo, "Ignore")).toBeVisible();
 });
 

@@ -667,29 +667,29 @@ filenames | Image file names | | 2
 canonical | Canonical and og:url disagree | Missing H1 | 15
 canonicals | Canonical and og:url disagree | | 15
 noindex | Noindex found; Noindex in raw HTML | Missing H1 | 10
-indexing | can be indexed | Missing H1 | 17
-indexed | can be indexed | | 17
-redirect | redirect | Missing H1 | 14
-redirects | redirect | | 14
-redirection | redirect | | 14
-301 | redirect | | 14
-robots.txt | robots.txt | Missing H1 | 17
-robotstxt | robots.txt | | 17
-robots txt | robots.txt | | 17
-sitemap | sitemap | Missing H1 | 24
-sitemaps | sitemap | | 24
-site map | sitemap | | 24
+indexing | can be indexed | Missing H1 | 121
+indexed | can be indexed | | 19
+redirect | redirect | Missing H1 | 15
+redirects | redirect | | 15
+redirection | redirect | | 15
+301 | redirect | | 15
+robots.txt | robots.txt | Missing H1 | 19
+robotstxt | robots.txt | | 19
+robots txt | robots.txt | | 19
+sitemap | sitemap | Missing H1 | 26
+sitemaps | sitemap | | 26
+site map | sitemap | | 27
 hreflang | hreflang | Missing H1 | 17
-schema | LocalBusiness schema is missing; Ecommerce product pages are missing Product schema | Missing H1 | 16
-schema markup | Product schema | | 16
+schema | LocalBusiness schema is missing; Ecommerce product pages are missing Product schema | Missing H1 | 19
+schema markup | Product schema | | 19
 product schema | Ecommerce product pages are missing Product schema | Missing H1 | 3
 breadcrumb | BreadcrumbList schema | Missing H1 | 2
 breadcrumblist | BreadcrumbList schema | | 2
-structured data | Structured data JSON is invalid; Structured data is over-escaped | Missing H1 | 8
-json ld | Structured data JSON is invalid; in JSON-LD and microdata | Missing H1 | 16
-json-ld | in JSON-LD and microdata | | 16
+structured data | Structured data JSON is invalid; Structured data is over-escaped | Missing H1 | 13
+json ld | Structured data JSON is invalid; in JSON-LD and microdata | Missing H1 | 19
+json-ld | in JSON-LD and microdata | | 19
 jsonld | in JSON-LD and microdata | | 16
-rich results | Structured data for rich results | Missing H1 | 16
+rich results | Structured data for rich results | Missing H1 | 19
 microdata | in JSON-LD and microdata | Missing H1 | 2
 entity | entity schema | Missing H1 | 4
 local business | LocalBusiness schema is missing | Missing H1 | 4
@@ -697,16 +697,16 @@ localbusiness | LocalBusiness schema is missing | | 4
 https | Page is not served over HTTPS; Non-HTTPS resources | Missing H1 | 4
 non https | Non-HTTPS resources | | 2
 nonhttps | Non-HTTPS resources | | 2
-ssl | Page is not served over HTTPS | Missing H1 | 5
-security | Page is not served over HTTPS | Missing H1 | 11
+ssl | Page is not served over HTTPS | Missing H1 | 7
+security | Page is not served over HTTPS | Missing H1 | 39
 mixed content | Non-HTTPS resources | | 2
 lcp | Lazy-loaded hero image | Missing H1 | 2
 largest contentful paint | Lazy-loaded hero image | | 2
-page speed | Slow rendered load; Lazy-loaded hero image | Missing H1 | 9
-speed | Slow rendered load | Missing H1 | 9
-slow | Slow rendered load; Slow resource requests | Missing H1 | 6
-slowing | Shopify apps are slowing | Missing H1 | 6
-performance | Slow rendered load | Missing H1 | 9
+page speed | Slow rendered load; Lazy-loaded hero image | Missing H1 | 57
+speed | Slow rendered load | Missing H1 | 57
+slow | Slow rendered load; Slow resource requests | Missing H1 | 11
+slowing | Shopify apps are slowing | Missing H1 | 11
+performance | Slow rendered load | Missing H1 | 57
 lazy loading | Lazy-loaded hero image | | 3
 lazy load | Lazy-loaded hero image; Lazy-loaded images | | 3
 lazyload | Lazy-loaded hero image | | 3
@@ -714,19 +714,19 @@ shopify | Shopify apps are slowing | Missing H1 | 3
 wordpress | WordPress plugin | Missing H1 | 5
 word press | WordPress plugin | | 5
 plugins | WordPress plugin | | 4
-ecommerce | Ecommerce product pages | Missing H1 | 4
-e-commerce | Ecommerce product pages | | 4
-accessibility | must have alternative text | Missing H1 | 100
+ecommerce | Ecommerce product pages | Missing H1 | 39
+e-commerce | Ecommerce product pages | | 39
+accessibility | must have alternative text | Missing H1 | 102
 iframe | Iframe without a title | Missing H1 | 3
 frames | Frames must have a unique title | | 4
 landmark | Landmarks should have a unique role | | 12
 landmarks | Landmarks should have a unique role | | 12
 aria | ARIA attributes must be used | | 29
 aria attribute | ARIA attributes must be used | | 9
-wcag | WCAG | Missing H1 | 17
+wcag | WCAG | Missing H1 | 101
 audio | elements must have a captions track | | 3
-video | elements must have captions | | 12
-videos | elements must have captions | | 12
+video | elements must have captions | | 13
+videos | elements must have captions | | 13
 caption | captions | | 4
 captions | captions | | 4
 blink | <blink> elements are deprecated | | 2
@@ -742,7 +742,7 @@ contrast | contrast | | 2
 color contrast | contrast minimum | | 2
 colour contrast | contrast minimum | | 2
 viewport | Viewport meta tag missing | Missing H1 | 3
-mobile | Viewport; Mobile visitors | | 5
+mobile | Viewport; Mobile visitors | | 6
 poppy.json | poppy.json | Missing H1 | 2
 poppy json | poppy.json | | 2
 agent | Personal agents | Missing H1 | 22
@@ -750,9 +750,9 @@ agents | Personal agents | | 21
 ai crawlers | AI crawlers get the title | Missing H1 | 9
 ai answer | AI Answer Readiness | | 38
 ai answers | AI Answer Readiness | | 38
-pricing | pricing page has no Offer schema | Missing H1 | 16
+pricing | pricing page has no Offer schema | Missing H1 | 18
 offer schema | Offer schema | | 2
-privacy | | Missing H1 | 4
+privacy | | Missing H1 | 16
 do not sell | No Do Not Sell | Missing H1 | 2
 cookie | cookie | Missing H1 | 9
 cookies | cookie | | 9
@@ -761,13 +761,13 @@ year | newer year | Missing H1 | 6
 outdated year | Outdated year in title | | 2
 javascript title | Title changed by JavaScript | | 2
 title javascript | Title changed by JavaScript | | 2
-backlinks | Backlinks point at broken | Missing H1 | 3
-back links | Backlinks point at broken | | 4
+backlinks | Backlinks point at broken | Missing H1 | 4
+back links | Backlinks point at broken | | 5
 external links | Broken external links | Broken internal links | 3
 internal links | Broken internal links | Broken external links | 10
 internal urls | Internal URLs are hard | | 3
-url | Internal URLs are hard | | 30
-urls | Internal URLs are hard | | 30
+url | Internal URLs are hard | | 31
+urls | Internal URLs are hard | | 31
 base tag | The <base> tag | | 2
 <base> | The <base> tag | | 3
 amp | AMP versions | Missing H1 | 2
@@ -778,7 +778,7 @@ events | Several events share one page | | 5
 tool name | Two agent tools share a name | | 29
 open-graph | Social share image incomplete | | 4
 readability | | Broken images | 0
-google | retired | Missing H1 | 71
+google | retired | Missing H1 | 99
 retiring | retired | | 2
 escaped | over-escaped | | 2
 invalid json | Structured data JSON is invalid | | 2
@@ -1586,7 +1586,7 @@ what is a canonical tag | canonical
 why is my page not showing on google | out of Google; Noindex
 how do I fix missing alt text | alt
 is my site secure | HTTPS
-check my site speed | Slow
+check my site speed | Slow; speed
 `,
   tools: `
 sitemap | sitemap-generator

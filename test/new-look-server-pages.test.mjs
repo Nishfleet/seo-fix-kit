@@ -492,7 +492,7 @@ test("the preview tools index arrives as a filterable list that opens on Find a 
     /<div class="list-filter"><input type="search" placeholder="Find a tool" class="field" aria-label="Find a tool">/
   );
   assert.equal(
-    count(html, /class="tools-category" aria-labelledby="cat-[^"]+" data-filter-group>/g),
+    count(html, /class="tools-category" aria-labelledby="cat-[^"]+" data-filter-group[^>]*>/g),
     TOOL_CATEGORIES.length
   );
   for (const tool of FREE_TOOLS)
@@ -629,7 +629,7 @@ test(
         "Find a term",
         /<section class="growth-section" aria-labelledby="g-crawl" data-filter-group(?: data-band="well")?>/
       ],
-      ["/checks", "Find a check", /<details class="check-area" id="[^"]+" data-filter-group>/]
+      ["/checks", "Find a check", /<details class="check-area" id="[^"]+" data-filter-group[^>]*>/]
     ]) {
       const html = await preview(path);
       assert.ok(html.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);

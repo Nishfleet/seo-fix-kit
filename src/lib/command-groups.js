@@ -17,7 +17,7 @@ const GROUPS = [
 export function itemKind(item) {
   const id = String(item.id || "");
   if (id.startsWith("tab-")) return "report";
-  if (id === "new-audit" || id.startsWith("audit-")) return "action";
+  if (["new-audit", "add-site", "add-client", "sign-out"].includes(id) || id.startsWith("audit-")) return "action";
   if (id.startsWith("client-")) return "client";
   if (id.startsWith("report-")) return "report-list";
   if (id.startsWith("page-")) return "page";

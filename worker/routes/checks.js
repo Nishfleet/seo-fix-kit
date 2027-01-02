@@ -1,7 +1,7 @@
 import { escapeHtml } from "../../shared/html.js";
 import { CHECK_AREAS, CHECK_CATALOGUE, checkCatalogueSummary, checkName } from "../../shared/check-catalogue.js";
 import { filterBoxHtml } from "../lib/new-look.js";
-import { checkKeywords } from "../lib/find-keywords.js";
+import { areaTopics, checkKeywords } from "../lib/find-keywords.js";
 import { publicProductPageHtml } from "./pages.js";
 
 const STYLE = `
@@ -61,7 +61,7 @@ export function checksIndexHtml(/** @type {string} */ origin, { newLook = false 
       <section class="band">${summary.areas
         .map(
           (area) => `
-        <details class="check-area" id="${area.id}"${newLook ? " data-filter-group" : ""}>
+        <details class="check-area" id="${area.id}"${newLook ? ` data-filter-group data-filter-topics="${escapeHtml(areaTopics(area.id))}"` : ""}>
           <summary><h2>${escapeHtml(area.title)}</h2><span${newLook ? ` class="group-count" data-total="${area.count}"` : ""}>${area.count} checks</span></summary>
           <ul class="check-list">${CHECK_CATALOGUE.filter((check) => check.area === area.id)
             .map((check) => item(check, origin, newLook))
