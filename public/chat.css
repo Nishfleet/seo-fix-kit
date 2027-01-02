@@ -30,6 +30,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: contain;
   background: var(--bg-raised, #fff);
   border: 1px solid var(--line, #d9dce1);
   border-radius: var(--radius-lg, 14px);
@@ -39,7 +40,7 @@
 #sfk-chat .sfk-chat-panel[hidden] {
   display: none;
 }
-#sfk-chat header {
+#sfk-chat .sfk-chat-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -69,7 +70,7 @@
     margin: -10px -10px -10px 0;
   }
 }
-#sfk-chat header {
+#sfk-chat .sfk-chat-head {
   flex: none;
 }
 #sfk-chat form {
@@ -79,6 +80,7 @@
   margin: 0 -6px;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0 6px;
 }
 /* The question and its suggested answers scroll; the email field and Send stay pinned at the foot of the panel.
@@ -289,7 +291,6 @@
   bottom: 0;
   inset-inline: 0;
   max-height: calc(100dvh - 24px);
-  overscroll-behavior: contain;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
   position: fixed;
   width: auto;

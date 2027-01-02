@@ -501,6 +501,7 @@ export function shopifySeoAuditHtml(origin, { newLook = false } = {}) {
     origin,
     withHeroActions: newLook,
     ...(newLook ? { withContents: /** @type {const} */ ("below-hero") } : {}),
+    withContentsJump: newLook,
     afterHero: chart,
     path: "/shopify-seo-audit",
     title: "SEO audit for Shopify stores",

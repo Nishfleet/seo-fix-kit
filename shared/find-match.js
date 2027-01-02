@@ -1,6 +1,8 @@
-/** @returns {(text: string, term: string) => boolean} the matcher every public find box uses. Each typed word must
- * start a word in the text, in any order, allowing for plurals, -ing and -ation endings, and words written joined,
- * hyphened or apart. Self-contained, so a page can inline it as source text.
+/** @returns the matcher every public find box uses. Each typed word must start a word in the text, in any order,
+ * allowing for plurals, -ing and -ation endings, and words written joined, hyphened or apart; `whole` allows only whole
+ * words and plurals. `pick` chooses which entries of a list to show: a name match counts first, then the rest of an
+ * entry (whole words only while a name matches), and its group's words only when nothing else matches. Self-contained,
+ * so a page can inline it as source text.
  */
 export function finder() {
   const small = new Set(
@@ -41,6 +43,7 @@ export function finder() {
     if (all) return all;
     all = new Set(singulars(word));
     for (const one of [...all]) {
+      if (/^headings?$/.test(one)) continue;
       for (const ending of [/izations?$/, /ations?$/, /(?<=[st])ions?$/, /(?<=at)ors?$/, /ings?$/, /ed$/]) {
         const base = one.replace(ending, "");
         if (base === one || base.length < 3) continue;
@@ -85,9 +88,18 @@ export function finder() {
     /** @type {{ words: string[], tight: boolean[] }} */ page,
     /** @type {number} */ at,
     /** @type {string} */ typed,
-    /** @type {boolean} */ last
+    /** @type {boolean} */ last,
+    /** @type {boolean} */ whole
   ) => {
     const first = page.words[at];
+    if (whole) {
+      let run = "";
+      for (let next = at; next < page.words.length && next < at + 4; next++) {
+        run += page.words[next];
+        if (run === typed || singulars(run).some((one) => singulars(typed).includes(one))) return true;
+      }
+      return false;
+    }
     if (typed.length === 1 && !last) return first === typed;
     if (first.startsWith(typed) || alike(typed, first) || (last && singulars(first).some((one) => ending(typed, one))))
       return true;
@@ -104,7 +116,7 @@ export function finder() {
     return false;
   };
 
-  return (text, term) => {
+  const matches = (/** @type {string} */ text, /** @type {string} */ term, whole = false) => {
     const all = fold(term)
       .split(/[^\p{L}\p{N}]+/u)
       .filter(Boolean);
@@ -118,10 +130,21 @@ export function finder() {
       for (let end = index; end < typed.length && end < index + 4; end++) {
         chunk += typed[end];
         const last = end === typed.length - 1;
-        if (page.words.some((_, at) => startsAt(page, at, chunk, last)) && from(end + 1)) return true;
+        if (page.words.some((_, at) => startsAt(page, at, chunk, last, whole)) && from(end + 1)) return true;
       }
       return false;
     };
     return from(0);
   };
+  const pick = (
+    /** @type {{ name: string, text: string, group?: string }[]} */ entries,
+    /** @type {string} */ term
+  ) => {
+    const strong = entries.map((entry) => matches(entry.name, term));
+    const named = strong.includes(true);
+    const hits = entries.map((entry, at) => strong[at] || matches(entry.text, term, named));
+    if (hits.includes(true)) return hits;
+    return entries.map((entry) => matches(`${entry.text} , ${entry.group || ""}`, term));
+  };
+  return Object.assign(matches, { pick });
 }

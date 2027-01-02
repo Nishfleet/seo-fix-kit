@@ -424,7 +424,7 @@ export function publicProductPageHtml({
         <p class="byline">${byline}</p>`
             : ""
         }${withHeroActions ? heroActions(origin, pageCta(path)) : ""}${heroEnd}${heroAside ? `</div>${heroAside}` : ""}
-      </section>${afterHero}`;
+      </section>${withContents === "below-hero" && withContentsJump ? legalContents(body.slice(firstBand(body))).jump : ""}${afterHero}`;
   const faqSection =
     faq.length > 0
       ? `
@@ -564,10 +564,10 @@ export const legalContents = (body) => {
 };
 
 /** @param {string} body */
-const contentsBelowHero = (body) => {
-  const at = Math.max(0, body.indexOf('<section class="band'));
-  return `${body.slice(0, at)}${contentsLayout(body.slice(at))}`;
-};
+const firstBand = (body) => Math.max(0, body.indexOf('<section class="band'));
+
+/** @param {string} body */
+const contentsBelowHero = (body) => `${body.slice(0, firstBand(body))}${contentsLayout(body.slice(firstBand(body)))}`;
 
 /** @param {string} body @param {string} [top] */
 const contentsLayout = (body, top = "", withJump = false) => {
