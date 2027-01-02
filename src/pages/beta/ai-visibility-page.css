@@ -1460,6 +1460,22 @@
   margin-bottom: 24px;
 }
 
+/* The header line's date gets its own line, so a first visit's stand-in and the drawn line take the same two lines
+   whatever the site and the date. */
+:root[data-look="new"] .aiv-lede-sep {
+  display: none;
+}
+
+:root[data-look="new"] .aiv-lede-status {
+  display: block;
+  width: fit-content;
+}
+
+:root[data-look="new"] .aiv-nl-loading-lede .aiv-lede-status {
+  background: var(--surface-strong);
+  border-radius: 4px;
+}
+
 :root[data-look="new"] .aiv-nl-loading-lede {
   background: var(--surface-strong);
   border-radius: 4px;
