@@ -1468,6 +1468,14 @@
   user-select: none;
 }
 
+/* The header line holds three lines on a phone, drawn or not: its date and host decide whether it wraps to two or
+   three, and its stand-in can't know them on a first visit. */
+@media (max-width: 480px) {
+  :root[data-look="new"] .aiv-head p {
+    min-height: 4.5em;
+  }
+}
+
 :root[data-look="new"] .aiv-head-actions :is(.aiv-nl-loading-menu, .aiv-nl-loading-primary) {
   border-radius: 6px;
   height: var(--control-h);
