@@ -1802,6 +1802,13 @@
   white-space: nowrap;
 }
 
+/* The empty Home's sample name is never cut beside the sidebar: its column takes its own width, the squares the rest. */
+@media (min-width: 861px) {
+  :root[data-look="new"] .nl-home-example .nl-band-row {
+    grid-template-columns: minmax(max-content, 1fr) var(--band-visual) var(--band-figures);
+  }
+}
+
 :root[data-look="new"] .nl-band-meta {
   color: var(--ink-2);
   font-size: 13px;
