@@ -8,7 +8,7 @@ import { pageSearchWords } from "../shared/page-search.js";
 import { INVALID_URL_MESSAGE, PRIVATE_URL_MESSAGE, publicUrlError } from "../shared/public-check/url.js";
 import { searchTerm, unquoted } from "../shared/quoted-value.js";
 import { normalizeHttpUrl } from "../shared/url-safety.js";
-import { queryWords } from "../worker/routes/help.js";
+import { queryTries } from "../worker/routes/help.js";
 import { checkHtml } from "../worker/routes/public-check.js";
 import { extraScripts } from "../src/lib/after-load.js";
 
@@ -25,7 +25,7 @@ test("quotes, backticks and brackets wrapped around a search term are ignored by
     assert.deepEqual(visibleIssueList(issues, { query: term }), [issues[0]], term);
     assert.deepEqual(filterKeywordRows(rows, { include: term }), [rows[0]], term);
     assert.deepEqual(pageSearchWords(term), ["404"], term);
-    assert.deepEqual(queryWords(term), ["404"], term);
+    assert.deepEqual(queryTries(term), [["404"]], term);
   }
 });
 
@@ -68,4 +68,23 @@ test("the app loads the script that makes scrolling boxes keyboard reachable on 
 
 test("an address wrapped in backticks is read as the address", () => {
   assert.equal(unquoted("`example.com`"), "example.com");
+});
+
+test("punctuation that ends a word is ignored by the help searches, and angle brackets when nothing matches them", () => {
+  const entries = [
+    { title: "Add a passkey", words: "", path: "/docs/passkeys" },
+    { title: "The <title> tag", words: "", path: "/glossary/title-tag" }
+  ];
+  for (const term of ["passkey?", "passkey.", "<passkey>", "<passkey>?", "“passkey?”", "add a passkey?!"]) {
+    assert.deepEqual(matchHelpDocs(term, entries), [entries[0]], term);
+    const [first, ...rest] = queryTries(term);
+    assert.ok(first.at(-1).includes("passkey") && !/[?.!]$/.test(first.at(-1)), term);
+    assert.ok(
+      [first, ...rest].some((words) => words.at(-1) === "passkey"),
+      term
+    );
+  }
+  assert.deepEqual(matchHelpDocs("<title>", entries), [entries[1]]);
+  assert.deepEqual(queryTries("<title>"), [["<title>"], ["title"]]);
+  assert.deepEqual(queryTries("?"), [["?"]]);
 });

@@ -1,4 +1,4 @@
-import { searchTerm } from "../../shared/quoted-value.js";
+import { searchTries } from "../../shared/quoted-value.js";
 
 /** @typedef {{ title: string, path: string, words: string }} HelpEntry */
 
@@ -53,9 +53,19 @@ const folded = (text) =>
  * that starts with the query, then one that holds every word, ranks first
  */
 export function matchHelpDocs(query, entries) {
-  const phrase = folded(searchTerm(query));
+  const tries = searchTries(query).map(folded);
+  if (!tries[0]) return POPULAR;
+  for (const phrase of tries) {
+    const found = matching(phrase, entries);
+    if (found.length) return found;
+  }
+  return [];
+}
+
+/** @param {string} phrase
+ * @param {HelpEntry[]} entries */
+function matching(phrase, entries) {
   const words = phrase.split(/\s+/).filter(Boolean);
-  if (!words.length) return POPULAR;
   const rank = (entry) => {
     const title = folded(entry.title);
     if (title.startsWith(phrase)) return 0;

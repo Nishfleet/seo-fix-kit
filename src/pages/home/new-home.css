@@ -1511,13 +1511,6 @@
 }
 
 /* Round 15. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .nh .reveal {
-      animation-range: entry 0px entry 160px;
-    }
-  }
-}
 
 .nh .crawl-demo-card {
   grid-template-columns: minmax(0, 1fr);

@@ -28,6 +28,28 @@ export function searchTerm(value) {
   }
 }
 
+/** @param {unknown} value
+ * @returns {string[]} the readings of a search term, best first: without the punctuation that ends its words, as typed,
+ * and without the angle brackets around its words. A search shows the first reading that matches anything. Needs
+ * searchTerm beside it, so a page can inline both as source text.
+ */
+export function searchTries(value) {
+  let tidy = String(value ?? "").trim();
+  let last;
+  do {
+    last = tidy;
+    tidy = searchTerm(tidy)
+      .split(/\s+/)
+      .map((word) => word.replace(/[.?!,;:…]+$/, "") || word)
+      .join(" ");
+  } while (tidy !== last);
+  const bare = tidy
+    .split(" ")
+    .map((word) => word.replace(/^<\/?|\/?>$/g, "") || word)
+    .join(" ");
+  return [...new Set([tidy, searchTerm(value), bare])];
+}
+
 const ADDRESS_FIELDS = 'input:is([type="email"], [type="url"], [inputmode="email"], [inputmode="url"])';
 
 /** @description Takes the wrapping quotes out of an address field once it is typed or pasted, before the browser or
