@@ -20,7 +20,7 @@ export const STARTUP_TIMEOUT_MS = 15_000;
  *   one not opened here yet loads with its own header */
 function rememberListed(reports = []) {
   for (const { id, url, createdAt, paid } of reports)
-    rememberReportShape(id, { listed: [url, createdAt], ...(paid ? { strip: "paid" } : {}) });
+    rememberReportShape(id, { listed: [url, createdAt], ...(paid ? { strip: "paid", offer: false } : {}) });
 }
 
 export async function fetchSession() {

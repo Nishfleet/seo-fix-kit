@@ -35,9 +35,12 @@ const STILL_REACHABLE = {
     ':root[data-look="new"] .nl-wide-only':
       "Sites repeats the weekly check under the name; trend, H1, words and page counts are on the site or report",
     ':root[data-look="new"] .nl-topbar': "Search is in the tab bar and Help in the More sheet",
-    ':root[data-look="new"] .nl-skel-card + .nl-skel-card': "loading shape",
-    ':root[data-look="new"] .nl-skel-map-row:nth-child(n + 4)': "loading shape",
-    ':root[data-look="new"] .nl-skel-hero > .nl-loading-bar': "loading shape"
+    ':root[data-look="new"] .nl-skel-page .nl-skel-card + .nl-skel-card': "loading shape",
+    ':root[data-look="new"] .nl-skel-page .nl-skel-map-row:nth-child(n + 4)': "loading shape",
+    ':root[data-look="new"] .nl-skel-side': "loading shape",
+    ':root[data-look="new"] .nl-skel-hero .nl-skel-map-all': "loading shape",
+    ':root[data-look="new"] .nl-skel-score-bar, :root[data-look="new"] .nl-skel-score-steps': "loading shape",
+    ':root[data-look="new"] .nl-skel-report .nl-skel-map-row:nth-child(n + 4)': "loading shape"
   },
   "design/score-card-shape.css": {
     ':root[data-look="new"] .rnl-hero .rnl-fixes-wide': "the Fixed tab lists the fixes"
