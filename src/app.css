@@ -3791,6 +3791,10 @@ label:is(.app-button, .app-button-secondary):not(.visually-hidden) {
   padding: 12px 4px;
 }
 
+.app-table-row > .form-message {
+  grid-column: 1 / -1;
+}
+
 .app-table-linkrow {
   position: relative;
 }

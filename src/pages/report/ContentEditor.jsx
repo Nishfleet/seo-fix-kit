@@ -456,7 +456,7 @@ export default function ContentEditor({ reportId, serpAvailable }) {
     const { ok, payload } = await apiRequest(path, init);
     const saved = ok && payload.ok;
     if (saved) await loadBriefs();
-    else setState({ status: "error", error: apiErrorMessage(payload, fallback) });
+    else toast(apiErrorMessage(payload, fallback), { tone: "error" });
     setListBusy(false);
     return saved;
   }

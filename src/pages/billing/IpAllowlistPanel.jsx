@@ -58,7 +58,6 @@ export default function IpAllowlistPanel() {
 
   return (
     <div className="ip-allowlist">
-      {notice.text && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>}
       <label htmlFor="ip-allowlist">Allowed IP addresses or ranges (one per line)</label>
       <textarea
         aria-describedby="ip-allowlist-note"
@@ -118,6 +117,7 @@ export default function IpAllowlistPanel() {
           </BusyButton>
         </div>
       )}
+      {notice.text && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>}
     </div>
   );
 }

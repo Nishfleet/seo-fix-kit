@@ -81,9 +81,17 @@ export function CodingAgentPanel({ site, summary }) {
         >
           Track them anyway
         </BusyButton>
+        {save.error && (
+          <span className="form-message error" role="alert">
+            {" "}
+            {save.error.message}
+          </span>
+        )}
       </p>
     );
   const brand = summary?.brand;
+  const failureFor = (key) =>
+    save.error && key in save.variables ? <StatusMessage tone="error">{save.error.message}</StatusMessage> : null;
   return (
     <div className="aiv-local" aria-label="Coding agents">
       <h3 ref={askedToTrack ? focusIfLost : undefined} tabIndex={-1}>
@@ -93,7 +101,6 @@ export function CodingAgentPanel({ site, summary }) {
         When a developer asks Claude Code, Cursor or Codex to build something, which tool does it install? We ask the
         engines as a coding agent and count how often they pick, install or just name you.
       </p>
-      {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {brand ? (
         <>
           <div className="aiv-metrics">
@@ -198,6 +205,7 @@ export function CodingAgentPanel({ site, summary }) {
           {editing ? "Close" : "Edit tasks"}
         </button>
       </div>
+      {failureFor("mode")}
       {editing && (
         <form
           className="aiv-form"
@@ -224,6 +232,7 @@ export function CodingAgentPanel({ site, summary }) {
           <BusyButton className="app-button-secondary" disabled={save.isPending} type="submit">
             Save tasks
           </BusyButton>
+          {failureFor("prompts")}
         </form>
       )}
     </div>

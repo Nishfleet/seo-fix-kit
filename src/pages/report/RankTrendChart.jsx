@@ -9,6 +9,7 @@ import { useChartWidth } from "../../lib/use-chart-width.js";
 import "../beta/ai-visibility-trend.css";
 import { forCount } from "../../../shared/for-count.js";
 import { useViewFilter } from "../../lib/use-view-filter.js";
+import { toast } from "../../lib/toast.js";
 
 const HEIGHT = 200;
 const PAD = { top: 12, right: 12, bottom: 24, left: 36 };
@@ -98,7 +99,8 @@ export default function RankTrendChart({ points, site }) {
     setBusy(id);
     const { ok, payload } = await apiRequest(`${notesPath(host)}/${encodeURIComponent(id)}`, { method: "DELETE" });
     setBusy("");
-    if (!ok || !payload.ok) return setError(apiErrorMessage(payload, "The note wasn’t deleted. Try again."));
+    if (!ok || !payload.ok)
+      return toast(apiErrorMessage(payload, "The note wasn’t deleted. Try again."), { tone: "error" });
     client.setQueryData(key, (old) => (Array.isArray(old) ? old : []).filter((note) => note.id !== id));
   }
 

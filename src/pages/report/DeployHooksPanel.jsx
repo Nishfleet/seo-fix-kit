@@ -2,11 +2,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
-import StatusMessage from "../../StatusMessage.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { Link } from "../../lib/router.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { settleField } from "../../lib/settle-field.js";
+import { toast } from "../../lib/toast.js";
 
 const TABS = [
   { key: "vercel", label: "Vercel" },
@@ -82,17 +82,15 @@ export default function DeployHooksPanel({ reportId }) {
   const [tab, setTab] = useState("vercel");
   const [url, setUrl] = useState("");
   const [secret, setSecret] = useState("");
-  const [state, setState] = useState({ message: "", tone: "" });
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
   async function run(action, success) {
-    setState({ message: "", tone: "" });
     try {
       const result = await action();
-      if (success) setState({ message: success, tone: "good" });
+      if (success) toast(success, { topic: "deploy-hook" });
       await refresh();
       return result;
     } catch (failure) {
-      setState({ message: failure.message, tone: "error" });
+      toast(failure.message, { tone: "error", topic: "deploy-hook" });
       return null;
     }
   }
@@ -191,7 +189,6 @@ export default function DeployHooksPanel({ reportId }) {
           {hook && <DeltaSummary delta={hook.lastDelta} reportId={hook.lastReportId} />}
         </>
       )}
-      {state.message && <StatusMessage tone={state.tone}>{state.message}</StatusMessage>}
     </section>
   );
 }

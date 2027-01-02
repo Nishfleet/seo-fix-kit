@@ -93,6 +93,7 @@ export function SsoCard() {
           )
         )}
       </div>
+      {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {pendingDns && (
         <>
           <dl className="verification-records">
@@ -122,7 +123,6 @@ export function SsoCard() {
           </div>
         </>
       )}
-      {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {verify.isError && <StatusMessage tone="error">{verify.error.message}</StatusMessage>}
     </section>
   );

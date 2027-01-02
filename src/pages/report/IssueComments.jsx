@@ -125,7 +125,7 @@ export default function IssueComments({ reportId, issueId }) {
       }));
       toast("Comment deleted.");
     } catch (failure) {
-      setError(failure.message || "The comment wasn’t deleted. Try again.");
+      toast(failure.message || "The comment wasn’t deleted. Try again.", { tone: "error" });
     }
   }
 

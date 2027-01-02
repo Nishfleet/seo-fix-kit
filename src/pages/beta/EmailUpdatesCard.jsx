@@ -32,6 +32,8 @@ export function EmailUpdatesCard({ ghost = false }) {
   const lostEnabled = pending.lostLinkEmails ?? Boolean(preferences.data?.lostLinkEmails);
   const newEnabled = pending.newLinkEmails ?? Boolean(preferences.data?.newLinkEmails);
   const everyNewLink = (pending.newLinkScope ?? preferences.data?.newLinkScope) === "all";
+  const failureFor = (key) =>
+    save.isError && key in save.variables ? <StatusMessage tone="error">{save.error.message}</StatusMessage> : null;
   return (
     <section {...ghostCard(ghost, "email-updates-title", "email-updates")}>
       <div className="app-card-head">
@@ -66,6 +68,7 @@ export function EmailUpdatesCard({ ghost = false }) {
           </BusyButton>
         </div>
       )}
+      {failureFor("auditEmails")}
       {preferences.isSuccess && (
         <div className="email-updates-row">
           <div>
@@ -88,6 +91,7 @@ export function EmailUpdatesCard({ ghost = false }) {
           </BusyButton>
         </div>
       )}
+      {failureFor("marketingEmails")}
       {preferences.isSuccess && preferences.data?.lostLinkEmails !== null && (
         <div className={`email-updates-row${enabled ? "" : " is-off"}`}>
           <div>
@@ -109,6 +113,7 @@ export function EmailUpdatesCard({ ghost = false }) {
           </BusyButton>
         </div>
       )}
+      {failureFor("lostLinkEmails")}
       {preferences.isSuccess && preferences.data?.newLinkEmails !== null && (
         <div className={`email-updates-row${enabled ? "" : " is-off"}`}>
           <div>
@@ -131,6 +136,7 @@ export function EmailUpdatesCard({ ghost = false }) {
           </BusyButton>
         </div>
       )}
+      {failureFor("newLinkEmails")}
       {preferences.isSuccess && preferences.data?.newLinkEmails !== null && (
         <div className="email-updates-row">
           <div>
@@ -152,6 +158,7 @@ export function EmailUpdatesCard({ ghost = false }) {
           </BusyButton>
         </div>
       )}
+      {failureFor("newLinkScope")}
       {preferences.data?.teammate && (
         <div className="email-updates-row">
           <div>
@@ -173,9 +180,9 @@ export function EmailUpdatesCard({ ghost = false }) {
           </BusyButton>
         </div>
       )}
+      {failureFor("teamDueEmails")}
       {preferences.isPending && <SkeletonRows rows={1} label="Loading email settings" />}
       {preferences.isError && <LoadError error={preferences.error} onRetry={() => preferences.refetch()} />}
-      {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
     </section>
   );
 }

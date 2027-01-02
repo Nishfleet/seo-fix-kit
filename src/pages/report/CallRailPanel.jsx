@@ -12,6 +12,7 @@ import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
 import { settleForm } from "../../lib/settle-field.js";
+import { toast } from "../../lib/toast.js";
 
 async function call(path, init) {
   const { ok, payload } = await apiRequest(path, init);
@@ -144,7 +145,7 @@ export default function CallRailPanel() {
     await refresh();
   }
   async function disconnect() {
-    await call("/api/callrail", { method: "DELETE" }).catch(() => null);
+    await call("/api/callrail", { method: "DELETE" }).catch((error) => toast(error.message, { tone: "error" }));
     await refresh();
   }
   const data = status.data;

@@ -58,7 +58,6 @@ export function BingWebmasterCard() {
       </div>
       {status.isPending && <SkeletonRows rows={1} label="Loading your Bing Webmaster connection" />}
       {status.isError && <LoadError error={status.error} onRetry={() => status.refetch()} />}
-      {disconnect.error && <StatusMessage tone="error">{disconnect.error.message}</StatusMessage>}
       {disconnect.isSuccess && (
         <StatusMessage tone="info">
           The key is deleted here. It still works at Bing until you change it there, under Settings, API access in Bing
@@ -128,6 +127,7 @@ export function BingWebmasterCard() {
           </BusyButton>
         </div>
       )}
+      {disconnect.error && <StatusMessage tone="error">{disconnect.error.message}</StatusMessage>}
     </section>
   );
 }

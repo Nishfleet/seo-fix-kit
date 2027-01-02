@@ -90,7 +90,10 @@ function ClientDetails({ client, look, workspace }) {
     portalField
   );
   const addError = addUser.error && !isFieldError(addUser.error) ? addUser.error : null;
-  const error = update.error || addError || removeUser.error;
+  const updateFailure = (archiving) =>
+    update.error && "archived" in update.variables === archiving ? (
+      <StatusMessage tone="error">{update.error.message}</StatusMessage>
+    ) : null;
   const implementation = client.implementation;
   const languageName = UI_LANGUAGES[regional.language] || `Default (${UI_LANGUAGES[workspace?.language] || "English"})`;
   const latest = `/beta/reports/${enc(client.lastReportId)}`;
@@ -159,7 +162,6 @@ function ClientDetails({ client, look, workspace }) {
           </Link>
         )}
       </div>
-      {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
       {addUser.data?.invited === false && (
         <StatusMessage tone="info">
           Login added, but the invite email didn’t send. Copy the portal link and send it to them yourself.
@@ -190,6 +192,7 @@ function ClientDetails({ client, look, workspace }) {
                 ))}
               </ul>
             )}
+            {removeUser.error && <StatusMessage tone="error">{removeUser.error.message}</StatusMessage>}
             {client.archived ? (
               <p className="app-card-subtle" ref={portalField} tabIndex={-1}>
                 {client.portalUsers.length
@@ -222,6 +225,7 @@ function ClientDetails({ client, look, workspace }) {
                   </BusyButton>
                 </div>
                 {portalChecks.errorFor(`portal-${client.host}`)}
+                {addError && <StatusMessage tone="error">{addError.message}</StatusMessage>}
               </form>
             )}
           </Section>
@@ -269,6 +273,7 @@ function ClientDetails({ client, look, workspace }) {
                 />
               </div>
             </div>
+            {updateFailure(false)}
           </Section>
         )}
         <Section label="More" value={client.archived ? (look ? "" : "Restore client") : "Intake link, archive"}>
@@ -283,6 +288,7 @@ function ClientDetails({ client, look, workspace }) {
               {client.archived ? "Restore client" : "Archive client"}
             </BusyButton>
           </div>
+          {updateFailure(true)}
         </Section>
       </div>
     </>

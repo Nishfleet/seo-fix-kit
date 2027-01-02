@@ -110,7 +110,7 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
   const queryClient = useQueryClient();
   const live = useQuery(accountSecurityQuery);
   const security = ghost ? { ...live, data: FIRST_VISIT, isPending: false, isError: false } : live;
-  const [notice, setNotice] = useState({ tone: "", text: "" });
+  const [notice, setNotice] = useState({ at: "", tone: "", text: "" });
   const [networksOpen, setNetworksOpen] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.accountSecurity });
   const supported = passkeysSupported();
@@ -120,12 +120,13 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
     mutationFn: async () => (await import("../../lib/passkeys.js")).addPasskey(),
     onSuccess: () => {
       setNotice({
+        at: "passkeys",
         tone: "success",
         text: "Passkey added. Next time, sign in with it instead of waiting for an email."
       });
       refresh();
     },
-    onError: (error) => setNotice({ tone: "error", text: error.message })
+    onError: (error) => setNotice({ at: "passkeys", tone: "error", text: error.message })
   });
   const remove = useMutation({
     mutationFn: removePasskey,
@@ -142,10 +143,11 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
     mutationFn: revokeAllSessions,
     onSuccess: (payload) => {
       if (payload.signedOut) return onSignedOut();
-      setNotice({ tone: "success", text: "Signed out on every other device." });
+      setNotice({ at: "sessions", tone: "success", text: "Signed out on every other device." });
       return refresh();
     }
   });
+  const noticeAt = (at) => notice.at === at && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>;
   const busy = add.isPending || remove.isPending || endSession.isPending || endAll.isPending;
   const failureOf = (mutation) =>
     mutation.isError && <StatusMessage tone="error">{mutation.error.message}</StatusMessage>;
@@ -171,7 +173,6 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
           <p className="app-card-subtle">How you sign in, and where.</p>
         </div>
       </div>
-      {notice.text && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>}
       {security.isPending ? (
         <SkeletonRows rows={2} label="Loading sign-in settings" />
       ) : security.isError ? (
@@ -188,6 +189,7 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
               </BusyButton>
             )}
           </div>
+          {noticeAt("passkeys")}
           {passkeys.length ? (
             <div className="app-table" role="table" aria-label="Passkeys">
               <div className="app-table-row app-table-headrow app-table-row-keys app-table-row-security" role="row">
@@ -284,7 +286,6 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
             ))}
           </div>
           {failureOf(endSession)}
-          {failureOf(endAll)}
           <div className="app-card-actions">
             {sessions.length > 1 && (
               <ConfirmButton
@@ -304,6 +305,8 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
               />
             )}
           </div>
+          {!(newLook && endAll.variables?.includeThisDevice) && failureOf(endAll)}
+          {noticeAt("sessions")}
           {newLook && (
             <p className="security-lost-device">
               Lost a device?{" "}
@@ -316,6 +319,7 @@ export default function SecurityCard({ onSignedOut = () => {}, ghost = false }) 
               />
             </p>
           )}
+          {newLook && endAll.variables?.includeThisDevice && failureOf(endAll)}
           <div className="settings-subhead">
             <h3>Allowed networks</h3>
           </div>

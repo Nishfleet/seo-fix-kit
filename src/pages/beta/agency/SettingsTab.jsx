@@ -9,6 +9,7 @@ import { IntakeLink } from "./Intake.jsx";
 import { useFieldErrors } from "../../../lib/use-field-errors.jsx";
 import { busyControl } from "../../../lib/busy-control.js";
 import { BusyButton } from "../../../components/BusyButton.jsx";
+import { toast } from "../../../lib/toast.js";
 
 export function SettingsTab() {
   const queryClient = useQueryClient();
@@ -21,6 +22,7 @@ export function SettingsTab() {
     onSuccess: (data) => {
       setForm(null);
       queryClient.setQueryData(KEYS.sender, data);
+      toast("Client emails saved.");
     }
   });
   const verify = useMutation({

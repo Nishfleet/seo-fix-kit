@@ -68,9 +68,11 @@ function AddonButtons({ addons, shopifyBilled = false }) {
           >
             {checkout.isPending && checkout.variables === addon.key ? "Opening…" : "Buy"}
           </BusyButton>
+          {checkout.isError && checkout.variables === addon.key && (
+            <StatusMessage tone="error">{checkout.error.message}</StatusMessage>
+          )}
         </div>
       ))}
-      {checkout.isError && <StatusMessage tone="error">{checkout.error.message}</StatusMessage>}
       <p className="app-footnote">
         {shopifyBilled
           ? "One-time charge on your Shopify bill, not a subscription. You approve the price in Shopify first."

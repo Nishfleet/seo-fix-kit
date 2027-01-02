@@ -14,6 +14,7 @@ import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
 import { settleForm } from "../../lib/settle-field.js";
+import { toast } from "../../lib/toast.js";
 
 const send = (method, path, body) => apiFetch(path, { method, body, fallbackError: "That didn’t work. Try again." });
 const keyFor = (mode, status) => ["social-leads", mode, status];
@@ -53,7 +54,10 @@ function Settings({ data, mode, onSaved }) {
         brand: form.brand,
         site_url: form.siteUrl
       }),
-    onSuccess: onSaved
+    onSuccess: () => {
+      toast("Keywords saved.");
+      return onSaved();
+    }
   });
   const toggleSource = (source) =>
     setForm((current) => ({
@@ -198,7 +202,10 @@ function LeadItem({ lead, onChanged }) {
   const update = useMutation({
     mutationFn: (/** @type {Record<string, string>} */ body) =>
       send("PATCH", `/api/social-leads/${encodeURIComponent(lead.id)}`, body),
-    onSuccess: onChanged
+    onSuccess: (_data, body) => {
+      if ("draft" in body) toast("Reply saved.");
+      return onChanged();
+    }
   });
   const pending = lead.draftStatus !== "ready";
   const edited = !pending && draft.trim() !== "" && draft !== (lead.draft || "");

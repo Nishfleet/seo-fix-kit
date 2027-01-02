@@ -15,7 +15,7 @@ export default function PushCard() {
   const settings = useQuery(pushSettingsQuery);
   const [support] = useState(pushSupport);
   const [endpoint, setEndpoint] = useState("");
-  const [note, setNote] = useState({ tone: "idle", text: "" });
+  const [note, setNote] = useState({ at: "", tone: "idle", text: "" });
 
   useEffect(() => {
     if (support !== "ready") return;
@@ -44,10 +44,10 @@ export default function PushCard() {
     },
     onSuccess: (value) => {
       setEndpoint(value);
-      setNote({ tone: "success", text: "Push is on for this device." });
+      setNote({ at: "switch", tone: "success", text: "Push is on for this device." });
       refresh();
     },
-    onError: (error) => setNote({ tone: "error", text: error.message })
+    onError: (error) => setNote({ at: "switch", tone: "error", text: error.message })
   });
 
   const turnOff = useMutation({
@@ -58,10 +58,10 @@ export default function PushCard() {
     },
     onSuccess: () => {
       setEndpoint("");
-      setNote({ tone: "success", text: "Push is off for this device." });
+      setNote({ at: "switch", tone: "success", text: "Push is off for this device." });
       refresh();
     },
-    onError: (error) => setNote({ tone: "error", text: error.message })
+    onError: (error) => setNote({ at: "switch", tone: "error", text: error.message })
   });
 
   const saveKinds = useMutation({
@@ -76,13 +76,13 @@ export default function PushCard() {
       });
     },
     onSuccess: refresh,
-    onError: (error) => setNote({ tone: "error", text: error.message })
+    onError: (error) => setNote({ at: "", tone: "error", text: error.message })
   });
 
   const test = useMutation({
     mutationFn: () => sendTestPush(endpoint),
-    onSuccess: () => setNote({ tone: "success", text: "Sent. It should arrive in a few seconds." }),
-    onError: (error) => setNote({ tone: "error", text: error.message })
+    onSuccess: () => setNote({ at: "", tone: "success", text: "Sent. It should arrive in a few seconds." }),
+    onError: (error) => setNote({ at: "", tone: "error", text: error.message })
   });
 
   const on = Boolean(mine);
@@ -117,6 +117,7 @@ export default function PushCard() {
           </BusyButton>
         )}
       </div>
+      {note.at === "switch" && <StatusMessage tone={note.tone}>{note.text}</StatusMessage>}
       {settings.isPending && <SkeletonRows rows={1} label="Loading push settings" />}
       {settings.isError && <LoadError error={settings.error} onRetry={() => settings.refetch()} />}
       {settings.isSuccess && !configured && (
@@ -175,7 +176,7 @@ export default function PushCard() {
             .join(", ")}
         </p>
       )}
-      <StatusMessage tone={note.tone}>{note.text}</StatusMessage>
+      {note.at !== "switch" && <StatusMessage tone={note.tone}>{note.text}</StatusMessage>}
     </section>
   );
 }

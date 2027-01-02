@@ -7,6 +7,7 @@ import { loadTrackers } from "../../lib/requests.js";
 import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
+import { toast } from "../../lib/toast.js";
 
 const FIELD_LABELS = {
   token: "API token",
@@ -301,7 +302,9 @@ export default function IntegrationsPanel({ reportId }) {
     await queryClient.invalidateQueries({ queryKey: pushesKey });
   }
   async function disconnect(provider) {
-    await call(`/api/trackers/${provider}`, { method: "DELETE" }).catch(() => null);
+    await call(`/api/trackers/${provider}`, { method: "DELETE" }).catch((error) =>
+      toast(error.message, { tone: "error" })
+    );
     await queryClient.invalidateQueries({ queryKey: ["trackers"] });
   }
   const connected = trackers.data?.trackers || [];

@@ -6,6 +6,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { AddNoteForm, NoteMarkers, NotesList, UpcomingUpdates } from "../../components/ChartNotes.jsx";
 import { formatCount } from "../../lib/format.js";
 import { forCount } from "../../../shared/for-count.js";
+import { toast } from "../../lib/toast.js";
 
 const notesPath = (host) => `/api/sites/${encodeURIComponent(host)}/notes`;
 
@@ -53,7 +54,8 @@ export default function SearchTrendChart({ months, site }) {
     setBusy(id);
     const { ok, payload } = await apiRequest(`${notesPath(host)}/${encodeURIComponent(id)}`, { method: "DELETE" });
     setBusy("");
-    if (!ok || !payload.ok) return setError(apiErrorMessage(payload, "The note wasn’t deleted. Try again."));
+    if (!ok || !payload.ok)
+      return toast(apiErrorMessage(payload, "The note wasn’t deleted. Try again."), { tone: "error" });
     client.setQueryData(key, (old) => (Array.isArray(old) ? old : []).filter((note) => note.id !== id));
   }
 

@@ -1,5 +1,4 @@
 import { useId, useState } from "react";
-import StatusMessage from "../../StatusMessage.jsx";
 import { BRIEF_NOTES_MAX } from "../../../shared/brief-overrides.js";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import { BusyButton } from "../../components/BusyButton.jsx";
@@ -196,8 +195,6 @@ export default function BriefCustomise({ brief, customise, onRivals, rereading }
           needs to be made again.
         </small>
       </form>
-      {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
-      {state.status === "saved" && <small aria-live="polite">Saved.</small>}
     </details>
   );
 }

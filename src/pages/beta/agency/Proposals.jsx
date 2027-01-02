@@ -99,8 +99,10 @@ function useProposalActions(confirms = false) {
     queryClient.invalidateQueries({ queryKey: queryKeys.account });
     return queryClient.invalidateQueries({ queryKey: KEYS.proposals });
   };
+  const failed = (error) => toast(error.message, { tone: "error" });
   const revoke = useMutation({
     mutationFn: (/** @type {string} */ id) => send("DELETE", `/api/agency/proposals/${enc(id)}`),
+    onError: failed,
     onSuccess: () => {
       if (confirms) toast("Proposal withdrawn.");
       return done();
@@ -110,6 +112,7 @@ function useProposalActions(confirms = false) {
     mutationFn: (
       /** @type {{id: string, answer: string, title: string, previous?: string, undone?: boolean}} */ input
     ) => send("PUT", `/api/agency/proposals/${enc(input.id)}/answer`, { answer: input.answer }),
+    onError: failed,
     onSuccess: (_, input) => {
       if (confirms) confirmAnswer(input, (next) => answer.mutate(next));
       return done();
@@ -191,7 +194,6 @@ export function ProposalsTab() {
         <h2 id="agency-proposals">Proposals</h2>
       </div>
       <FollowUpNote count={proposals.data?.followUps || 0} />
-      {answer.error && <StatusMessage tone="error">{answer.error.message}</StatusMessage>}
       <ul className="agency-list" aria-label="Proposals">
         {rows.map((row) => (
           <li ref={handOnFocus} key={row.id}>
@@ -270,8 +272,6 @@ export function ProposalsNew({ ghost = false }) {
   const table = (
     <div className="agency-nl-scroll">
       <FollowUpNote count={proposals.data?.followUps || 0} />
-      {revoke.error && <StatusMessage tone="error">{revoke.error.message}</StatusMessage>}
-      {answer.error && <StatusMessage tone="error">{answer.error.message}</StatusMessage>}
       <table aria-label="Proposals" className="nl-table agency-nl-table agency-nl-proposals">
         <thead>
           <tr>

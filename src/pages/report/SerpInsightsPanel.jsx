@@ -5,7 +5,6 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatShortDate } from "../../lib/format.js";
 import { saveSerpSettings } from "../../lib/requests.js";
 import { serpInsightsQuery } from "./report-view-queries.js";
-import StatusMessage from "../../StatusMessage.jsx";
 import { useFieldErrors } from "../../lib/use-field-errors.jsx";
 import TagHistoryChart from "./TagHistoryChart.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
@@ -14,6 +13,7 @@ import { BusyButton } from "../../components/BusyButton.jsx";
 import { handOnFocus } from "../../lib/focus-revealed.js";
 import { forCount } from "../../../shared/for-count.js";
 import { settleField } from "../../lib/settle-field.js";
+import { toast } from "../../lib/toast.js";
 
 const PLACEMENT = { top: "top of the page", middle: "among the first results", bottom: "lower down" };
 
@@ -315,17 +315,19 @@ export default function SerpInsightsPanel({ reportId }) {
   const queryClient = useQueryClient();
   const query = serpInsightsQuery(reportId);
   const serp = useQuery(query).data;
-  const [state, setState] = useState({ error: "", busy: false });
+  const [state, setState] = useState({ busy: false });
 
   async function onSave(body) {
-    setState({ busy: true, error: "" });
+    setState({ busy: true });
     try {
       const payload = await saveSerpSettings(reportId, body);
       queryClient.setQueryData(query.queryKey, payload.serp);
-      setState({ error: "", busy: false });
+      setState({ busy: false });
+      toast("Saved.");
       return true;
     } catch (error) {
-      setState({ busy: false, error: error.message });
+      setState({ busy: false });
+      toast(error.message, { tone: "error" });
       return false;
     }
   }
@@ -353,7 +355,6 @@ export default function SerpInsightsPanel({ reportId }) {
           cost.
         </p>
       </div>
-      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       <div className="performance-grid">
         <Metric label="Your share of clicks" value={`${own.share}%`} />
         <Metric label="Questions to answer" value={formatCount(unanswered)} />

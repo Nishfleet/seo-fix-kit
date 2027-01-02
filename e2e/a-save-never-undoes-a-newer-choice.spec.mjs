@@ -270,7 +270,9 @@ test("a WordPress setting box stays held until the site's saved settings are bac
   await panel.getByText(/Broken addresses and site schema/).click();
   const box = panel.getByRole("checkbox", { name: /Redirect the old address/ });
   await box.click();
-  await expect(panel.getByRole("status").filter({ hasText: "now redirect automatically" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: /Notifications/ }).getByText(/now redirect automatically/)
+  ).toBeVisible();
   await expect(box).toHaveAttribute("aria-disabled", "true");
   release();
   await expect(box).toBeChecked();
