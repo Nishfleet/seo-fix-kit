@@ -11,7 +11,11 @@ const articles = (html) => [...html.matchAll(/<article class="api-op" id="([^"]+
 test("the preview's endpoint list names every operation once, under the group its section sits in", () => {
   const html = preview();
   const nav = sideNav(html);
-  const linked = [...nav.matchAll(/<li data-filter-item="[^"]*"><a href="#([^"]+)">/g)].map((match) => match[1]);
+  const linked = [
+    ...nav
+      .slice(nav.indexOf("<details data-filter-group"))
+      .matchAll(/<li data-filter-item="[^"]*"><a href="#([^"]+)">/g)
+  ].map((match) => match[1]);
   assert.deepEqual(
     [...linked].sort(),
     apiOperations()

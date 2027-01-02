@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { finder } from "../shared/find-match.js";
 import { searchTries } from "../shared/quoted-value.js";
 import { matchHelpDocs } from "../src/lib/help-search.js";
+import { apiReferenceHtml } from "../worker/routes/api-reference.js";
 import { checksIndexHtml } from "../worker/routes/checks.js";
 import { glossaryIndexHtml, integrationsIndexHtml } from "../worker/routes/growth-pages.js";
 import { helpIndexHtml } from "../worker/routes/help.js";
@@ -25,11 +26,28 @@ const plain = (html) =>
     .replace(/\s+/g, " ")
     .trim();
 
-const items = (html, name) =>
-  [...html.matchAll(/<li\b[^>]*\sdata-filter-item(?:="([^"]*)")?[^>]*>([\s\S]*?)<\/li>/g)].map(([, words, inner]) => ({
-    name: name(inner),
-    text: `${plain(inner)} , ${plain(words || "")}`.toLowerCase()
-  }));
+const SEVERITY = /<span class="check-sev[^>]*>([\s\S]*?)<\/span>/;
+
+const shownName = (inner) =>
+  (/<strong>([\s\S]*?)<\/strong>/.exec(inner) ||
+    /<a\b[^>]*>([\s\S]*?)<\/a>/.exec(inner) ||
+    /<span>([\s\S]*?)<\/span>\s*$/.exec(inner))[1];
+
+const items = (html, name, groupOf = () => "") =>
+  [...html.matchAll(/<li\b[^>]*\sdata-filter-item(?:="([^"]*)")?[^>]*>([\s\S]*?)<\/li>/g)].map((match) => {
+    const [, words = "", inner] = match;
+    const tag = SEVERITY.exec(inner)?.[1] || "";
+    return {
+      name: name(inner),
+      entry: {
+        name: `${plain(shownName(inner))} , ${plain(words)}`.toLowerCase(),
+        text: `${plain(inner.replace(SEVERITY, ""))} , ${plain(words)}`.toLowerCase(),
+        group: `${tag} ${plain(groupOf(html.slice(0, match.index)))}`.toLowerCase()
+      }
+    };
+  });
+
+const areaHeading = (before) => [...before.matchAll(/<summary><h2>([\s\S]*?)<\/h2>/g)].at(-1)?.[1] || "";
 
 const slugIn = (folder) => (inner) => new RegExp(`/${folder}/([\\w-]+)"`).exec(inner)?.[1] || "";
 
@@ -37,15 +55,16 @@ const PAGES = {
   tools: items(toolsIndexHtml(ORIGIN, { newLook: true }), slugIn("tools")),
   integrations: items(integrationsIndexHtml(ORIGIN, {}, { newLook: true }), slugIn("integrations")),
   glossary: items(glossaryIndexHtml(ORIGIN, { newLook: true }), slugIn("glossary")),
-  checks: items(checksIndexHtml(ORIGIN, { newLook: true }), (inner) =>
-    plain(inner.replace(/^<span class="check-sev[\s\S]*?<\/span>/, ""))
-  )
+  checks: items(checksIndexHtml(ORIGIN, { newLook: true }), (inner) => plain(inner.replace(SEVERITY, "")), areaHeading),
+  api: items(apiReferenceHtml(ORIGIN, { newLook: true }), (inner) => /href="#(\w+)"/.exec(inner)?.[1] || "")
 };
 
 const listHits = (page) => (query) => {
   const tries = searchTries(query.toLowerCase());
-  const term = tries.find((one) => PAGES[page].some((item) => matches(item.text, one))) ?? tries[0];
-  return PAGES[page].filter((item) => !term || matches(item.text, term)).map((item) => item.name);
+  const entries = PAGES[page].map((item) => item.entry);
+  const term = tries.find((one) => matches.pick(entries, one).includes(true)) ?? tries[0];
+  const hits = term ? matches.pick(entries, term) : [];
+  return PAGES[page].filter((_, at) => !term || hits[at]).map((item) => item.name);
 };
 
 const docHits = (query) =>
@@ -58,6 +77,7 @@ const HITS = {
   integrations: listHits("integrations"),
   glossary: listHits("glossary"),
   checks: listHits("checks"),
+  api: listHits("api"),
   docs: docHits
 };
 
@@ -66,22 +86,23 @@ const rows = (table) =>
     .trim()
     .split("\n")
     .map((line) => {
-      const [query, wanted = "", unwanted = ""] = line.split("|").map((part) => part.trim());
+      const [query, wanted = "", unwanted = "", most = ""] = line.split("|").map((part) => part.trim());
       const list = (part) => (part ? part.split(/\s*;\s*/) : []);
-      return { query, wanted: list(wanted), unwanted: list(unwanted) };
+      return { query, wanted: list(wanted), unwanted: list(unwanted), most: most ? Number(most) : NaN };
     });
 
 for (const [page, table] of Object.entries(TABLES)) {
   test(`the ${page} find box shows what each typed query names and nothing it does not`, () => {
     const all = rows(table);
-    assert.ok(all.length >= 150, `${page} has ${all.length} queries`);
+    assert.ok(all.length >= (page === "api" ? 40 : 150), `${page} has ${all.length} queries`);
     const wrong = [];
-    for (const { query, wanted, unwanted } of all) {
+    for (const { query, wanted, unwanted, most } of all) {
       const hits = HITS[page](query);
       const has = page === "checks" ? (name) => hits.some((hit) => hit.includes(name)) : (name) => hits.includes(name);
       const missing = wanted.filter((name) => !has(name));
       const extra = unwanted.filter((name) => has(name));
-      if (!wanted.length && !unwanted.length && hits.length) extra.push(...hits.slice(0, 4));
+      if (!Number.isInteger(most)) wrong.push(`${query}: has no upper bound`);
+      else if (hits.length > most) wrong.push(`${query}: ${hits.length} hits, at most ${most}`);
       if (missing.length || extra.length) wrong.push(`${query}: missing [${missing}] extra [${extra}]`);
     }
     assert.deepEqual(wrong, []);
@@ -94,9 +115,13 @@ test("the find box script on server pages matches as the shared matcher does", a
   const copy = new Function(`${source}; return finder();`)();
   for (const [page, table] of Object.entries(TABLES)) {
     if (!PAGES[page]) continue;
-    for (const { query } of rows(table))
-      for (const item of PAGES[page])
-        assert.equal(copy(item.text, query), matches(item.text, query), `${query} in ${item.name}`);
+    const entries = PAGES[page].map((item) => item.entry);
+    for (const { query } of rows(table)) {
+      assert.deepEqual(copy.pick(entries, query), matches.pick(entries, query), query);
+      for (const item of entries)
+        for (const whole of [false, true])
+          assert.equal(copy(item.text, query, whole), matches(item.text, query, whole), `${query} in ${item.text}`);
+    }
   }
 });
 

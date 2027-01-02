@@ -432,6 +432,15 @@ const foldedOperationHtml = (operation, origin, common) => {
   }</details></article>`;
 };
 
+const START_WORDS =
+  "auth, authentication, authorization, api key, bearer token, base url, sdk, install, openapi, pagination";
+const ERROR_WORDS = "401, 403, 404, 429, rate limit, unauthorized, forbidden, plan required, status codes, auth";
+
+/** @param {Operation} operation */
+const namedProducts = ({ summary, description }) => [
+  ...new Set(`${summary} ${description}`.toLowerCase().match(/\b(pdf|wordpress|shopify|webflow)(?=s?\b)/g))
+];
+
 /** @param {OperationGroup[]} groups */
 export function apiSideNavHtml(groups) {
   /** @param {OperationGroup} group */
@@ -439,11 +448,11 @@ export function apiSideNavHtml(groups) {
     `<details data-filter-group data-group="${slug}"><summary>${escapeHtml(name)}<span class="side-count">${operations.length}</span></summary><ul>${operations
       .map(
         (operation) =>
-          `<li data-filter-item="${operation.method} ${escapeHtml(operation.path)} ${sdkCalls(operation).join(" ")}"><a href="#${operation.operationId}"><span>${operation.method.toUpperCase()}</span>${text(operation.summary)}</a></li>`
+          `<li data-filter-item="${[operation.method, escapeHtml(operation.path), ...sdkCalls(operation), ...namedProducts(operation)].join(" ")}"><a href="#${operation.operationId}"><span>${operation.method.toUpperCase()}</span>${text(operation.summary)}</a></li>`
       )
       .join("")}</ul></details>`;
   const total = groups.reduce((sum, { operations }) => sum + operations.length, 0);
-  return `<nav class="side-nav side-api" aria-label="API sections"><details class="api-jump"><summary>All endpoints<span class="api-jump-here"></span><span class="side-count">${total}</span></summary><p class="side-title">Endpoints</p>${filterBoxHtml("Find an endpoint")}<ul data-filter-group><li data-filter-item><a href="#start">Start here</a></li><li data-filter-item><a href="#errors">Common errors</a></li></ul>${groups.map(group).join("")}</details></nav>`;
+  return `<nav class="side-nav side-api" aria-label="API sections"><details class="api-jump"><summary>All endpoints<span class="api-jump-here"></span><span class="side-count">${total}</span></summary><p class="side-title">Endpoints</p>${filterBoxHtml("Find an endpoint")}<ul data-filter-group><li data-filter-item="${START_WORDS}"><a href="#start">Start here</a></li><li data-filter-item="${ERROR_WORDS}"><a href="#errors">Common errors</a></li></ul>${groups.map(group).join("")}</details></nav>`;
 }
 
 const STYLE = `

@@ -1,7 +1,7 @@
 import { searchTries } from "../../shared/quoted-value.js";
 import { finder } from "../../shared/find-match.js";
 
-/** @typedef {{ title: string, path: string, words: string }} HelpEntry */
+/** @typedef {{ title: string, path: string, words: string, group?: string }} HelpEntry */
 
 export const POPULAR = [
   { title: "Run your first audit", path: "/docs/first-audit", words: "start begin new scan crawl check" },
@@ -72,8 +72,16 @@ function matching(phrase, entries) {
     if (title.startsWith(phrase)) return 0;
     return holds(title, phrase) ? 1 : 2;
   };
+  const hits = holds.pick(
+    entries.map((entry) => ({
+      name: folded(`${entry.title} , ${entry.words}`),
+      text: folded(`${entry.title} , ${entry.words} , ${entry.path}`),
+      group: folded(entry.group || "")
+    })),
+    phrase
+  );
   return entries
-    .filter((entry) => holds(folded(`${entry.title} , ${entry.words} , ${entry.path}`), phrase))
+    .filter((_, at) => hits[at])
     .map((entry, index) => ({ entry, index, rank: rank(entry) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .slice(0, SHOWN)
