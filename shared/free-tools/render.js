@@ -12,7 +12,7 @@ import { isFieldVisible } from "./catalog.js";
 /** @typedef {import("./catalog.js").ToolField} Field */
 /** @typedef {{ slug: string, title: string, description: string, live?: unknown, fields: Field[] }} Tool */
 /** @typedef {{ empty?: boolean, unusable?: boolean, notes: Note[], code?: string, filename?: string, language?: string,
- *   countsTips?: boolean, checked?: boolean, unreached?: boolean, preview?: Preview | null }} ToolResult */
+ *   codeLabel?: string, countsTips?: boolean, checked?: boolean, unreached?: boolean, preview?: Preview | null }} ToolResult */
 /** @typedef {import("./generators.js").TextMeasure} Measure */
 
 /** @param {unknown} value */
@@ -236,7 +236,7 @@ export function renderOutput(result, { measure = estimateTextWidth, countTips = 
   const code = result.code
     ? `<div class="tool-code">
           <div class="tool-code-bar">
-            <span>${esc(result.filename || "Result")}</span>
+            <span>${esc(result.filename || result.codeLabel || "Result")}</span>
             <span class="tool-code-actions">
               <button class="btn btn-secondary btn-sm" type="button" data-copy${off}>Copy</button>
               ${result.filename ? `<button class="btn btn-ghost btn-sm" type="button" data-download="${esc(result.filename)}"${off}>Download</button>` : ""}

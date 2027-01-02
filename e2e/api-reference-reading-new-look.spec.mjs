@@ -108,6 +108,28 @@ test.describe("API reference on a wide screen in the new look", () => {
 test.describe("API reference on a phone in the new look", () => {
   test.use({ viewport: { width: 320, height: 800 }, hasTouch: true, isMobile: true });
 
+  test("the chat button shows only where it fits in the margin, clear of the code column", async ({
+    page
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "sets its own window size");
+    const toggle = page.locator("#sfk-chat .sfk-chat-toggle");
+    for (const width of [1260, 1440, 1480, 1600]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/docs/api?look=new");
+      await expect(page.locator("#sfk-chat")).toBeAttached();
+      if (width < 1480) {
+        await expect(toggle, `${width}px wide`).toBeHidden();
+        continue;
+      }
+      await expect(toggle).toBeVisible();
+      const left = (await toggle.boundingBox()).x;
+      const right = await page
+        .locator("main article.api-op")
+        .evaluateAll((items) => Math.max(...items.map((item) => item.getBoundingClientRect().right)));
+      expect(right, `${width}px wide`).toBeLessThanOrEqual(left);
+    }
+  });
+
   test("method labels and code read at a legible size without widening the page", async ({ page }) => {
     await openReference(page);
     await page.evaluate(() => document.querySelectorAll("main details").forEach((node) => (node.open = true)));

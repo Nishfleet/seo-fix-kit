@@ -99,3 +99,15 @@ test("integration pages sell an integration only while its production keys are s
     }
   }
 });
+
+test("an integration that is not listed yet is tagged Coming soon, and one under review says so", async () => {
+  for (const [slug, tag] of [
+    ["google-docs", "Coming soon"],
+    ["n8n", "Coming soon"],
+    ["zapier", "In review"]
+  ]) {
+    const html = await page(`/integrations/${slug}`, {});
+    assert.ok(html.includes(`· ${tag}`), slug);
+    assert.doesNotMatch(html, /Awaiting publish/, slug);
+  }
+});

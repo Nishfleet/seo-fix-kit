@@ -208,12 +208,19 @@ function focalCard(data) {
   const score = audit.score;
   const open = SEVERITIES.reduce((sum, severity) => sum + audit.counts[severity], 0);
   const counts = SEVERITIES.map((severity) => countText(severity, audit.counts[severity])).join(" · ");
+  let filled = score;
   const bar = steps
-    .map(
-      (step, index) =>
-        `<span class="demo-focal-step demo-step-${index + 1}" style="width: ${Math.max(0, Math.min(step.gain, 100 - score))}%;"></span>`
-    )
+    .map((step, index) => {
+      const width = Math.max(0, Math.min(step.gain, projected.to - filled));
+      filled += width;
+      return `<span class="demo-focal-step demo-step-${index + 1}" style="width: ${width}%;"></span>`;
+    })
     .join("");
+  const sum = steps.reduce((total, step) => total + step.gain, score);
+  const apart =
+    sum === projected.to
+      ? ""
+      : ` Each gain listed is for that fix alone. Rounding and the discount on repeated warnings and notices mean they don’t add up exactly.`;
   const legend = steps
     .map(
       (step, index) =>
@@ -221,7 +228,7 @@ function focalCard(data) {
     )
     .join("");
   return `
-      <section class="demo-focal" aria-labelledby="demo-focal-title"><div class="demo-focal-head"><h2 id="demo-focal-title">Score after the first ${steps.length === 1 ? "fix" : `${steps.length} fixes`}</h2><a href="#rerun">Rerun proof</a></div><p class="demo-focal-figure" role="img" aria-label="Score ${score} now, about ${projected.to} after these fixes"><span>${score}</span><span class="demo-focal-arrow" aria-hidden="true">→</span><strong>${projected.to}</strong></p><p class="demo-focal-facts"><strong>${open.toLocaleString("en-US")}</strong> open problems: ${counts}<span class="demo-focal-ruled">${audit.counts.guarded} false alarms ruled out</span></p><div class="demo-focal-bar" aria-hidden="true"><span class="demo-focal-now" style="width: ${score}%;"></span>${bar}</div><ol class="demo-focal-steps"><li class="demo-step-now">${score} now</li>${legend}</ol>${rerun ? `<p class="demo-focal-proof">${projected.to} is the engine’s projection for ${steps.length === 1 ? "this fix" : `these ${steps.length} fixes`}. After all ${plural(rerun.changes.length, "change")} on the rerun list shipped, the rerun measured ${rerun.score}.</p>` : ""}${audit.pages.length > 1 ? focalBands(audit.pages) : ""}</section>`;
+      <section class="demo-focal" aria-labelledby="demo-focal-title"><div class="demo-focal-head"><h2 id="demo-focal-title">Score after the first ${steps.length === 1 ? "fix" : `${steps.length} fixes`}</h2><a href="#rerun">Rerun proof</a></div><p class="demo-focal-figure" role="img" aria-label="Score ${score} now, about ${projected.to} after these fixes"><span>${score}</span><span class="demo-focal-arrow" aria-hidden="true">→</span><strong>${projected.to}</strong></p><p class="demo-focal-facts"><strong>${open.toLocaleString("en-US")}</strong> open problems: ${counts}<span class="demo-focal-ruled">${audit.counts.guarded} false alarms ruled out</span></p><div class="demo-focal-bar" aria-hidden="true"><span class="demo-focal-now" style="width: ${score}%;"></span>${bar}</div><ol class="demo-focal-steps"><li class="demo-step-now">${score} now</li>${legend}</ol>${rerun ? `<p class="demo-focal-proof">${projected.to} is the engine’s projection for ${steps.length === 1 ? "this fix" : `these ${steps.length} fixes`}. After all ${plural(rerun.changes.length, "change")} on the rerun list shipped, the rerun measured ${rerun.score}.${apart}</p>` : ""}${audit.pages.length > 1 ? focalBands(audit.pages) : ""}</section>`;
 }
 
 /** @param {DemoReport} data */
@@ -350,7 +357,7 @@ function queuePanel(data) {
   const { audit } = data;
   return `<section class="demo-panel" id="queue" aria-labelledby="queue-title">
       <h2 id="queue-title">Repair queue</h2>
-      <p>Confirmed problems become a queue, ordered by severity and by how much each fix moves the score. Each item says when it counts as done, so a rerun can mark it fixed. Problems found across the whole site, like duplicate titles, are queued too but do not change the score.</p>
+      <p>Confirmed problems become a queue in the same order as a report’s To fix list: three to fix first, most severe first, then the rest as the audit found them, so a later item can be worth more points. Each item says when it counts as done, so a rerun can mark it fixed. Problems found across the whole site, like duplicate titles, are queued too but do not change the score.</p>
       <ol class="demo-queue">
         ${audit.queue
           .map(
