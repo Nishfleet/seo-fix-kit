@@ -39,6 +39,7 @@ export default defineConfig({
   expect: { timeout: 7_500 },
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
+    serviceWorkers: "block",
     trace: "retain-on-failure",
     screenshot: "only-on-failure"
   },

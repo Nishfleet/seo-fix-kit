@@ -1,8 +1,6 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 import { holdRequests, settle, shiftSinceStart, startCounting, watchLayoutShifts } from "./layout-shift.mjs";
 
-test.use({ serviceWorkers: "block" });
-
 /** @param {import("@playwright/test").Page} page @param {import("@playwright/test").APIRequestContext} request
  * @param {string} email an account with nothing left to set up, so no checklist stands under the card */
 async function setUpDone(page, request, email) {
