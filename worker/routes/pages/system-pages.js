@@ -100,7 +100,7 @@ const COPY_REFERENCE_SCRIPT = `<script nonce="__SFK_NONCE__">
         if (!navigator.clipboard) continue;
         button.hidden = false;
         button.addEventListener("click", async () => {
-          button.textContent = (await copyAndAnnounce(button.dataset.copyRef)) ? "Copied" : "Select and copy";
+          button.textContent = (await copyAndAnnounce(button.dataset.copyRef)) ? "Copied" : "Couldn't copy";
         });
       }
     </script>`;

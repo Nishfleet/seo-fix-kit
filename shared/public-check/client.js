@@ -51,9 +51,10 @@ export function announce(message) {
 function copyButton(text, { label = "Copy", ariaLabel = "Copy markup", className = "copy" } = {}) {
   const button = el("button", label, className);
   button.type = "button";
+  button.dataset.hold = label;
   button.setAttribute("aria-label", ariaLabel);
   button.addEventListener("click", async () => {
-    const state = (await copyAndAnnounce(text)) ? "Copied" : "Select and copy";
+    const state = (await copyAndAnnounce(text)) ? "Copied" : "Couldn't copy";
     button.textContent = state;
     button.setAttribute("aria-label", `${ariaLabel}: ${state.toLowerCase()}`);
     setTimeout(() => {
